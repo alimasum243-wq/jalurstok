@@ -42,7 +42,7 @@ routes.patch("/name", async (c) => {
   }
 
   const businessName = body.business_name.trim();
-  if (businessName.length < 2 || businessName.length > 120 || /[\\u0000-\\u001f\\u007f]/.test(businessName)) {
+  if (businessName.length < 2 || businessName.length > 120 || /[\u0000-\u001f\u007f]/.test(businessName)) {
     return c.json({ success: false, message: "Nama usaha harus 2–120 karakter dan tidak boleh mengandung karakter kontrol." }, 400);
   }
 
