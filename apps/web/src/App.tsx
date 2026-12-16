@@ -60,6 +60,13 @@ export default function App() {
     } finally { syncingRef.current=false;setSyncBusy(false);await refreshOfflineRows(); }
   },[session,refreshOfflineRows]);
   useEffect(()=>{
+    const onOnline=()=>setIsOnline(true);
+    const onOffline=()=>setIsOnline(false);
+    window.addEventListener("online",onOnline);
+    window.addEventListener("offline",onOffline);
+    return()=>{window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
+  },[]);
+  useEffect(()=>{
     if(supabaseConfigError)return;
     void supabase.auth.getSession().then(({data})=>setSession(data.session));
     const {data:sub}=supabase.auth.onAuthStateChange((_event,current)=>{setSession(current);setMe(null);setProfileError("");});
