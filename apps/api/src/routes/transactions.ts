@@ -28,6 +28,14 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
+  let cashierShiftId: string | null = null;
+  if (user.role === "CASHIER") {
+    const { data: activeShift, error: shiftError } = await admin.from("cashier_shifts").select("id")
+      .eq("tenant_id", user.tenant_id).eq("cashier_id", user.id).eq("location_id", assignedLocationId!).eq("status", "OPEN").maybeSingle();
+    if (shiftError) return c.json({ success: false, message: "Gagal memeriksa shift kasir." }, 500);
+    if (!activeShift) return c.json({ success: false, message: "Buka shift terlebih dahulu sebelum melakukan transaksi." }, 409);
+    cashierShiftId = activeShift.id;
+  }
   const { data: targetLocation, error: locationError } = await admin.from("locations")
     .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
   if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
@@ -54,6 +62,11 @@ txRoutes.post("/checkout", async (c) => {
     p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items
   });
   if (error) return c.json({ success: false, message: /Stok|Produk|Harga|Lokasi|Pengguna|Usaha/.test(error.message) ? error.message : "Transaksi gagal diproses." }, 400);
+  if (cashierShiftId && data?.transaction_id) {
+    const { error: attachError } = await admin.from("transactions").update({ cashier_shift_id: cashierShiftId })
+      .eq("id", data.transaction_id).eq("tenant_id", user.tenant_id).eq("user_id", user.id);
+    if (attachError) return c.json({ success: false, message: "Transaksi tersimpan tetapi gagal ditautkan ke shift. Hubungi Owner sebelum mengulangi pembayaran." }, 500);
+  }
   return c.json({ success: true, data }, 201);
 });
 
