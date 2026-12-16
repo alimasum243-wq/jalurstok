@@ -12,12 +12,12 @@ export interface Product extends CachedProduct {
 interface CartItem extends Product { qty: number; }
 interface LocationOption { id: string; name: string; is_locked: boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
-interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; pending:boolean; }
+interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; pending:boolean; createdAt:string; }
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, readOnly, role = "CASHIER", assignedLocationId = null }: {
-  businessName: string; readOnly: boolean; role?: string; assignedLocationId?: string | null;
+export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, role = "CASHIER", assignedLocationId = null }: {
+  businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; role?: string; assignedLocationId?: string | null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
   const [locations, setLocations] = useState<LocationOption[]>([]);
@@ -119,12 +119,12 @@ export default function PosView({ businessName, readOnly, role = "CASHIER", assi
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:false});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:false,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) {
         await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
-        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true});
+        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."}); return;
       }
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
@@ -165,7 +165,15 @@ export default function PosView({ businessName, readOnly, role = "CASHIER", assi
       {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setCashReceived(String(total))} className="rounded-lg border bg-white px-3 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="rounded-lg border bg-white px-3 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl text-emerald-700">{money(change)}</strong></div></div>}
       {message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)} onClick={()=>void checkout()} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
-      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">{receipt.pending?"Transaksi menunggu sinkronisasi":"Transaksi berhasil"}</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div></div>}
+      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">{receipt.pending?"Transaksi menunggu sinkronisasi":"Transaksi berhasil"}</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>window.print()} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
+      <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
+      <section className="receipt-print hidden text-black">
+        <header className="mb-3 text-center">{businessLogoUrl&&<img src={businessLogoUrl} alt={`Logo ${businessName}`} className="mx-auto mb-2"/>}<h1 className="text-base font-bold">{businessName}</h1><p className="text-xs">Struk Pembelian</p></header>
+        <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
+        <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
+        <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p>{receipt.pending&&<p className="mt-1 font-bold">Menunggu sinkronisasi</p>}</div>
+        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
+      </section></div>}
     </section>
   </div>;
 }
