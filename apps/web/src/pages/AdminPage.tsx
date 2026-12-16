@@ -137,7 +137,7 @@ export default function AdminPage() {
     try {
       const result = await apiFetch<ApiResponse<unknown>>(`/api/superadmin/tenants/${tenant.id}/password-reset`, { method: "POST" });
       if (!result.ok) throw new Error(result.data?.message || "Gagal meminta reset kata sandi.");
-      setError("Permintaan reset kata sandi telah diproses untuk email pemilik usaha.");
+      setNotice("Permintaan reset kata sandi telah diproses untuk email pemilik usaha.");
     } catch (err) { setError(err instanceof Error ? err.message : "Gagal meminta reset kata sandi."); }
     finally { setLoading(false); }
   }
@@ -279,9 +279,9 @@ export default function AdminPage() {
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{tenant.business_name}</p>
                           <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
-                          <p className="text-xs text-slate-500">{tenant.owner?.email || "Email pemilik belum tersedia"}</p>
+                          
                         </td>
-                        <td className="px-4 py-3 text-slate-700">{tenant.owner?.name || "-"}<br/><span className="text-xs text-slate-500">{tenant.owner?.email || "-"}</span><br/><button disabled={loading || !tenant.owner?.email} onClick={() => void sendPasswordReset(tenant)} className="mt-1 text-xs font-semibold text-blue-800 underline disabled:opacity-40">Kirim reset kata sandi</button></td>
+                        <td className="px-4 py-3 text-slate-700">{tenant.owner?.name || "-"}<br/><span className="text-xs text-slate-500">{tenant.owner?.email || "Email pemilik belum tersedia"}</span><br/><button disabled={loading || !tenant.owner?.email} onClick={() => void sendPasswordReset(tenant)} className="mt-1 text-xs font-semibold text-blue-800 underline disabled:opacity-40">Kirim reset kata sandi</button></td>
                         <td className="px-4 py-3 text-slate-700">{labelPlan(subscription?.plan_id)}</td>
                         <td className="px-4 py-3 text-slate-700">{subscription?.status ? labelSubscription(subscription.status) : "Belum ada langganan"}</td>
                         <td className="px-4 py-3 text-slate-600">
