@@ -13,6 +13,8 @@ import WarehouseOperationsView from "./components/WarehouseOperationsView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
 import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
+import OwnerDashboard from "./components/OwnerDashboard";
+import RoleOperationsView from "./components/RoleOperationsView";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 interface MeData {
@@ -22,7 +24,7 @@ interface MeData {
   access: { read_only: boolean };
   subscription?: { current_period_end?: string; status?: string };
 }
-type Tab = "POS" | "TX" | "WH" | "WOPS" | "TEAM";
+type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS";
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -112,13 +114,16 @@ export default function App() {
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
   const isOwner=role==="OWNER";
+  useEffect(()=>{if(isOwner)setTab("HOME");},[isOwner]);
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
   const pendingCount=offlineRows.filter(r=>r.status==="PENDING").length;
   const failedRows=offlineRows.filter(r=>r.status==="FAILED");
   const nav:{id:Tab;label:string;icon:string}[]=[
-    {id:"POS",label:"Kasir",icon:"▣"},{id:"TX",label:"Riwayat",icon:"◷"},
-    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[]),
-    ...(isOwner?[{id:"TEAM" as const,label:"Tim & Lokasi",icon:"♙"}]:[])
+    ...(isOwner?[{id:"HOME" as const,label:"Dasbor",icon:"⌂"},{id:"WOPS" as const,label:"Semua Stok",icon:"▥"},{id:"TX" as const,label:"Penjualan",icon:"◷"},{id:"TEAM" as const,label:"Kelola User",icon:"♙"},{id:"POS" as const,label:"Kasir",icon:"▣"}]:[]),
+    ...(!isOwner&&role==="CASHIER"?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"OPS" as const,label:"Shift",icon:"◷"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
+    ...(!isOwner&&role==="SALES"?[{id:"POS" as const,label:"Penjualan",icon:"▣"},{id:"OPS" as const,label:"Stok & Setoran",icon:"◷"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
+    ...(!isOwner&&!["CASHIER","SALES"].includes(role)?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"TX" as const,label:"Riwayat",icon:"◷"}]:[]),
+    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
@@ -132,6 +137,8 @@ export default function App() {
       {isOwner&&<BusinessBrandingSettings businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe((current)=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe((current)=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
       {(pendingCount>0||failedRows.length>0)&&<section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm text-amber-950">Antrean offline</b><p className="text-xs text-amber-900">{pendingCount} menunggu · {failedRows.length} gagal</p></div><button type="button" onClick={()=>void syncOfflineQueue()} disabled={syncBusy||!navigator.onLine||pendingCount===0} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{syncBusy?"Menyinkronkan...":"Sinkronkan Sekarang"}</button></div>{failedRows.map(row=><div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-white p-2"><p className="min-w-0 text-xs text-red-700">{row.error_message||row.offline_sync_id}</p><button type="button" onClick={async()=>{if(row.id)await offlineDb.offlineTxs.delete(row.id);await refreshOfflineRows();}} className="shrink-0 rounded border px-3 py-1.5 text-xs text-red-700">Hapus</button></div>)}</section>}
       {me.access.read_only&&<div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Masa aktif berakhir — akun dalam mode hanya baca.</div>}
+      {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={setTab}/>}
+      {tab==="OPS"&&(role==="CASHIER"||role==="SALES")&&<RoleOperationsView role={role} readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
       {tab==="WH"&&canWh&&<WarehouseView readOnly={me.access.read_only}/>}
       {tab==="WOPS"&&canWh&&<WarehouseOperationsView readOnly={me.access.read_only}/>}
