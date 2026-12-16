@@ -11,6 +11,7 @@ import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
+import BugReportButton from "./components/BugReportButton";
 import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
 
 interface ApiResponse<T> { message?: string; data?: T; }
@@ -136,6 +137,7 @@ export default function App() {
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
     </main>
+    <BugReportButton/>
     <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden" style={{gridTemplateColumns:`repeat(${nav.length},minmax(0,1fr))`}}>{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold ${tab===item.id?"text-[#102b5c]":"text-slate-500"}`}><span className="text-lg">{item.icon}</span><span>{item.label}</span></button>)}</nav>
   </div>;
 }
