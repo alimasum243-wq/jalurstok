@@ -7,7 +7,21 @@ export default function BugReportButton(){
   const [title,setTitle]=useState("");
   const [description,setDescription]=useState("");
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState("");\n  const lastEventRef=useRef("");\n  useEffect(()=>{\n    const send=(raw:string)=>{\n      const safe=raw.replace(/Bearer\\s+[^\\s]+/gi,"[redacted]").slice(0,500);\n      if(!safe||safe===lastEventRef.current)return;\n      lastEventRef.current=safe;\n      void apiFetch<ApiResponse<unknown>>("/api/support/events",{method:"POST",body:JSON.stringify({message:safe,error_code:"CLIENT_ERROR"})}).catch(()=>undefined);\n    };\n    const onError=(event:ErrorEvent)=>send(event.message||"Frontend runtime error");\n    const onRejection=(event:PromiseRejectionEvent)=>send(event.reason instanceof Error?event.reason.message:String(event.reason??"Unhandled promise rejection"));\n    window.addEventListener("error",onError);\n    window.addEventListener("unhandledrejection",onRejection);\n    return()=>{window.removeEventListener("error",onError);window.removeEventListener("unhandledrejection",onRejection);};\n  },[]);
+  const [message,setMessage]=useState("");
+  const lastEventRef=useRef("");
+  useEffect(()=>{
+    const send=(raw:string)=>{
+      const safe=raw.replace(/Bearer\s+[^\s]+/gi,"[redacted]").slice(0,500);
+      if(!safe||safe===lastEventRef.current)return;
+      lastEventRef.current=safe;
+      void apiFetch<ApiResponse<unknown>>("/api/support/events",{method:"POST",body:JSON.stringify({message:safe,error_code:"CLIENT_ERROR"})}).catch(()=>undefined);
+    };
+    const onError=(event:ErrorEvent)=>send(event.message||"Frontend runtime error");
+    const onRejection=(event:PromiseRejectionEvent)=>send(event.reason instanceof Error?event.reason.message:String(event.reason??"Unhandled promise rejection"));
+    window.addEventListener("error",onError);
+    window.addEventListener("unhandledrejection",onRejection);
+    return()=>{window.removeEventListener("error",onError);window.removeEventListener("unhandledrejection",onRejection);};
+  },[]);
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setMessage("");
     try{
