@@ -1,6 +1,12 @@
 import { supabase } from "./supabase";
 
-export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8788";
+const developmentApiUrl = "http://localhost:8787";
+const productionApiUrl = "https://jalurstok-api.jalurstok.workers.dev";
+
+export const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? developmentApiUrl : productionApiUrl)
+).replace(/\/+$/, "");
 
 export async function apiFetch<T = unknown>(path: string, opts: RequestInit = {}): Promise<{ ok: boolean; status: number; data: T }> {
   const { data: { session } } = await supabase.auth.getSession();
