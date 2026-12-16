@@ -6,7 +6,7 @@ import type { Bindings, Variables } from "../types";
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const openSchema = z.object({ opening_cash: z.number().finite().min(0).max(1_000_000_000_000) });
 const closeSchema = z.object({ counted_cash: z.number().finite().min(0).max(1_000_000_000_000) });
-const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), proof_url: z.string().url().max(1000).optional().nullable(), notes: z.string().trim().max(500).optional().nullable() });
+const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const jakartaDayStart = () => {
   const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -121,7 +121,7 @@ routes.post("/sales-deposits", async (c) => {
   const today = new Date(Date.now()+7*60*60*1000).toISOString().slice(0,10);
   const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id",user.tenant_id).eq("sales_user_id",user.id).eq("deposit_date",today).maybeSingle();
   if (existing && existing.status !== "NEEDS_CORRECTION") return c.json({ success: false, message: "Setoran hari ini sudah dikirim dan sedang menunggu pemeriksaan." }, 409);
-  const values = { tenant_id:user.tenant_id,sales_user_id:user.id,sales_location_id:user.assigned_location_id,deposit_date:today,sales_total:cash+nonCash,cash_received:cash,non_cash_received:nonCash,deposit_amount:parsed.data.deposit_amount,proof_url:parsed.data.proof_url??null,notes:parsed.data.notes??null,status:"PENDING",reviewed_by:null,reviewed_at:null,review_note:null };
+  const values = { tenant_id:user.tenant_id,sales_user_id:user.id,sales_location_id:user.assigned_location_id,deposit_date:today,sales_total:cash+nonCash,cash_received:cash,non_cash_received:nonCash,deposit_amount:parsed.data.deposit_amount,notes:parsed.data.notes??null,status:"PENDING",reviewed_by:null,reviewed_at:null,review_note:null };
   const result = existing
     ? await admin.from("sales_deposits").update(values).eq("id",existing.id).eq("tenant_id",user.tenant_id).select("*").single()
     : await admin.from("sales_deposits").insert(values).select("*").single();
