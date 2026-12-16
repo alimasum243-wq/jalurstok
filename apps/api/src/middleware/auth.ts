@@ -66,7 +66,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     .from("subscription_plans")
     .select("id, name, allow_stock_transfer")
     .eq("id", subscription.plan_id)
-    .maybeSingle();
+    .maybeSingle<{ id: string; name: string; allow_stock_transfer: boolean }>();
 
   if (planError) {
     return c.json({ success: false, message: "Gagal memeriksa paket langganan." }, 500);
@@ -97,7 +97,12 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
   c.set("auth", {
     user: profile,
     tenant: { id: tenant.id, business_name: tenant.business_name },
-    subscription: { ...subscription, plan: plan ?? null },
+    subscription: {
+      ...subscription,
+      plan: plan
+        ? { id: plan.id, name: plan.name, allow_stock_transfer: Boolean(plan.allow_stock_transfer) }
+        : null
+    },
     location,
     readOnly
   });

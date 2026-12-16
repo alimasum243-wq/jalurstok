@@ -2,14 +2,19 @@
   "name": "jalurstok",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:api": "npm run dev --workspace=@jalurstok/api",
     "deploy:api": "npm run deploy --workspace=@jalurstok/api",
     "typecheck:api": "npm run typecheck --workspace=@jalurstok/api",
     "dev:web": "npm run dev --workspace=@jalurstok/web",
     "build:web": "npm run build --workspace=@jalurstok/web",
-    "typecheck:web": "npm run typecheck --workspace=@jalurstok/web"
+    "typecheck:web": "npm run typecheck --workspace=@jalurstok/web",
+    "test": "npm run test --workspace=@jalurstok/api"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

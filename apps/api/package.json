@@ -6,17 +6,18 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/lib/commerce.test.mjs"
   },
   "dependencies": {
-    "@hono/zod-validator": "latest",
-    "@supabase/supabase-js": "latest",
-    "hono": "latest",
-    "zod": "latest"
+    "@hono/zod-validator": "^0.9.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "latest",
-    "typescript": "latest",
-    "wrangler": "latest"
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
   }
 }
