@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 type Deposit={id:string;deposit_date:string;sales_total:number;cash_received:number;non_cash_received:number;deposit_amount:number;status:string;notes:string|null;review_note:string|null};
 type Balance={quantity:number;product:{id:string;sku:string;name:string;base_unit:string;retail_price:number;wholesale_price:number|null;wholesale_min_qty:number|null}};
 const money=(n:number)=>"Rp"+Number(n||0).toLocaleString("id-ID");
 const field="w-full rounded-lg border px-3 py-2.5 text-sm";
-export default function RoleOperationsView({readOnly}:{role:string;readOnly:boolean}) {
+export default function RoleOperationsView({readOnly}:{readOnly:boolean}) {
  const [stock,setStock]=useState<Balance[]>([]);const [deposits,setDeposits]=useState<Deposit[]>([]);
  const [depositAmount,setDepositAmount]=useState("");const [notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
  const load=useCallback(async()=>{setError("");try{const [s,d]=await Promise.all([apiFetch<{data:{balances:Balance[]};message?:string}>("/api/operations/sales-stock"),apiFetch<{data:Deposit[];message?:string}>("/api/operations/sales-deposits")]);if(!s.ok)throw new Error(s.data.message||"Gagal memuat stok Sales.");if(!d.ok)throw new Error(d.data.message||"Gagal memuat setoran.");setStock(s.data.data.balances??[]);setDeposits(d.data.data??[]);}catch(e){setError(e instanceof Error?e.message:"Data operasional gagal dimuat.");}},[]);
  useEffect(()=>{void load();},[load]);
- async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();if(readOnly||busy)return;setBusy(true);setError("");setMessage("");try{const r=await apiFetch<{message?:string}>("/api/operations/sales-deposits",{method:"POST",body:JSON.stringify({deposit_amount:Number(depositAmount),notes:notes||null})});if(!r.ok)throw new Error(r.data.message||"Gagal mengirim setoran.");setMessage("Setoran berhasil dikirim untuk diperiksa Owner.");setDepositAmount("");setNotes("");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal.");}finally{setBusy(false);}}
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(readOnly||busy)return;setBusy(true);setError("");setMessage("");try{const r=await apiFetch<{message?:string}>("/api/operations/sales-deposits",{method:"POST",body:JSON.stringify({deposit_amount:Number(depositAmount),notes:notes||null})});if(!r.ok)throw new Error(r.data.message||"Gagal mengirim setoran.");setMessage("Setoran berhasil dikirim untuk diperiksa Owner.");setDepositAmount("");setNotes("");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal.");}finally{setBusy(false);}}
  const latest=deposits[0];const canSubmit=!latest||latest.status==="NEEDS_CORRECTION";
  return <section className="space-y-4">
   <div><h1 className="text-2xl font-bold text-slate-950">Operasional Sales</h1><p className="text-sm text-slate-600">Stok dan setoran hanya menampilkan data lokasi Sales yang ditugaskan.</p></div>
