@@ -1,8 +1,8 @@
 import type { MiddlewareHandler } from "hono";
 import { createAdminClient, createAuthClient } from "../lib/supabase";
-import type { AuthContext, Bindings, UserProfile, SubscriptionInfo } from "../types";
+import type { AuthContext, Bindings, UserProfile, SubscriptionInfo, Variables } from "../types";
 
-export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: { auth: AuthContext } }> = async (c, next) => {
+export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: Variables }> = async (c, next) => {
   const authorization = c.req.header("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
     return c.json({ success: false, message: "Token autentikasi diperlukan." }, 401);
