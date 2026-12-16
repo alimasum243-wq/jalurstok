@@ -1,3 +1,4 @@
+import { labelPayment } from "./labels";
 export function openWhatsAppReceipt(params: {
   phone?: string | null;
   invoice: string;
@@ -10,7 +11,7 @@ export function openWhatsAppReceipt(params: {
   const lines = [
     `*NOTA ${params.businessName.toUpperCase()}*`,
     `No: ${params.invoice}`,
-    `Bayar: ${params.payment}`,
+    `Bayar: ${labelPayment(params.payment)}`,
     params.pendingSync ? "*Status: MENUNGGU SINKRONISASI*" : "*Status: LUNAS*",
     "----------------",
     ...params.items.map((i) => `${i.name} (${i.qty}x) = Rp${(i.qty * i.price).toLocaleString("id-ID")}`),
