@@ -12,6 +12,7 @@ export interface OfflineTx {
 export interface CachedProduct {
   id: string;
   sku: string;
+  barcode?: string | null;
   name: string;
   base_unit: string;
   retail_price: number;
@@ -37,6 +38,10 @@ class JalurStokDB extends Dexie {
           row.status ??= "PENDING";
         });
       });
+    this.version(3).stores({
+      offlineTxs: "++id, offline_sync_id, status, created_at",
+      products: "id, sku, barcode, name"
+    });
   }
 }
 

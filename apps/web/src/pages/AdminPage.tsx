@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
+import { labelPlan, labelSubscription } from "../lib/labels";
 
 interface AdminProfile {
   id: string;
@@ -45,6 +46,7 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [tenantQuery,setTenantQuery]=useState("");
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -192,6 +194,7 @@ export default function AdminPage() {
 
   const activeCount = tenants.filter((tenant) => !tenant.is_suspended).length;
   const suspendedCount = tenants.length - activeCount;
+  const visibleTenants=tenants.filter((tenant)=>tenant.business_name.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")));
 
   return (
     <main className="min-h-screen bg-slate-100">
@@ -232,7 +235,8 @@ export default function AdminPage() {
             </div>
             <button disabled={loading} onClick={() => void loadTenants().catch((err) => setError(err.message))} className="rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50">Muat ulang</button>
           </div>
-          {tenants.length === 0 ? (
+          <div className="border-b p-4"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari nama usaha</span><input value={tenantQuery} onChange={e=>setTenantQuery(e.target.value)} className="w-full max-w-md rounded-lg border px-3 py-2 text-sm"/></label></div>
+          {visibleTenants.length === 0 ? (
             <p className="p-6 text-center text-sm text-slate-500">Belum ada usaha terdaftar.</p>
           ) : (
             <div className="overflow-x-auto">
@@ -247,7 +251,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {tenants.map((tenant) => {
+                  {visibleTenants.map((tenant) => {
                     const subscription = tenant.tenant_subscriptions?.[0];
                     return (
                       <tr key={tenant.id}>
@@ -255,8 +259,8 @@ export default function AdminPage() {
                           <p className="font-medium text-slate-900">{tenant.business_name}</p>
                           <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
                         </td>
-                        <td className="px-4 py-3 text-slate-700">{subscription?.plan_id || "-"}</td>
-                        <td className="px-4 py-3 text-slate-700">{subscription?.status || "Belum ada langganan"}</td>
+                        <td className="px-4 py-3 text-slate-700">{labelPlan(subscription?.plan_id)}</td>
+                        <td className="px-4 py-3 text-slate-700">{subscription?.status ? labelSubscription(subscription.status) : "Belum ada langganan"}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
                         </td>

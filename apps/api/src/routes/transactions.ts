@@ -14,12 +14,25 @@ const checkoutSchema = z.object({
 
 txRoutes.post("/checkout", async (c) => {
   const { user, location } = c.get("auth");
-  if (!location?.id) return c.json({ success: false, message: "Lokasi tidak aktif." }, 400);
-  if (location.is_locked) return c.json({ success: false, message: "Lokasi sedang dikunci (Shift Lock)." }, 423);
   const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
-  if (parsed.data.location_id && parsed.data.location_id !== location.id) return c.json({ success: false, message: "Lokasi transaksi tidak sesuai penugasan." }, 403);
+  const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
+  const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
+  const assignedLocationId = location?.id ?? user.assigned_location_id;
+  if (!privileged && !assignedOnly) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (assignedOnly && !assignedLocationId) return c.json({ success: false, message: "Akun belum ditugaskan ke lokasi." }, 403);
+  const requestedLocationId = parsed.data.location_id;
+  if (assignedOnly && requestedLocationId && requestedLocationId !== assignedLocationId) {
+    return c.json({ success: false, message: "Lokasi transaksi tidak sesuai penugasan." }, 403);
+  }
+  const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
+  if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
+  const { data: targetLocation, error: locationError } = await admin.from("locations")
+    .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
+  if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
+  if (!targetLocation) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
+  if (targetLocation.is_locked) return c.json({ success: false, message: "Lokasi sedang dikunci (Shift Lock)." }, 423);
   const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
   const { data: products, error: productError } = await admin.from("products")
     .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
@@ -35,7 +48,7 @@ txRoutes.post("/checkout", async (c) => {
   }
   const invoiceNumber = "INV-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
   const { data, error } = await admin.rpc("process_sale_transaction", {
-    p_tenant_id: user.tenant_id, p_location_id: location.id, p_user_id: user.id,
+    p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
     p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items
@@ -49,11 +62,7 @@ txRoutes.get("/summary", async (c) => {
   if (!["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const jakartaOffsetMs = 7 * 60 * 60 * 1000;
   const jakartaNow = new Date(Date.now() + jakartaOffsetMs);
-  const start = new Date(Date.UTC(
-    jakartaNow.getUTCFullYear(),
-    jakartaNow.getUTCMonth(),
-    jakartaNow.getUTCDate()
-  ) - jakartaOffsetMs);
+  const start = new Date(Date.UTC(jakartaNow.getUTCFullYear(), jakartaNow.getUTCMonth(), jakartaNow.getUTCDate()) - jakartaOffsetMs);
   let query = createAdminClient(c.env).from("transactions").select("total_amount")
     .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
   if (["CASHIER", "SALES"].includes(user.role)) {
