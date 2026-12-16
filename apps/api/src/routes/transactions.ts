@@ -44,6 +44,23 @@ txRoutes.post("/checkout", async (c) => {
   return c.json({ success: true, data }, 201);
 });
 
+txRoutes.get("/summary", async (c) => {
+  const { user } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  let query = createAdminClient(c.env).from("transactions").select("total_amount")
+    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
+  if (["CASHIER", "SALES"].includes(user.role)) {
+    if (!user.assigned_location_id) return c.json({ success: true, data: { total: 0, count: 0 } });
+    query = query.eq("location_id", user.assigned_location_id);
+  }
+  const { data, error } = await query.limit(10000);
+  if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
+  const rows = data ?? [];
+  return c.json({ success: true, data: { total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0), count: rows.length } });
+});
+
 txRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
   const admin = createAdminClient(c.env);
