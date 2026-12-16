@@ -10,7 +10,6 @@ import AdminPage from "./pages/AdminPage";
 import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
 import WarehouseOperationsView from "./components/WarehouseOperationsView";
-import SupplierReceiptView from "./components/SupplierReceiptView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
 import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
@@ -23,7 +22,7 @@ interface MeData {
   access: { read_only: boolean };
   subscription?: { current_period_end?: string; status?: string };
 }
-type Tab = "POS" | "TX" | "WH" | "WOPS" | "SUPP" | "TEAM";
+type Tab = "POS" | "TX" | "WH" | "WOPS" | "TEAM";
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -118,7 +117,7 @@ export default function App() {
   const failedRows=offlineRows.filter(r=>r.status==="FAILED");
   const nav:{id:Tab;label:string;icon:string}[]=[
     {id:"POS",label:"Kasir",icon:"▣"},{id:"TX",label:"Riwayat",icon:"◷"},
-    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"},{id:"SUPP" as const,label:"Stok Masuk",icon:"＋"}]:[]),
+    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[]),
     ...(isOwner?[{id:"TEAM" as const,label:"Tim & Lokasi",icon:"♙"}]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
@@ -136,7 +135,6 @@ export default function App() {
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
       {tab==="WH"&&canWh&&<WarehouseView readOnly={me.access.read_only}/>}
       {tab==="WOPS"&&canWh&&<WarehouseOperationsView readOnly={me.access.read_only}/>}
-      {tab==="SUPP"&&canWh&&<SupplierReceiptView readOnly={me.access.read_only}/>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
     </main>
