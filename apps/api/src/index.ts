@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
+import { createAdminClient } from "./lib/supabase";
 import authRoutes from "./routes/auth";
 import productRoutes from "./routes/products";
 import locationRoutes from "./routes/locations";
