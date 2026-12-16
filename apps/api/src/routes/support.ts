@@ -11,6 +11,28 @@ const reportSchema = z.object({
   app_version: z.string().trim().max(40).optional()
 });
 
+
+const eventSchema = z.object({
+  message: z.string().trim().min(1).max(500),
+  error_code: z.string().trim().max(100).optional()
+});
+
+supportRoutes.post("/events", async (c) => {
+  const auth = c.get("auth");
+  const parsed = eventSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data error tidak valid." }, 400);
+  const { error } = await createAdminClient(c.env).from("system_error_events").insert({
+    tenant_id: auth.user.tenant_id,
+    user_id: auth.user.id,
+    request_path: c.req.header("Referer") ? new URL(c.req.header("Referer")!).pathname.slice(0, 500) : "/",
+    request_method: "CLIENT",
+    error_code: parsed.data.error_code ?? "CLIENT_ERROR",
+    message: parsed.data.message
+  });
+  if (error) return c.json({ success: false, message: "Gagal mencatat error." }, 500);
+  return c.json({ success: true });
+});
+
 supportRoutes.post("/reports", async (c) => {
   const auth = c.get("auth");
   const parsed = reportSchema.safeParse(await c.req.json().catch(() => null));
