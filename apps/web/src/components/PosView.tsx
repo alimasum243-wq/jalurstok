@@ -50,7 +50,7 @@ export default function PosView({ businessName, readOnly, role = "CASHIER", assi
       try {
         const params = new URLSearchParams();
         if (locationId) params.set("location_id", locationId);
-        const res = await apiFetch<ApiResponse<Product[]>>("/api/products" + (params.size ? "?" + params.toString() : ""));
+        const res = await apiFetch<ApiResponse<Product[]>>("/api/products" + (params.toString() ? "?" + params.toString() : ""));
         if (res.ok) {
           catalog = res.data.data ?? [];
           await offlineDb.products.bulkPut(catalog);
