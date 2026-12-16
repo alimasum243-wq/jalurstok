@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
-import type { Product } from "./PosView";\nimport { labelMovement } from "../lib/labels";
+import type { Product } from "./PosView";
+import { labelMovement } from "../lib/labels";
 type Loc={id:string;name:string;type:string;is_locked:boolean};
 type Ledger={id:string;created_at:string;reference_type:string;qty_change:number;balance_after:number;notes:string|null;product?:{name:string;sku:string}|null;location?:{name:string}|null;actor?:{name:string}|null};
 const field="w-full rounded-lg border px-3 py-2 text-sm";
