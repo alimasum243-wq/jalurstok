@@ -71,7 +71,7 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
     try {
       const start = new Date(from + "T00:00:00+07:00").toISOString();
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
-      const query = new URLSearchParams({ from: expenseDateRange(from), to: expenseDateRange(to) });
+      const query = new URLSearchParams({ from, to });
       const [summaryResponse, expenseResponse, depositResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`),
         apiFetch<{ data: Expense[]; message?: string }>(`/api/operations/owner/expenses?${query.toString()}`),
@@ -245,6 +245,3 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   );
 }
 
-function expenseDateRange(value: string) {
-  return value;
-}
