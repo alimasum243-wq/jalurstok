@@ -1,8 +1,11 @@
 import { Hono } from "hono";
 import { createAdminClient } from "../lib/supabase";
+import { platformAdminMiddleware } from "../middleware/platform-admin";
 import type { Bindings, Variables } from "../types";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+superRoutes.use("*", platformAdminMiddleware);
 
 superRoutes.get("/me", (c) => {
   const admin = c.get("platformAdmin");

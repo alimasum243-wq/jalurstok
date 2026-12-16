@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
-import { platformAdminMiddleware } from "./middleware/platform-admin";
 import authRoutes from "./routes/auth";
 import productRoutes from "./routes/products";
 import locationRoutes from "./routes/locations";
@@ -53,12 +52,7 @@ app.route("/api/locations", locationRoutes);
 app.route("/api/inventory", inventoryRoutes);
 app.route("/api/transactions", txRoutes);
 
-superRoutesUse();
 app.route("/api/superadmin", superRoutes);
-
-function superRoutesUse() {
-  superRoutes.use("*", platformAdminMiddleware);
-}
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError((err, c) => {
