@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test src/lib/commerce.test.mjs"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
