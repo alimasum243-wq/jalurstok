@@ -287,6 +287,7 @@ export default function AdminPage() {
                         <td className="px-4 py-3 text-slate-600">
                           {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
                         </td>
+                        <td className="px-4 py-3 text-slate-700">{tenant.users_count} total · {tenant.active_users_count} aktif</td>
                         <td className="px-4 py-3">
                           <button
                             disabled={loading}
