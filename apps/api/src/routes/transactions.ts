@@ -19,12 +19,12 @@ txRoutes.post("/checkout", async (c) => {
   const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
   const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
   if (!privileged && !assignedOnly) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  if (assignedOnly && !user.assigned_location_id) return c.json({ success: false, message: "Akun belum ditugaskan ke lokasi." }, 403);
+  if (assignedOnly && !assignedLocationId) return c.json({ success: false, message: "Akun belum ditugaskan ke lokasi." }, 403);
   const requestedLocationId = parsed.data.location_id;
-  if (assignedOnly && requestedLocationId && requestedLocationId !== user.assigned_location_id) {
+  if (assignedOnly && requestedLocationId && requestedLocationId !== assignedLocationId) {
     return c.json({ success: false, message: "Lokasi transaksi tidak sesuai penugasan." }, 403);
   }
-  const locationId = assignedOnly ? user.assigned_location_id! : requestedLocationId ?? location?.id;
+  const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
   const { data: targetLocation, error: locationError } = await admin.from("locations")
