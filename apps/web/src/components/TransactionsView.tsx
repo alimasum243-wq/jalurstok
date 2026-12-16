@@ -7,13 +7,14 @@ interface Tx { id: string; invoice_number: string; total_amount: number; payment
 const money = (v: number) => "Rp" + Number(v || 0).toLocaleString("id-ID");
 export default function TransactionsView({ businessName }: { businessName: string }) {
   const [rows, setRows] = useState<Tx[]>([]);
+  const [dailyTotal, setDailyTotal] = useState(0);
   const [error, setError] = useState("");
-  const load = async () => { const r = await apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); };
+  const load = async () => { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number } }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) setDailyTotal(summary.data.data.total ?? 0); };
   useEffect(() => { void load(); }, []);
-  const todayTotal = useMemo(() => { const today = new Date().toDateString(); return rows.filter((r) => new Date(r.created_at).toDateString() === today).reduce((s, r) => s + Number(r.total_amount), 0); }, [rows]);
+  
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
-      <div><p className="text-sm text-slate-500">Omzet hari ini</p><p className="text-2xl font-bold text-slate-900">{money(todayTotal)}</p></div>
+      <div><p className="text-sm text-slate-500">Omzet hari ini</p><p className="text-2xl font-bold text-slate-900">{money(dailyTotal)}</p></div>
       <button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Muat ulang</button>
     </div>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
