@@ -8,6 +8,7 @@ import inventoryRoutes from "./routes/inventory";
 import txRoutes from "./routes/transactions";
 import superRoutes from "./routes/superadmin";
 import userRoutes from "./routes/users";
+import businessProfileRoutes from "./routes/business-profile";
 import type { Bindings, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -58,6 +59,7 @@ app.get("/api/me", (c) => {
 
 app.route("/api/products", productRoutes);
 app.route("/api/users", userRoutes);
+app.route("/api/business-profile", businessProfileRoutes);
 app.route("/api/locations", locationRoutes);
 app.route("/api/inventory", inventoryRoutes);
 app.route("/api/transactions", txRoutes);
