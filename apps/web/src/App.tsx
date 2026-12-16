@@ -52,6 +52,7 @@ export default function App() {
       const result = await apiFetch<ApiResponse<MeData>>("/api/me");
       if (!result.ok) throw new Error(result.data.message || "Profil usaha gagal dimuat.");
       setMe(result.data.data ?? null);
+      if (result.data.data?.user.role === "OWNER") setTab("HOME");
       if (!result.data.data) throw new Error("Data profil usaha tidak tersedia.");
     } catch(error) {
       setMe(null);setProfileError(error instanceof Error?error.message:"Profil usaha gagal dimuat.");
@@ -114,7 +115,6 @@ export default function App() {
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
   const isOwner=role==="OWNER";
-  useEffect(()=>{if(isOwner)setTab("HOME");},[isOwner]);
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
   const pendingCount=offlineRows.filter(r=>r.status==="PENDING").length;
   const failedRows=offlineRows.filter(r=>r.status==="FAILED");
@@ -123,7 +123,7 @@ export default function App() {
     ...(!isOwner&&role==="CASHIER"?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"OPS" as const,label:"Shift",icon:"◷"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
     ...(!isOwner&&role==="SALES"?[{id:"POS" as const,label:"Penjualan",icon:"▣"},{id:"OPS" as const,label:"Stok & Setoran",icon:"◷"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
     ...(!isOwner&&!["CASHIER","SALES"].includes(role)?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"TX" as const,label:"Riwayat",icon:"◷"}]:[]),
-    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[])
+    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},...(!isOwner?[{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[])]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
