@@ -9,9 +9,9 @@ import LandingPage from "./pages/LandingPage";
 import AdminPage from "./pages/AdminPage";
 import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
+import WarehouseOperationsView from "./components/WarehouseOperationsView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
-import BugReportButton from "./components/BugReportButton";
 import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
 
 interface ApiResponse<T> { message?: string; data?: T; }
@@ -22,7 +22,7 @@ interface MeData {
   access: { read_only: boolean };
   subscription?: { current_period_end?: string; status?: string };
 }
-type Tab = "POS" | "TX" | "WH" | "TEAM";
+type Tab = "POS" | "TX" | "WH" | "WOPS" | "TEAM";
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -117,7 +117,7 @@ export default function App() {
   const failedRows=offlineRows.filter(r=>r.status==="FAILED");
   const nav:{id:Tab;label:string;icon:string}[]=[
     {id:"POS",label:"Kasir",icon:"▣"},{id:"TX",label:"Riwayat",icon:"◷"},
-    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"}]:[]),
+    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[]),
     ...(isOwner?[{id:"TEAM" as const,label:"Tim & Lokasi",icon:"♙"}]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
@@ -134,10 +134,10 @@ export default function App() {
       {me.access.read_only&&<div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Masa aktif berakhir — akun dalam mode hanya baca.</div>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
       {tab==="WH"&&canWh&&<WarehouseView readOnly={me.access.read_only}/>}
+      {tab==="WOPS"&&canWh&&<WarehouseOperationsView readOnly={me.access.read_only}/>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
     </main>
-    <BugReportButton/>
     <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden" style={{gridTemplateColumns:`repeat(${nav.length},minmax(0,1fr))`}}>{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold ${tab===item.id?"text-[#102b5c]":"text-slate-500"}`}><span className="text-lg">{item.icon}</span><span>{item.label}</span></button>)}</nav>
   </div>;
 }
