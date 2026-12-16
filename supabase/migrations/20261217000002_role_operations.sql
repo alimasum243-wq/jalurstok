@@ -34,7 +34,6 @@ CREATE TABLE IF NOT EXISTS public.sales_deposits (
   cash_received NUMERIC(14,2) NOT NULL DEFAULT 0,
   non_cash_received NUMERIC(14,2) NOT NULL DEFAULT 0,
   deposit_amount NUMERIC(14,2) NOT NULL CHECK (deposit_amount >= 0),
-  proof_url TEXT,
   notes TEXT,
   status VARCHAR(24) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','ACCEPTED','NEEDS_CORRECTION')),
   reviewed_by UUID REFERENCES public.users(id),
