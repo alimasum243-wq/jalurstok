@@ -8,6 +8,7 @@ const field="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-s
 
 export default function AuthPage() {
   const [isReg,setIsReg]=useState(false);
+  const [forgot,setForgot]=useState(false);
   const [company,setCompany]=useState("");
   const [name,setName]=useState("");
   const [email,setEmail]=useState("");
@@ -16,6 +17,13 @@ export default function AuthPage() {
   const [msg,setMsg]=useState("");
   const [isError,setIsError]=useState(false);
   const [loading,setLoading]=useState(false);
+
+  async function handleResetRequest() {
+    setLoading(true);setMsg("");setIsError(false);
+    try { const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/`}); if(error) throw error; setMsg("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam."); }
+    catch(error){setIsError(true);setMsg(error instanceof Error?`Gagal mengirim tautan reset: ${error.message}`:"Gagal mengirim tautan reset.");}
+    finally{setLoading(false);}
+  }
 
   async function handleSubmit(event:FormEvent) {
     event.preventDefault();setLoading(true);setMsg("");setIsError(false);
@@ -37,16 +45,18 @@ export default function AuthPage() {
     finally {setLoading(false);}
   }
   return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 p-4">
-    <form onSubmit={handleSubmit} className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
+    <form onSubmit={forgot?(event)=>{event.preventDefault();void handleResetRequest();}:handleSubmit} className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
       <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Satu Aplikasi untuk Usaha Anda" className="mx-auto h-auto w-full max-w-[300px]"/>
-      <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={()=>{setIsReg(false);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${!isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Masuk</button><button type="button" onClick={()=>{setIsReg(true);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Daftar Trial 14 Hari</button></div>
-      <div><h1 className="text-xl font-bold text-slate-900">{isReg?"Mulai kelola usaha Anda":"Selamat datang kembali"}</h1><p className="mt-1 text-sm text-slate-500">{isReg?"Buat akun usaha dan coba JalurStok selama 14 hari.":"Masuk untuk melanjutkan ke kasir dan gudang."}</p></div>
-      {isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Usaha</span><input required minLength={2} maxLength={120} value={company} onChange={e=>setCompany(e.target.value)} className={field}/></label>}
+      {!forgot&&<div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={()=>{setIsReg(false);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${!isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Masuk</button><button type="button" onClick={()=>{setIsReg(true);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Daftar Trial 14 Hari</button></div>}
+      <div><h1 className="text-xl font-bold text-slate-900">{forgot?"Atur ulang kata sandi":isReg?"Mulai kelola usaha Anda":"Selamat datang kembali"}</h1><p className="mt-1 text-sm text-slate-500">{forgot?"Masukkan email akun Anda untuk menerima tautan pengaturan kata sandi baru.":isReg?"Buat akun usaha dan coba JalurStok selama 14 hari.":"Masuk untuk melanjutkan ke kasir dan gudang."}</p></div>
+      {!forgot&&isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Usaha</span><input required minLength={2} maxLength={120} value={company} onChange={e=>setCompany(e.target.value)} className={field}/></label>}
       {isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Lengkap</span><input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={field}/></label>}
       <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className={field}/></label>
-      <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword?"text":"password"} minLength={8} maxLength={72} autoComplete={isReg?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className={field+" pr-12"}/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>
+      {!forgot&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword?"text":"password"} minLength={8} maxLength={72} autoComplete={isReg?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className={field+" pr-12"}/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>}
+      {!isReg&&!forgot&&<button type="button" onClick={()=>{setForgot(true);setMsg("");setIsError(false);}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
       {msg&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${isError?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-800"}`}>{msg}</p>}
-      <button disabled={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading?"Memproses...":isReg?"Buat Akun Trial":"Masuk ke JalurStok"}</button>
+      <button disabled={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading?"Memproses...":forgot?"Kirim tautan reset":isReg?"Buat Akun Trial":"Masuk ke JalurStok"}</button>
+    {forgot&&<button type="button" onClick={()=>{setForgot(false);setMsg("");}} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
     </form>
   </main>;
 }
