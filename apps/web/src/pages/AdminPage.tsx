@@ -32,6 +32,7 @@ interface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
+  error?: string;
 }
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -55,7 +56,7 @@ export default function AdminPage() {
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
     if (!result.ok) {
-      throw new Error(result.data?.message || "Gagal memuat daftar usaha.");
+      throw new Error(result.data?.error || result.data?.message || `Gagal memuat daftar usaha (HTTP ${result.status}).`);
     }
     setTenants(result.data.data ?? []);
   }, []);
@@ -64,7 +65,7 @@ export default function AdminPage() {
     const result = await apiFetch<ApiResponse<AdminProfile>>("/api/superadmin/me");
     if (!result.ok) {
       await supabase.auth.signOut();
-      throw new Error(result.data?.message || "Akun ini belum terdaftar sebagai Superadmin.");
+      throw new Error(result.data?.error || result.data?.message || `Gagal memeriksa hak akses Superadmin (HTTP ${result.status}).`);
     }
     setAdmin(result.data.data);
     await loadTenants();
