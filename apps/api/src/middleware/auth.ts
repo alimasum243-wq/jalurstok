@@ -73,7 +73,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
   }
 
   const readOnly =
-    subscription.status === "EXPIRED" ||
+    !["ACTIVE", "TRIALING"].includes(subscription.status) ||
     new Date(subscription.current_period_end).getTime() <= Date.now();
 
   let location: AuthContext["location"] = null;
