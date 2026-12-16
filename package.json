@@ -1,0 +1,12 @@
+{
+  "name": "jalurstok",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@jalurstok/api",
+    "deploy:api": "npm run deploy --workspace=@jalurstok/api",
+    "typecheck:api": "npm run typecheck --workspace=@jalurstok/api"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,7 @@
+name = "jalurstok-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-16"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ENV = "development"
