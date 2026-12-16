@@ -34,7 +34,15 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
-    return c.json({ success: false, message: signUpError?.message ?? "Registrasi akun gagal." }, 400);
+    const code = signUpError?.code?.toLowerCase() ?? "";
+    const message = /already|exists|registered/.test(code)
+      ? "Email sudah terdaftar atau masih menunggu verifikasi."
+      : "Registrasi akun gagal. Periksa data Anda dan coba kembali.";
+    return c.json({ success: false, message }, /already|exists|registered/.test(code) ? 409 : 400);
+  }
+
+  if (Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0) {
+    return c.json({ success: false, message: "Email sudah terdaftar atau masih menunggu verifikasi." }, 409);
   }
 
   const { data: registration, error: registrationError } = await admin.rpc("register_tenant", {
@@ -45,8 +53,12 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (registrationError || !registration) {
-    await admin.auth.admin.deleteUser(signUpData.user.id);
-    return c.json({ success: false, message: "Pembuatan perusahaan gagal." }, 500);
+    console.error("Tenant registration RPC failed", registrationError?.code);
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
+    if (cleanupError) {
+      console.error("Failed to clean up unprovisioned auth user", cleanupError.code);
+    }
+    return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
   }
 
   return c.json({
