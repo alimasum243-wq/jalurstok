@@ -32,6 +32,36 @@ function previousObjectPath(url: string | null, tenantId: string): string | null
   }
 }
 
+routes.patch("/name", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah nama usaha." }, 403);
+
+  const body = await c.req.json<{ business_name?: unknown }>().catch(() => null);
+  if (!body || typeof body.business_name !== "string") {
+    return c.json({ success: false, message: "Nama usaha wajib diisi." }, 400);
+  }
+
+  const businessName = body.business_name.trim();
+  if (businessName.length < 2 || businessName.length > 120 || /[\\u0000-\\u001f\\u007f]/.test(businessName)) {
+    return c.json({ success: false, message: "Nama usaha harus 2–120 karakter dan tidak boleh mengandung karakter kontrol." }, 400);
+  }
+
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("tenants")
+    .update({ business_name: businessName })
+    .eq("id", user.tenant_id)
+    .select("business_name")
+    .maybeSingle<{ business_name: string }>();
+
+  if (error) {
+    console.error("Business name update failed", error.message);
+    return c.json({ success: false, message: "Gagal menyimpan nama usaha." }, 500);
+  }
+  if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+
+  return c.json({ success: true, data: { business_name: data.business_name } });
+});
+
 routes.post("/logo", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah logo." }, 403);
