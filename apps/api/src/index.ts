@@ -12,7 +12,14 @@ import type { Bindings, Variables } from "./types";
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 app.use("/api/*", cors({
-  origin: ["https://jalurstok.my.id", "http://localhost:5173"],
+  origin: [
+    "https://jalurstok.my.id",
+    "https://www.jalurstok.my.id",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+  ],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization"],
   credentials: true
@@ -40,6 +47,9 @@ app.route("/api/transactions", txRoutes);
 app.route("/api/superadmin", superRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
-app.onError((err, c) => c.json({ success: false, message: "Terjadi kesalahan server." }, 500));
+app.onError((err, c) => {
+  console.error("API request failed", err);
+  return c.json({ success: false, message: "Terjadi kesalahan server." }, 500);
+});
 
 export default app;
