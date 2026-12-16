@@ -29,6 +29,7 @@ export default function App() {
   const [tab,setTab] = useState<Tab>("POS");
   const [offlineRows,setOfflineRows] = useState<OfflineTx[]>([]);
   const [syncBusy,setSyncBusy] = useState(false);
+  const [isOnline,setIsOnline] = useState(navigator.onLine);
   const syncingRef = useRef(false);
   const refreshOfflineRows = useCallback(async()=>setOfflineRows(await offlineDb.offlineTxs.orderBy("created_at").toArray()),[]);
   const loadProfile = useCallback(async()=>{
