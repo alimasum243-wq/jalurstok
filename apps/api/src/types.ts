@@ -24,11 +24,12 @@ export interface SubscriptionInfo {
   created_at: string;
   current_period_end: string;
   plan_id: string;
-  plan: { id: string; name: string } | null;
+  plan: { id: string; name: string; allow_stock_transfer: boolean } | null;
 }
 
 export interface AuthContext {
   user: UserProfile;
+  tenant: { id: string; business_name: string };
   subscription: SubscriptionInfo;
   location: { id: string; name: string; type: string; is_locked: boolean } | null;
   readOnly: boolean;

@@ -47,6 +47,7 @@ app.get("/api/me", (c) => {
     success: true,
     data: {
       user: auth.user,
+      tenant: auth.tenant,
       location: auth.location,
       subscription: auth.subscription,
       access: { read_only: auth.readOnly }

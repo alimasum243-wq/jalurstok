@@ -55,9 +55,16 @@ const transferSchema = z.object({
 });
 
 inventoryRoutes.post("/transfer", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
     return c.json({ success: false, message: "Akses ditolak." }, 403);
+  }
+
+  if (subscription.plan?.allow_stock_transfer !== true) {
+    return c.json({
+      success: false,
+      message: "Paket langganan Anda belum mendukung fitur transfer stok antar lokasi."
+    }, 403);
   }
 
   const parsed = transferSchema.safeParse(await c.req.json().catch(() => null));
