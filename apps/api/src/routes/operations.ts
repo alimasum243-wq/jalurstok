@@ -35,8 +35,8 @@ routes.get("/owner/summary", async (c) => {
   }
   const start = startDate.toISOString();
   const end = endDate.toISOString();
-  const dateFrom = start.slice(0, 10);
-  const dateTo = end.slice(0, 10);
+  const dateFrom = new Date(startDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const dateTo = new Date(endDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
   const [transactions, expenses] = await Promise.all([
     admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
