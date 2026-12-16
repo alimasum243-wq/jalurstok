@@ -1,1 +1,127 @@
-# jalurstok
+# JalurStok
+
+<p align="center">
+  <strong>POS & Manajemen Stok untuk Bisnis Retail Indonesia</strong>
+  <br />
+  Kelola penjualan, persediaan, dan operasional toko dalam satu platform.
+  <br /><br />
+  <a href="https://jalurstok.my.id">Website</a> ·
+  <a href="https://jalurstok.my.id/admin">Superadmin</a> ·
+  <a href="https://github.com/alimasum243-wq/jalurstok/issues">Laporkan masalah</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white" alt="React 18" />
+  <img src="https://img.shields.io/badge/TypeScript-5%2B-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/Cloudflare-Workers%20%26%20Pages-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare" />
+  <img src="https://img.shields.io/badge/License-Proprietary-lightgrey" alt="Proprietary" />
+</p>
+
+---
+
+## Tentang JalurStok
+
+**JalurStok** adalah aplikasi SaaS untuk membantu pemilik toko dan tim operasional mengelola aktivitas retail sehari-hari. Fokus produk mencakup transaksi kasir, pengelolaan persediaan, dan operasional bisnis dengan dukungan arsitektur multi-tenant.
+
+🌐 **Akses aplikasi:** [jalurstok.my.id](https://jalurstok.my.id)
+
+## Fitur utama
+
+| Modul | Kegunaan |
+| --- | --- |
+| **Kasir / POS** | Mencatat transaksi penjualan toko. |
+| **Persediaan** | Mengelola data barang dan aktivitas stok. |
+| **Sales Canvas** | Mendukung alur kerja penjualan oleh tim sales. |
+| **Akun & akses** | Memisahkan akses pengguna dan administrator platform. |
+| **Multi-tenant** | Menyiapkan isolasi data antar bisnis. |
+| **PWA & offline storage** | Fondasi pengalaman aplikasi web yang dapat dipasang dan penyimpanan lokal. |
+
+> Ketersediaan fitur dapat berbeda sesuai tahap pengembangan dan konfigurasi akun.
+
+## Teknologi
+
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS.
+- **Backend API:** Hono, TypeScript, Cloudflare Workers.
+- **Database & Auth:** Supabase (PostgreSQL dan Supabase Auth).
+- **Penyimpanan lokal:** Dexie / IndexedDB.
+- **Deployment:** Cloudflare Pages dan Cloudflare Workers.
+- **Quality checks:** TypeScript typecheck dan Node.js test runner.
+
+## Struktur repository
+
+```text
+jalurstok/
+├── apps/
+│   ├── api/              # Backend API berbasis Cloudflare Workers
+│   └── web/              # Aplikasi web React
+├── docs/
+│   └── SUPERADMIN.md     # Panduan akses platform superadmin
+├── supabase/
+│   └── migrations/       # Skema dan perubahan database
+├── package.json          # Workspace dan perintah utama
+└── package-lock.json
+```
+
+## Menjalankan secara lokal
+
+### Persyaratan
+
+- Node.js 20 atau lebih baru
+- npm
+- Project Supabase untuk konfigurasi backend dan autentikasi
+- Akun Cloudflare untuk menjalankan API melalui Wrangler
+
+### Instalasi
+
+```bash
+git clone https://github.com/alimasum243-wq/jalurstok.git
+cd jalurstok
+npm install
+```
+
+### Menjalankan aplikasi web
+
+```bash
+npm run dev:web
+```
+
+### Menjalankan API
+
+```bash
+npm run dev:api
+```
+
+Konfigurasikan environment variables dan binding lokal sesuai kebutuhan aplikasi sebelum menjalankan layanan. **Jangan commit file `.env`, access token, service-role key, atau kredensial produksi.**
+
+## Pemeriksaan kualitas
+
+Jalankan dari root repository:
+
+```bash
+npm run typecheck:web
+npm run typecheck:api
+npm test
+npm run build:web
+```
+
+## Dokumentasi
+
+- [Panduan Platform Superadmin](docs/SUPERADMIN.md)
+- [Website JalurStok](https://jalurstok.my.id)
+- [Issues & pelaporan bug](https://github.com/alimasum243-wq/jalurstok/issues)
+
+## Keamanan
+
+Jika menemukan kerentanan keamanan, jangan publikasikan detail eksploitasi di issue terbuka. Laporkan secara privat kepada maintainer repository.
+
+## Status proyek
+
+JalurStok sedang dalam pengembangan aktif. Struktur, fitur, dan konfigurasi dapat berubah mengikuti rilis berikutnya.
+
+---
+
+<p align="center">
+  <strong>JalurStok</strong><br />
+  Operasional toko lebih tertata.
+</p>
