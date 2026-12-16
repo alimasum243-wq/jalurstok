@@ -1,238 +1,171 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { offlineDb, type CachedProduct } from "../lib/offlineDb";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
+import { labelPayment } from "../lib/labels";
 
-export interface Product extends CachedProduct {}
-interface CartItem extends Product { qty: number; }
-
-interface ApiResponse<T> {
-  success?: boolean;
-  message?: string;
-  data?: T;
+export interface Product extends CachedProduct {
+  cost_price?: number;
+  purchase_unit?: string | null;
+  conversion_rate?: number;
 }
+interface CartItem extends Product { qty: number; }
+interface LocationOption { id: string; name: string; is_locked: boolean; }
+interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
+interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; pending:boolean; }
 
-const formatRupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
+const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, readOnly }: { businessName: string; readOnly: boolean }) {
+export default function PosView({ businessName, readOnly, role = "CASHIER", assignedLocationId = null }: {
+  businessName: string; readOnly: boolean; role?: string; assignedLocationId?: string | null;
+}) {
+  const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
+  const [locations, setLocations] = useState<LocationOption[]>([]);
+  const [locationId, setLocationId] = useState(assignedLocationId ?? "");
   const [products, setProducts] = useState<Product[]>([]);
-  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [pay, setPay] = useState<"CASH" | "TRANSFER" | "QRIS">("CASH");
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [cashReceived, setCashReceived] = useState("");
-  const [pendingCount, setPendingCount] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ type: "error" | "success" | "info"; text: string } | null>(null);
+  const [message, setMessage] = useState<{type:"error"|"success"|"info";text:string}|null>(null);
+  const [receipt, setReceipt] = useState<ReceiptState|null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<ApiResponse<LocationOption[]>>("/api/locations").then((r) => {
+      if (!active || !r.ok) return;
+      const rows = r.data.data ?? [];
+      setLocations(rows);
+      if (!locationId) setLocationId(assignedLocationId || rows.find((x) => !x.is_locked)?.id || "");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [assignedLocationId]);
 
   const loadProducts = async () => {
     let catalog: Product[] | null = null;
     if (navigator.onLine) {
       try {
-        const res = await apiFetch<ApiResponse<Product[]>>("/api/products");
+        const params = new URLSearchParams();
+        if (locationId) params.set("location_id", locationId);
+        const res = await apiFetch<ApiResponse<Product[]>>("/api/products" + (params.size ? "?" + params.toString() : ""));
         if (res.ok) {
           catalog = res.data.data ?? [];
           await offlineDb.products.bulkPut(catalog);
-        } else if (res.status !== 0) {
-          setMessage({ type: "error", text: res.data.message || "Gagal memuat katalog produk." });
-        }
-      } catch {
-        catalog = null;
-      }
+        } else if (res.status !== 0) setMessage({type:"error",text:res.data.message || "Gagal memuat katalog produk."});
+      } catch { catalog = null; }
     }
     if (!catalog) {
-      catalog = await offlineDb.products.toArray();
-      if (catalog.length) setMessage({ type: "info", text: "Koneksi tidak tersedia. Menggunakan katalog produk tersimpan." });
+      const cached = await offlineDb.products.toArray();
+      catalog = locationId ? cached : cached;
+      if (catalog.length) setMessage({type:"info",text:"Offline: menggunakan katalog produk yang tersimpan di perangkat."});
     }
-    const term = q.trim().toLocaleLowerCase("id-ID");
-    setProducts(term
-      ? catalog.filter((p) => [p.name, p.sku].some((v) => v.toLocaleLowerCase("id-ID").includes(term)))
-      : catalog);
-    setPendingCount(await offlineDb.offlineTxs.where("status").equals("PENDING").count());
+    const term = query.trim().toLocaleLowerCase("id-ID");
+    setProducts(term ? catalog.filter((p) => [p.name,p.sku,p.barcode ?? ""].some((v) => v.toLocaleLowerCase("id-ID").includes(term))) : catalog);
   };
 
-  useEffect(() => { void loadProducts(); }, [q]);
+  useEffect(() => { void loadProducts(); }, [query, locationId]);
 
-  const priceOf = (p: CartItem) =>
-    p.wholesale_price && p.wholesale_min_qty && p.qty >= p.wholesale_min_qty
-      ? p.wholesale_price
-      : p.retail_price;
-  const total = cart.reduce((sum, item) => sum + priceOf(item) * item.qty, 0);
+  const priceOf = (item: CartItem) => item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price;
+  const total = cart.reduce((sum,item) => sum + priceOf(item) * item.qty, 0);
   const received = Number(cashReceived) || 0;
-  const change = Math.max(0, received - total);
+  const change = Math.max(0, received-total);
 
   const add = (product: Product) => {
     setMessage(null);
+    if (navigator.onLine && product.stock_qty !== null && product.stock_qty <= 0) {
+      setMessage({type:"error",text:"Stok produk ini sedang habis."}); return;
+    }
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
     if (navigator.onLine && product.stock_qty !== null && nextQty > product.stock_qty) {
-      setMessage({ type: "error", text: `Stok ${product.name} hanya tersedia ${product.stock_qty} ${product.base_unit}.` });
-      return;
+      setMessage({type:"error",text:"Jumlah melebihi stok yang tersedia."}); return;
     }
-    setCart((current) => existing
-      ? current.map((item) => item.id === product.id ? { ...item, qty: nextQty } : item)
-      : [...current, { ...product, qty: 1 }]);
+    setCart((current) => existing ? current.map((item) => item.id === product.id ? {...item,qty:nextQty} : item) : [...current,{...product,qty:1}]);
+  };
+
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    const term = query.trim().toLocaleLowerCase("id-ID");
+    if (!term) return;
+    const matches = products.filter((p) => p.sku.toLocaleLowerCase("id-ID") === term || (p.barcode ?? "").toLocaleLowerCase("id-ID") === term);
+    if (matches.length === 1 && (matches[0].stock_qty === null || matches[0].stock_qty > (cart.find((i)=>i.id===matches[0].id)?.qty ?? 0))) {
+      add(matches[0]); setQuery("");
+    }
   };
 
   const updateQty = (item: CartItem, qty: number) => {
-    if (qty <= 0) {
-      setCart((current) => current.filter((row) => row.id !== item.id));
-      return;
-    }
+    if (qty <= 0) { setCart((rows)=>rows.filter((r)=>r.id!==item.id)); return; }
     if (navigator.onLine && item.stock_qty !== null && qty > item.stock_qty) {
-      setMessage({ type: "error", text: `Stok ${item.name} hanya tersedia ${item.stock_qty} ${item.base_unit}.` });
-      return;
+      setMessage({type:"error",text:"Jumlah melebihi stok yang tersedia."}); return;
     }
-    setCart((current) => current.map((row) => row.id === item.id ? { ...row, qty } : row));
+    setCart((rows)=>rows.map((r)=>r.id===item.id?{...r,qty}:r));
   };
 
   async function checkout() {
-    if (!cart.length || readOnly || busy) return;
-    if (pay === "CASH" && received < total) {
-      setMessage({ type: "error", text: "Uang diterima belum mencukupi total belanja." });
-      return;
-    }
-
-    setBusy(true);
-    setMessage(null);
-    const syncId = `OFF-${crypto.randomUUID()}`;
+    if (!cart.length || readOnly || busy || !locationId) return;
+    if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
+    setBusy(true); setMessage(null);
+    const syncId = "OFF-" + crypto.randomUUID();
     const payload = {
-      payment_method: pay,
-      customer_name: customerName.trim() || null,
-      customer_phone: phone.trim() || null,
-      offline_sync_id: syncId,
-      items: cart.map((item) => ({ product_id: item.id, qty: item.qty, selling_price: priceOf(item) }))
+      location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
+      customer_phone: phone.trim() || null, offline_sync_id: syncId,
+      items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
     };
-    const receiptItems = cart.map((item) => ({ name: item.name, qty: item.qty, price: priceOf(item) }));
+    const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
     const checkoutTotal = total;
-
     try {
-      const res = await apiFetch<ApiResponse<{ invoice_number: string }>>(
-        "/api/transactions/checkout",
-        { method: "POST", body: JSON.stringify(payload) }
-      );
-
+      const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        openWhatsAppReceipt({
-          phone,
-          invoice: res.data.data?.invoice_number || syncId,
-          businessName,
-          items: receiptItems,
-          total: checkoutTotal,
-          payment: pay
-        });
-        setCart([]);
-        setPhone("");
-        setCustomerName("");
-        setCashReceived("");
-        setMessage({ type: "success", text: "Transaksi berhasil disimpan." });
-        await loadProducts();
-        return;
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:false});
+        setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
-
-      if (res.status === 0 || !navigator.onLine) {
-        await offlineDb.offlineTxs.add({
-          offline_sync_id: syncId,
-          payload,
-          created_at: new Date().toISOString(),
-          status: "PENDING"
-        });
-        openWhatsAppReceipt({
-          phone,
-          invoice: syncId,
-          businessName,
-          items: receiptItems,
-          total: checkoutTotal,
-          payment: pay,
-          pendingSync: true
-        });
-        setCart([]);
-        setPhone("");
-        setCustomerName("");
-        setCashReceived("");
-        setMessage({ type: "info", text: "Transaksi disimpan di perangkat dan menunggu sinkronisasi saat koneksi pulih." });
-        setPendingCount(await offlineDb.offlineTxs.where("status").equals("PENDING").count());
-        return;
+      if (res.status===0 || !navigator.onLine) {
+        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
+        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true});
+        setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."}); return;
       }
-
-      setMessage({
-        type: "error",
-        text: res.data.message || `Transaksi ditolak server (HTTP ${res.status}). Keranjang tidak diubah.`
-      });
+      setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
     } catch {
       if (!navigator.onLine) {
-        await offlineDb.offlineTxs.add({
-          offline_sync_id: syncId,
-          payload,
-          created_at: new Date().toISOString(),
-          status: "PENDING"
-        });
-        openWhatsAppReceipt({
-          phone,
-          invoice: syncId,
-          businessName,
-          items: receiptItems,
-          total: checkoutTotal,
-          payment: pay,
-          pendingSync: true
-        });
-        setCart([]);
-        setPhone("");
-        setCustomerName("");
-        setCashReceived("");
-        setMessage({ type: "info", text: "Transaksi disimpan di perangkat dan menunggu sinkronisasi saat koneksi pulih." });
-        setPendingCount(await offlineDb.offlineTxs.where("status").equals("PENDING").count());
-      } else {
-        setMessage({ type: "error", text: "Koneksi bermasalah. Keranjang tetap tersimpan; silakan coba kembali." });
-      }
-    } finally {
-      setBusy(false);
-    }
+        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
+        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true});
+        setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
+      } else setMessage({type:"error",text:"Koneksi bermasalah. Keranjang tetap tersimpan."});
+    } finally { setBusy(false); }
   }
 
-  return (
-    <div className="grid md:grid-cols-2 gap-4">
-      <div className="bg-white p-4 rounded-xl border space-y-3">
-        <input aria-label="Cari produk" placeholder="Cari SKU / Nama Barang..." value={q} onChange={(e) => setQ(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />
-        <div className="divide-y max-h-96 overflow-y-auto">
-          {products.map((p) => (
-            <button key={p.id} type="button" onClick={() => add(p)} disabled={navigator.onLine && p.stock_qty === 0} className="w-full py-2 text-left flex justify-between hover:bg-slate-50 px-1 disabled:opacity-50">
-              <div><div className="font-medium text-sm">{p.name}</div><div className="text-xs text-slate-500">{p.sku} · Stok: {p.stock_qty ?? "-"} {p.base_unit}</div></div>
-              <div className="text-sm font-semibold">{formatRupiah(p.retail_price)}</div>
-            </button>
-          ))}
-          {!products.length && <p className="py-4 text-sm text-slate-500">Produk tidak ditemukan di katalog maupun cache.</p>}
-        </div>
+  const receiptMessage = useMemo(() => receipt ? {
+    phone: receipt.phone, invoice: receipt.invoice, businessName, items: receipt.items,
+    total: receipt.total, payment: receipt.payment, pendingSync: receipt.pending
+  } : null, [receipt,businessName]);
+
+  return <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="w-full rounded-xl border px-3 py-3 text-sm">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
+        <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
+      <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><input autoFocus value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="w-full rounded-xl border px-3 py-3 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"/></label>
+      <div className="max-h-[34rem] divide-y overflow-y-auto">
+        {products.map((p)=><button key={p.id} type="button" onClick={()=>add(p)} disabled={navigator.onLine&&p.stock_qty===0} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-slate-50 disabled:opacity-50">
+          <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-xs text-slate-500">{p.sku} · {p.barcode||"Tanpa barcode"} · {p.base_unit}</div><div className="mt-1 text-xs text-slate-600">{p.wholesale_price!=null&&p.wholesale_min_qty ? `Grosir ≥${p.wholesale_min_qty}: ${money(p.wholesale_price)}` : "Harga ecer"}</div></div>
+          <div className="shrink-0 text-right"><div className="text-sm font-bold text-slate-900">{money(p.retail_price)}</div><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${p.stock_qty===0?"bg-red-100 text-red-700":p.stock_qty!==null&&p.stock_qty<=5?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-700"}`}>{p.stock_qty===null?"Stok -":p.stock_qty===0?"Habis":p.stock_qty<=5?`Menipis · ${p.stock_qty}`:`Stok · ${p.stock_qty}`}</span></div>
+        </button>)}
+        {!products.length&&<p className="py-8 text-center text-sm text-slate-500">Produk tidak ditemukan.</p>}
       </div>
-      <div className="bg-white p-4 rounded-xl border space-y-3">
-        <div className="flex justify-between items-center"><h2 className="font-bold text-sm">Keranjang Kasir</h2>{pendingCount > 0 && <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">{pendingCount} Antrean Offline</span>}</div>
-        {cart.map((item) => (
-          <div key={item.id} className="flex items-center justify-between gap-2 text-sm">
-            <div className="min-w-0 flex-1"><div className="font-medium truncate">{item.name}</div><div className="text-xs text-slate-500">{formatRupiah(priceOf(item) * item.qty)}</div></div>
-            <div className="flex items-center gap-1">
-              <button type="button" aria-label={`Kurangi ${item.name}`} onClick={() => updateQty(item, item.qty - 1)} className="border rounded px-2 py-1">−</button>
-              <span className="min-w-6 text-center">{item.qty}</span>
-              <button type="button" aria-label={`Tambah ${item.name}`} onClick={() => updateQty(item, item.qty + 1)} className="border rounded px-2 py-1">+</button>
-              <button type="button" aria-label={`Hapus ${item.name}`} onClick={() => updateQty(item, 0)} className="text-red-600 px-1">Hapus</button>
-            </div>
-          </div>
-        ))}
-        <input aria-label="Nama Pembeli" placeholder="Nama Pembeli (opsional)" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="w-full border rounded-lg px-3 py-1.5 text-sm" />
-        <input aria-label="Nomor WhatsApp Pembeli" placeholder="No. WA Pembeli (opsional)" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-lg px-3 py-1.5 text-sm" />
-        <div className="flex gap-2">{(["CASH", "TRANSFER", "QRIS"] as const).map((method) => <button type="button" key={method} onClick={() => setPay(method)} className={`flex-1 py-1.5 rounded text-xs font-medium border ${pay === method ? "bg-slate-900 text-white" : ""}`}>{method}</button>)}</div>
-        <div className="font-bold flex justify-between pt-2 border-t"><span>Total</span><span>{formatRupiah(total)}</span></div>
-        {pay === "CASH" && (
-          <div className="rounded-lg bg-slate-50 p-3 space-y-2">
-            <label className="block text-xs font-medium" htmlFor="cash-received">Uang Diterima</label>
-            <input id="cash-received" type="number" min={0} step={1} value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} placeholder="Masukkan nominal uang" className="w-full border rounded-lg px-3 py-2 text-sm" />
-            <div className="flex justify-between text-sm"><span>Kembalian</span><strong>{formatRupiah(change)}</strong></div>
-            {received > 0 && received < total && <p className="text-xs text-red-600">Uang diterima kurang {formatRupiah(total - received)}.</p>}
-          </div>
-        )}
-        {message && <div role="status" aria-live="polite" className={`rounded-lg p-3 text-xs ${message.type === "error" ? "bg-red-50 text-red-700" : message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{message.text}</div>}
-        <button disabled={!cart.length || readOnly || busy || (pay === "CASH" && received < total)} onClick={checkout} className="w-full bg-emerald-600 disabled:bg-slate-300 text-white py-2.5 rounded-lg text-sm font-semibold">{busy ? "Memproses..." : "Bayar & Kirim Nota WA"}</button>
-      </div>
-    </div>
-  );
+    </section>
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between"><h2 className="font-bold text-slate-900">Keranjang</h2><span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{cart.length} produk</span></div>
+      {cart.map((item)=><div key={item.id} className="flex items-center justify-between gap-2 border-b py-2 text-sm"><div className="min-w-0"><div className="truncate font-medium">{item.name}</div><div className="text-xs text-slate-500">{money(priceOf(item))} × {item.qty}{item.wholesale_price!=null&&item.wholesale_min_qty!=null&&item.qty>=item.wholesale_min_qty?<span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">Grosir aktif</span>:null}</div></div><div className="flex items-center gap-1"><button type="button" onClick={()=>updateQty(item,item.qty-1)} className="rounded border px-2 py-1">−</button><span className="min-w-6 text-center">{item.qty}</span><button type="button" onClick={()=>updateQty(item,item.qty+1)} className="rounded border px-2 py-1">+</button></div></div>)}
+      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nama pembeli (opsional)</span><input value={customerName} onChange={(e)=>setCustomerName(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"/></label>
+      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nomor WhatsApp (opsional)</span><input value={phone} onChange={(e)=>setPhone(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" placeholder="Contoh: 081234567890"/></label>
+      <div className="grid grid-cols-3 gap-2">{(["CASH","TRANSFER","QRIS"] as const).map((m)=><button key={m} type="button" onClick={()=>setPay(m)} className={`rounded-lg border px-2 py-2 text-xs font-semibold ${pay===m?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>{labelPayment(m)}</button>)}</div>
+      <div className="flex items-center justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span>{money(total)}</span></div>
+      {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setCashReceived(String(total))} className="rounded-lg border bg-white px-3 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="rounded-lg border bg-white px-3 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl text-emerald-700">{money(change)}</strong></div></div>}
+      {message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
+      <button disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)} onClick={()=>void checkout()} className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
+      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">{receipt.pending?"Transaksi menunggu sinkronisasi":"Transaksi berhasil"}</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div></div>}
+    </section>
+  </div>;
 }
