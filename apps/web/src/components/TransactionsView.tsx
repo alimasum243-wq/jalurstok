@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
 
@@ -9,9 +9,8 @@ export default function TransactionsView({ businessName }: { businessName: strin
   const [rows, setRows] = useState<Tx[]>([]);
   const [dailyTotal, setDailyTotal] = useState(0);
   const [error, setError] = useState("");
-  const load = async () => { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number } }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) setDailyTotal(summary.data.data.total ?? 0); };
+  const load = async () => { try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) setDailyTotal(summary.data.data.total ?? 0); else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } };
   useEffect(() => { void load(); }, []);
-  
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
       <div><p className="text-sm text-slate-500">Omzet hari ini</p><p className="text-2xl font-bold text-slate-900">{money(dailyTotal)}</p></div>
