@@ -8,7 +8,7 @@ export const platformAdminMiddleware: MiddlewareHandler<{
 }> = async (c, next) => {
   const authorization = c.req.header("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
-    return c.json({ success: false, message: "Token autentikasi diperlukan." }, 401);
+    return c.json({ error: "Token autentikasi diperlukan." }, 401);
   }
 
   const token = authorization.slice(7).trim();
@@ -16,7 +16,7 @@ export const platformAdminMiddleware: MiddlewareHandler<{
   const { data: authData, error: authError } = await authClient.auth.getUser();
 
   if (authError || !authData.user) {
-    return c.json({ success: false, message: "Sesi tidak valid." }, 401);
+    return c.json({ error: "Sesi tidak valid. Silakan login kembali." }, 401);
   }
 
   const admin = createAdminClient(c.env);
@@ -27,11 +27,18 @@ export const platformAdminMiddleware: MiddlewareHandler<{
     .maybeSingle<PlatformAdminContext>();
 
   if (error) {
-    return c.json({ success: false, message: "Gagal memeriksa hak akses Superadmin." }, 500);
+    console.error("Superadmin access lookup failed", {
+      code: error.code,
+      message: error.message
+    });
+    const detail = error.code === "42501"
+      ? "Database menolak akses baca ke data administrator (42501)."
+      : `Database gagal memeriksa data administrator${error.code ? ` (${error.code})` : ""}.`;
+    return c.json({ error: detail }, 500);
   }
 
   if (!adminRow) {
-    return c.json({ success: false, message: "Akun ini tidak memiliki akses Superadmin." }, 403);
+    return c.json({ error: "Akun ini tidak terdaftar sebagai Superadmin." }, 403);
   }
 
   c.set("platformAdmin", {
