@@ -30,8 +30,9 @@ inventoryRoutes.post("/inbound", async (c) => {
 });
 
 inventoryRoutes.post("/transfer", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan Anda belum mendukung fitur transfer stok antar lokasi." }, 403);
   const parsed = transferSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data transfer tidak valid." }, 400);
   const { data, error } = await createAdminClient(c.env).rpc("process_stock_transfer", {
