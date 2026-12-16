@@ -2,18 +2,23 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
 import authRoutes from "./routes/auth";
+import productRoutes from "./routes/products";
+import locationRoutes from "./routes/locations";
+import inventoryRoutes from "./routes/inventory";
+import txRoutes from "./routes/transactions";
+import superRoutes from "./routes/superadmin";
 import type { Bindings, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 app.use("/api/*", cors({
-  origin: ["https://jalurstok.my.id", "https://jalurstok.my.id", "http://localhost:5173"],
+  origin: ["https://jalurstok.my.id", "http://localhost:5173"],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization"],
   credentials: true
 }));
 
-app.get("/", (c) => c.json({ name: "JalurStok API", status: "online", version: "1.0.0" }));
+app.get("/", (c) => c.json({ name: "JalurStok API", status: "online", version: "2.0.0" }));
 app.get("/health", (c) => c.json({ success: true, status: "healthy" }));
 
 app.route("/api/auth", authRoutes);
@@ -25,11 +30,14 @@ app.use("/api/*", async (c, next) => {
 
 app.get("/api/me", (c) => {
   const auth = c.get("auth");
-  return c.json({
-    success: true,
-    data: { user: auth.user, location: auth.location, subscription: auth.subscription, access: { read_only: auth.readOnly } }
-  });
+  return c.json({ success: true, data: { user: auth.user, location: auth.location, subscription: auth.subscription, access: { read_only: auth.readOnly } } });
 });
+
+app.route("/api/products", productRoutes);
+app.route("/api/locations", locationRoutes);
+app.route("/api/inventory", inventoryRoutes);
+app.route("/api/transactions", txRoutes);
+app.route("/api/superadmin", superRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError((err, c) => c.json({ success: false, message: "Terjadi kesalahan server." }, 500));
