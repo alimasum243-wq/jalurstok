@@ -47,8 +47,13 @@ txRoutes.post("/checkout", async (c) => {
 txRoutes.get("/summary", async (c) => {
   const { user } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
+  const jakartaOffsetMs = 7 * 60 * 60 * 1000;
+  const jakartaNow = new Date(Date.now() + jakartaOffsetMs);
+  const start = new Date(Date.UTC(
+    jakartaNow.getUTCFullYear(),
+    jakartaNow.getUTCMonth(),
+    jakartaNow.getUTCDate()
+  ) - jakartaOffsetMs);
   let query = createAdminClient(c.env).from("transactions").select("total_amount")
     .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
   if (["CASHIER", "SALES"].includes(user.role)) {

@@ -34,7 +34,11 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
-    return c.json({ success: false, message: signUpError?.message ?? "Registrasi akun gagal." }, 400);
+    const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(signUpError?.message ?? "");
+    return c.json({
+      success: false,
+      message: duplicateEmail ? "Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda." : "Registrasi gagal. Periksa data Anda dan coba kembali."
+    }, duplicateEmail ? 409 : 400);
   }
 
   // Supabase may return an obfuscated existing user with no identities instead of an error.
@@ -51,10 +55,10 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (registrationError || !registration) {
-    console.error("Tenant registration RPC failed", registrationError?.code, registrationError?.message);
+    console.error("Tenant registration RPC failed", registrationError?.code ?? "unknown");
     const { error: cleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
     if (cleanupError) {
-      console.error("Failed to clean up unprovisioned auth user", cleanupError.message);
+      console.error("Failed to clean up unprovisioned auth user");
     }
     return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
   }

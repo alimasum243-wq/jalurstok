@@ -29,7 +29,7 @@ export interface SubscriptionInfo {
 
 export interface AuthContext {
   user: UserProfile;
-  tenant: { id: string; business_name: string } | null;
+  tenant: { id: string; business_name: string };
   subscription: SubscriptionInfo;
   location: { id: string; name: string; type: string; is_locked: boolean } | null;
   readOnly: boolean;
