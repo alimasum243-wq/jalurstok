@@ -5,6 +5,7 @@ import { apiFetch } from "./lib/api";
 import { offlineDb, type OfflineTx } from "./lib/offlineDb";
 import { labelRole, labelSubscription } from "./lib/labels";
 import AuthPage from "./pages/AuthPage";
+import LandingPage from "./pages/LandingPage";
 import AdminPage from "./pages/AdminPage";
 import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
@@ -24,6 +25,7 @@ type Tab = "POS" | "TX" | "WH" | "TEAM";
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
   const [session,setSession] = useState<unknown>(null);
+  const [authMode,setAuthMode] = useState<"login"|"register"|null>(null);
   const [passwordRecovery,setPasswordRecovery]=useState(false);
   const [newPassword,setNewPassword]=useState("");
   const [confirmPassword,setConfirmPassword]=useState("");
@@ -100,7 +102,8 @@ export default function App() {
   if(supabaseConfigError)return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="mb-2 text-lg font-bold text-slate-900">JalurStok belum siap</h1><p className="text-sm leading-6 text-red-700">{supabaseConfigError}</p></div></main>;
   if(passwordRecovery)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><form onSubmit={handlePasswordRecovery} className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-auto w-full max-w-[260px]"/><div><h1 className="text-xl font-bold text-slate-900">Atur Kata Sandi Baru</h1><p className="mt-1 text-sm text-slate-600">Gunakan kata sandi minimal 8 karakter.</p></div><label className="block space-y-1"><span className="text-sm font-medium">Kata sandi baru</span><span className="relative block"><input required minLength={8} maxLength={72} autoComplete="new-password" type={showNewPassword?"text":"password"} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showNewPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowNewPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showNewPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label><label className="block space-y-1"><span className="text-sm font-medium">Konfirmasi kata sandi</span><span className="relative block"><input required minLength={8} maxLength={72} autoComplete="new-password" type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showConfirmPassword?"Sembunyikan konfirmasi":"Tampilkan konfirmasi"} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showConfirmPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{recoveryMessage&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{recoveryMessage}</p>}<button disabled={recoveryLoading} className="w-full rounded-lg bg-[#102b5c] py-3 text-sm font-semibold text-white disabled:opacity-50">{recoveryLoading?"Menyimpan...":"Simpan Kata Sandi Baru"}</button></form></main>;
   if(isAdminPath)return <AdminPage/>;
-  if(!session)return <AuthPage/>;
+  if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={()=>setAuthMode("register")}/>;
+  if(!session)return <AuthPage initialMode={authMode??"login"} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
   if(profileLoading&&!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="w-full max-w-md animate-pulse space-y-3 rounded-2xl border bg-white p-6"><div className="h-10 w-48 rounded bg-slate-200"/><div className="h-4 w-64 rounded bg-slate-100"/><div className="h-32 rounded-xl bg-slate-100"/></div></main>;
   if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><button onClick={()=>void loadProfile()} className="w-full rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Coba Lagi</button><button onClick={()=>void supabase.auth.signOut()} className="w-full rounded-lg border px-4 py-2.5 text-sm">Keluar</button></section></main>;
 

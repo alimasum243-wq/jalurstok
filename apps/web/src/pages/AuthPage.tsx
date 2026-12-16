@@ -6,8 +6,10 @@ import { API_URL } from "../lib/api";
 interface RegisterResponse { success?: boolean; message?: string; }
 const field="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100";
 
-export default function AuthPage() {
-  const [isReg,setIsReg]=useState(false);
+interface AuthPageProps { initialMode?: "login" | "register"; onBack?: () => void; }
+
+export default function AuthPage({ initialMode = "login", onBack }: AuthPageProps) {
+  const [isReg,setIsReg]=useState(initialMode==="register");
   const [forgot,setForgot]=useState(false);
   const [company,setCompany]=useState("");
   const [name,setName]=useState("");
@@ -46,6 +48,7 @@ export default function AuthPage() {
   }
   return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 p-4">
     <form onSubmit={forgot?(event)=>{event.preventDefault();void handleResetRequest();}:handleSubmit} className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
+      {onBack&&!forgot&&<button type="button" onClick={onBack} className="mb-1 text-sm font-semibold text-[#0F294A] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
       <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Satu Aplikasi untuk Usaha Anda" className="mx-auto h-auto w-full max-w-[300px]"/>
       {!forgot&&<div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={()=>{setIsReg(false);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${!isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Masuk</button><button type="button" onClick={()=>{setIsReg(true);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Daftar Trial 14 Hari</button></div>}
       <div><h1 className="text-xl font-bold text-slate-900">{forgot?"Atur ulang kata sandi":isReg?"Mulai kelola usaha Anda":"Selamat datang kembali"}</h1><p className="mt-1 text-sm text-slate-500">{forgot?"Masukkan email akun Anda untuk menerima tautan pengaturan kata sandi baru.":isReg?"Buat akun usaha dan coba JalurStok selama 14 hari.":"Masuk untuk melanjutkan ke kasir dan gudang."}</p></div>
