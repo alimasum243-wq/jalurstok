@@ -41,9 +41,8 @@ routes.get("/owner/summary", async (c) => {
   const [transactions, expenses] = await Promise.all([
     admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
       .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000),
-    admin.from("operating_expenses").select("id,expense_date,category,description,amount,payment_method,created_at")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo)
-      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000)
+    admin.from("operating_expenses").select("amount")
+      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000)
   ]);
   if (transactions.error || expenses.error) return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   const rows = transactions.data ?? [];
