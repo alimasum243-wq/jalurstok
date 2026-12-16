@@ -36,7 +36,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   const { data: tenant, error: tenantError } = await admin
     .from("tenants")
-    .select("id, is_suspended")
+    .select("id, business_name, is_suspended")
     .eq("id", profile.tenant_id)
     .maybeSingle();
 
@@ -64,7 +64,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
-    .select("id, name")
+    .select("id, name, allow_stock_transfer")
     .eq("id", subscription.plan_id)
     .maybeSingle();
 
@@ -96,6 +96,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   c.set("auth", {
     user: profile,
+    tenant: { id: tenant.id, business_name: tenant.business_name },
     subscription: { ...subscription, plan: plan ?? null },
     location,
     readOnly

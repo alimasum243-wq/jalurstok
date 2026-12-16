@@ -34,11 +34,13 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
-    return c.json({ success: false, message: signUpError?.message ?? "Registrasi akun gagal." }, 400);
+    const code = signUpError?.code?.toLowerCase() ?? "";
+    const message = /already|exists|registered/.test(code)
+      ? "Email sudah terdaftar atau masih menunggu verifikasi."
+      : "Registrasi akun gagal. Periksa data Anda dan coba kembali.";
+    return c.json({ success: false, message }, /already|exists|registered/.test(code) ? 409 : 400);
   }
 
-  // Supabase may return an obfuscated existing user with no identities instead of an error.
-  // Never pass that user to registration cleanup: it could delete an existing account.
   if (Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0) {
     return c.json({ success: false, message: "Email sudah terdaftar atau masih menunggu verifikasi." }, 409);
   }
@@ -51,10 +53,10 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (registrationError || !registration) {
-    console.error("Tenant registration RPC failed", registrationError?.code, registrationError?.message);
+    console.error("Tenant registration RPC failed", registrationError?.code);
     const { error: cleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
     if (cleanupError) {
-      console.error("Failed to clean up unprovisioned auth user", cleanupError.message);
+      console.error("Failed to clean up unprovisioned auth user", cleanupError.code);
     }
     return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
   }
