@@ -6,7 +6,10 @@
   "scripts": {
     "dev:api": "npm run dev --workspace=@jalurstok/api",
     "deploy:api": "npm run deploy --workspace=@jalurstok/api",
-    "typecheck:api": "npm run typecheck --workspace=@jalurstok/api"
+    "typecheck:api": "npm run typecheck --workspace=@jalurstok/api",
+    "dev:web": "npm run dev --workspace=@jalurstok/web",
+    "build:web": "npm run build --workspace=@jalurstok/web",
+    "typecheck:web": "npm run typecheck --workspace=@jalurstok/web"
   },
   "engines": { "node": ">=20" }
 }

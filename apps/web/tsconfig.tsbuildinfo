@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/PosView.tsx","./src/components/WarehouseView.tsx","./src/lib/api.ts","./src/lib/offlineDb.ts","./src/lib/supabase.ts","./src/lib/whatsapp.ts","./src/pages/AuthPage.tsx"],"version":"5.9.3"}
