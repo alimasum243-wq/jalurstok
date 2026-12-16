@@ -54,17 +54,13 @@ productRoutes.get("/", async (c) => {
 
   const q = (c.req.query("q") ?? "")
     .trim()
-    .replace(/[,.()%_*\\'""]/g, " ")
+    .replace(/[,.()%_*\\'"]/g, " ")
     .slice(0, 80)
     .trim();
 
-  const columns = canViewAllLocations
-    ? "*"
-    : "id, sku, barcode, name, base_unit, retail_price, wholesale_price, wholesale_min_qty, is_active";
-
   let query = admin
     .from("products")
-    .select(columns)
+    .select("*")
     .eq("tenant_id", user.tenant_id)
     .eq("is_active", true)
     .order("name")
@@ -95,10 +91,13 @@ productRoutes.get("/", async (c) => {
     }
   }
 
-  const items = (products ?? []).map((product) => ({
-    ...product,
-    stock_qty: locationId ? (stockMap[product.id] ?? 0) : null
-  }));
+  const items = (products ?? []).map((product) => {
+    const { cost_price, ...safeProduct } = product;
+    return {
+      ...(canViewAllLocations ? product : safeProduct),
+      stock_qty: locationId ? (stockMap[product.id] ?? 0) : null
+    };
+  });
 
   return c.json({ success: true, data: items });
 });
