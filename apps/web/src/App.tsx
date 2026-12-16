@@ -11,10 +11,11 @@ import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
+import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 interface MeData {
-  tenant: { id: string; business_name: string };
+  tenant: { id: string; business_name: string; logo_url: string | null };
   user: { id: string; name: string; role: string; assigned_location_id?: string | null };
   location: { id?: string; name: string } | null;
   access: { read_only: boolean };
@@ -127,9 +128,10 @@ export default function App() {
       <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab===item.id?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100"}`}>{item.label}</button>)}</nav>
     </header>
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
+      {isOwner&&<BusinessBrandingSettings logoUrl={me.tenant.logo_url} onSaved={(logoUrl)=>setMe((current)=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
       {(pendingCount>0||failedRows.length>0)&&<section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm text-amber-950">Antrean offline</b><p className="text-xs text-amber-900">{pendingCount} menunggu · {failedRows.length} gagal</p></div><button type="button" onClick={()=>void syncOfflineQueue()} disabled={syncBusy||!navigator.onLine||pendingCount===0} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{syncBusy?"Menyinkronkan...":"Sinkronkan Sekarang"}</button></div>{failedRows.map(row=><div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-white p-2"><p className="min-w-0 text-xs text-red-700">{row.error_message||row.offline_sync_id}</p><button type="button" onClick={async()=>{if(row.id)await offlineDb.offlineTxs.delete(row.id);await refreshOfflineRows();}} className="shrink-0 rounded border px-3 py-1.5 text-xs text-red-700">Hapus</button></div>)}</section>}
       {me.access.read_only&&<div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Masa aktif berakhir — akun dalam mode hanya baca.</div>}
-      {tab==="POS"&&<PosView businessName={me.tenant.business_name} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
+      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
       {tab==="WH"&&canWh&&<WarehouseView readOnly={me.access.read_only}/>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
