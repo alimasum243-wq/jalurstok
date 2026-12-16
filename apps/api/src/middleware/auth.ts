@@ -36,7 +36,7 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   const { data: tenant, error: tenantError } = await admin
     .from("tenants")
-    .select("id, is_suspended")
+    .select("id, business_name, is_suspended")
     .eq("id", profile.tenant_id)
     .maybeSingle();
 
@@ -64,9 +64,9 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
-    .select("id, name")
+    .select("id, name, allow_stock_transfer")
     .eq("id", subscription.plan_id)
-    .maybeSingle();
+    .maybeSingle<{ id: string; name: string; allow_stock_transfer: boolean }>();
 
   if (planError) {
     return c.json({ success: false, message: "Gagal memeriksa paket langganan." }, 500);
@@ -96,7 +96,13 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
 
   c.set("auth", {
     user: profile,
-    subscription: { ...subscription, plan: plan ?? null },
+    tenant: { id: tenant.id, business_name: tenant.business_name },
+    subscription: {
+      ...subscription,
+      plan: plan
+        ? { id: plan.id, name: plan.name, allow_stock_transfer: Boolean(plan.allow_stock_transfer) }
+        : null
+    },
     location,
     readOnly
   });
