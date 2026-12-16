@@ -7,6 +7,7 @@ import locationRoutes from "./routes/locations";
 import inventoryRoutes from "./routes/inventory";
 import txRoutes from "./routes/transactions";
 import superRoutes from "./routes/superadmin";
+import supportRoutes from "./routes/support";
 import userRoutes from "./routes/users";
 import businessProfileRoutes from "./routes/business-profile";
 import type { Bindings, Variables } from "./types";
@@ -64,10 +65,26 @@ app.route("/api/locations", locationRoutes);
 app.route("/api/inventory", inventoryRoutes);
 app.route("/api/transactions", txRoutes);
 app.route("/api/superadmin", superRoutes);
+app.route("/api/support", supportRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
-app.onError((err, c) => {
-  console.error("API request failed", err);
+app.onError(async (err, c) => {
+  console.error("API request failed", { name: err.name, path: c.req.path, method: c.req.method });
+  try {
+    const auth = c.get("auth");
+    const admin = createAdminClient(c.env);
+    const safeMessage = (err.message || err.name || "Unhandled API error").replace(/Bearer\\s+[^\\s]+/gi, "[redacted]").slice(0, 500);
+    await admin.from("system_error_events").insert({
+      tenant_id: auth?.user?.tenant_id ?? null,
+      user_id: auth?.user?.id ?? null,
+      request_path: c.req.path.slice(0, 500),
+      request_method: c.req.method.slice(0, 12),
+      error_code: err.name.slice(0, 100),
+      message: safeMessage
+    });
+  } catch (loggingError) {
+    console.error("API error event logging failed");
+  }
   return c.json({ success: false, message: "Terjadi kesalahan server." }, 500);
 });
 
