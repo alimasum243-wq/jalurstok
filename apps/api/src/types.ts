@@ -16,6 +16,7 @@ export interface UserProfile {
   email: string;
   role: AppRole;
   assigned_location_id: string | null;
+  is_active: boolean;
 }
 
 export interface SubscriptionInfo {
