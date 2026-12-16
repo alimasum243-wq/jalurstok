@@ -8,7 +8,7 @@ const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
 const expenseSchema = z.object({
-  expense_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  expense_date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/),
   category: z.enum(expenseCategories),
   description: z.string().trim().min(1).max(160),
   amount: z.number().finite().positive().max(1_000_000_000_000),
