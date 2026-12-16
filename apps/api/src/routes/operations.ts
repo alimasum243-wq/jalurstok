@@ -6,11 +6,22 @@ import type { Bindings, Variables } from "../types";
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
+const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
+const expenseSchema = z.object({
+  expense_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  category: z.enum(expenseCategories),
+  description: z.string().trim().min(1).max(160),
+  amount: z.number().finite().positive().max(1_000_000_000_000),
+  payment_method: z.enum(["CASH", "TRANSFER", "QRIS", "OTHER"])
+});
 const jakartaDayStart = () => {
   const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 7 * 60 * 60 * 1000).toISOString();
 };
-
+const isValidDateOnly = (value: string) => {
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 routes.get("/owner/summary", async (c) => {
   const { user } = c.get("auth");
@@ -19,17 +30,85 @@ routes.get("/owner/summary", async (c) => {
   const toValue = c.req.query("to");
   const startDate = fromValue ? new Date(fromValue) : new Date(jakartaDayStart());
   const endDate = toValue ? new Date(toValue) : new Date();
-  if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || startDate > endDate) return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || startDate > endDate) {
+    return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  }
   const start = startDate.toISOString();
   const end = endDate.toISOString();
+  const dateFrom = start.slice(0, 10);
+  const dateTo = end.slice(0, 10);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
-    .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000);
-  if (error) return c.json({ success: false, message: "Gagal memuat ringkasan keuangan." }, 500);
-  const rows = data ?? [];
+  const [transactions, expenses] = await Promise.all([
+    admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
+      .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000),
+    admin.from("operating_expenses").select("id,expense_date,category,description,amount,payment_method,created_at")
+      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo)
+      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000)
+  ]);
+  if (transactions.error || expenses.error) return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
+  const rows = transactions.data ?? [];
   const revenue = rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
-  const cogs = rows.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce((subtotal: number, item: { cost_price_snapshot: number; qty: number }) => subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0), 0);
-  return c.json({ success: true, data: { revenue, cogs, gross_profit: revenue - cogs, transaction_count: rows.length, operating_expenses: null, net_profit: null, net_profit_available: false, period_start: start, period_end: end } });
+  const cogs = rows.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
+    (subtotal: number, item: { cost_price_snapshot: number; qty: number }) =>
+      subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
+  ), 0);
+  const expenseRows = expenses.data ?? [];
+  const operatingExpenses = expenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  return c.json({
+    success: true,
+    data: {
+      revenue,
+      cogs,
+      gross_profit: revenue - cogs,
+      operating_expenses: operatingExpenses,
+      operating_profit: revenue - cogs - operatingExpenses,
+      operating_expense_count: expenseRows.length,
+      transaction_count: rows.length,
+      net_profit: null,
+      net_profit_available: false,
+      period_start: start,
+      period_end: end
+    }
+  });
+});
+
+routes.get("/owner/expenses", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
+    return c.json({ success: false, message: "Periode pengeluaran tidak valid." }, 400);
+  }
+  let query = createAdminClient(c.env).from("operating_expenses")
+    .select("id,expense_date,category,description,amount,payment_method,created_at")
+    .eq("tenant_id", user.tenant_id).order("expense_date", { ascending: false })
+    .order("created_at", { ascending: false }).limit(100);
+  if (from) query = query.gte("expense_date", from);
+  if (to) query = query.lte("expense_date", to);
+  const { data, error } = await query;
+  if (error) return c.json({ success: false, message: "Gagal memuat catatan pengeluaran." }, 500);
+  return c.json({ success: true, data: data ?? [] });
+});
+
+routes.post("/owner/expenses", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
+    return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
+  }
+  const { data, error } = await createAdminClient(c.env).from("operating_expenses").insert({
+    tenant_id: user.tenant_id,
+    expense_date: parsed.data.expense_date,
+    category: parsed.data.category,
+    description: parsed.data.description,
+    amount: parsed.data.amount,
+    payment_method: parsed.data.payment_method,
+    created_by: user.id
+  }).select("id,expense_date,category,description,amount,payment_method,created_at").single();
+  if (error) return c.json({ success: false, message: "Gagal menyimpan pengeluaran." }, 500);
+  return c.json({ success: true, data }, 201);
 });
 
 routes.get("/sales-stock", async (c) => {
@@ -67,15 +146,15 @@ routes.post("/sales-deposits", async (c) => {
     .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).gte("created_at", start).limit(10000);
   if (txError) return c.json({ success: false, message: "Gagal menghitung penjualan hari ini." }, 500);
   const rows = txs ?? [];
-  const cash = rows.filter(x=>x.payment_method==="CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
-  const nonCash = rows.filter(x=>x.payment_method!=="CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
+  const cash = rows.filter(x => x.payment_method === "CASH").reduce((s, x) => s + Number(x.total_amount || 0), 0);
+  const nonCash = rows.filter(x => x.payment_method !== "CASH").reduce((s, x) => s + Number(x.total_amount || 0), 0);
   if (parsed.data.deposit_amount > cash) return c.json({ success: false, message: "Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini." }, 400);
-  const today = new Date(Date.now()+7*60*60*1000).toISOString().slice(0,10);
-  const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id",user.tenant_id).eq("sales_user_id",user.id).eq("deposit_date",today).maybeSingle();
+  const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id", user.tenant_id).eq("sales_user_id", user.id).eq("deposit_date", today).maybeSingle();
   if (existing && existing.status !== "NEEDS_CORRECTION") return c.json({ success: false, message: "Setoran hari ini sudah dikirim dan sedang menunggu pemeriksaan." }, 409);
-  const values = { tenant_id:user.tenant_id,sales_user_id:user.id,sales_location_id:user.assigned_location_id,deposit_date:today,sales_total:cash+nonCash,cash_received:cash,non_cash_received:nonCash,deposit_amount:parsed.data.deposit_amount,notes:parsed.data.notes??null,status:"PENDING",reviewed_by:null,reviewed_at:null,review_note:null };
+  const values = { tenant_id: user.tenant_id, sales_user_id: user.id, sales_location_id: user.assigned_location_id, deposit_date: today, sales_total: cash + nonCash, cash_received: cash, non_cash_received: nonCash, deposit_amount: parsed.data.deposit_amount, notes: parsed.data.notes ?? null, status: "PENDING", reviewed_by: null, reviewed_at: null, review_note: null };
   const result = existing
-    ? await admin.from("sales_deposits").update(values).eq("id",existing.id).eq("tenant_id",user.tenant_id).select("*").single()
+    ? await admin.from("sales_deposits").update(values).eq("id", existing.id).eq("tenant_id", user.tenant_id).select("*").single()
     : await admin.from("sales_deposits").insert(values).select("*").single();
   if (result.error) return c.json({ success: false, message: result.error.code === "23505" ? "Setoran hari ini sudah dikirim. Muat ulang status setoran sebelum mencoba kembali." : "Gagal mengirim setoran Sales." }, result.error.code === "23505" ? 409 : 500);
   return c.json({ success: true, data: result.data }, 201);
@@ -87,10 +166,10 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin.from("sales_deposits").update({ status:parsed.data.status,review_note:parsed.data.review_note??null,reviewed_by:user.id,reviewed_at:new Date().toISOString() })
-    .eq("id",c.req.param("id")).eq("tenant_id",user.tenant_id).eq("status","PENDING").select("*").maybeSingle();
-  if (error || !data) return c.json({ success:false,message:"Setoran tidak ditemukan atau sudah diperiksa." },404);
-  return c.json({success:true,data});
+  const { data, error } = await admin.from("sales_deposits").update({ status: parsed.data.status, review_note: parsed.data.review_note ?? null, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+    .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id).eq("status", "PENDING").select("*").maybeSingle();
+  if (error || !data) return c.json({ success: false, message: "Setoran tidak ditemukan atau sudah diperiksa." }, 404);
+  return c.json({ success: true, data });
 });
 
 export default routes;
