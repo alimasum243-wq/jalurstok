@@ -15,10 +15,23 @@ ALTER TABLE public.stock_transfer_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transaction_items ENABLE ROW LEVEL SECURITY;
 
--- Business-table access is routed through the API service-role client.
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
+-- Restrict only JalurStok business tables; do not alter unrelated public objects
+-- or default privileges for future tables managed by other components.
+REVOKE ALL ON TABLE
+  public.platform_admins,
+  public.subscription_plans,
+  public.tenants,
+  public.tenant_subscriptions,
+  public.locations,
+  public.users,
+  public.products,
+  public.location_stocks,
+  public.stock_ledgers,
+  public.stock_transfers,
+  public.stock_transfer_items,
+  public.transactions,
+  public.transaction_items
+FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.register_tenant(
   p_auth_user_id UUID, p_company_name TEXT, p_full_name TEXT, p_email TEXT
@@ -216,7 +229,7 @@ DECLARE
   v_locked BOOLEAN;
   v_conversion INTEGER;
   v_active BOOLEAN;
-  v_qty INTEGER;
+  v_qty BIGINT;
   v_balance INTEGER;
 BEGIN
   IF p_qty_input IS NULL OR p_qty_input < 1 OR p_qty_input > 1000000 THEN
@@ -243,7 +256,11 @@ BEGIN
     RAISE EXCEPTION 'Produk tidak ditemukan atau tidak aktif.';
   END IF;
 
-  v_qty := p_qty_input * CASE WHEN COALESCE(p_use_purchase_unit, FALSE) THEN v_conversion ELSE 1 END;
+  v_qty := p_qty_input::BIGINT * CASE WHEN COALESCE(p_use_purchase_unit, FALSE) THEN v_conversion::BIGINT ELSE 1::BIGINT END;
+  IF v_qty > 2147483647 THEN
+    RAISE EXCEPTION 'Jumlah stok hasil konversi melebihi batas penyimpanan.';
+  END IF;
+
   INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity, updated_at)
   VALUES (p_tenant_id, p_location_id, p_product_id, v_qty, pg_catalog.now())
   ON CONFLICT (location_id, product_id)
