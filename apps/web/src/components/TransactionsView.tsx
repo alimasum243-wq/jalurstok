@@ -10,19 +10,20 @@ const money = (v: number) => "Rp" + Number(v || 0).toLocaleString("id-ID");
 export default function TransactionsView({ businessName, role = "CASHIER" }: { businessName: string; role?: string }) {
   const [rows, setRows] = useState<Tx[]>([]);
   const [dailyTotal, setDailyTotal] = useState(0);
+  const [dailyCount,setDailyCount]=useState(0);
   const [error, setError] = useState("");
   const [query,setQuery]=useState("");
   const [paymentFilter,setPaymentFilter]=useState("ALL");
   const [phoneDrafts,setPhoneDrafts]=useState<Record<string,string>>({});
   const [locations,setLocations]=useState<TxLocation[]>([]);
   const [locationFilter,setLocationFilter]=useState("ALL");
-  const load = async () => { try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) setDailyTotal(summary.data.data.total ?? 0); else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } };
+  const load = async () => { try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } };
   useEffect(() => { void load(); if(role==="OWNER"||role==="WAREHOUSE_ADMIN") apiFetch<{data:TxLocation[]}>("/api/locations").then(r=>{if(r.ok)setLocations(r.data.data??[]);}).catch(()=>undefined); }, [role]);
   const filteredRows=rows.filter((tx)=>[tx.invoice_number,tx.customer_name??"",tx.cashier?.name??""].some((v)=>v.toLocaleLowerCase("id-ID").includes(query.toLocaleLowerCase("id-ID")))&&(paymentFilter==="ALL"||tx.payment_method===paymentFilter)&&(locationFilter==="ALL"||tx.location?.name===locations.find(l=>l.id===locationFilter)?.name));
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
       <div><p className="text-sm text-slate-500">Omzet hari ini</p><p className="text-2xl font-bold text-slate-900">{money(dailyTotal)}</p></div>
-      <div className="flex items-center gap-3"><div><p className="text-xs text-slate-500">Jumlah transaksi</p><p className="text-xl font-bold">{rows.length}</p></div><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Muat Ulang</button></div>
+      <div className="flex items-center gap-3"><div><p className="text-xs text-slate-500">Jumlah transaksi</p><p className="text-xl font-bold">{dailyCount}</p></div><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Muat Ulang</button></div>
     </div>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <div className="grid gap-2 rounded-xl border bg-white p-3 sm:grid-cols-2 lg:grid-cols-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari invoice, pembeli, atau kasir</span><input value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"/></label><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Metode pembayaran</span><select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm"><option value="ALL">Semua metode</option><option value="CASH">Tunai</option><option value="TRANSFER">Transfer Bank</option><option value="QRIS">QRIS</option></select></label></div>
