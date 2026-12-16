@@ -1,8 +1,9 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Fragment, FormEvent, useCallback, useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
+import AdminInsights from "./AdminInsights";
 
 interface AdminProfile {
   id: string;
@@ -26,7 +27,12 @@ interface AdminTenant {
   is_suspended: boolean;
   created_at: string;
   tenant_subscriptions: TenantSubscription[];
+  owner: { id: string; name: string; email: string; phone: string | null } | null;
+  users_count: number;
+  active_users_count: number;
 }
+
+interface AdminTenantUser { id: string; name: string; email: string; role: string; is_active: boolean; }
 
 interface ApiResponse<T> {
   success: boolean;
@@ -52,6 +58,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [tenantQuery,setTenantQuery]=useState("");
+  const [expandedTenant,setExpandedTenant]=useState<string|null>(null);
+  const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});
+  const [usersLoading,setUsersLoading]=useState<string|null>(null);
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -126,6 +135,30 @@ export default function AdminPage() {
     setTenants([]);
     setPassword("");
     setError("");
+  }
+
+  async function toggleTenantUsers(tenantId: string) {
+    if (expandedTenant === tenantId) { setExpandedTenant(null); return; }
+    setExpandedTenant(tenantId);
+    if (tenantUsers[tenantId]) return;
+    setUsersLoading(tenantId);
+    try {
+      const result = await apiFetch<ApiResponse<AdminTenantUser[]>>(`/api/superadmin/tenants/${tenantId}/users`);
+      if (!result.ok) throw new Error(result.data?.message || "Gagal memuat akun staf.");
+      setTenantUsers(current => ({ ...current, [tenantId]: result.data.data ?? [] }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat akun staf.");
+    } finally { setUsersLoading(null); }
+  }
+
+  async function sendPasswordReset(tenant: AdminTenant) {
+    setLoading(true);setError("");
+    try {
+      const result = await apiFetch<ApiResponse<unknown>>(`/api/superadmin/tenants/${tenant.id}/password-reset`, { method: "POST" });
+      if (!result.ok) throw new Error(result.data?.message || "Gagal meminta reset kata sandi.");
+      setNotice("Permintaan reset kata sandi telah diproses untuk email pemilik usaha.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal meminta reset kata sandi."); }
+    finally { setLoading(false); }
   }
 
   async function toggleSuspend(tenant: AdminTenant) {
@@ -230,6 +263,8 @@ export default function AdminPage() {
           </article>
         </div>
 
+        <AdminInsights/>
+
         <section className="overflow-hidden rounded-xl border bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
             <div>
@@ -243,13 +278,15 @@ export default function AdminPage() {
             <p className="p-6 text-center text-sm text-slate-500">Belum ada usaha terdaftar.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm">
+              <table className="w-full min-w-[850px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Nama usaha</th>
+                    <th className="px-4 py-3 font-semibold">Kontak pemilik</th>
                     <th className="px-4 py-3 font-semibold">Paket</th>
                     <th className="px-4 py-3 font-semibold">Status langganan</th>
                     <th className="px-4 py-3 font-semibold">Berakhir</th>
+                    <th className="px-4 py-3 font-semibold">Pengguna</th>
                     <th className="px-4 py-3 font-semibold">Akses</th>
                   </tr>
                 </thead>
@@ -257,16 +294,20 @@ export default function AdminPage() {
                   {visibleTenants.map((tenant) => {
                     const subscription = tenant.tenant_subscriptions?.[0];
                     return (
-                      <tr key={tenant.id}>
+                      <Fragment key={tenant.id}>
+                      <tr>
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{tenant.business_name}</p>
                           <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
+                          
                         </td>
+                        <td className="px-4 py-3 text-slate-700">{tenant.owner?.name || "-"}<br/><span className="text-xs text-slate-500">{tenant.owner?.email || "Email pemilik belum tersedia"}</span><br/><button disabled={loading || !tenant.owner?.email} onClick={() => void sendPasswordReset(tenant)} className="mt-1 text-xs font-semibold text-blue-800 underline disabled:opacity-40">Kirim reset kata sandi</button></td>
                         <td className="px-4 py-3 text-slate-700">{labelPlan(subscription?.plan_id)}</td>
                         <td className="px-4 py-3 text-slate-700">{subscription?.status ? labelSubscription(subscription.status) : "Belum ada langganan"}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
                         </td>
+                        <td className="px-4 py-3 text-slate-700"><p>{tenant.users_count} total · {tenant.active_users_count} aktif</p><button onClick={() => void toggleTenantUsers(tenant.id)} className="mt-1 text-xs font-semibold text-blue-800 underline">{expandedTenant === tenant.id ? "Tutup daftar akun" : "Lihat akun staf"}</button></td>
                         <td className="px-4 py-3">
                           <button
                             disabled={loading}
@@ -277,6 +318,8 @@ export default function AdminPage() {
                           </button>
                         </td>
                       </tr>
+                      {expandedTenant === tenant.id && <tr><td colSpan={7} className="bg-slate-50 px-4 py-3">{usersLoading === tenant.id ? <p className="text-xs text-slate-500">Memuat akun...</p> : <div className="grid gap-2 sm:grid-cols-2">{(tenantUsers[tenant.id] ?? []).map(account => <div key={account.id} className="rounded-lg border bg-white p-3"><p className="text-sm font-semibold">{account.name}</p><p className="text-xs text-slate-600">{account.email}</p><p className="text-xs text-slate-500">{account.role} · {account.is_active ? "Aktif" : "Nonaktif"}</p></div>)}</div>}</td></tr>}
+                      </Fragment>
                     );
                   })}
                 </tbody>
