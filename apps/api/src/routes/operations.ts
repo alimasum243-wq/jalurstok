@@ -4,8 +4,6 @@ import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
-const openSchema = z.object({ opening_cash: z.number().finite().min(0).max(1_000_000_000_000) });
-const closeSchema = z.object({ counted_cash: z.number().finite().min(0).max(1_000_000_000_000) });
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const jakartaDayStart = () => {
@@ -32,52 +30,6 @@ routes.get("/owner/summary", async (c) => {
   const revenue = rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
   const cogs = rows.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce((subtotal: number, item: { cost_price_snapshot: number; qty: number }) => subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0), 0);
   return c.json({ success: true, data: { revenue, cogs, gross_profit: revenue - cogs, transaction_count: rows.length, operating_expenses: null, net_profit: null, net_profit_available: false, period_start: start, period_end: end } });
-});
-
-routes.get("/shifts", async (c) => {
-  const { user } = c.get("auth");
-  if (!["OWNER", "CASHIER"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const admin = createAdminClient(c.env);
-  let query = admin.from("cashier_shifts").select("*,cashier:users!cashier_shifts_cashier_id_fkey(id,name),location:locations!cashier_shifts_location_id_fkey(id,name)")
-    .eq("tenant_id", user.tenant_id).order("opened_at", { ascending: false }).limit(100);
-  if (user.role === "CASHIER") query = query.eq("cashier_id", user.id).eq("location_id", user.assigned_location_id ?? "");
-  const { data, error } = await query;
-  if (error) return c.json({ success: false, message: "Gagal memuat riwayat shift." }, 500);
-  return c.json({ success: true, data: data ?? [] });
-});
-
-routes.post("/shifts/open", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "CASHIER" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const parsed = openSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ success: false, message: "Jumlah modal awal tidak valid." }, 400);
-  const admin = createAdminClient(c.env);
-  const { data: location } = await admin.from("locations").select("id,is_locked").eq("tenant_id", user.tenant_id).eq("id", user.assigned_location_id).maybeSingle();
-  if (!location || location.is_locked) return c.json({ success: false, message: "Lokasi tidak tersedia atau sedang dikunci." }, 423);
-  const { data, error } = await admin.from("cashier_shifts").insert({ tenant_id: user.tenant_id, cashier_id: user.id, location_id: user.assigned_location_id, opening_cash: parsed.data.opening_cash }).select("*").single();
-  if (error) return c.json({ success: false, message: error.code === "23505" ? "Masih ada shift aktif. Tutup shift sebelumnya terlebih dahulu." : "Gagal membuka shift." }, 409);
-  return c.json({ success: true, data }, 201);
-});
-
-routes.post("/shifts/:id/close", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "CASHIER") return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const parsed = closeSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ success: false, message: "Jumlah uang fisik tidak valid." }, 400);
-  const admin = createAdminClient(c.env);
-  const { data: shift, error: shiftError } = await admin.from("cashier_shifts").select("id,opening_cash")
-    .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id).eq("cashier_id", user.id).eq("location_id", user.assigned_location_id ?? "").eq("status", "OPEN").maybeSingle();
-  if (shiftError || !shift) return c.json({ success: false, message: "Shift aktif milik Anda tidak ditemukan." }, 404);
-  const { data: txs, error: txError } = await admin.from("transactions").select("total_amount,payment_method")
-    .eq("tenant_id", user.tenant_id).eq("cashier_shift_id", shift.id);
-  if (txError) return c.json({ success: false, message: "Gagal menghitung transaksi shift." }, 500);
-  const cashSales = (txs ?? []).filter(x => x.payment_method === "CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
-  const nonCashSales = (txs ?? []).filter(x => x.payment_method !== "CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
-  const expected = Number(shift.opening_cash) + cashSales;
-  const { data, error } = await admin.from("cashier_shifts").update({ cash_sales: cashSales, non_cash_sales: nonCashSales, expected_cash: expected, counted_cash: parsed.data.counted_cash, cash_variance: parsed.data.counted_cash - expected, status: "CLOSED", closed_at: new Date().toISOString() })
-    .eq("id", shift.id).eq("tenant_id", user.tenant_id).eq("cashier_id", user.id).eq("status", "OPEN").select("*").maybeSingle();
-  if (error || !data) return c.json({ success: false, message: "Shift gagal ditutup. Muat ulang dan coba kembali." }, 409);
-  return c.json({ success: true, data });
 });
 
 routes.get("/sales-stock", async (c) => {
