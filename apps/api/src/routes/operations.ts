@@ -112,7 +112,7 @@ routes.post("/sales-deposits", async (c) => {
   const admin = createAdminClient(c.env);
   const start = jakartaDayStart();
   const { data: txs, error: txError } = await admin.from("transactions").select("total_amount,payment_method")
-    .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).gte("created_at", start).limit(10000);
+    .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).gte("created_at", start).limit(10000);
   if (txError) return c.json({ success: false, message: "Gagal menghitung penjualan hari ini." }, 500);
   const rows = txs ?? [];
   const cash = rows.filter(x=>x.payment_method==="CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
@@ -125,7 +125,7 @@ routes.post("/sales-deposits", async (c) => {
   const result = existing
     ? await admin.from("sales_deposits").update(values).eq("id",existing.id).eq("tenant_id",user.tenant_id).select("*").single()
     : await admin.from("sales_deposits").insert(values).select("*").single();
-  if (result.error) return c.json({ success: false, message: "Gagal mengirim setoran Sales." }, 500);
+  if (result.error) return c.json({ success: false, message: result.error.code === "23505" ? "Setoran hari ini sudah dikirim. Muat ulang status setoran sebelum mencoba kembali." : "Gagal mengirim setoran Sales." }, result.error.code === "23505" ? 409 : 500);
   return c.json({ success: true, data: result.data }, 201);
 });
 
