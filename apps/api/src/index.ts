@@ -74,7 +74,7 @@ app.onError(async (err, c) => {
   try {
     const auth = c.get("auth");
     const admin = createAdminClient(c.env);
-    const safeMessage = (err.message || err.name || "Unhandled API error").replace(/Bearer\\s+[^\\s]+/gi, "[redacted]").slice(0, 500);
+    const safeMessage = (err.message || err.name || "Unhandled API error").replace(/Bearer\s+[^\s]+/gi, "[redacted]").slice(0, 500);
     await admin.from("system_error_events").insert({
       tenant_id: auth?.user?.tenant_id ?? null,
       user_id: auth?.user?.id ?? null,
