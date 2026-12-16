@@ -46,14 +46,20 @@ routes.post("/", async (c) => {
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: input.email, password: input.password, email_confirm: true, user_metadata: { full_name: input.name }
   });
-  if (createError || !created.user) return c.json({ success: false, message: createError?.message ?? "Gagal membuat akun autentikasi." }, 400);
+  if (createError || !created.user) {
+    const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(createError?.message ?? "");
+    return c.json({
+      success: false,
+      message: duplicateEmail ? "Email sudah terdaftar. Gunakan email lain." : "Gagal membuat akun karyawan. Periksa data dan coba kembali."
+    }, duplicateEmail ? 409 : 400);
+  }
   const { data, error } = await admin.from("users").insert({
     id: created.user.id, tenant_id: auth.user.tenant_id, name: input.name, email: input.email,
     role: input.role, assigned_location_id: input.assigned_location_id ?? null, is_active: true
   }).select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").single();
   if (error || !data) {
     const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
-    if (rollbackError) console.error("Failed to roll back employee auth user", rollbackError.message);
+    if (rollbackError) console.error("Failed to roll back employee auth user");
     return c.json({ success: false, message: "Gagal menyimpan profil karyawan; akun autentikasi dibatalkan." }, 500);
   }
   return c.json({ success: true, data }, 201);
@@ -62,10 +68,12 @@ routes.post("/", async (c) => {
 routes.patch("/:id", async (c) => {
   const auth = c.get("auth");
   if (auth.user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const id = c.req.param("id");
+  const id = z.string().uuid().safeParse(c.req.param("id"));
+  if (!id.success) return c.json({ success: false, message: "ID akun tidak valid." }, 400);
+  const userId = id.data;
   const parsed = patchSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data perubahan akun tidak valid." }, 400);
-  if (id === auth.user.id && parsed.data.is_active === false) {
+  if (userId === auth.user.id && parsed.data.is_active === false) {
     return c.json({ success: false, message: "Owner tidak dapat menonaktifkan akunnya sendiri." }, 400);
   }
   const admin = createAdminClient(c.env);
@@ -76,7 +84,7 @@ routes.patch("/:id", async (c) => {
     if (!location) return c.json({ success: false, message: "Lokasi bukan milik usaha ini." }, 400);
   }
   const { data, error } = await admin.from("users").update(parsed.data)
-    .eq("id", id).eq("tenant_id", auth.user.tenant_id)
+    .eq("id", userId).eq("tenant_id", auth.user.tenant_id)
     .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui akun." }, 500);
   if (!data) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
