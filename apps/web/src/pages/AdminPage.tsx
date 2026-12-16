@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
@@ -41,6 +42,9 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
 export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword,setShowPassword]=useState(false);
+  const [forgot,setForgot]=useState(false);
+  const [notice,setNotice]=useState("");
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
   const [tenants, setTenants] = useState<AdminTenant[]>([]);
   const [error, setError] = useState("");
@@ -88,6 +92,13 @@ export default function AdminPage() {
       active = false;
     };
   }, [verifyAdmin]);
+
+  async function handleResetRequest() {
+    setLoading(true);setError("");setNotice("");
+    try {const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/admin`});if(error)throw error;setNotice("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam.");}
+    catch(err){setError(err instanceof Error?`Gagal mengirim tautan reset: ${err.message}`:"Gagal mengirim tautan reset.");}
+    finally{setLoading(false);}
+  }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,6 +161,7 @@ export default function AdminPage() {
       <main className="min-h-screen grid place-items-center bg-slate-100 p-4">
         <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
           <div>
+            <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Satu Aplikasi untuk Usaha Anda" className="mb-4 h-auto w-full max-w-[260px]"/>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">JalurStok Control Panel</p>
             <h1 className="mt-2 text-2xl font-bold text-slate-900">Login Superadmin</h1>
             <p className="mt-1 text-sm text-slate-500">Gunakan akun administrator platform yang telah didaftarkan.</p>
@@ -166,26 +178,16 @@ export default function AdminPage() {
               placeholder="admin@jalurstok.my.id"
             />
           </label>
-          <label className="block space-y-1">
+          {!forgot&&<label className="block space-y-1">
             <span className="text-sm font-medium text-slate-700">Kata sandi</span>
-            <input
-              autoComplete="current-password"
-              required
-              minLength={8}
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-              placeholder="Kata sandi akun"
-            />
-          </label>
+            <span className="relative block"><input autoComplete="current-password" required minLength={8} type={showPassword?"text":"password"} value={password} onChange={(event)=>setPassword(event.target.value)} className="w-full rounded-lg border px-3 py-2.5 pr-12 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Kata sandi akun"/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></span>
+          </label>}
+          {!forgot&&<button type="button" onClick={()=>{setForgot(true);setError("");}} className="text-sm font-semibold text-blue-800 underline">Lupa kata sandi?</button>}
+          {forgot&&<button type="button" disabled={loading||!email.trim()} onClick={()=>void handleResetRequest()} className="w-full rounded-lg border border-blue-200 py-2.5 text-sm font-semibold text-blue-800 disabled:opacity-50">{loading?"Mengirim...":"Kirim tautan reset kata sandi"}</button>}
+          {notice&&<p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
+          {forgot&&<button type="button" onClick={()=>{setForgot(false);setNotice("");setError("");}} className="w-full text-xs text-slate-600 underline">Kembali ke login Superadmin</button>}
           {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <button
-            disabled={loading}
-            className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? "Memeriksa akses..." : "Masuk sebagai Superadmin"}
-          </button>
+          {!forgot&&<button disabled={loading} className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{loading ? "Memeriksa akses..." : "Masuk sebagai Superadmin"}</button>}
           <a href="/" className="block text-center text-xs text-slate-500 underline">Kembali ke aplikasi usaha</a>
         </form>
       </main>
