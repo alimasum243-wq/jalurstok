@@ -172,7 +172,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
         <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
         <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p>{receipt.pending&&<p className="mt-1 font-bold">Menunggu sinkronisasi</p>}</div>
-        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
+        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
   </div>;
