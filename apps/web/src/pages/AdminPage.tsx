@@ -32,7 +32,9 @@ interface AdminTenant {
   active_users_count: number;
 }
 
-interface AdminTenantUser { id: string; name: string; email: string; role: string; is_active: boolean; }\n\ninterface ApiResponse<T> {
+interface AdminTenantUser { id: string; name: string; email: string; role: string; is_active: boolean; }
+
+interface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
@@ -55,7 +57,10 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [tenantQuery,setTenantQuery]=useState("");\n  const [expandedTenant,setExpandedTenant]=useState<string|null>(null);\n  const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});\n  const [usersLoading,setUsersLoading]=useState<string|null>(null);
+  const [tenantQuery,setTenantQuery]=useState("");
+  const [expandedTenant,setExpandedTenant]=useState<string|null>(null);
+  const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});
+  const [usersLoading,setUsersLoading]=useState<string|null>(null);
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -289,7 +294,8 @@ export default function AdminPage() {
                   {visibleTenants.map((tenant) => {
                     const subscription = tenant.tenant_subscriptions?.[0];
                     return (
-                      <tr key={tenant.id}>
+                      <Fragment key={tenant.id}>
+                      <tr>
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{tenant.business_name}</p>
                           <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
@@ -312,6 +318,8 @@ export default function AdminPage() {
                           </button>
                         </td>
                       </tr>
+                      {expandedTenant === tenant.id && <tr><td colSpan={7} className="bg-slate-50 px-4 py-3">{usersLoading === tenant.id ? <p className="text-xs text-slate-500">Memuat akun...</p> : <div className="grid gap-2 sm:grid-cols-2">{(tenantUsers[tenant.id] ?? []).map(account => <div key={account.id} className="rounded-lg border bg-white p-3"><p className="text-sm font-semibold">{account.name}</p><p className="text-xs text-slate-600">{account.email}</p><p className="text-xs text-slate-500">{account.role} · {account.is_active ? "Aktif" : "Nonaktif"}</p></div>)}</div>}</td></tr>}
+                      </Fragment>
                     );
                   })}
                 </tbody>
