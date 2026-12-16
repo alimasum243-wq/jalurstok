@@ -1,54 +1,28 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import type { Product } from "./PosView";
-
-export default function WarehouseView({ readOnly }: { readOnly: boolean }) {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [locs, setLocs] = useState<{ id: string; name: string; type: string; is_locked: boolean }[]>([]);
-  const [sku, setSku] = useState(""); const [name, setName] = useState("");
-  const [cost, setCost] = useState(""); const [price, setPrice] = useState("");
-  const [inProd, setInProd] = useState(""); const [inLoc, setInLoc] = useState(""); const [inQty, setInQty] = useState("1");
-
-  const load = async () => {
-    const [p, l] = await Promise.all([apiFetch<{ data: Product[] }>("/api/products"), apiFetch<{ data: typeof locs }>("/api/locations")]);
-    if (p.ok) setProducts(p.data.data || []);
-    if (l.ok) { setLocs(l.data.data || []); if (!inLoc && l.data.data?.[0]) setInLoc(l.data.data[0].id); }
-  };
-  useEffect(() => { load(); }, []);
-
-  async function addProduct(e: React.FormEvent) {
-    e.preventDefault();
-    if (readOnly) return;
-    await apiFetch("/api/products", { method: "POST", body: JSON.stringify({ sku, name, cost_price: Number(cost), retail_price: Number(price) }) });
-    setSku(""); setName(""); setCost(""); setPrice(""); load();
-  }
-
-  async function addInbound(e: React.FormEvent) {
-    e.preventDefault();
-    if (readOnly || !inProd || !inLoc) return;
-    await apiFetch("/api/inventory/inbound", { method: "POST", body: JSON.stringify({ location_id: inLoc, product_id: inProd, qty_input: Number(inQty) }) });
-    setInQty("1"); load();
-  }
-
-  return (
-    <div className="grid md:grid-cols-2 gap-4">
-      <form onSubmit={addProduct} className="bg-white p-4 rounded-xl border space-y-2">
-        <h2 className="font-bold text-sm">Tambah Produk (Teks)</h2>
-        <input required placeholder="SKU" value={sku} onChange={(e) => setSku(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm" />
-        <input required placeholder="Nama Barang" value={name} onChange={(e) => setName(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm" />
-        <div className="grid grid-cols-2 gap-2">
-          <input required type="number" placeholder="HPP Modal" value={cost} onChange={(e) => setCost(e.target.value)} className="border rounded px-3 py-1.5 text-sm" />
-          <input required type="number" placeholder="Harga Ecer" value={price} onChange={(e) => setPrice(e.target.value)} className="border rounded px-3 py-1.5 text-sm" />
-        </div>
-        <button disabled={readOnly} className="w-full bg-slate-900 text-white py-2 rounded text-sm">Simpan Produk</button>
-      </form>
-      <form onSubmit={addInbound} className="bg-white p-4 rounded-xl border space-y-2">
-        <h2 className="font-bold text-sm">Stok Masuk Gudang</h2>
-        <select value={inLoc} onChange={(e) => setInLoc(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm">{locs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
-        <select required value={inProd} onChange={(e) => setInProd(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm"><option value="">Pilih Produk...</option>{products.map((p) => <option key={p.id} value={p.id}>{p.sku} - {p.name} (Stok: {p.stock_qty ?? 0})</option>)}</select>
-        <input required type="number" min={1} value={inQty} onChange={(e) => setInQty(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm" />
-        <button disabled={readOnly} className="w-full bg-blue-600 text-white py-2 rounded text-sm">Tambah Stok</button>
-      </form>
-    </div>
-  );
+type Loc={id:string;name:string;type:string;is_locked:boolean};
+type Ledger={id:string;created_at:string;reference_type:string;qty_change:number;balance_after:number;notes:string|null;product?:{name:string;sku:string}|null;location?:{name:string}|null;actor?:{name:string}|null};
+const field="w-full rounded-lg border px-3 py-2 text-sm";
+export default function WarehouseView({readOnly}:{readOnly:boolean}){
+ const [products,setProducts]=useState<Product[]>([]);const [locs,setLocs]=useState<Loc[]>([]);const [ledgers,setLedgers]=useState<Ledger[]>([]);
+ const [tab,setTab]=useState<"products"|"inbound"|"transfer"|"ledger">("products");
+ const [editing,setEditing]=useState<string|null>(null);const [form,setForm]=useState({sku:"",barcode:"",name:"",base_unit:"PCS",purchase_unit:"",conversion_rate:"1",cost_price:"0",retail_price:"0",wholesale_price:"",wholesale_min_qty:""});
+ const [inProd,setInProd]=useState("");const [inLoc,setInLoc]=useState("");const [inQty,setInQty]=useState("1");
+ const [from,setFrom]=useState("");const [to,setTo]=useState("");const [notes,setNotes]=useState("");const [transferItems,setTransferItems]=useState([{product_id:"",qty:"1"}]);
+ const [filterLoc,setFilterLoc]=useState("");const [filterProduct,setFilterProduct]=useState("");const [error,setError]=useState("");
+ const load=async()=>{const [p,l]=await Promise.all([apiFetch<{data:Product[]}>("/api/products"),apiFetch<{data:Loc[]}>("/api/locations")]);if(p.ok)setProducts(p.data.data??[]);if(l.ok){setLocs(l.data.data??[]);if(!inLoc&&l.data.data?.[0])setInLoc(l.data.data[0].id);if(!from&&l.data.data?.[0])setFrom(l.data.data[0].id);if(!to&&l.data.data?.[1])setTo(l.data.data[1].id);}const q=new URLSearchParams();if(filterLoc)q.set("location_id",filterLoc);if(filterProduct)q.set("product_id",filterProduct);const g=await apiFetch<{data:Ledger[]}>("/api/inventory/ledgers?"+q.toString());if(g.ok)setLedgers(g.data.data??[]);};
+ useEffect(()=>{void load();},[filterLoc,filterProduct]);
+ function edit(p:Product){setEditing(p.id);setForm({sku:p.sku,barcode:(p as Product&{barcode?:string}).barcode??"",name:p.name,base_unit:p.base_unit,purchase_unit:(p as Product&{purchase_unit?:string}).purchase_unit??"",conversion_rate:String((p as Product&{conversion_rate?:number}).conversion_rate??1),cost_price:String((p as Product&{cost_price?:number}).cost_price??0),retail_price:String(p.retail_price),wholesale_price:String(p.wholesale_price??""),wholesale_min_qty:String(p.wholesale_min_qty??"")});setTab("products");}
+ async function saveProduct(e:FormEvent){e.preventDefault();if(readOnly)return;const payload={...form,conversion_rate:Number(form.conversion_rate),cost_price:Number(form.cost_price),retail_price:Number(form.retail_price),wholesale_price:form.wholesale_price===""?null:Number(form.wholesale_price),wholesale_min_qty:form.wholesale_min_qty===""?null:Number(form.wholesale_min_qty)};const r=await apiFetch(editing?"/api/products/"+editing:"/api/products",{method:editing?"PATCH":"POST",body:JSON.stringify(payload)});if(!r.ok){setError("Gagal menyimpan produk. Periksa SKU dan data harga.");return;}setEditing(null);setForm({sku:"",barcode:"",name:"",base_unit:"PCS",purchase_unit:"",conversion_rate:"1",cost_price:"0",retail_price:"0",wholesale_price:"",wholesale_min_qty:""});setError("");await load();}
+ async function deactivate(id:string){if(!confirm("Nonaktifkan produk ini?"))return;const r=await apiFetch("/api/products/"+id,{method:"PATCH",body:JSON.stringify({is_active:false})});if(!r.ok)setError("Gagal menonaktifkan produk.");await load();}
+ async function inbound(e:FormEvent){e.preventDefault();const r=await apiFetch("/api/inventory/inbound",{method:"POST",body:JSON.stringify({location_id:inLoc,product_id:inProd,qty_input:Number(inQty)})});if(!r.ok){setError("Stok masuk gagal diproses.");return;}setInQty("1");await load();}
+ async function transfer(e:FormEvent){e.preventDefault();const items=transferItems.filter(i=>i.product_id&&Number(i.qty)>0).map(i=>({product_id:i.product_id,qty:Number(i.qty)}));const r=await apiFetch("/api/inventory/transfer",{method:"POST",body:JSON.stringify({from_location_id:from,to_location_id:to,notes,items})});if(!r.ok){setError("Transfer gagal. Periksa lokasi, stok, dan paket langganan.");return;}setTransferItems([{product_id:"",qty:"1"}]);setNotes("");await load();}
+ const tabs=[["products","Produk"],["inbound","Stok Masuk"],["transfer","Transfer Stok"],["ledger","Kartu Mutasi"]] as const;
+ return <div className="space-y-4"><nav className="flex flex-wrap gap-2">{tabs.map(([id,label])=><button key={id} onClick={()=>setTab(id)} className={"rounded-lg border px-3 py-2 text-sm "+(tab===id?"bg-slate-900 text-white":"bg-white")}>{label}</button>)}</nav>
+ {tab==="products"&&<div className="grid gap-4 lg:grid-cols-2"><form onSubmit={saveProduct} className="space-y-2 rounded-xl border bg-white p-4"><h2 className="font-bold">{editing?"Edit Produk":"Tambah Produk"}</h2>{(["sku","barcode","name","base_unit","purchase_unit","conversion_rate","cost_price","retail_price","wholesale_price","wholesale_min_qty"] as const).map(k=><input key={k} className={field} placeholder={{sku:"SKU",barcode:"Barcode",name:"Nama Produk",base_unit:"Satuan dasar",purchase_unit:"Satuan pembelian",conversion_rate:"Konversi satuan",cost_price:"Harga modal",retail_price:"Harga ecer",wholesale_price:"Harga grosir (opsional)",wholesale_min_qty:"Minimal qty grosir"}[k]} required={["sku","name","base_unit","conversion_rate","cost_price","retail_price"].includes(k)} type={["conversion_rate","cost_price","retail_price","wholesale_price","wholesale_min_qty"].includes(k)?"number":"text"} min={["conversion_rate","wholesale_min_qty"].includes(k)?"1":"0"} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/>)}<div className="flex gap-2"><button disabled={readOnly} className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">Simpan</button>{editing&&<button type="button" onClick={()=>setEditing(null)} className="rounded-lg border px-4 py-2 text-sm">Batal</button>}</div></form><div className="rounded-xl border bg-white p-4"><h2 className="mb-3 font-bold">Daftar Produk</h2><div className="space-y-2">{products.map(p=><div key={p.id} className="flex items-center justify-between gap-2 border-b pb-2 text-sm"><div><b>{p.name}</b><p className="text-xs text-slate-500">{p.sku} · {p.base_unit} · Stok {p.stock_qty??"-"}</p></div><div className="flex gap-2"><button onClick={()=>edit(p)} className="rounded border px-2 py-1 text-xs">Edit</button><button disabled={readOnly} onClick={()=>void deactivate(p.id)} className="rounded border px-2 py-1 text-xs text-red-600">Nonaktifkan</button></div></div>)}</div></div></div>}
+ {tab==="inbound"&&<form onSubmit={inbound} className="max-w-xl space-y-3 rounded-xl border bg-white p-4"><h2 className="font-bold">Stok Masuk</h2><select className={field} value={inLoc} onChange={e=>setInLoc(e.target.value)}>{locs.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select><select className={field} required value={inProd} onChange={e=>setInProd(e.target.value)}><option value="">Pilih produk</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} - {p.name}</option>)}</select><input className={field} type="number" min="1" required value={inQty} onChange={e=>setInQty(e.target.value)}/><button disabled={readOnly} className="rounded-lg bg-blue-700 px-4 py-2 text-sm text-white">Catat Stok Masuk</button></form>}
+ {tab==="transfer"&&<form onSubmit={transfer} className="max-w-2xl space-y-3 rounded-xl border bg-white p-4"><h2 className="font-bold">Transfer Antar Lokasi</h2><div className="grid gap-2 sm:grid-cols-2"><select className={field} value={from} onChange={e=>setFrom(e.target.value)}>{locs.map(l=><option key={l.id} value={l.id}>Dari: {l.name}</option>)}</select><select className={field} value={to} onChange={e=>setTo(e.target.value)}>{locs.map(l=><option key={l.id} value={l.id}>Ke: {l.name}</option>)}</select></div>{transferItems.map((item,index)=><div key={index} className="grid grid-cols-[1fr_90px_auto] gap-2"><select className={field} value={item.product_id} onChange={e=>setTransferItems(transferItems.map((v,i)=>i===index?{...v,product_id:e.target.value}:v))}><option value="">Pilih produk</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><input className={field} type="number" min="1" value={item.qty} onChange={e=>setTransferItems(transferItems.map((v,i)=>i===index?{...v,qty:e.target.value}:v))}/><button type="button" onClick={()=>setTransferItems(transferItems.filter((_,i)=>i!==index))} className="rounded border px-2 text-xs">Hapus</button></div>)}<button type="button" onClick={()=>setTransferItems([...transferItems,{product_id:"",qty:"1"}])} className="rounded border px-3 py-2 text-sm">Tambah Barang</button><textarea className={field} placeholder="Catatan transfer (opsional)" value={notes} onChange={e=>setNotes(e.target.value)}/><button disabled={readOnly||from===to} className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">Proses Transfer</button></form>}
+ {tab==="ledger"&&<section className="space-y-3 rounded-xl border bg-white p-4"><h2 className="font-bold">Kartu Mutasi Stok</h2><div className="grid gap-2 sm:grid-cols-2"><select className={field} value={filterLoc} onChange={e=>setFilterLoc(e.target.value)}><option value="">Semua lokasi</option>{locs.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select><select className={field} value={filterProduct} onChange={e=>setFilterProduct(e.target.value)}><option value="">Semua produk</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div><div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="p-2">Waktu</th><th className="p-2">Produk</th><th className="p-2">Lokasi</th><th className="p-2">Perubahan</th><th className="p-2">Saldo</th><th className="p-2">Pelaku</th></tr></thead><tbody>{ledgers.map(l=><tr key={l.id} className="border-b"><td className="p-2">{new Date(l.created_at).toLocaleString("id-ID")}</td><td className="p-2">{l.product?.name} ({l.product?.sku})</td><td className="p-2">{l.location?.name}</td><td className="p-2">{l.qty_change>0?"+":""}{l.qty_change}</td><td className="p-2">{l.balance_after}</td><td className="p-2">{l.actor?.name??"-"}</td></tr>)}</tbody></table></div></section>}
+ {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}</div>;
 }
