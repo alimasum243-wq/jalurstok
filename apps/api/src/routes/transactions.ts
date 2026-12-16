@@ -18,6 +18,7 @@ txRoutes.post("/checkout", async (c) => {
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
   const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
   const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
+  const assignedLocationId = location?.id ?? user.assigned_location_id;
   if (!privileged && !assignedOnly) return c.json({ success: false, message: "Akses ditolak." }, 403);
   if (assignedOnly && !assignedLocationId) return c.json({ success: false, message: "Akun belum ditugaskan ke lokasi." }, 403);
   const requestedLocationId = parsed.data.location_id;
