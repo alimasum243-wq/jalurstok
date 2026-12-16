@@ -132,7 +132,17 @@ export default function AdminPage() {
     setError("");
   }
 
-  async function sendPasswordReset(tenant: AdminTenant) {\n    setLoading(true);setError("");\n    try {\n      const result = await apiFetch<ApiResponse<unknown>>(`/api/superadmin/tenants/${tenant.id}/password-reset`, { method: "POST" });\n      if (!result.ok) throw new Error(result.data?.message || "Gagal meminta reset kata sandi.");\n      setError("Permintaan reset kata sandi telah diproses untuk email pemilik usaha.");\n    } catch (err) { setError(err instanceof Error ? err.message : "Gagal meminta reset kata sandi."); }\n    finally { setLoading(false); }\n  }\n\n  async function toggleSuspend(tenant: AdminTenant) {
+  async function sendPasswordReset(tenant: AdminTenant) {
+    setLoading(true);setError("");
+    try {
+      const result = await apiFetch<ApiResponse<unknown>>(`/api/superadmin/tenants/${tenant.id}/password-reset`, { method: "POST" });
+      if (!result.ok) throw new Error(result.data?.message || "Gagal meminta reset kata sandi.");
+      setError("Permintaan reset kata sandi telah diproses untuk email pemilik usaha.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal meminta reset kata sandi."); }
+    finally { setLoading(false); }
+  }
+
+  async function toggleSuspend(tenant: AdminTenant) {
     setLoading(true);
     setError("");
 
@@ -234,7 +244,9 @@ export default function AdminPage() {
           </article>
         </div>
 
-        <AdminInsights/>\n\n        <section className="overflow-hidden rounded-xl border bg-white">
+        <AdminInsights/>
+
+        <section className="overflow-hidden rounded-xl border bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
             <div>
               <h2 className="font-semibold text-slate-900">Manajemen usaha</h2>
@@ -251,10 +263,12 @@ export default function AdminPage() {
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Nama usaha</th>
-                    <th className="px-4 py-3 font-semibold">Kontak pemilik</th>\n                    <th className="px-4 py-3 font-semibold">Paket</th>
+                    <th className="px-4 py-3 font-semibold">Kontak pemilik</th>
+                    <th className="px-4 py-3 font-semibold">Paket</th>
                     <th className="px-4 py-3 font-semibold">Status langganan</th>
                     <th className="px-4 py-3 font-semibold">Berakhir</th>
-                    <th className="px-4 py-3 font-semibold">Pengguna</th>\n                    <th className="px-4 py-3 font-semibold">Akses</th>
+                    <th className="px-4 py-3 font-semibold">Pengguna</th>
+                    <th className="px-4 py-3 font-semibold">Akses</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -264,9 +278,11 @@ export default function AdminPage() {
                       <tr key={tenant.id}>
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900">{tenant.business_name}</p>
-                          <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>\n                          <p className="text-xs text-slate-500">{tenant.owner?.email || "Email pemilik belum tersedia"}</p>
+                          <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
+                          <p className="text-xs text-slate-500">{tenant.owner?.email || "Email pemilik belum tersedia"}</p>
                         </td>
-                        <td className="px-4 py-3 text-slate-700">{tenant.owner?.name || "-"}<br/><span className="text-xs text-slate-500">{tenant.owner?.email || "-"}</span><br/><button disabled={loading || !tenant.owner?.email} onClick={() => void sendPasswordReset(tenant)} className="mt-1 text-xs font-semibold text-blue-800 underline disabled:opacity-40">Kirim reset kata sandi</button></td>\n                        <td className="px-4 py-3 text-slate-700">{labelPlan(subscription?.plan_id)}</td>
+                        <td className="px-4 py-3 text-slate-700">{tenant.owner?.name || "-"}<br/><span className="text-xs text-slate-500">{tenant.owner?.email || "-"}</span><br/><button disabled={loading || !tenant.owner?.email} onClick={() => void sendPasswordReset(tenant)} className="mt-1 text-xs font-semibold text-blue-800 underline disabled:opacity-40">Kirim reset kata sandi</button></td>
+                        <td className="px-4 py-3 text-slate-700">{labelPlan(subscription?.plan_id)}</td>
                         <td className="px-4 py-3 text-slate-700">{subscription?.status ? labelSubscription(subscription.status) : "Belum ada langganan"}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
