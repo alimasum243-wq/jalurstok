@@ -63,8 +63,8 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white p-6 rounded-xl shadow border space-y-3">
-        <h1 className="text-xl font-bold">JalurStok</h1>
-        <p className="text-xs text-slate-500">{isReg ? "Daftar Akun Usaha (Trial 14 Hari)" : "Masuk ke Kasir & Gudang"}</p>
+        <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Satu Aplikasi untuk Usaha Anda" className="mx-auto mb-3 h-auto w-full max-w-[300px]" />
+        <p className="text-xs text-slate-500">{isReg ? "Daftar Akun Usaha (Trial 14 Hari)" : "Masuk ke aplikasi usaha Anda"}</p>
         {isReg && <input required minLength={2} maxLength={120} placeholder="Nama Toko / Usaha" value={company} onChange={(e) => setCompany(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />}
         {isReg && <input required minLength={2} maxLength={120} placeholder="Nama Lengkap" value={name} onChange={(e) => setName(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />}
         <input required type="email" maxLength={254} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" />
