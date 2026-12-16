@@ -1,0 +1,283 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { apiFetch } from "../lib/api";
+
+interface AdminProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: "PLATFORM_ADMIN";
+}
+
+interface TenantSubscription {
+  id: string;
+  plan_id: string;
+  status: string;
+  current_period_end: string;
+}
+
+interface AdminTenant {
+  id: string;
+  business_name: string;
+  phone: string | null;
+  address: string | null;
+  is_suspended: boolean;
+  created_at: string;
+  tenant_subscriptions: TenantSubscription[];
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short"
+});
+
+export default function AdminPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [admin, setAdmin] = useState<AdminProfile | null>(null);
+  const [tenants, setTenants] = useState<AdminTenant[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
+
+  const loadTenants = useCallback(async () => {
+    const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
+    if (!result.ok) {
+      throw new Error(result.data?.message || "Gagal memuat daftar usaha.");
+    }
+    setTenants(result.data.data ?? []);
+  }, []);
+
+  const verifyAdmin = useCallback(async () => {
+    const result = await apiFetch<ApiResponse<AdminProfile>>("/api/superadmin/me");
+    if (!result.ok) {
+      await supabase.auth.signOut();
+      throw new Error(result.data?.message || "Akun ini belum terdaftar sebagai Superadmin.");
+    }
+    setAdmin(result.data.data);
+    await loadTenants();
+  }, [loadTenants]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function initialize() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!active) return;
+        if (data.session) {
+          await verifyAdmin();
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Gagal memeriksa sesi.");
+      } finally {
+        if (active) setChecking(false);
+      }
+    }
+
+    void initialize();
+    return () => {
+      active = false;
+    };
+  }, [verifyAdmin]);
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
+      if (loginError) throw new Error("Email atau kata sandi tidak valid.");
+
+      await verifyAdmin();
+    } catch (err) {
+      setAdmin(null);
+      setTenants([]);
+      setError(err instanceof Error ? err.message : "Login Superadmin gagal.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    setAdmin(null);
+    setTenants([]);
+    setPassword("");
+    setError("");
+  }
+
+  async function toggleSuspend(tenant: AdminTenant) {
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await apiFetch<ApiResponse<Pick<AdminTenant, "id" | "business_name" | "is_suspended">>>(
+        `/api/superadmin/tenants/${tenant.id}/suspend`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ is_suspended: !tenant.is_suspended })
+        }
+      );
+
+      if (!result.ok) throw new Error(result.data?.message || "Gagal mengubah status usaha.");
+
+      setTenants((current) => current.map((item) =>
+        item.id === tenant.id ? { ...item, is_suspended: result.data.data.is_suspended } : item
+      ));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengubah status usaha.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (checking) {
+    return <main className="min-h-screen grid place-items-center bg-slate-100 p-4"><p className="text-sm text-slate-600">Memeriksa sesi Superadmin...</p></main>;
+  }
+
+  if (!admin) {
+    return (
+      <main className="min-h-screen grid place-items-center bg-slate-100 p-4">
+        <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">JalurStok Control Panel</p>
+            <h1 className="mt-2 text-2xl font-bold text-slate-900">Login Superadmin</h1>
+            <p className="mt-1 text-sm text-slate-500">Gunakan akun administrator platform yang telah didaftarkan.</p>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-slate-700">Email</span>
+            <input
+              autoComplete="username"
+              required
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+              placeholder="admin@jalurstok.my.id"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-slate-700">Kata sandi</span>
+            <input
+              autoComplete="current-password"
+              required
+              minLength={8}
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+              placeholder="Kata sandi akun"
+            />
+          </label>
+          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <button
+            disabled={loading}
+            className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Memeriksa akses..." : "Masuk sebagai Superadmin"}
+          </button>
+          <a href="/" className="block text-center text-xs text-slate-500 underline">Kembali ke aplikasi usaha</a>
+        </form>
+      </main>
+    );
+  }
+
+  const activeCount = tenants.filter((tenant) => !tenant.is_suspended).length;
+  const suspendedCount = tenants.length - activeCount;
+
+  return (
+    <main className="min-h-screen bg-slate-100">
+      <header className="border-b bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">JalurStok</p>
+            <h1 className="text-xl font-bold text-slate-900">Control Panel</h1>
+            <p className="text-xs text-slate-500">{admin.name} · {admin.email}</p>
+          </div>
+          <button onClick={handleLogout} className="rounded-lg border px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Keluar</button>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <article className="rounded-xl border bg-white p-4">
+            <p className="text-sm text-slate-500">Total usaha</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{tenants.length}</p>
+          </article>
+          <article className="rounded-xl border bg-white p-4">
+            <p className="text-sm text-slate-500">Usaha aktif</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700">{activeCount}</p>
+          </article>
+          <article className="rounded-xl border bg-white p-4">
+            <p className="text-sm text-slate-500">Usaha ditangguhkan</p>
+            <p className="mt-1 text-2xl font-bold text-red-700">{suspendedCount}</p>
+          </article>
+        </div>
+
+        <section className="overflow-hidden rounded-xl border bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Manajemen usaha</h2>
+              <p className="text-xs text-slate-500">Daftar tenant dan status langganan.</p>
+            </div>
+            <button disabled={loading} onClick={() => void loadTenants().catch((err) => setError(err.message))} className="rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50">Muat ulang</button>
+          </div>
+          {tenants.length === 0 ? (
+            <p className="p-6 text-center text-sm text-slate-500">Belum ada usaha terdaftar.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Nama usaha</th>
+                    <th className="px-4 py-3 font-semibold">Paket</th>
+                    <th className="px-4 py-3 font-semibold">Status langganan</th>
+                    <th className="px-4 py-3 font-semibold">Berakhir</th>
+                    <th className="px-4 py-3 font-semibold">Akses</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {tenants.map((tenant) => {
+                    const subscription = tenant.tenant_subscriptions?.[0];
+                    return (
+                      <tr key={tenant.id}>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-slate-900">{tenant.business_name}</p>
+                          <p className="text-xs text-slate-500">{tenant.phone || "Nomor telepon belum diisi"}</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{subscription?.plan_id || "-"}</td>
+                        <td className="px-4 py-3 text-slate-700">{subscription?.status || "Belum ada langganan"}</td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            disabled={loading}
+                            onClick={() => void toggleSuspend(tenant)}
+                            className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${tenant.is_suspended ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}
+                          >
+                            {tenant.is_suspended ? "Aktifkan" : "Tangguhkan"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}

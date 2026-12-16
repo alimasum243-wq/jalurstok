@@ -1,6 +1,9 @@
 import { supabase } from "./supabase";
 
-export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8788";
+const isLocalhost = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+export const API_URL = import.meta.env.VITE_API_URL || (
+  isLocalhost ? "http://localhost:8787" : "https://jalurstok-api.jalurstok.workers.dev"
+);
 
 export async function apiFetch<T = unknown>(path: string, opts: RequestInit = {}): Promise<{ ok: boolean; status: number; data: T }> {
   const { data: { session } } = await supabase.auth.getSession();

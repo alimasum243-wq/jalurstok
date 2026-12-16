@@ -3,12 +3,14 @@ import { supabase } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { offlineDb } from "./lib/offlineDb";
 import AuthPage from "./pages/AuthPage";
+import AdminPage from "./pages/AdminPage";
 import PosView from "./components/PosView";
 import WarehouseView from "./components/WarehouseView";
 
 interface MeData { user: { name: string; role: string }; location: { name: string } | null; access: { read_only: boolean }; }
 
 export default function App() {
+  const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
   const [session, setSession] = useState<unknown>(null);
   const [me, setMe] = useState<MeData | null>(null);
   const [tab, setTab] = useState<"POS" | "WH">("POS");
@@ -20,7 +22,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || isAdminPath) return;
     apiFetch<{ data: MeData }>("/api/me").then((r) => { if (r.ok) setMe(r.data.data); });
     offlineDb.offlineTxs.toArray().then(async (rows) => {
       for (const r of rows) {
@@ -28,9 +30,11 @@ export default function App() {
         if (res.ok && r.id) await offlineDb.offlineTxs.delete(r.id);
       }
     });
-  }, [session]);
+  }, [session, isAdminPath]);
 
+  if (isAdminPath) return <AdminPage />;
   if (!session) return <AuthPage />;
+
   const canWh = ["OWNER", "WAREHOUSE_ADMIN"].includes(me?.user.role || "");
 
   return (
