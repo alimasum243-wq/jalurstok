@@ -19,7 +19,11 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   SALE: "Penjualan",
   TRANSFER_OUT: "Transfer Keluar",
   TRANSFER_IN: "Transfer Masuk",
-  TRANSFER: "Transfer Stok"
+  TRANSFER: "Transfer Stok",
+  STOCK_OPNAME: "Penyesuaian Stock Opname",
+  SALES_RETURN_OUT: "Setoran Sisa Sales",
+  SALES_RETURN_IN: "Sisa Sales Diterima",
+  SALES_DAMAGED: "Barang Rusak Sales"
 };
 export const SUBSCRIPTION_LABELS: Record<string, string> = {
   TRIALING: "Masa Trial",
@@ -37,5 +41,5 @@ export const labelMovement = (value?: string | null) => MOVEMENT_LABELS[value ??
 export const labelSubscription = (value?: string | null) => SUBSCRIPTION_LABELS[value ?? ""] ?? "Berakhir";
 export const labelPlan = (value?: string | null) => PLAN_LABELS[value ?? ""] ?? "Paket";
 export const movementTone = (value?: string | null) =>
-  value === "INBOUND" || value === "TRANSFER_IN" ? "emerald" :
-  value === "TRANSFER_OUT" || value === "SALE" ? "rose" : "slate";
+  value === "INBOUND" || value === "TRANSFER_IN" || value === "SALES_RETURN_IN" ? "emerald" :
+  value === "TRANSFER_OUT" || value === "SALE" || value === "SALES_RETURN_OUT" || value === "SALES_DAMAGED" ? "rose" : "slate";
