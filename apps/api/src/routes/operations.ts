@@ -12,14 +12,18 @@ const jakartaDayStart = () => {
   const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 7 * 60 * 60 * 1000).toISOString();
 };
-const forbidden = (c: { json: (body: unknown, status?: number) => Response }) => c.json({ success: false, message: "Akses ditolak." }, 403);
+
 
 routes.get("/owner/summary", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "OWNER") return forbidden(c);
-  const start = c.req.query("from") ? new Date(c.req.query("from")!).toISOString() : jakartaDayStart();
-  const end = c.req.query("to") ? new Date(c.req.query("to")!).toISOString() : new Date().toISOString();
-  if (!Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || start > end) return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const fromValue = c.req.query("from");
+  const toValue = c.req.query("to");
+  const startDate = fromValue ? new Date(fromValue) : new Date(jakartaDayStart());
+  const endDate = toValue ? new Date(toValue) : new Date();
+  if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || startDate > endDate) return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  const start = startDate.toISOString();
+  const end = endDate.toISOString();
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
     .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000);
@@ -32,7 +36,7 @@ routes.get("/owner/summary", async (c) => {
 
 routes.get("/shifts", async (c) => {
   const { user } = c.get("auth");
-  if (!["OWNER", "CASHIER"].includes(user.role)) return forbidden(c);
+  if (!["OWNER", "CASHIER"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   let query = admin.from("cashier_shifts").select("*,cashier:users!cashier_shifts_cashier_id_fkey(id,name),location:locations!cashier_shifts_location_id_fkey(id,name)")
     .eq("tenant_id", user.tenant_id).order("opened_at", { ascending: false }).limit(100);
@@ -44,7 +48,7 @@ routes.get("/shifts", async (c) => {
 
 routes.post("/shifts/open", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "CASHIER" || !user.assigned_location_id) return forbidden(c);
+  if (user.role !== "CASHIER" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = openSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah modal awal tidak valid." }, 400);
   const admin = createAdminClient(c.env);
@@ -57,7 +61,7 @@ routes.post("/shifts/open", async (c) => {
 
 routes.post("/shifts/:id/close", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "CASHIER") return forbidden(c);
+  if (user.role !== "CASHIER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = closeSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah uang fisik tidak valid." }, 400);
   const admin = createAdminClient(c.env);
@@ -78,7 +82,7 @@ routes.post("/shifts/:id/close", async (c) => {
 
 routes.get("/sales-stock", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "SALES" || !user.assigned_location_id) return forbidden(c);
+  if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("location_stocks").select("quantity,product:products(id,sku,name,base_unit,retail_price,wholesale_price,wholesale_min_qty)")
     .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).order("updated_at", { ascending: false }).limit(1000);
@@ -90,7 +94,7 @@ routes.get("/sales-stock", async (c) => {
 
 routes.get("/sales-deposits", async (c) => {
   const { user } = c.get("auth");
-  if (!["OWNER", "SALES"].includes(user.role)) return forbidden(c);
+  if (!["OWNER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   let query = admin.from("sales_deposits").select("*,sales_user:users!sales_deposits_sales_user_id_fkey(id,name),location:locations!sales_deposits_sales_location_id_fkey(id,name)")
     .eq("tenant_id", user.tenant_id).order("deposit_date", { ascending: false }).limit(100);
@@ -102,7 +106,7 @@ routes.get("/sales-deposits", async (c) => {
 
 routes.post("/sales-deposits", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "SALES" || !user.assigned_location_id) return forbidden(c);
+  if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = depositSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
   const admin = createAdminClient(c.env);
@@ -113,6 +117,7 @@ routes.post("/sales-deposits", async (c) => {
   const rows = txs ?? [];
   const cash = rows.filter(x=>x.payment_method==="CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
   const nonCash = rows.filter(x=>x.payment_method!=="CASH").reduce((s,x)=>s+Number(x.total_amount||0),0);
+  if (parsed.data.deposit_amount > cash) return c.json({ success: false, message: "Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini." }, 400);
   const today = new Date(Date.now()+7*60*60*1000).toISOString().slice(0,10);
   const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id",user.tenant_id).eq("sales_user_id",user.id).eq("deposit_date",today).maybeSingle();
   if (existing && existing.status !== "NEEDS_CORRECTION") return c.json({ success: false, message: "Setoran hari ini sudah dikirim dan sedang menunggu pemeriksaan." }, 409);
@@ -126,7 +131,7 @@ routes.post("/sales-deposits", async (c) => {
 
 routes.patch("/sales-deposits/:id/review", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "OWNER") return forbidden(c);
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
   const admin = createAdminClient(c.env);
