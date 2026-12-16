@@ -131,7 +131,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     } catch {
       if (!navigator.onLine) {
         await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
-        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true});
+        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
       } else setMessage({type:"error",text:"Koneksi bermasalah. Keranjang tetap tersimpan."});
     } finally { setBusy(false); }
