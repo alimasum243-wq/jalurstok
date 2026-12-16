@@ -7,7 +7,7 @@ import type { Bindings, Variables } from "../types";
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 superRoutes.use("*", platformAdminMiddleware);
 
-async function audit(c: Parameters<typeof platformAdminMiddleware>[0] extends never ? never : any, action: string, tenantId?: string, metadata: Record<string, unknown> = {}) {
+async function audit(c: any, action: string, tenantId?: string, metadata: Record<string, unknown> = {}) {
   const platformAdmin = c.get("platformAdmin");
   const { error } = await createAdminClient(c.env).from("platform_admin_audit_logs").insert({
     platform_admin_id: platformAdmin.id,
@@ -63,29 +63,13 @@ superRoutes.get("/analytics", async (c) => {
     return c.json({ success: false, message: "Rentang tanggal tidak valid." }, 400);
   }
   const admin = createAdminClient(c.env);
-  let query = admin.from("transactions").select("tenant_id, total_amount, created_at").order("created_at", { ascending: false }).limit(100000);
-  if (from) query = query.gte("created_at", from);
-  if (to) query = query.lte("created_at", to);
-  const [{ data: transactions, error }, { data: tenants, error: tenantError }] = await Promise.all([
-    query,
-    admin.from("tenants").select("id, business_name").limit(500)
-  ]);
-  if (error || tenantError) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
-  const stats = new Map<string, { omzet: number; transactions: number }>();
-  for (const tx of transactions ?? []) {
-    const current = stats.get(tx.tenant_id) ?? { omzet: 0, transactions: 0 };
-    current.omzet += Number(tx.total_amount || 0);
-    current.transactions += 1;
-    stats.set(tx.tenant_id, current);
-  }
-  const byTenant = (tenants ?? []).map((tenant) => ({
-    tenant_id: tenant.id, business_name: tenant.business_name,
-    omzet: stats.get(tenant.id)?.omzet ?? 0,
-    transaction_count: stats.get(tenant.id)?.transactions ?? 0
-  })).sort((a, b) => b.omzet - a.omzet);
-  const totalOmzet = byTenant.reduce((sum, tenant) => sum + tenant.omzet, 0);
+  const { data, error } = await admin.rpc("platform_admin_sales_analytics", {
+    p_from: from ?? null,
+    p_to: to ?? null
+  });
+  if (error || !data) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
   await audit(c, "VIEW_CROSS_TENANT_ANALYTICS", undefined, { from: from ?? null, to: to ?? null });
-  return c.json({ success: true, data: { total_omzet: totalOmzet, transaction_count: (transactions ?? []).length, active_selling_tenants: byTenant.filter((tenant) => tenant.transaction_count > 0).length, tenant_count: byTenant.length, by_tenant: byTenant, from: from ?? null, to: to ?? null, note: "Omzet dihitung dari transaksi tersimpan. Retur belum dikurangkan karena skema produksi saat ini belum memiliki sumber retur terstruktur." } });
+  return c.json({ success: true, data: { ...data, from: from ?? null, to: to ?? null, note: "Omzet dihitung dari transaksi tersimpan. Retur belum dikurangkan karena skema produksi saat ini belum memiliki sumber retur terstruktur." } });
 });
 
 superRoutes.get("/reports", async (c) => {
