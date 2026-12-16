@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Fragment, FormEvent, useCallback, useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
@@ -32,7 +32,7 @@ interface AdminTenant {
   active_users_count: number;
 }
 
-interface ApiResponse<T> {
+interface AdminTenantUser { id: string; name: string; email: string; role: string; is_active: boolean; }\n\ninterface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
@@ -55,7 +55,7 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [tenantQuery,setTenantQuery]=useState("");
+  const [tenantQuery,setTenantQuery]=useState("");\n  const [expandedTenant,setExpandedTenant]=useState<string|null>(null);\n  const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});\n  const [usersLoading,setUsersLoading]=useState<string|null>(null);
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -130,6 +130,20 @@ export default function AdminPage() {
     setTenants([]);
     setPassword("");
     setError("");
+  }
+
+  async function toggleTenantUsers(tenantId: string) {
+    if (expandedTenant === tenantId) { setExpandedTenant(null); return; }
+    setExpandedTenant(tenantId);
+    if (tenantUsers[tenantId]) return;
+    setUsersLoading(tenantId);
+    try {
+      const result = await apiFetch<ApiResponse<AdminTenantUser[]>>(`/api/superadmin/tenants/${tenantId}/users`);
+      if (!result.ok) throw new Error(result.data?.message || "Gagal memuat akun staf.");
+      setTenantUsers(current => ({ ...current, [tenantId]: result.data.data ?? [] }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat akun staf.");
+    } finally { setUsersLoading(null); }
   }
 
   async function sendPasswordReset(tenant: AdminTenant) {
@@ -287,7 +301,7 @@ export default function AdminPage() {
                         <td className="px-4 py-3 text-slate-600">
                           {subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : "-"}
                         </td>
-                        <td className="px-4 py-3 text-slate-700">{tenant.users_count} total · {tenant.active_users_count} aktif</td>
+                        <td className="px-4 py-3 text-slate-700"><p>{tenant.users_count} total · {tenant.active_users_count} aktif</p><button onClick={() => void toggleTenantUsers(tenant.id)} className="mt-1 text-xs font-semibold text-blue-800 underline">{expandedTenant === tenant.id ? "Tutup daftar akun" : "Lihat akun staf"}</button></td>
                         <td className="px-4 py-3">
                           <button
                             disabled={loading}
