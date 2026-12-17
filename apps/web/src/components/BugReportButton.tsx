@@ -31,7 +31,7 @@ export default function BugReportButton(){
     }catch(error){setMessage(error instanceof Error?error.message:"Laporan gagal dikirim.");}
     finally{setBusy(false);}
   }
-  return <div className="fixed bottom-20 right-4 z-50 md:bottom-6">
+  return <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-30 md:bottom-6 md:right-4">
     {open&&<section aria-label="Form laporan masalah" className="mb-3 w-[min(92vw,380px)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
       <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-slate-900">Laporkan Masalah</h2><button type="button" onClick={()=>setOpen(false)} aria-label="Tutup" className="rounded-lg px-2 py-1 text-slate-500">✕</button></div>
       <form onSubmit={submit} className="space-y-3">
