@@ -7,7 +7,8 @@ type Expense = { id: string; expense_date: string; category: string; description
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type TxItem = { id: string; product_id: string; qty: number; subtotal: number; product?: { cost_price?: number | null } | null };
 type Tx = { id: string; total_amount: number; payment_method: string; created_at: string; transaction_items: TxItem[] };
-type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
+type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
+type Location = { id: string; name: string };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
 const dateKey = (date: Date) => { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 10); };
@@ -47,12 +48,13 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
       const start = new Date(from + "T00:00:00+07:00").toISOString();
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
       const query = new URLSearchParams({ from, to });
-      const [summaryResponse, expenseResponse, depositResponse, txResponse, productResponse] = await Promise.all([
+      const [summaryResponse, expenseResponse, depositResponse, txResponse, productResponse, locationResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`),
         apiFetch<{ data: Expense[]; message?: string }>(`/api/operations/owner/expenses?${query.toString()}`),
-        apiFetch<{ data: Deposit[]; message?: string }>(`/api/operations/sales-deposits`),
-        apiFetch<{ data: Tx[]; message?: string }>(`/api/transactions`),
-        apiFetch<{ data: Product[]; message?: string }>(`/api/products`)
+        apiFetch<{ data: Deposit[] }>(`/api/operations/sales-deposits`),
+        apiFetch<{ data: Tx[] }>(`/api/transactions`),
+        apiFetch<{ data: Product[] }>(`/api/products`),
+        apiFetch<{ data: Location[] }>(`/api/locations`)
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
       if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
@@ -60,7 +62,13 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
       setExpenses(expenseResponse.data.data ?? []);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
       if (txResponse.ok) setTransactions(txResponse.data.data ?? []);
-      if (productResponse.ok) setProducts(productResponse.data.data ?? []);
+      if (locationResponse.ok && locationResponse.data.data.length) {
+        const locationProducts = await Promise.all(locationResponse.data.data.map(async location => {
+          const response = await apiFetch<{ data: Product[] }>("/api/products?location_id=" + encodeURIComponent(location.id));
+          return response.ok ? (response.data.data ?? []).map(product => ({ ...product, location_id: location.id, location_name: location.name })) : [];
+        }));
+        setProducts(locationProducts.flat());
+      } else if (productResponse.ok) setProducts(productResponse.data.data ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
   }, [from, to]);
