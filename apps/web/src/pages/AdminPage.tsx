@@ -64,7 +64,6 @@ export default function AdminPage() {
   const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});
   const [usersLoading,setUsersLoading]=useState<string|null>(null);
   const [subscriptionDrafts,setSubscriptionDrafts]=useState<Record<string,{plan_id:string;status:string;billing_cycle:string;end_date:string}>>({});
-  const [subscriptionDrafts,setSubscriptionDrafts]=useState<Record<string,{plan_id:string;status:string;billing_cycle:string;end_date:string}>>({});
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -188,27 +187,6 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
-  }
-
-  async function saveSubscription(tenant: AdminTenant, extra: { extend_days?: number; current_period_end?: string } = {}) {
-    const subscription = tenant.tenant_subscriptions?.[0];
-    const draft = subscriptionDrafts[tenant.id] ?? {
-      plan_id: subscription?.plan_id ?? "STARTER",
-      status: subscription?.status ?? "TRIALING",
-      billing_cycle: subscription?.billing_cycle ?? "MONTHLY",
-      end_date: subscription?.current_period_end ? new Date(subscription.current_period_end).toISOString().slice(0,10) : ""
-    };
-    setLoading(true); setError(""); setNotice("");
-    try {
-      const result = await apiFetch<ApiResponse<TenantSubscription>>(`/api/superadmin/tenants/${tenant.id}/subscription`, {
-        method: "PATCH",
-        body: JSON.stringify({ plan_id: draft.plan_id, status: draft.status, billing_cycle: draft.billing_cycle, ...extra })
-      });
-      if (!result.ok) throw new Error(result.data?.message || "Gagal memperbarui langganan.");
-      setTenants(current => current.map(item => item.id === tenant.id ? { ...item, tenant_subscriptions: [result.data.data] } : item));
-      setNotice("Paket dan masa aktif " + tenant.business_name + " berhasil diperbarui.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memperbarui langganan."); }
-    finally { setLoading(false); }
   }
 
   async function saveSubscription(tenant: AdminTenant, extra: { extend_days?: number; current_period_end?: string } = {}) {
