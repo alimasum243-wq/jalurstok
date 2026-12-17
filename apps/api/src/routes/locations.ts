@@ -45,7 +45,6 @@ locationRoutes.get("/", async (c) => {
   if (error) {
     return c.json({ success: false, message: "Gagal memuat lokasi." }, 500);
   }
-  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: body.is_locked ? "LOCATION_SHIFT_LOCKED" : "LOCATION_SHIFT_UNLOCKED", entityType: "location", entityId: data.id, summary: "Shift lokasi " + data.name + (body.is_locked ? " dikunci." : " dibuka."), metadata: { is_locked: data.is_locked } }))) return c.json({ success: false, message: "Status shift berubah, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 
@@ -128,6 +127,7 @@ locationRoutes.patch("/:id/lock", async (c) => {
   if (error || !data) {
     return c.json({ success: false, message: "Lokasi tidak ditemukan." }, 404);
   }
+  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: body.is_locked ? "LOCATION_SHIFT_LOCKED" : "LOCATION_SHIFT_UNLOCKED", entityType: "location", entityId: data.id, summary: "Shift lokasi " + data.name + (body.is_locked ? " dikunci." : " dibuka."), metadata: { is_locked: data.is_locked } }))) return c.json({ success: false, message: "Status shift berubah, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 
