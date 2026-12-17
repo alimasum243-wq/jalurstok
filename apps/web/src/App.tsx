@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { offlineDb, type OfflineTx } from "./lib/offlineDb";
@@ -12,7 +12,6 @@ import WarehouseView from "./components/WarehouseView";
 import WarehouseOperationsView from "./components/WarehouseOperationsView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
-import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
 import OwnerDashboard from "./components/OwnerDashboard";
 import RoleOperationsView from "./components/RoleOperationsView";
 
@@ -118,12 +117,28 @@ export default function App() {
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
   const pendingCount=offlineRows.filter(r=>r.status==="PENDING").length;
   const failedRows=offlineRows.filter(r=>r.status==="FAILED");
-  const nav:{id:Tab;label:string;icon:string}[]=[
-    ...(isOwner?[{id:"HOME" as const,label:"Dasbor",icon:"⌂"},{id:"WOPS" as const,label:"Semua Stok",icon:"▥"},{id:"TX" as const,label:"Penjualan",icon:"◷"},{id:"TEAM" as const,label:"Kelola User",icon:"♙"},{id:"POS" as const,label:"Kasir",icon:"▣"}]:[]),
-    ...(!isOwner&&role==="CASHIER"?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
-    ...(!isOwner&&role==="SALES"?[{id:"POS" as const,label:"Penjualan",icon:"▣"},{id:"OPS" as const,label:"Stok & Setoran",icon:"◷"},{id:"TX" as const,label:"Riwayat",icon:"▤"}]:[]),
-    ...(!isOwner&&!["CASHIER","SALES"].includes(role)?[{id:"POS" as const,label:"Kasir",icon:"▣"},{id:"TX" as const,label:"Riwayat",icon:"◷"}]:[]),
-    ...(canWh?[{id:"WH" as const,label:"Gudang",icon:"▤"},...(!isOwner?[{id:"WOPS" as const,label:"Operasional",icon:"▥"}]:[])]:[])
+  const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
+    ...(isOwner?[
+      {id:"HOME" as const,label:"Dasbor",icon:LayoutDashboard},
+      {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
+      {id:"WH" as const,label:"Stok",icon:Package,active:["WH","WOPS"] as Tab[]},
+      {id:"TX" as const,label:"Laporan",icon:Receipt},
+      {id:"TEAM" as const,label:"Tim",icon:Users}
+    ]:[]),
+    ...(!isOwner&&role==="CASHIER"?[
+      {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
+      {id:"TX" as const,label:"Riwayat",icon:History}
+    ]:[]),
+    ...(!isOwner&&role==="SALES"?[
+      {id:"POS" as const,label:"Penjualan",icon:ShoppingCart},
+      {id:"OPS" as const,label:"Setoran",icon:ClipboardList},
+      {id:"TX" as const,label:"Riwayat",icon:History}
+    ]:[]),
+    ...(!isOwner&&role==="WAREHOUSE_ADMIN"?[
+      {id:"WH" as const,label:"Gudang",icon:Warehouse},
+      {id:"WOPS" as const,label:"Operasional",icon:Package},
+      {id:"TX" as const,label:"Riwayat",icon:History}
+    ]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
@@ -131,20 +146,25 @@ export default function App() {
         <div className="flex min-w-0 items-center gap-3"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-10 w-auto max-w-[150px] object-contain"/><div className="min-w-0 border-l pl-3"><p className="truncate text-sm font-bold text-slate-900">{me.tenant.business_name}</p><p className="truncate text-xs text-slate-500">{me.user.name} · {labelRole(role)} · {me.location?.name||"Semua Lokasi"}</p></div></div>
         <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${isOnline?"bg-emerald-50 text-emerald-700":"bg-amber-100 text-amber-900"}`}>{isOnline?"● Online":"● Offline"}</span>{days!==null&&<span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${days<=1?"bg-red-100 text-red-800":days<=3?"bg-amber-100 text-amber-900":"bg-blue-50 text-blue-800"}`}>{labelSubscription(me.subscription?.status)} · {days} hari</span>}<button onClick={()=>void supabase.auth.signOut()} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Keluar</button></div>
       </div>
-      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab===item.id?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100"}`}>{item.label}</button>)}</nav>
+      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}</nav>
     </header>
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
-      {isOwner&&<BusinessBrandingSettings businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe((current)=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe((current)=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
+      
       {(pendingCount>0||failedRows.length>0)&&<section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm text-amber-950">Antrean offline</b><p className="text-xs text-amber-900">{pendingCount} menunggu · {failedRows.length} gagal</p></div><button type="button" onClick={()=>void syncOfflineQueue()} disabled={syncBusy||!navigator.onLine||pendingCount===0} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{syncBusy?"Menyinkronkan...":"Sinkronkan Sekarang"}</button></div>{failedRows.map(row=><div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-white p-2"><p className="min-w-0 text-xs text-red-700">{row.error_message||row.offline_sync_id}</p><button type="button" onClick={async()=>{if(row.id)await offlineDb.offlineTxs.delete(row.id);await refreshOfflineRows();}} className="shrink-0 rounded border px-3 py-1.5 text-xs text-red-700">Hapus</button></div>)}</section>}
       {me.access.read_only&&<div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Masa aktif berakhir — akun dalam mode hanya baca.</div>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={setTab}/>}
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
-      {tab==="WH"&&canWh&&<WarehouseView readOnly={me.access.read_only}/>}
-      {tab==="WOPS"&&canWh&&<WarehouseOperationsView readOnly={me.access.read_only}/>}
+      {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
+        {isOwner&&<div className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white p-1">
+          <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
+          <button type="button" onClick={()=>setTab("WOPS")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WOPS"?"bg-[#102b5c] text-white":"text-slate-600")}>Semua Lokasi</button>
+        </div>}
+        {tab==="WH"?<WarehouseView readOnly={me.access.read_only}/>:<WarehouseOperationsView readOnly={me.access.read_only}/>}
+      </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
-      {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
+      {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
     </main>
-    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 flex gap-1 overflow-x-auto border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} className={`flex min-h-16 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 px-2 text-xs font-semibold ${tab===item.id?"text-[#102b5c]":"text-slate-500"}`}><span className="text-xl leading-none">{item.icon}</span><span>{item.label}</span></button>)}</nav>
+    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-1 border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">{nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" onClick={()=>setTab(item.id)} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;})}</nav>
   </div>;
 }
