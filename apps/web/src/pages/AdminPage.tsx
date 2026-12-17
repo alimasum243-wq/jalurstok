@@ -17,6 +17,8 @@ interface TenantSubscription {
   plan_id: string;
   status: string;
   current_period_end: string;
+  billing_cycle?: string;
+  created_at?: string;
 }
 
 interface AdminTenant {
@@ -61,6 +63,7 @@ export default function AdminPage() {
   const [expandedTenant,setExpandedTenant]=useState<string|null>(null);
   const [tenantUsers,setTenantUsers]=useState<Record<string,AdminTenantUser[]>>({});
   const [usersLoading,setUsersLoading]=useState<string|null>(null);
+  const [subscriptionDrafts,setSubscriptionDrafts]=useState<Record<string,{plan_id:string;status:string;billing_cycle:string;end_date:string}>>({});
 
   const loadTenants = useCallback(async () => {
     const result = await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -186,6 +189,27 @@ export default function AdminPage() {
     }
   }
 
+  async function saveSubscription(tenant: AdminTenant, extra: { extend_days?: number; current_period_end?: string } = {}) {
+    const subscription = tenant.tenant_subscriptions?.[0];
+    const draft = subscriptionDrafts[tenant.id] ?? {
+      plan_id: subscription?.plan_id ?? "STARTER",
+      status: subscription?.status ?? "TRIALING",
+      billing_cycle: subscription?.billing_cycle ?? "MONTHLY",
+      end_date: subscription?.current_period_end ? new Date(subscription.current_period_end).toISOString().slice(0,10) : ""
+    };
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await apiFetch<ApiResponse<TenantSubscription>>(`/api/superadmin/tenants/${tenant.id}/subscription`, {
+        method: "PATCH",
+        body: JSON.stringify({ plan_id: draft.plan_id, status: draft.status, billing_cycle: draft.billing_cycle, ...extra })
+      });
+      if (!result.ok) throw new Error(result.data?.message || "Gagal memperbarui langganan.");
+      setTenants(current => current.map(item => item.id === tenant.id ? { ...item, tenant_subscriptions: [result.data.data] } : item));
+      setNotice("Paket dan masa aktif " + tenant.business_name + " berhasil diperbarui.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal memperbarui langganan."); }
+    finally { setLoading(false); }
+  }
+
   if (checking) {
     return <main className="min-h-screen grid place-items-center bg-slate-100 p-4"><p className="text-sm text-slate-600">Memeriksa sesi Superadmin...</p></main>;
   }
@@ -278,7 +302,7 @@ export default function AdminPage() {
             <p className="p-6 text-center text-sm text-slate-500">Belum ada usaha terdaftar.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
+              <table className="w-full min-w-[1250px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Nama usaha</th>
@@ -288,11 +312,13 @@ export default function AdminPage() {
                     <th className="px-4 py-3 font-semibold">Berakhir</th>
                     <th className="px-4 py-3 font-semibold">Pengguna</th>
                     <th className="px-4 py-3 font-semibold">Akses</th>
+                    <th className="px-4 py-3 font-semibold">Kelola Langganan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {visibleTenants.map((tenant) => {
                     const subscription = tenant.tenant_subscriptions?.[0];
+                    const draft = subscriptionDrafts[tenant.id] ?? { plan_id: subscription?.plan_id ?? "STARTER", status: subscription?.status ?? "TRIALING", billing_cycle: subscription?.billing_cycle ?? "MONTHLY", end_date: subscription?.current_period_end ? new Date(subscription.current_period_end).toISOString().slice(0,10) : "" };
                     return (
                       <Fragment key={tenant.id}>
                       <tr>
@@ -317,8 +343,19 @@ export default function AdminPage() {
                             {tenant.is_suspended ? "Aktifkan" : "Tangguhkan"}
                           </button>
                         </td>
+                      
+                        <td className="min-w-[340px] space-y-2 px-4 py-3">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="space-y-1 text-[11px] font-semibold text-slate-600">Paket<select value={draft.plan_id} onChange={e=>setSubscriptionDrafts(v=>({...v,[tenant.id]:{...draft,plan_id:e.target.value}}))} className="min-h-11 w-full rounded-xl border px-2 text-xs"><option value="STARTER">Starter</option><option value="SALES_PRO">Sales Pro</option><option value="WHOLESALE">Wholesale</option></select></label>
+                            <label className="space-y-1 text-[11px] font-semibold text-slate-600">Status<select value={draft.status} onChange={e=>setSubscriptionDrafts(v=>({...v,[tenant.id]:{...draft,status:e.target.value}}))} className="min-h-11 w-full rounded-xl border px-2 text-xs"><option value="TRIALING">Trial</option><option value="ACTIVE">Aktif</option><option value="PAST_DUE">Tertunggak</option><option value="CANCELED">Dibatalkan</option></select></label>
+                          </div>
+                          <label className="block space-y-1 text-[11px] font-semibold text-slate-600">Siklus tagihan<select value={draft.billing_cycle} onChange={e=>setSubscriptionDrafts(v=>({...v,[tenant.id]:{...draft,billing_cycle:e.target.value}}))} className="min-h-11 w-full rounded-xl border px-2 text-xs"><option value="MONTHLY">Bulanan</option><option value="YEARLY">Tahunan</option></select></label>
+                          <button type="button" disabled={loading} onClick={()=>void saveSubscription(tenant)} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-3 text-xs font-semibold text-white disabled:opacity-50">Simpan Paket & Status</button>
+                          <div className="grid grid-cols-3 gap-1"><button type="button" disabled={loading} onClick={()=>void saveSubscription(tenant,{extend_days:14})} className="min-h-10 rounded-lg border px-2 text-[11px] font-semibold">+14 hari</button><button type="button" disabled={loading} onClick={()=>void saveSubscription(tenant,{extend_days:30})} className="min-h-10 rounded-lg border px-2 text-[11px] font-semibold">+30 hari</button><button type="button" disabled={loading} onClick={()=>void saveSubscription(tenant,{extend_days:365})} className="min-h-10 rounded-lg border px-2 text-[11px] font-semibold">+365 hari</button></div>
+                          <div className="flex gap-1"><input aria-label={"Tanggal berakhir "+tenant.business_name} type="date" value={draft.end_date} onChange={e=>setSubscriptionDrafts(v=>({...v,[tenant.id]:{...draft,end_date:e.target.value}}))} className="min-h-11 min-w-0 flex-1 rounded-xl border px-2 text-xs"/><button type="button" disabled={loading||!draft.end_date} onClick={()=>void saveSubscription(tenant,{current_period_end:new Date(draft.end_date+"T23:59:59.999Z").toISOString()})} className="min-h-11 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40">Atur</button></div>
+                        </td>
                       </tr>
-                      {expandedTenant === tenant.id && <tr><td colSpan={7} className="bg-slate-50 px-4 py-3">{usersLoading === tenant.id ? <p className="text-xs text-slate-500">Memuat akun...</p> : <div className="grid gap-2 sm:grid-cols-2">{(tenantUsers[tenant.id] ?? []).map(account => <div key={account.id} className="rounded-lg border bg-white p-3"><p className="text-sm font-semibold">{account.name}</p><p className="text-xs text-slate-600">{account.email}</p><p className="text-xs text-slate-500">{account.role} · {account.is_active ? "Aktif" : "Nonaktif"}</p></div>)}</div>}</td></tr>}
+                      {expandedTenant === tenant.id && <tr><td colSpan={8} className="bg-slate-50 px-4 py-3">{usersLoading === tenant.id ? <p className="text-xs text-slate-500">Memuat akun...</p> : <div className="grid gap-2 sm:grid-cols-2">{(tenantUsers[tenant.id] ?? []).map(account => <div key={account.id} className="rounded-lg border bg-white p-3"><p className="text-sm font-semibold">{account.name}</p><p className="text-xs text-slate-600">{account.email}</p><p className="text-xs text-slate-500">{account.role} · {account.is_active ? "Aktif" : "Nonaktif"}</p></div>)}</div>}</td></tr>}
                       </Fragment>
                     );
                   })}

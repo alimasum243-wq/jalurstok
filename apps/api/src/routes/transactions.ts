@@ -64,7 +64,7 @@ txRoutes.get("/summary", async (c) => {
   const jakartaNow = new Date(Date.now() + jakartaOffsetMs);
   const start = new Date(Date.UTC(jakartaNow.getUTCFullYear(), jakartaNow.getUTCMonth(), jakartaNow.getUTCDate()) - jakartaOffsetMs);
   let query = createAdminClient(c.env).from("transactions").select("total_amount")
-    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
+    .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start.toISOString());
   if (["CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: { total: 0, count: 0 } });
     query = query.eq("location_id", user.assigned_location_id);
@@ -73,6 +73,19 @@ txRoutes.get("/summary", async (c) => {
   if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
   const rows = data ?? [];
   return c.json({ success: true, data: { total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0), count: rows.length } });
+});
+
+txRoutes.post("/:id/void", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya Owner yang dapat membatalkan transaksi." }, 403);
+  const id = z.string().uuid().safeParse(c.req.param("id"));
+  const body = z.object({ reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
+  if (!id.success || !body.success) return c.json({ success: false, message: "ID transaksi dan alasan pembatalan wajib valid." }, 400);
+  const { data, error } = await createAdminClient(c.env).rpc("void_sale_transaction", {
+    p_tenant_id: user.tenant_id, p_transaction_id: id.data, p_user_id: user.id, p_reason: body.data.reason
+  });
+  if (error) return c.json({ success: false, message: /tidak ditemukan|sudah pernah|alasan|Owner|usaha|item/i.test(error.message) ? error.message : "Pembatalan transaksi gagal diproses." }, 400);
+  return c.json({ success: true, data });
 });
 
 txRoutes.get("/", async (c) => {

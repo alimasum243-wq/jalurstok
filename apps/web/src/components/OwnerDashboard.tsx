@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Eye, EyeOff, Info, RefreshCw, TrendingUp, Plus, X } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { exportCsv } from "../lib/csv";
+import { openWhatsAppRenewal } from "../lib/whatsapp";
+import { labelPlan, labelSubscription } from "../lib/labels";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
 type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; net_profit: number | null; net_profit_available: boolean };
@@ -14,7 +17,7 @@ const dateKey = (date: Date) => { const local = new Date(date.getTime() - date.g
 const shiftDate = (date: string, days: number) => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + days); return dateKey(d); };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
-export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM") => void }) {
+export default function OwnerDashboard({ onNavigate, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null }) {
   const today = dateKey(new Date());
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
@@ -153,14 +156,18 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const showQuickStart = products.length === 0 || (summary?.transaction_count ?? 0) === 0;
+  const showRenewal = subscriptionStatus === "TRIALING" || (remainingDays != null && remainingDays <= 3);
   const recentExpenses = expenses.slice(0, 4);
 
   return <section className="space-y-4 pb-3">
     <div className="flex items-center justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p><button type="button" onClick={()=>exportCsv("jalurstok-laba-rugi-"+from+"-"+to,["Jenis","Periode","Nominal Rp","Keterangan"],[["Omzet",periodLabel,summary?.revenue??0,"Transaksi penjualan aktif"],["HPP",periodLabel,summary?.cogs??0,"Harga pokok penjualan"],["Laba kotor",periodLabel,summary?.gross_profit??0,"Omzet dikurangi HPP"],["Pengeluaran operasional",periodLabel,summary?.operating_expenses??0,"Total beban operasional"],["Laba usaha",periodLabel,summary?.operating_profit??0,"Laba kotor dikurangi pengeluaran"],...expenses.map(expense=>["Pengeluaran",expense.expense_date,expense.amount,categoryLabels[expense.category]+" - "+expense.description])])} className="mt-2 min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Ekspor CSV</button></div>
       <button type="button" aria-label="Muat ulang dasbor" title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""}/></button>
     </div>
 
+    {showRenewal&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4"><div><p className="font-bold text-amber-950">Status langganan: {labelSubscription(subscriptionStatus)}</p><p className="text-sm text-amber-900">{remainingDays==null?"Perpanjang masa aktif usaha Anda.":remainingDays<=0?"Masa aktif sudah berakhir.":"Sisa masa aktif "+remainingDays+" hari."} · Paket {labelPlan(subscriptionPlan)}</p></div><button type="button" onClick={()=>openWhatsAppRenewal({businessName,ownerEmail,plan:labelPlan(subscriptionPlan),status:labelSubscription(subscriptionStatus),remainingDays})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></section>}
+    {showQuickStart&&<section className="rounded-2xl border border-[#0D9488]/30 bg-white p-4 shadow-sm"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Panduan awal usaha</p><h2 className="mt-1 text-lg font-bold text-[#102b5c]">Mulai Cepat dalam 3 Langkah</h2><p className="text-sm text-slate-600">Siapkan katalog dan stok sebelum mulai mencatat penjualan.</p></div><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">1. Tambah Produk</b><span className="text-xs text-slate-500">Buat nama, SKU, dan harga produk.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">2. Isi Stok Gudang</b><span className="text-xs text-slate-500">Catat jumlah stok awal melalui Stok Masuk.</span></button><button type="button" onClick={()=>onNavigate("POS")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">3. Mulai Transaksi Kasir</b><span className="text-xs text-slate-500">Pilih barang dan simpan transaksi pertama.</span></button></div></section>}
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
       {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
     </div>

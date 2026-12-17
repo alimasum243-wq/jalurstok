@@ -3,6 +3,8 @@ import { apiFetch } from "../lib/api";
 import { offlineDb, type CachedProduct } from "../lib/offlineDb";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
 import { labelPayment } from "../lib/labels";
+import { Camera } from "lucide-react";
+import BarcodeScanner from "./BarcodeScanner";
 
 export interface Product extends CachedProduct {
   cost_price?: number;
@@ -32,6 +34,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{type:"error"|"success"|"info";text:string}|null>(null);
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -142,11 +145,11 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     total: receipt.total, payment: receipt.payment, pendingSync: receipt.pending
   } : null, [receipt,businessName]);
 
-  return <div className="space-y-4"><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+  return <div className="space-y-4"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
-      <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><input autoFocus value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 w-full rounded-xl border px-3 py-3 text-base outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"/></label>
+      <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="flex gap-2"><input autoFocus value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Camera size={20}/></button></span></label>
       <div className="max-h-[45vh] min-h-56 divide-y overflow-y-auto sm:max-h-[34rem]">
         {products.map((p)=><button key={p.id} type="button" onClick={()=>add(p)} disabled={navigator.onLine&&p.stock_qty===0} className="flex min-h-[88px] w-full items-center justify-between gap-3 px-2 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-50">
           <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-xs text-slate-500">{p.sku} · {p.barcode||"Tanpa barcode"} · {p.base_unit}</div><div className="mt-1 text-xs text-slate-600">{p.wholesale_price!=null&&p.wholesale_min_qty ? `Grosir ≥${p.wholesale_min_qty}: ${money(p.wholesale_price)}` : "Harga ecer"}</div></div>

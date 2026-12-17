@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { writeTenantAuditLog } from "../lib/tenant-audit";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const createSchema = z.object({
@@ -62,6 +63,7 @@ routes.post("/", async (c) => {
     if (rollbackError) console.error("Failed to roll back employee auth user");
     return c.json({ success: false, message: "Gagal menyimpan profil karyawan; akun autentikasi dibatalkan." }, 500);
   }
+  if (!(await writeTenantAuditLog(c.env, { tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_CREATED", entityType: "user", entityId: data.id, summary: "Karyawan ditambahkan: " + data.name, metadata: { role: data.role, assigned_location_id: data.assigned_location_id } }))) return c.json({ success: false, message: "Akun karyawan tersimpan, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data }, 201);
 });
 
@@ -88,6 +90,7 @@ routes.patch("/:id", async (c) => {
     .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui akun." }, 500);
   if (!data) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
+  if (!(await writeTenantAuditLog(c.env, { tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_UPDATED", entityType: "user", entityId: data.id, summary: "Data karyawan diperbarui: " + data.name, metadata: parsed.data }))) return c.json({ success: false, message: "Akun diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 

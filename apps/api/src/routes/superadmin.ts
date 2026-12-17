@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../lib/supabase";
 import { platformAdminMiddleware } from "../middleware/platform-admin";
+import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -42,10 +43,17 @@ superRoutes.get("/tenants", async (c) => {
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
   const [{ data: tenants, error }, { data: users, error: usersError }] = await Promise.all([
-    admin.from("tenants").select("id, business_name, phone, address, is_suspended, created_at, tenant_subscriptions(id, plan_id, status, current_period_end)").order("created_at", { ascending: false }).limit(500),
+    admin.from("tenants").select("id, business_name, phone, address, is_suspended, created_at").order("created_at", { ascending: false }).limit(500),
     admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at").order("created_at", { ascending: false }).limit(5000)
   ]);
   if (error || usersError) return c.json({ success: false, message: "Gagal memuat daftar usaha dan pengguna." }, 500);
+  const tenantIds = (tenants ?? []).map(t => t.id);
+  const { data: subscriptions, error: subscriptionsError } = tenantIds.length
+    ? await admin.from("tenant_subscriptions").select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at").in("tenant_id", tenantIds).order("created_at", { ascending: false })
+    : { data: [], error: null };
+  if (subscriptionsError) return c.json({ success: false, message: "Gagal memuat status langganan." }, 500);
+  const latestSubscription = new Map<string, NonNullable<typeof subscriptions>[number]>();
+  for (const row of subscriptions ?? []) if (!latestSubscription.has(row.tenant_id)) latestSubscription.set(row.tenant_id, row);
   const usersByTenant = new Map<string, typeof users>();
   for (const user of users ?? []) {
     const list = usersByTenant.get(user.tenant_id) ?? [];
@@ -55,9 +63,55 @@ superRoutes.get("/tenants", async (c) => {
   const data = (tenants ?? []).map((tenant) => {
     const tenantUsers = usersByTenant.get(tenant.id) ?? [];
     const owner = tenantUsers.find((user) => user.role === "OWNER");
-    return { ...tenant, owner: owner ? { id: owner.id, name: owner.name, email: owner.email, phone: tenant.phone } : null, users_count: tenantUsers.length, active_users_count: tenantUsers.filter((user) => user.is_active).length };
+    return { ...tenant, tenant_subscriptions: latestSubscription.has(tenant.id) ? [latestSubscription.get(tenant.id)!] : [], owner: owner ? { id: owner.id, name: owner.name, email: owner.email, phone: tenant.phone } : null, users_count: tenantUsers.length, active_users_count: tenantUsers.filter((user) => user.is_active).length };
   });
   return c.json({ success: true, data });
+});
+
+const subscriptionSchema = z.object({
+  plan_id: z.enum(["STARTER", "SALES_PRO", "WHOLESALE"]).optional(),
+  status: z.enum(["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED"]).optional(),
+  billing_cycle: z.enum(["MONTHLY", "YEARLY"]).optional(),
+  extend_days: z.number().int().min(1).max(3650).optional(),
+  current_period_end: z.string().datetime({ offset: true }).optional()
+}).refine(value => Object.keys(value).length > 0, "Minimal satu perubahan wajib diisi.");
+
+superRoutes.patch("/tenants/:id/subscription", async (c) => {
+  const tenantId = z.string().uuid().safeParse(c.req.param("id"));
+  const parsed = subscriptionSchema.safeParse(await c.req.json().catch(() => null));
+  if (!tenantId.success || !parsed.success) return c.json({ success: false, message: "Perubahan langganan tidak valid." }, 400);
+  const auditFailure = await requireAudit(c, "UPDATE_TENANT_SUBSCRIPTION_REQUESTED", tenantId.data, parsed.data);
+  if (auditFailure) return auditFailure;
+  const admin = createAdminClient(c.env);
+  const { data: tenant, error: tenantError } = await admin.from("tenants").select("id").eq("id", tenantId.data).maybeSingle();
+  if (tenantError) return c.json({ success: false, message: "Gagal memeriksa usaha." }, 500);
+  if (!tenant) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const { data: latest, error: latestError } = await admin.from("tenant_subscriptions")
+    .select("id,tenant_id,plan_id,status,billing_cycle,current_period_end,extra_sales_slots,created_at")
+    .eq("tenant_id", tenantId.data).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (latestError) return c.json({ success: false, message: "Gagal membaca langganan terbaru." }, 500);
+  const now = Date.now();
+  const baseEnd = latest?.current_period_end && Date.parse(latest.current_period_end) > now ? Date.parse(latest.current_period_end) : now;
+  const periodEnd = parsed.data.current_period_end
+    ? new Date(parsed.data.current_period_end).toISOString()
+    : parsed.data.extend_days ? new Date(baseEnd + parsed.data.extend_days * 86400000).toISOString()
+    : latest?.current_period_end ?? new Date(now + 14 * 86400000).toISOString();
+  const values = {
+    tenant_id: tenantId.data,
+    plan_id: parsed.data.plan_id ?? latest?.plan_id ?? "STARTER",
+    status: parsed.data.status ?? latest?.status ?? "TRIALING",
+    billing_cycle: parsed.data.billing_cycle ?? latest?.billing_cycle ?? "MONTHLY",
+    current_period_end: periodEnd,
+    extra_sales_slots: latest?.extra_sales_slots ?? 0
+  };
+  const result = latest
+    ? await admin.from("tenant_subscriptions").update(values).eq("id", latest.id).eq("tenant_id", tenantId.data).select("id,tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").single()
+    : await admin.from("tenant_subscriptions").insert(values).select("id,tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").single();
+  if (result.error || !result.data) return c.json({ success: false, message: "Gagal menyimpan perubahan langganan." }, 500);
+  if (!(await audit(c, "UPDATE_TENANT_SUBSCRIPTION_SUCCEEDED", tenantId.data, { ...parsed.data, subscription_id: result.data.id, current_period_end: result.data.current_period_end }))) {
+    return c.json({ success: false, message: "Langganan berubah, tetapi pencatatan hasil audit gagal." }, 503);
+  }
+  return c.json({ success: true, data: result.data });
 });
 
 superRoutes.get("/tenants/:id/users", async (c) => {
@@ -86,7 +140,7 @@ superRoutes.get("/analytics", async (c) => {
     p_to: to ?? null
   });
   if (error || !data) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
-  return c.json({ success: true, data: { ...data, from: from ?? null, to: to ?? null, note: "Omzet dihitung dari transaksi tersimpan. Retur belum dikurangkan karena skema produksi saat ini belum memiliki sumber retur terstruktur." } });
+  return c.json({ success: true, data: { ...data, from: from ?? null, to: to ?? null, note: "Transaksi yang dibatalkan dan stoknya dikembalikan tidak dihitung dalam omzet." } });
 });
 
 superRoutes.get("/reports", async (c) => {

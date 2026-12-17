@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { writeTenantAuditLog } from "../lib/tenant-audit";
+
 
 const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -123,6 +125,7 @@ productRoutes.post("/", async (c) => {
   if (error) {
     return c.json({ success: false, message: error.code === "23505" ? "SKU sudah digunakan." : "Gagal menyimpan produk." }, 400);
   }
+  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_CREATED", entityType: "product", entityId: data.id, summary: "Produk ditambahkan: " + data.name, metadata: { sku: data.sku, cost_price: data.cost_price, retail_price: data.retail_price, wholesale_price: data.wholesale_price, is_active: data.is_active } }))) return c.json({ success: false, message: "Produk tersimpan, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data }, 201);
 });
 
@@ -149,6 +152,8 @@ productRoutes.patch("/:id", async (c) => {
   if (error || !data) {
     return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
   }
+  const changed = Object.keys(parsed.data);
+  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_UPDATED", entityType: "product", entityId: data.id, summary: "Produk diperbarui: " + data.name, metadata: { changed_fields: changed, cost_price: data.cost_price, retail_price: data.retail_price, wholesale_price: data.wholesale_price, is_active: data.is_active } }))) return c.json({ success: false, message: "Produk diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 

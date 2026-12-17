@@ -47,3 +47,15 @@ No production schema, data, privilege, or Auth setting was changed during this a
 The new Node tests are source-contract tests. They protect critical implementation patterns in CI but do not replace authenticated integration tests against two isolated tenants. A separate non-production integration suite should create tenant A and tenant B fixtures, then exercise every route and RPC with each role and with cross-tenant IDs. Production credentials and production business rows must not be used for that suite.
 
 Supabase Auth's Leaked Password Protection remains a dashboard-level setting and must be enabled separately after confirming plan availability.
+
+
+## Tenant subscription, sales void, and tenant audit controls (2026-12-17)
+
+- Superadmin subscription writes use `PATCH /api/superadmin/tenants/:id/subscription`, guarded by `platformAdminMiddleware`, a required request audit event, and a success audit event. Tenant subscription lookup selects the newest row by `created_at DESC`, matching `authMiddleware`.
+- Owner-only sale cancellation uses `POST /api/transactions/:id/void` with a mandatory 1–500 character reason. The `void_sale_transaction` SECURITY DEFINER RPC locks the tenant-scoped transaction, checks the active OWNER belongs to the same tenant, rejects duplicate voids, restores stock at the original location, records positive `SALE_VOID` stock ledger entries, persists return header/items, and appends a tenant audit record in the same database transaction.
+- `transaction_returns`, `transaction_return_items`, and `tenant_audit_logs` have RLS enabled and no privileges for PUBLIC, anon, or authenticated. Only `service_role` has table privileges; RPC execution is revoked from public roles and granted only to `service_role`. The RPC uses a blank search path and fully qualified object names.
+- `GET /api/operations/audit-logs` is OWNER-only and returns at most 100 newest events scoped to the authenticated tenant. Product, employee, location shift, deposit review, and sale void activity are recorded.
+- All transaction revenue, COGS, gross/operating profit, payment totals, transaction counts, and platform analytics exclude records with `voided_at IS NOT NULL`. History continues to show the void status and mandatory reason.
+- No customer credit/receivables, supplier debt/payables, discounts, or cashier shift close/reconciliation workflows are implemented.
+- CSV downloads include UTF-8 BOM, quoted cells, escaped quotes, and formula-injection prefix protection.
+- Camera barcode scanning uses the rear camera where supported; camera tracks are stopped on close or successful detection. Manual barcode entry remains available when permissions or browser support are unavailable.

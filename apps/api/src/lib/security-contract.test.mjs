@@ -137,3 +137,88 @@ test("all SECURITY DEFINER RPCs are explicitly revoked from public clients and g
   }
   assert.doesNotMatch(migrations, /GRANT EXECUTE ON FUNCTION public\.[\s\S]{0,300}?TO\s+(?:PUBLIC|anon|authenticated)/i);
 });
+
+test("sale void RPC is atomic, tenant-scoped, owner-only, and inaccessible to public roles", async () => {
+  const migrationDirectory = join(root, "supabase/migrations");
+  const files = (await readdir(migrationDirectory)).filter(file => file.endsWith(".sql"));
+  const sql = (await Promise.all(files.map(file => readFile(join(migrationDirectory, file), "utf8")))).join("\n");
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.void_sale_transaction\([\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path = ''/i);
+  assert.match(sql, /u\.tenant_id = p_tenant_id[\s\S]*?u\.role = 'OWNER'/);
+  assert.match(sql, /FOR UPDATE/);
+  assert.match(sql, /reference_type, reference_id, qty_change[\s\S]*?'SALE_VOID'[\s\S]*?v_item\.qty/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.void_sale_transaction\(UUID, UUID, UUID, TEXT\) FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.void_sale_transaction\(UUID, UUID, UUID, TEXT\) TO service_role/i);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.tenant_audit_logs[\s\S]*?ENABLE ROW LEVEL SECURITY[\s\S]*?REVOKE ALL ON TABLE public\.tenant_audit_logs FROM PUBLIC, anon, authenticated/i);
+});
+
+test("transaction void route requires owner and a mandatory bounded reason", async () => {
+  const source = await read("apps/api/src/routes/transactions.ts");
+  assert.match(source, /txRoutes\.post\("\/:id\/void"/);
+  assert.match(source, /user\.role !== "OWNER"/);
+  assert.match(source, /reason: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(500\)/);
+  assert.match(source, /void_sale_transaction/);
+  assert.match(source, /p_tenant_id: user\.tenant_id/);
+});
+
+test("owner financial aggregates and cashier deposit totals exclude voided transactions", async () => {
+  const [tx, operations, analytics] = await Promise.all([
+    read("apps/api/src/routes/transactions.ts"),
+    read("apps/api/src/routes/operations.ts"),
+    read("supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql")
+  ]);
+  assert.match(tx, /\.is\("voided_at", null\)/);
+  assert.match(operations, /\.is\("voided_at", null\)/);
+  assert.match(analytics, /tx\.voided_at IS NULL/);
+});
+
+test("tenant audit log endpoint is owner-only and capped at 100 newest records", async () => {
+  const source = await read("apps/api/src/routes/operations.ts");
+  assert.match(source, /routes\.get\("\/audit-logs"/);
+  assert.match(source, /user\.role !== "OWNER"/);
+  assert.match(source, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)\.limit\(100\)/);
+});
+
+test("tenant write actions append tenant audit events", async () => {
+  const [products, users, locations, operations, helper] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/routes/users.ts"),
+    read("apps/api/src/routes/locations.ts"),
+    read("apps/api/src/routes/operations.ts"),
+    read("apps/api/src/lib/tenant-audit.ts")
+  ]);
+  for (const [source, action] of [
+    [products, "PRODUCT_CREATED"], [products, "PRODUCT_UPDATED"],
+    [users, "EMPLOYEE_CREATED"], [users, "EMPLOYEE_UPDATED"],
+    [locations, "LOCATION_SHIFT_LOCKED"], [locations, "LOCATION_SHIFT_UNLOCKED"],
+    [operations, "SALES_DEPOSIT_REVIEWED"]
+  ]) assert.ok(source.includes(action), "missing tenant audit action " + action);
+  assert.match(helper, /\.from\("tenant_audit_logs"\)\.insert/);
+  assert.match(helper, /tenant_id: input\.tenantId/);
+});
+
+test("subscription administration selects the newest row and audits both request and success", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  assert.match(source, /\.from\("tenant_subscriptions"\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)/);
+  assert.match(source, /superRoutes\.patch\("\/tenants\/:id\/subscription"/);
+  assert.match(source, /requireAudit\(c, "UPDATE_TENANT_SUBSCRIPTION_REQUESTED"/);
+  assert.match(source, /audit\(c, "UPDATE_TENANT_SUBSCRIPTION_SUCCEEDED"/);
+  assert.match(source, /extend_days/);
+  assert.match(source, /current_period_end/);
+});
+
+test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", async () => {
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(path));
+      else if (/\.(?:ts|tsx|js|jsx)$/.test(entry.name)) files.push(path);
+    }
+    return files;
+  }
+  for (const path of await walk(join(root, "apps/web/src"))) {
+    const source = await readFile(path, "utf8");
+    assert.doesNotMatch(source, /\bwindow\.(?:alert|confirm|prompt)\s*\(/, path);
+  }
+});
