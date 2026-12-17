@@ -58,8 +58,8 @@ jobs:
           set -euo pipefail
           echo "=== Migration history (read-only) ==="
           supabase migration list --linked
-          echo "=== Pending migration dry-run (read-only) ==="
-          supabase db push --linked --dry-run
+          echo "=== Pending migration dry-run (read-only; include out-of-order versions) ==="
+          supabase db push --linked --dry-run --include-all
 
   apply:
     if: inputs.operation == 'apply'
@@ -130,7 +130,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --yes
+        run: supabase db push --linked --yes --include-all
 
       - name: Verify final migration history
         env:
