@@ -7,7 +7,7 @@ const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const createSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
-  password: z.string().min(8).max(72),
+  password: z.string().min(6).max(72),
   role: z.enum(["WAREHOUSE_ADMIN", "CASHIER", "SALES"]),
   assigned_location_id: z.string().uuid().nullable().optional()
 });
