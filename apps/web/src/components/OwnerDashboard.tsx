@@ -99,10 +99,10 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   }
 
   const periodTransactions = useMemo(() => transactions.filter(tx => { const day = dateKey(new Date(tx.created_at)); return day >= from && day <= to; }), [transactions, from, to]);
-  const payments = useMemo(() => periodTransactions.reduce((totals, tx) => { if (tx.payment_method === "CASH") totals.cash += Number(tx.total_amount); else totals.nonCash += Number(tx.total_amount); totals.count += 1; return totals; }, { cash: 0, nonCash: 0, count: 0 }), [periodTransactions]);
-  const pendingDeposits = deposits.filter(deposit => deposit.status === "PENDING");
-  const correctionDeposits = deposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
+  const payments = useMemo(() => periodTransactions.reduce((totals, tx) => { if (tx.payment_method === "CASH") totals.cash += Number(tx.total_amount); else if (tx.payment_method === "TRANSFER" || tx.payment_method === "QRIS") totals.nonCash += Number(tx.total_amount); totals.count += 1; return totals; }, { cash: 0, nonCash: 0, count: 0 }), [periodTransactions]);
   const periodDeposits = deposits.filter(deposit => deposit.deposit_date >= from && deposit.deposit_date <= to);
+  const pendingDeposits = periodDeposits.filter(deposit => deposit.status === "PENDING");
+  const correctionDeposits = periodDeposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
   const lowStockCount = products.filter(product => product.stock_qty != null && product.stock_qty <= 5).length;
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
