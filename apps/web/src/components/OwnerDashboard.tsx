@@ -71,7 +71,7 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
       } else if (productResponse.ok) setProducts(productResponse.data.data ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
-  }, [from, to]);
+  }, [from, to, today]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { try { localStorage.setItem("jalurstok:owner-hide-money", hiddenMoney ? "1" : "0"); } catch { /* Storage may be unavailable. */ } }, [hiddenMoney]);
