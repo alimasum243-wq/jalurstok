@@ -145,6 +145,6 @@ export default function App() {
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only}/>}
     </main>
-    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden" style={{gridTemplateColumns:`repeat(${nav.length},minmax(0,1fr))`}}>{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold ${tab===item.id?"text-[#102b5c]":"text-slate-500"}`}><span className="text-lg">{item.icon}</span><span>{item.label}</span></button>)}</nav>
+    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 flex gap-1 overflow-x-auto border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} className={`flex min-h-16 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 px-2 text-xs font-semibold ${tab===item.id?"text-[#102b5c]":"text-slate-500"}`}><span className="text-xl leading-none">{item.icon}</span><span>{item.label}</span></button>)}</nav>
   </div>;
 }
