@@ -163,7 +163,6 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
 
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
       {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
-      {preset !== "custom" && <span className="ml-auto shrink-0 text-[11px] text-slate-500">{periodLabel}</span>}
     </div>
     {preset === "custom" && <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <label className="space-y-1 text-xs font-semibold text-slate-600">Dari<input type="date" value={from} max={to} onChange={event=>setFrom(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>

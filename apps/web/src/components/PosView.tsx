@@ -142,7 +142,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     total: receipt.total, payment: receipt.payment, pendingSync: receipt.pending
   } : null, [receipt,businessName]);
 
-  return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+  return <div className="space-y-4"><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
@@ -175,5 +175,5 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
-  </div>;
+  </div></div>;
 }

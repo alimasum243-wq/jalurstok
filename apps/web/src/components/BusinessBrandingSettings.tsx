@@ -123,7 +123,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, onName
             onChange={(event) => setName(event.target.value)}
             className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
           />
-          <button type="button" disabled={busy || name.trim() === businessName} onClick={() => void saveBusinessName()} className="rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy || name.trim() === businessName} onClick={() => void saveBusinessName()} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">
             {busy ? "Menyimpan..." : "Simpan nama"}
           </button>
         </div>
@@ -136,8 +136,8 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, onName
         <div className="flex flex-wrap items-center gap-3">
           {(preview || logoUrl) ? <img src={preview || logoUrl || undefined} alt="Pratinjau logo usaha" className="h-16 max-w-40 rounded-lg border border-slate-200 bg-white p-2 object-contain" /> : <div className="grid h-16 w-28 place-items-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">Belum ada logo</div>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Pilih logo</button>
-            {preview && <button type="button" disabled={busy} onClick={() => void upload(inputRef.current?.files?.[0])} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan logo"}</button>}
+            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Pilih logo</button>
+            {preview && <><button type="button" disabled={busy} onClick={() => { setPreview(null); if (inputRef.current) inputRef.current.value = ""; setMessage(""); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button><button type="button" disabled={busy} onClick={() => void upload(inputRef.current?.files?.[0])} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan logo"}</button></>}
             {logoUrl && !preview && <button type="button" disabled={busy} onClick={() => void removeLogo()} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Hapus logo</button>}
           </div>
         </div>
