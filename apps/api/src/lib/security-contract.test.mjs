@@ -28,7 +28,11 @@ test("tenant-facing route modules retain explicit tenant predicates", async () =
   for (const path of routes) {
     const source = await read(path);
     assert.match(source, /tenant_id/ , path + " must carry tenant context");
-    assert.match(source, /\.eq\(["']tenant_id["'],\s*(?:user|auth\.user)\.tenant_id\)/, path + " must scope tenant-owned queries");
+    if (path.endsWith("business-profile.ts")) {
+      assert.match(source, /\.eq\(["']id["'],\s*user\.tenant_id\)/, path + " must scope tenant profile updates");
+    } else {
+      assert.match(source, /\.eq\(["']tenant_id["'],\s*(?:user|auth\.user)\.tenant_id\)/, path + " must scope tenant-owned queries");
+    }
   }
 });
 
