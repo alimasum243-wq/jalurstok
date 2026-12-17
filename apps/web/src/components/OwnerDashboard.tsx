@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Eye, EyeOff, Info, RefreshCw, TrendingDown, TrendingUp, Plus, X } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Info, RefreshCw, TrendingUp, Plus, X } from "lucide-react";
 import { apiFetch } from "../lib/api";
 
-type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; net_profit: number | null; net_profit_available: boolean };
+type DailyTrend = { date: string; revenue: number; gross_profit: number };
+type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
-type TxItem = { id: string; product_id: string; qty: number; subtotal: number; product?: { cost_price?: number | null } | null };
-type Tx = { id: string; total_amount: number; payment_method: string; created_at: string; transaction_items: TxItem[] };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
 type Location = { id: string; name: string };
 type RangePreset = "today" | "7d" | "month" | "custom";
@@ -14,8 +13,6 @@ const money = (value: number | null | undefined) => value == null ? "—" : "Rp"
 const dateKey = (date: Date) => { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 10); };
 const shiftDate = (date: string, days: number) => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + days); return dateKey(d); };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
-const paymentLabels: Record<string, string> = { CASH: "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", OTHER: "Lainnya" };
-const compactMoney = (value: number) => value >= 1000000 ? (value / 1000000).toFixed(1).replace(".", ",") + " jt" : value >= 1000 ? Math.round(value / 1000) + " rb" : String(Math.round(value));
 
 export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM") => void }) {
   const today = dateKey(new Date());
@@ -25,7 +22,7 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   const [summary, setSummary] = useState<Summary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
-  const [transactions, setTransactions] = useState<Tx[]>([]);
+  const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [expenseDate, setExpenseDate] = useState(today);
@@ -47,12 +44,15 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
     try {
       const start = new Date(from + "T00:00:00+07:00").toISOString();
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
+      const trendFrom = shiftDate(today, -6);
+      const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
+      const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const query = new URLSearchParams({ from, to });
-      const [summaryResponse, expenseResponse, depositResponse, txResponse, productResponse, locationResponse] = await Promise.all([
+      const [summaryResponse, expenseResponse, depositResponse, trendResponse, productResponse, locationResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`),
         apiFetch<{ data: Expense[]; message?: string }>(`/api/operations/owner/expenses?${query.toString()}`),
         apiFetch<{ data: Deposit[] }>(`/api/operations/sales-deposits`),
-        apiFetch<{ data: Tx[] }>(`/api/transactions`),
+        apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(trendStart)}&to=${encodeURIComponent(trendEnd)}`),
         apiFetch<{ data: Product[] }>(`/api/products`),
         apiFetch<{ data: Location[] }>(`/api/locations`)
       ]);
@@ -61,7 +61,7 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
       setSummary(summaryResponse.data.data);
       setExpenses(expenseResponse.data.data ?? []);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
-      if (txResponse.ok) setTransactions(txResponse.data.data ?? []);
+      if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
       if (locationResponse.ok && locationResponse.data.data.length) {
         const locationProducts = await Promise.all(locationResponse.data.data.map(async location => {
           const response = await apiFetch<{ data: Product[] }>("/api/products?location_id=" + encodeURIComponent(location.id));
@@ -106,8 +106,7 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
     finally { setReviewBusy(false); }
   }
 
-  const periodTransactions = useMemo(() => transactions.filter(tx => { const day = dateKey(new Date(tx.created_at)); return day >= from && day <= to; }), [transactions, from, to]);
-  const payments = useMemo(() => periodTransactions.reduce((totals, tx) => { if (tx.payment_method === "CASH") totals.cash += Number(tx.total_amount); else if (tx.payment_method === "TRANSFER" || tx.payment_method === "QRIS") totals.nonCash += Number(tx.total_amount); totals.count += 1; return totals; }, { cash: 0, nonCash: 0, count: 0 }), [periodTransactions]);
+  const payments = { cash: summary?.payment_cash ?? 0, nonCash: summary?.payment_non_cash ?? 0, count: summary?.transaction_count ?? 0 };
   const periodDeposits = deposits.filter(deposit => deposit.deposit_date >= from && deposit.deposit_date <= to);
   const pendingDeposits = periodDeposits.filter(deposit => deposit.status === "PENDING");
   const correctionDeposits = periodDeposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
@@ -115,19 +114,13 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const lastSevenDays = useMemo(() => {
-    const costs = new Map(products.map(product => [product.id, product.cost_price == null ? null : Number(product.cost_price)]));
+    const daily = new Map(dailyTrend.map(item => [item.date, item]));
     return Array.from({ length: 7 }, (_, index) => {
       const day = shiftDate(today, index - 6);
-      const dayRows = transactions.filter(tx => dateKey(new Date(tx.created_at)) === day);
-      const revenue = dayRows.reduce((sum, tx) => sum + Number(tx.total_amount), 0);
-      let cost = 0; let completeCost = true;
-      for (const tx of dayRows) for (const item of tx.transaction_items ?? []) {
-        const unitCost = costs.get(item.product_id) ?? item.product?.cost_price ?? null;
-        if (unitCost == null) completeCost = false; else cost += Number(unitCost) * Number(item.qty);
-      }
-      return { day, label: new Date(day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "short" }), revenue, grossProfit: completeCost ? revenue - cost : null };
+      const totals = daily.get(day);
+      return { day, label: new Date(day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "short" }), revenue: totals?.revenue ?? 0, grossProfit: totals?.gross_profit ?? 0 };
     });
-  }, [transactions, products, today]);
+  }, [dailyTrend, today]);
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
   const recentExpenses = expenses.slice(0, 4);
