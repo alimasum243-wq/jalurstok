@@ -135,36 +135,40 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Ringkasan usaha</p>
-          <h1 className="text-2xl font-bold text-slate-950">Dasbor Laba Rugi</h1>
-          <p className="text-sm text-slate-600">Omzet dan HPP berasal dari transaksi; beban berasal dari catatan pengeluaran.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Dasbor Laba Rugi</h1>
+          <p className="max-w-2xl text-sm leading-6 text-slate-600">Pantau hasil penjualan, biaya, dan aktivitas usaha dalam periode yang dipilih.</p>
         </div>
-        <button onClick={() => void load()} disabled={loading} className="rounded-lg border bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">
+        <button onClick={() => void load()} disabled={loading} className="min-h-11 rounded-xl border bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
       </div>
 
-      <div className="grid gap-2 rounded-xl border bg-white p-3 sm:grid-cols-2">
-        <label className="space-y-1 text-xs font-semibold text-slate-600">Dari tanggal
-          <input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
+      <div className="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-2">
+        <label className="space-y-2 text-sm font-semibold text-slate-700">Dari tanggal
+          <input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} className="block min-h-12 w-full rounded-xl border px-3 py-3 text-base text-slate-900" />
         </label>
-        <label className="space-y-1 text-xs font-semibold text-slate-600">Sampai tanggal
+        <label className="space-y-2 text-sm font-semibold text-slate-700">Sampai tanggal
           <input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
         </label>
       </div>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Omzet penjualan</p><p className="mt-2 text-xl font-bold text-slate-950">{money(summary?.revenue)}</p></article>
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Harga Pokok Penjualan</p><p className="mt-2 text-xl font-bold text-slate-950">{money(summary?.cogs)}</p></article>
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Laba kotor</p><p className="mt-2 text-xl font-bold text-emerald-700">{money(summary?.gross_profit)}</p></article>
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Beban operasional tercatat</p><p className="mt-2 text-xl font-bold text-slate-950">{money(summary?.operating_expenses)}</p><p className="text-xs text-slate-500">{summary?.operating_expense_count ?? 0} catatan</p></article>
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Laba usaha setelah beban tercatat</p><p className="mt-2 text-xl font-bold text-blue-900">{money(summary?.operating_profit)}</p></article>
-        <article className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Jumlah transaksi</p><p className="mt-2 text-xl font-bold text-slate-950">{summary?.transaction_count ?? "—"}</p></article>
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,2fr)]">
+        <article className="flex min-h-44 flex-col justify-between rounded-2xl border border-[#102b5c] bg-[#102b5c] p-5 text-white shadow-sm">
+          <div><p className="text-sm font-semibold text-blue-100">Laba usaha setelah beban tercatat</p><p className="mt-3 break-words text-2xl font-bold tracking-tight sm:text-3xl">{money(summary?.operating_profit)}</p></div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/20 pt-3 text-xs text-blue-100"><span>{summary?.transaction_count ?? 0} transaksi</span><span>{summary?.operating_expense_count ?? 0} catatan beban</span></div>
+        </article>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Omzet penjualan</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.revenue)}</p></article>
+          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Harga Pokok Penjualan</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.cogs)}</p></article>
+          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Laba kotor</p><p className="mt-2 break-words text-lg font-bold text-emerald-700 sm:text-xl">{money(summary?.gross_profit)}</p></article>
+          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Beban operasional tercatat</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.operating_expenses)}</p><p className="mt-1 text-xs text-slate-500">{summary?.operating_expense_count ?? 0} catatan</p></article>
+        </div>
       </div>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
