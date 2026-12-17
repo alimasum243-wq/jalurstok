@@ -23,6 +23,21 @@ const isValidDateOnly = (value: string) => {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
+routes.get("/audit-logs", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("tenant_audit_logs")
+    .select("id,tenant_id,actor_user_id,action,entity_type,entity_id,summary,metadata,created_at")
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+  if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
+  const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
+  const actors = ids.length ? await admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", ids) : { data: [], error: null };
+  if (actors.error) return c.json({ success: false, message: "Gagal melengkapi pelaku aktivitas." }, 500);
+  const byId = new Map((actors.data ?? []).map(actor => [actor.id, actor]));
+  return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })) });
+});
+
 routes.get("/owner/summary", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
@@ -40,7 +55,7 @@ routes.get("/owner/summary", async (c) => {
   const admin = createAdminClient(c.env);
   const [transactions, expenses] = await Promise.all([
     admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(cost_price_snapshot,qty,subtotal)")
-      .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000),
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).limit(10000),
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000)
   ]);
@@ -163,7 +178,7 @@ routes.post("/sales-deposits", async (c) => {
   const admin = createAdminClient(c.env);
   const start = jakartaDayStart();
   const { data: txs, error: txError } = await admin.from("transactions").select("total_amount,payment_method")
-    .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).gte("created_at", start).limit(10000);
+    .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).is("voided_at", null).gte("created_at", start).limit(10000);
   if (txError) return c.json({ success: false, message: "Gagal menghitung penjualan hari ini." }, 500);
   const rows = txs ?? [];
   const cash = rows.filter(x => x.payment_method === "CASH").reduce((s, x) => s + Number(x.total_amount || 0), 0);
@@ -189,6 +204,9 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
   const { data, error } = await admin.from("sales_deposits").update({ status: parsed.data.status, review_note: parsed.data.review_note ?? null, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
     .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id).eq("status", "PENDING").select("*").maybeSingle();
   if (error || !data) return c.json({ success: false, message: "Setoran tidak ditemukan atau sudah diperiksa." }, 404);
+  const { writeTenantAuditLog } = await import("../lib/tenant-audit");
+  const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "SALES_DEPOSIT_REVIEWED", entityType: "sales_deposit", entityId: data.id, summary: "Setoran Sales diperiksa: " + data.status, metadata: { status: data.status, review_note: data.review_note } });
+  if (!audited) return c.json({ success: false, message: "Setoran diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
   return c.json({ success: true, data });
 });
 

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { writeTenantAuditLog } from "../lib/tenant-audit";
 
 const locationRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -44,6 +45,7 @@ locationRoutes.get("/", async (c) => {
   if (error) {
     return c.json({ success: false, message: "Gagal memuat lokasi." }, 500);
   }
+  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: body.is_locked ? "LOCATION_SHIFT_LOCKED" : "LOCATION_SHIFT_UNLOCKED", entityType: "location", entityId: data.id, summary: "Shift lokasi " + data.name + (body.is_locked ? " dikunci." : " dibuka."), metadata: { is_locked: data.is_locked } }))) return c.json({ success: false, message: "Status shift berubah, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History } from "lucide-react";
+import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { offlineDb, type OfflineTx } from "./lib/offlineDb";
-import { labelRole, labelSubscription } from "./lib/labels";
+import { labelRole, labelSubscription, labelPlan } from "./lib/labels";
+import { openWhatsAppRenewal } from "./lib/whatsapp";
 import AuthPage from "./pages/AuthPage";
 import LandingPage from "./pages/LandingPage";
 import AdminPage from "./pages/AdminPage";
@@ -14,16 +15,17 @@ import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
 import OwnerDashboard from "./components/OwnerDashboard";
 import RoleOperationsView from "./components/RoleOperationsView";
+import AuditLogsView from "./components/AuditLogsView";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 interface MeData {
   tenant: { id: string; business_name: string; logo_url: string | null };
-  user: { id: string; name: string; role: string; assigned_location_id?: string | null };
+  user: { id: string; name: string; email?: string; role: string; assigned_location_id?: string | null };
   location: { id?: string; name: string } | null;
   access: { read_only: boolean };
-  subscription?: { current_period_end?: string; status?: string };
+  subscription?: { current_period_end?: string; status?: string; plan_id?: string };
 }
-type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS";
+type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT";
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -40,6 +42,7 @@ export default function App() {
   const [profileLoading,setProfileLoading] = useState(false);
   const [profileError,setProfileError] = useState("");
   const [tab,setTab] = useState<Tab>("POS");
+  const [menuOpen,setMenuOpen] = useState(false);
   const [offlineRows,setOfflineRows] = useState<OfflineTx[]>([]);
   const [syncBusy,setSyncBusy] = useState(false);
   const [isOnline,setIsOnline] = useState(navigator.onLine);
@@ -146,13 +149,13 @@ export default function App() {
         <div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-icon.svg" alt="JalurStok" className="h-9 w-9 shrink-0 object-contain sm:hidden"/><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="hidden h-10 w-auto max-w-[150px] shrink-0 object-contain sm:block"/>{me.tenant.logo_url&&<img src={me.tenant.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"/>}<div className="min-w-0 border-l pl-2 sm:pl-3"><p className="truncate text-sm font-bold text-slate-900">{me.tenant.business_name}</p><p className="truncate text-xs text-slate-500">{me.user.name} · {labelRole(role)} · {me.location?.name||"Semua Lokasi"}</p></div></div>
         <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${isOnline?"bg-emerald-50 text-emerald-700":"bg-amber-100 text-amber-900"}`}>{isOnline?"● Online":"● Offline"}</span>{days!==null&&<span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${days<=1?"bg-red-100 text-red-800":days<=3?"bg-amber-100 text-amber-900":"bg-blue-50 text-blue-800"}`}>{labelSubscription(me.subscription?.status)} · {days} hari</span>}<button onClick={()=>void supabase.auth.signOut()} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Keluar</button></div>
       </div>
-      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}</nav>
+      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<button onClick={()=>setTab("AUDIT")} aria-current={tab==="AUDIT"?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+(tab==="AUDIT"?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>Riwayat Audit</button>}</nav>
     </header>
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
       
       {(pendingCount>0||failedRows.length>0)&&<section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm text-amber-950">Antrean offline</b><p className="text-xs text-amber-900">{pendingCount} menunggu · {failedRows.length} gagal</p></div><button type="button" onClick={()=>void syncOfflineQueue()} disabled={syncBusy||!navigator.onLine||pendingCount===0} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{syncBusy?"Menyinkronkan...":"Sinkronkan Sekarang"}</button></div>{failedRows.map(row=><div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-white p-2"><p className="min-w-0 text-xs text-red-700">{row.error_message||row.offline_sync_id}</p><button type="button" onClick={async()=>{if(row.id)await offlineDb.offlineTxs.delete(row.id);await refreshOfflineRows();}} className="shrink-0 rounded border px-3 py-1.5 text-xs text-red-700">Hapus</button></div>)}</section>}
-      {me.access.read_only&&<div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Masa aktif berakhir — akun dalam mode hanya baca.</div>}
-      {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={setTab}/>}
+      {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
+      {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={setTab} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
@@ -163,8 +166,14 @@ export default function App() {
         {tab==="WH"?<WarehouseView readOnly={me.access.read_only}/>:<WarehouseOperationsView readOnly={me.access.read_only}/>}
       </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
+      {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
     </main>
-    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-1 border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">{nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" onClick={()=>setTab(item.id)} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;})}</nav>
+    {menuOpen&&isOwner&&<div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"><div className="mb-2 flex items-center justify-between"><b className="text-sm text-[#102b5c]">Menu Usaha</b><button type="button" aria-label="Tutup menu" onClick={()=>setMenuOpen(false)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border"><X size={18}/></button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setTab("WH");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Gudang & Produk</button><button type="button" onClick={()=>{setTab("TEAM");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Kelola Tim & Usaha</button><button type="button" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-3 text-left text-sm font-semibold text-white">Perpanjangan WhatsApp</button></div></div>}
+    {isOwner&&menuOpen&&<div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"><div className="mb-2 flex items-center justify-between"><b className="text-sm text-[#102b5c]">Menu Usaha</b><button type="button" aria-label="Tutup menu" onClick={()=>setMenuOpen(false)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border"><X size={18}/></button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setTab("WH");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Gudang & Produk</button><button type="button" onClick={()=>{setTab("TEAM");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Kelola Tim & Usaha</button><button type="button" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-3 text-left text-sm font-semibold text-white">Perpanjangan WhatsApp</button></div></div>}
+    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-1 border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">
+      {isOwner?[{id:"HOME" as Tab,label:"Dasbor",icon:LayoutDashboard},{id:"WH" as Tab,label:"Stok",icon:Package},{id:"POS" as Tab,label:"Kasir",icon:ShoppingCart},{id:"TX" as Tab,label:"Penjualan",icon:Receipt}].map(item=>{const Icon=item.icon;const active=tab===item.id||(item.id==="WH"&&tab==="WOPS");return <button key={item.id} type="button" onClick={()=>{setTab(item.id);setMenuOpen(false);}} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;}):nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" onClick={()=>setTab(item.id)} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;})}
+      {isOwner&&<button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(menuOpen?"text-[#102b5c]":"text-slate-500")}><MoreHorizontal size={20}/><span className="whitespace-nowrap">Menu</span></button>}
+    </nav>
   </div>;
 }

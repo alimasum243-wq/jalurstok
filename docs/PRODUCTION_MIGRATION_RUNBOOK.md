@@ -34,3 +34,18 @@ In **Settings → Environments → production**, configure at least one required
 ## Important
 
 The workflow does not perform schema introspection to prove a migration's effects. The operator is responsible for verifying every version supplied for history repair. `migration repair` changes migration tracking only; it does not execute the migration SQL. Pending migrations are executed by `db push`. No production migration is run by creating or merging this PR.
+
+
+## Migration 20261217220000 — sales voids and tenant audit
+
+**Required before deploying the matching API/web commit.** Apply `supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql` through the repository's approved Supabase migration workflow. Do not run this against production by pasting ad-hoc statements or by editing historical migrations.
+
+This migration:
+- Adds `voided_at`, `voided_by`, and `void_reason` to `public.transactions`.
+- Creates `transaction_returns`, `transaction_return_items`, and `tenant_audit_logs`, enables RLS, revokes all privileges from PUBLIC/anon/authenticated, and grants table access only to `service_role`.
+- Adds `public.void_sale_transaction(UUID, UUID, UUID, TEXT)`, a transaction-atomic, tenant-scoped, OWNER-validated stock restoration RPC. It uses `SECURITY DEFINER SET search_path = ''`; execution is revoked from PUBLIC/anon/authenticated and granted only to service_role.
+- Replaces `platform_admin_sales_analytics` to exclude voided sales.
+
+**Deployment order:** 1) review/apply this migration and verify it appears in Supabase migration history; 2) run repository tests/typechecks/build; 3) deploy Worker and Pages. The API will fail to cancel sales and audit endpoints will fail until the migration is applied. Do not deploy the API first.
+
+**Post-migration verification:** confirm the three tables have RLS enabled; verify no anon/authenticated table privileges and service_role grants; verify the RPC has no public EXECUTE; test an OWNER void on a non-production tenant and confirm one return header, matching item rows, positive SALE_VOID stock ledger rows, increased location stock, and an audit event; retry the same transaction and confirm it is rejected without a second stock increase. Verify tenant A cannot void tenant B's transaction.
