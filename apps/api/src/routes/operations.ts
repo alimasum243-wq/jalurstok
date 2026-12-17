@@ -39,7 +39,7 @@ routes.get("/owner/summary", async (c) => {
   const dateTo = new Date(endDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
   const [transactions, expenses] = await Promise.all([
-    admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty,subtotal)")
+    admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(cost_price_snapshot,qty,subtotal)")
       .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).limit(10000),
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000)
@@ -53,6 +53,24 @@ routes.get("/owner/summary", async (c) => {
   ), 0);
   const expenseRows = expenses.data ?? [];
   const operatingExpenses = expenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const paymentCash = rows.filter(row => row.payment_method === "CASH")
+    .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+  const paymentNonCash = rows.filter(row => row.payment_method === "TRANSFER" || row.payment_method === "QRIS")
+    .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+  const dailyTotals = new Map<string, { revenue: number; cogs: number }>();
+  for (const row of rows) {
+    const day = new Date(new Date(row.created_at).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const current = dailyTotals.get(day) ?? { revenue: 0, cogs: 0 };
+    current.revenue += Number(row.total_amount || 0);
+    current.cogs += (row.transaction_items ?? []).reduce(
+      (sum: number, item: { cost_price_snapshot: number; qty: number }) =>
+        sum + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
+    );
+    dailyTotals.set(day, current);
+  }
+  const dailyTrend = Array.from(dailyTotals, ([date, totals]) => ({
+    date, revenue: totals.revenue, gross_profit: totals.revenue - totals.cogs
+  })).sort((a, b) => a.date.localeCompare(b.date));
   return c.json({
     success: true,
     data: {
@@ -63,6 +81,9 @@ routes.get("/owner/summary", async (c) => {
       operating_profit: revenue - cogs - operatingExpenses,
       operating_expense_count: expenseRows.length,
       transaction_count: rows.length,
+      payment_cash: paymentCash,
+      payment_non_cash: paymentNonCash,
+      daily_trend: dailyTrend,
       net_profit: null,
       net_profit_available: false,
       period_start: start,

@@ -10,7 +10,7 @@ const features = [
     icon: ShoppingCart,
     title: "Kasir Cepat & Nota WhatsApp 1-Klik",
     description: "Terima tunai, transfer, dan QRIS. Harga grosir dihitung otomatis sesuai tingkat harga pelanggan.",
-    accent: "bg-blue-50 text-[#1E3A8A]",
+    accent: "bg-blue-50 text-[#1a3f7a]",
   },
   {
     icon: CloudOff,
@@ -68,8 +68,8 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="h-10 w-auto max-w-[190px] object-contain sm:h-12" />
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
-            <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F294A] transition hover:bg-slate-100 sm:px-4">Masuk</button>
-            <button type="button" onClick={onRegister} className="rounded-xl bg-[#0F294A] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A8A] sm:px-5 sm:text-sm">Daftar Trial 14 Hari</button>
+            <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
+            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm">Daftar Trial 14 Hari</button>
           </div>
         </nav>
       </header>
@@ -82,7 +82,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0D9488] shadow-sm">
                 <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Satu aplikasi untuk operasional usaha
               </div>
-              <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-[#0F294A] sm:text-5xl lg:text-6xl">
+              <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-[#102b5c] sm:text-5xl lg:text-6xl">
                 Kasir, Gudang, dan Sales Kanvas <span className="text-[#0D9488]">dalam Satu Alur.</span>
               </h1>
               <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">
@@ -92,7 +92,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 <button type="button" onClick={onRegister} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
                   Mulai Trial Gratis 14 Hari <ArrowRight size={18} />
                 </button>
-                <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#0F294A] transition hover:border-[#0F294A] hover:bg-slate-50">
+                <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#102b5c] transition hover:border-[#102b5c] hover:bg-slate-50">
                   Masuk ke Akun
                 </button>
               </div>
@@ -105,18 +105,18 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
 
             <div className="relative mx-auto w-full max-w-lg">
               <div className="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-blue-100 to-emerald-100 opacity-80 blur-2xl" />
-              <div className="relative rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-[#0F294A]/10 sm:p-6">
+              <div className="relative rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-[#102b5c]/10 sm:p-6">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <div><p className="text-xs font-semibold text-slate-500">Ringkasan operasional</p><p className="mt-1 text-lg font-extrabold text-[#0F294A]">Usaha terkendali</p></div>
+                  <div><p className="text-xs font-semibold text-slate-500">Ringkasan operasional</p><p className="mt-1 text-lg font-extrabold text-[#102b5c]">Usaha terkendali</p></div>
                   <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">● Sinkron</span>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-blue-50 p-4"><ShoppingCart className="text-[#1E3A8A]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Kasir & penjualan</p><p className="mt-1 font-bold text-[#0F294A]">Lebih praktis</p></div>
-                  <div className="rounded-2xl bg-emerald-50 p-4"><Package className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Stok per lokasi</p><p className="mt-1 font-bold text-[#0F294A]">Lebih terpantau</p></div>
-                  <div className="rounded-2xl bg-cyan-50 p-4"><Barcode className="text-cyan-800" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Katalog barcode</p><p className="mt-1 font-bold text-[#0F294A]">Hemat kuota</p></div>
-                  <div className="rounded-2xl bg-teal-50 p-4"><MessageCircle className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota WhatsApp</p><p className="mt-1 font-bold text-[#0F294A]">Kirim 1 klik</p></div>
+                  <div className="rounded-2xl bg-blue-50 p-4"><ShoppingCart className="text-[#1a3f7a]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Kasir & penjualan</p><p className="mt-1 font-bold text-[#102b5c]">Lebih praktis</p></div>
+                  <div className="rounded-2xl bg-emerald-50 p-4"><Package className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Stok per lokasi</p><p className="mt-1 font-bold text-[#102b5c]">Lebih terpantau</p></div>
+                  <div className="rounded-2xl bg-cyan-50 p-4"><Barcode className="text-cyan-800" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Katalog barcode</p><p className="mt-1 font-bold text-[#102b5c]">Hemat kuota</p></div>
+                  <div className="rounded-2xl bg-teal-50 p-4"><MessageCircle className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota WhatsApp</p><p className="mt-1 font-bold text-[#102b5c]">Kirim 1 klik</p></div>
                 </div>
-                <div className="mt-4 flex items-center justify-between rounded-xl bg-[#0F294A] px-4 py-3 text-white"><span className="text-xs font-medium text-blue-100">Operasional toko lebih ringkas</span><span className="text-xs font-bold text-emerald-300">JalurStok</span></div>
+                <div className="mt-4 flex items-center justify-between rounded-xl bg-[#102b5c] px-4 py-3 text-white"><span className="text-xs font-medium text-blue-100">Operasional toko lebih ringkas</span><span className="text-xs font-bold text-emerald-300">JalurStok</span></div>
               </div>
             </div>
           </div>
@@ -125,11 +125,11 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
         <section id="fitur" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Fitur utama</p>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F294A] sm:text-4xl">Semua yang dibutuhkan toko, tanpa kerumitan.</h2>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Semua yang dibutuhkan toko, tanpa kerumitan.</h2>
             <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Alur kerja yang saling terhubung untuk kasir, pengelola gudang, pemilik usaha, dan tim Sales.</p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {features.map(({icon:Icon,title,description,accent})=><article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className={`flex h-12 w-12 items-center justify-center rounded-xl ${accent}`}><Icon size={23}/></div><h3 className="mt-5 text-base font-extrabold leading-6 text-[#0F294A]">{title}</h3><p className="mt-3 text-sm leading-6 text-slate-600">{description}</p></article>)}
+            {features.map(({icon:Icon,title,description,accent})=><article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className={`flex h-12 w-12 items-center justify-center rounded-xl ${accent}`}><Icon size={23}/></div><h3 className="mt-5 text-base font-extrabold leading-6 text-[#102b5c]">{title}</h3><p className="mt-3 text-sm leading-6 text-slate-600">{description}</p></article>)}
           </div>
         </section>
 
@@ -137,17 +137,17 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           <div className="mx-auto max-w-7xl">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Paket berlangganan</p>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F294A] sm:text-4xl">Mulai dari kebutuhan usaha Anda.</h2>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Mulai dari kebutuhan usaha Anda.</h2>
               <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Coba semua kebutuhan utama selama 14 hari penuh sebelum memilih paket.</p>
             </div>
             <div className="mt-10 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
                 {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-[11px] font-extrabold text-white">Untuk tim Sales</span>}
-                <h3 className="text-lg font-extrabold text-[#0F294A]">{plan.name}</h3>
+                <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
-                <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#0F294A]">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
+                <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
                 <ul className="mt-6 flex-1 space-y-3 border-t border-slate-100 pt-5">{plan.points.map(point=><li key={point} className="flex items-start gap-2 text-sm text-slate-600"><Check size={17} className="mt-0.5 shrink-0 text-[#0D9488]"/>{point}</li>)}</ul>
-                <button type="button" onClick={onRegister} className={`mt-7 min-h-11 w-full rounded-xl px-4 py-3 text-sm font-bold transition ${plan.featured?"bg-[#0F294A] text-white hover:bg-[#1E3A8A]":"border border-slate-300 text-[#0F294A] hover:bg-slate-50"}`}>Mulai Trial 14 Hari</button>
+                <button type="button" onClick={onRegister} className={`mt-7 min-h-11 w-full rounded-xl px-4 py-3 text-sm font-bold transition ${plan.featured?"bg-[#102b5c] text-white hover:bg-[#1a3f7a]":"border border-slate-300 text-[#102b5c] hover:bg-slate-50"}`}>Mulai Trial 14 Hari</button>
               </article>)}
             </div>
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-center">
@@ -159,7 +159,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
         </section>
       </main>
 
-      <footer className="bg-[#0F294A] px-4 py-8 text-white sm:px-6 lg:px-8">
+      <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="h-10 w-auto max-w-[180px] brightness-0 invert"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
           <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={onRegister} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a></nav>

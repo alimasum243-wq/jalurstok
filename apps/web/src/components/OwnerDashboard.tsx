@@ -1,251 +1,215 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { CheckCircle2, Eye, EyeOff, Info, RefreshCw, TrendingUp, Plus, X } from "lucide-react";
 import { apiFetch } from "../lib/api";
 
-type Summary = {
-  revenue: number;
-  cogs: number;
-  gross_profit: number;
-  operating_expenses: number;
-  operating_profit: number;
-  operating_expense_count: number;
-  transaction_count: number;
-  net_profit: number | null;
-  net_profit_available: boolean;
-};
-type Expense = {
-  id: string;
-  expense_date: string;
-  category: string;
-  description: string;
-  amount: number;
-  payment_method: string;
-};
-type Deposit = {
-  id: string;
-  deposit_date: string;
-  sales_total: number;
-  cash_received: number;
-  non_cash_received: number;
-  deposit_amount: number;
-  status: string;
-  notes: string | null;
-  review_note: string | null;
-  sales_user?: { name: string };
-  location?: { name: string };
-};
+type DailyTrend = { date: string; revenue: number; gross_profit: number };
+type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; net_profit: number | null; net_profit_available: boolean };
+type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
+type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
+type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
+type Location = { id: string; name: string };
+type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
-const categoryLabels: Record<string, string> = {
-  RENT: "Sewa tempat",
-  SALARY: "Gaji",
-  UTILITIES: "Listrik, air, internet",
-  TRANSPORT: "Transportasi",
-  PACKAGING: "Kemasan",
-  MARKETING: "Promosi",
-  MAINTENANCE: "Perawatan",
-  OTHER: "Lainnya"
-};
-const paymentLabels: Record<string, string> = { CASH: "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", OTHER: "Lainnya" };
+const dateKey = (date: Date) => { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 10); };
+const shiftDate = (date: string, days: number) => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + days); return dateKey(d); };
+const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
 export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM") => void }) {
-  const today = new Date();
-  const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const [from, setFrom] = useState(localDate);
-  const [to, setTo] = useState(localDate);
+  const today = dateKey(new Date());
+  const [preset, setPreset] = useState<RangePreset>("today");
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
-  const [expenseDate, setExpenseDate] = useState(localDate);
+  const [expenseDate, setExpenseDate] = useState(today);
   const [expenseCategory, setExpenseCategory] = useState("OTHER");
   const [expenseDescription, setExpenseDescription] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expensePayment, setExpensePayment] = useState("CASH");
+  const [expenseOpen, setExpenseOpen] = useState(false);
+  const [methodInfoOpen, setMethodInfoOpen] = useState(false);
+  const [hiddenMoney, setHiddenMoney] = useState(() => { try { return localStorage.getItem("jalurstok:owner-hide-money") === "1"; } catch { return false; } });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [expenseBusy, setExpenseBusy] = useState(false);
+  const displayMoney = (value: number | null | undefined) => hiddenMoney && value != null ? "••••••" : money(value);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+    setLoading(true); setError("");
     try {
       const start = new Date(from + "T00:00:00+07:00").toISOString();
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
+      const trendFrom = shiftDate(today, -6);
+      const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
+      const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const query = new URLSearchParams({ from, to });
-      const [summaryResponse, expenseResponse, depositResponse] = await Promise.all([
+      const [summaryResponse, expenseResponse, depositResponse, trendResponse, productResponse, locationResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`),
         apiFetch<{ data: Expense[]; message?: string }>(`/api/operations/owner/expenses?${query.toString()}`),
-        apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits")
+        apiFetch<{ data: Deposit[] }>(`/api/operations/sales-deposits`),
+        apiFetch<{ data: Summary; message?: string }>(`/api/operations/owner/summary?from=${encodeURIComponent(trendStart)}&to=${encodeURIComponent(trendEnd)}`),
+        apiFetch<{ data: Product[] }>(`/api/products`),
+        apiFetch<{ data: Location[] }>(`/api/locations`)
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
       if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
       setSummary(summaryResponse.data.data);
       setExpenses(expenseResponse.data.data ?? []);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memuat dasbor.");
-    } finally {
-      setLoading(false);
-    }
-  }, [from, to]);
+      if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
+      if (locationResponse.ok && locationResponse.data.data.length) {
+        const locationProducts = await Promise.all(locationResponse.data.data.map(async location => {
+          const response = await apiFetch<{ data: Product[] }>("/api/products?location_id=" + encodeURIComponent(location.id));
+          return response.ok ? (response.data.data ?? []).map(product => ({ ...product, location_id: location.id, location_name: location.name })) : [];
+        }));
+        setProducts(locationProducts.flat());
+      } else if (productResponse.ok) setProducts(productResponse.data.data ?? []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
+    finally { setLoading(false); }
+  }, [from, to, today]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { try { localStorage.setItem("jalurstok:owner-hide-money", hiddenMoney ? "1" : "0"); } catch { /* Storage may be unavailable. */ } }, [hiddenMoney]);
+
+  function choosePreset(value: RangePreset) {
+    setPreset(value);
+    if (value === "custom") return;
+    const end = dateKey(new Date());
+    setTo(end);
+    setFrom(value === "today" ? end : value === "7d" ? shiftDate(end, -6) : end.slice(0, 8) + "01");
+  }
 
   async function addExpense(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setExpenseBusy(true);
-    setError("");
+    event.preventDefault(); setExpenseBusy(true); setError("");
     try {
       const response = await apiFetch<{ data: Expense; message?: string }>("/api/operations/owner/expenses", {
-        method: "POST",
-        body: JSON.stringify({
-          expense_date: expenseDate,
-          category: expenseCategory,
-          description: expenseDescription.trim(),
-          amount: Number(expenseAmount),
-          payment_method: expensePayment
-        })
+        method: "POST", body: JSON.stringify({ expense_date: expenseDate, category: expenseCategory, description: expenseDescription.trim(), amount: Number(expenseAmount), payment_method: expensePayment })
       });
       if (!response.ok) throw new Error(response.data.message || "Gagal menyimpan pengeluaran.");
-      setExpenseDescription("");
-      setExpenseAmount("");
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan pengeluaran.");
-    } finally {
-      setExpenseBusy(false);
-    }
+      setExpenseDescription(""); setExpenseAmount(""); setExpenseOpen(false); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal menyimpan pengeluaran."); }
+    finally { setExpenseBusy(false); }
   }
 
   async function reviewDeposit(id: string, status: "ACCEPTED" | "NEEDS_CORRECTION") {
-    setReviewBusy(true);
-    setError("");
+    setReviewBusy(true); setError("");
     try {
-      const response = await apiFetch<{ message?: string }>(`/api/operations/sales-deposits/${id}/review`, {
-        method: "PATCH",
-        body: JSON.stringify({ status, review_note: reviewNotes[id] || null })
-      });
+      const response = await apiFetch<{ message?: string }>(`/api/operations/sales-deposits/${id}/review`, { method: "PATCH", body: JSON.stringify({ status, review_note: reviewNotes[id] || null }) });
       if (!response.ok) throw new Error(response.data.message || "Gagal memeriksa setoran.");
       await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memeriksa setoran.");
-    } finally {
-      setReviewBusy(false);
-    }
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memeriksa setoran."); }
+    finally { setReviewBusy(false); }
   }
 
-  return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Ringkasan usaha</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Dasbor Laba Rugi</h1>
-          <p className="max-w-2xl text-sm leading-6 text-slate-600">Pantau hasil penjualan, biaya, dan aktivitas usaha dalam periode yang dipilih.</p>
-        </div>
-        <button onClick={() => void load()} disabled={loading} className="min-h-11 rounded-xl border bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">
-          {loading ? "Memuat..." : "Muat ulang"}
-        </button>
+  const payments = { cash: summary?.payment_cash ?? 0, nonCash: summary?.payment_non_cash ?? 0, count: summary?.transaction_count ?? 0 };
+  const periodDeposits = deposits.filter(deposit => deposit.deposit_date >= from && deposit.deposit_date <= to);
+  const pendingDeposits = periodDeposits.filter(deposit => deposit.status === "PENDING");
+  const correctionDeposits = periodDeposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
+  const lowStockCount = products.filter(product => product.stock_qty != null && product.stock_qty <= 5).length;
+  const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
+  const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  const lastSevenDays = useMemo(() => {
+    const daily = new Map(dailyTrend.map(item => [item.date, item]));
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = shiftDate(today, index - 6);
+      const totals = daily.get(day);
+      return { day, label: new Date(day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "short" }), revenue: totals?.revenue ?? 0, grossProfit: totals?.gross_profit ?? 0 };
+    });
+  }, [dailyTrend, today]);
+  const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
+  const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const recentExpenses = expenses.slice(0, 4);
+
+  return <section className="space-y-4 pb-3">
+    <div className="flex items-center justify-between gap-3">
+      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
+      <button type="button" aria-label="Muat ulang dasbor" title="Muat ulang" onClick={() => void load()} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""}/></button>
+    </div>
+
+    <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
+      {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
+      {preset !== "custom" && <span className="ml-auto shrink-0 text-[11px] text-slate-500">{periodLabel}</span>}
+    </div>
+    {preset === "custom" && <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3">
+      <label className="space-y-1 text-xs font-semibold text-slate-600">Dari<input type="date" value={from} max={to} onChange={event=>setFrom(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
+      <label className="space-y-1 text-xs font-semibold text-slate-600">Sampai<input type="date" value={to} min={from} onChange={event=>setTo(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
+    </div>}
+    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+    <article className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#102b5c] to-[#1a3f7a] p-4 text-white shadow-lg shadow-[#102b5c]/15 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2"><h2 className="text-sm font-semibold text-blue-100">Laba Usaha</h2><button type="button" aria-label="Penjelasan perhitungan laba usaha" aria-expanded={methodInfoOpen} onClick={()=>setMethodInfoOpen(value=>!value)} className="grid h-7 w-7 place-items-center rounded-full border border-white/30 text-blue-100"><Info size={14}/></button></div>
+        <button type="button" aria-label={hiddenMoney ? "Tampilkan nominal" : "Sembunyikan nominal"} onClick={()=>setHiddenMoney(value=>!value)} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">{hiddenMoney?<EyeOff size={18}/>:<Eye size={18}/>}</button>
       </div>
-
-      <div className="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-2">
-        <label className="space-y-2 text-sm font-semibold text-slate-700">Dari tanggal
-          <input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} className="block min-h-12 w-full rounded-xl border px-3 py-3 text-base text-slate-900" />
-        </label>
-        <label className="space-y-2 text-sm font-semibold text-slate-700">Sampai tanggal
-          <input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
-        </label>
+      {methodInfoOpen && <div className="mt-3 rounded-xl border border-white/15 bg-white/10 p-3 text-xs leading-5 text-blue-50">Laba usaha = omzet dikurangi HPP produk yang terjual dan beban operasional yang dicatat pada periode ini. Hasil ini mengikuti data transaksi dan harga modal yang tersimpan; biaya atau penyesuaian yang belum dicatat tidak termasuk.</div>}
+      <p className="mt-2 break-words text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{displayMoney(summary?.operating_profit)}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {margin != null && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Margin {margin.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</span>}
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-blue-100">{summary?.transaction_count ?? 0} transaksi</span>
       </div>
-
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,2fr)]">
-        <article className="flex min-h-44 flex-col justify-between rounded-2xl border border-[#102b5c] bg-[#102b5c] p-5 text-white shadow-sm">
-          <div><p className="text-sm font-semibold text-blue-100">Laba usaha setelah beban tercatat</p><p className="mt-3 break-words text-2xl font-bold tracking-tight sm:text-3xl">{money(summary?.operating_profit)}</p></div>
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/20 pt-3 text-xs text-blue-100"><span>{summary?.transaction_count ?? 0} transaksi</span><span>{summary?.operating_expense_count ?? 0} catatan beban</span></div>
-        </article>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Omzet penjualan</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.revenue)}</p></article>
-          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Harga Pokok Penjualan</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.cogs)}</p></article>
-          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Laba kotor</p><p className="mt-2 break-words text-lg font-bold text-emerald-700 sm:text-xl">{money(summary?.gross_profit)}</p></article>
-          <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">Beban operasional tercatat</p><p className="mt-2 break-words text-lg font-bold text-slate-950 sm:text-xl">{money(summary?.operating_expenses)}</p><p className="mt-1 text-xs text-slate-500">{summary?.operating_expense_count ?? 0} catatan</p></article>
-        </div>
+      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3">
+        {[["Omzet",summary?.revenue],["Modal (HPP)",summary?.cogs],["Pengeluaran",summary?.operating_expenses]].map(([label,value])=><div key={String(label)} className="min-w-0"><p className="text-[11px] text-blue-100">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums sm:text-base">{displayMoney(value as number | null | undefined)}</p></div>)}
       </div>
+    </article>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <h2 className="font-semibold text-amber-950">Catatan akurasi laporan</h2>
-        <p className="mt-1 text-sm text-amber-900">Laba usaha dihitung dari omzet dikurangi HPP dan beban operasional yang dicatat. Ini belum merupakan laba bersih akuntansi karena pendapatan lain, bunga, pajak, penyusutan, dan penyesuaian jurnal belum dicatat.</p>
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk & Kontrol Tim</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{payments.count} transaksi</span></div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Transfer & QRIS</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
       </div>
-
-      <section className="rounded-xl border bg-white p-4">
-        <div className="mb-3"><h2 className="font-bold">Catat pengeluaran usaha</h2><p className="text-xs text-slate-500">Catatan hanya memengaruhi laporan pada tanggal pengeluaran.</p></div>
-        <form onSubmit={addExpense} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <label className="space-y-1 text-xs font-semibold text-slate-600">Tanggal
-            <input required type="date" value={expenseDate} onChange={event => setExpenseDate(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
-          </label>
-          <label className="space-y-1 text-xs font-semibold text-slate-600">Kategori
-            <select value={expenseCategory} onChange={event => setExpenseCategory(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900">
-              {Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1 text-xs font-semibold text-slate-600">Nominal (Rp)
-            <input required type="number" min="0.01" max="1000000000000" step="0.01" inputMode="decimal" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="Contoh: 250000" className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
-          </label>
-          <label className="space-y-1 text-xs font-semibold text-slate-600">Keterangan
-            <input required minLength={1} maxLength={160} value={expenseDescription} onChange={event => setExpenseDescription(event.target.value)} placeholder="Contoh: Bayar listrik toko" className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
-          </label>
-          <label className="space-y-1 text-xs font-semibold text-slate-600">Pembayaran
-            <select value={expensePayment} onChange={event => setExpensePayment(event.target.value)} className="block w-full rounded-lg border px-3 py-2 text-sm text-slate-900">
-              <option value="CASH">Tunai</option><option value="TRANSFER">Transfer</option><option value="QRIS">QRIS</option><option value="OTHER">Lainnya</option>
-            </select>
-          </label>
-          <div className="flex items-end"><button disabled={expenseBusy} className="w-full rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{expenseBusy ? "Menyimpan..." : "Simpan Pengeluaran"}</button></div>
-        </form>
-      </section>
-
-      <section className="rounded-xl border bg-white p-4">
-        <h2 className="mb-3 font-bold">Pengeluaran periode ini</h2>
-        <div className="space-y-2">
-          {expenses.map(expense => (
-            <article key={expense.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-              <div className="min-w-0"><p className="font-semibold text-slate-900">{expense.description}</p><p className="text-xs text-slate-500">{expense.expense_date} · {categoryLabels[expense.category] ?? "Lainnya"} · {paymentLabels[expense.payment_method] ?? expense.payment_method}</p></div>
-              <strong className="shrink-0 text-slate-900">{money(expense.amount)}</strong>
-            </article>
-          ))}
-          {expenses.length === 0 && <p className="text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>}
-        </div>
-      </section>
-
-      <section className="rounded-xl border bg-white p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div><h2 className="font-bold">Setoran Sales</h2><p className="text-xs text-slate-500">Verifikasi setoran yang dikirim tim Sales.</p></div>
-          <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{deposits.filter(deposit => deposit.status === "PENDING").length} menunggu</span>
-        </div>
-        <div className="space-y-2">
-          {deposits.filter(deposit => deposit.status === "PENDING" || deposit.status === "NEEDS_CORRECTION").map(deposit => (
-            <article key={deposit.id} className="rounded-lg border p-3">
-              <div className="flex flex-wrap justify-between gap-2"><b>{deposit.sales_user?.name ?? "Sales"} · {deposit.location?.name ?? "Lokasi"}</b><span className="text-xs">{deposit.deposit_date}</span></div>
-              <p className="mt-1 text-sm">Omzet {money(deposit.sales_total)} · Tunai {money(deposit.cash_received)} · Non-tunai {money(deposit.non_cash_received)}</p>
-              <p className="text-sm">Setoran diajukan: <b>{money(deposit.deposit_amount)}</b></p>
-              {deposit.notes && <p className="text-xs text-slate-500">{deposit.notes}</p>}
-              <label className="mt-2 block text-xs font-medium">Catatan pemeriksaan
-                <textarea value={reviewNotes[deposit.id] ?? ""} onChange={event => setReviewNotes(current => ({ ...current, [deposit.id]: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-              </label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button disabled={reviewBusy} onClick={() => void reviewDeposit(deposit.id, "ACCEPTED")} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Terima Setoran</button>
-                <button disabled={reviewBusy} onClick={() => void reviewDeposit(deposit.id, "NEEDS_CORRECTION")} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50">Minta Perbaikan</button>
-              </div>
-            </article>
-          ))}
-          {!deposits.some(deposit => deposit.status === "PENDING" || deposit.status === "NEEDS_CORRECTION") && <p className="text-sm text-slate-500">Tidak ada setoran yang menunggu pemeriksaan.</p>}
-        </div>
-      </section>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <button onClick={() => onNavigate("WOPS")} className="rounded-xl border bg-white p-4 text-left hover:border-blue-300"><span className="text-sm font-semibold text-blue-800">01 · Semua Stok</span><h2 className="mt-1 text-lg font-bold">Gudang + Toko + Sales</h2><p className="mt-1 text-sm text-slate-600">Lihat total dan rincian stok setiap lokasi.</p></button>
-        <button onClick={() => onNavigate("TX")} className="rounded-xl border bg-white p-4 text-left hover:border-blue-300"><span className="text-sm font-semibold text-blue-800">02 · Laporan Penjualan</span><h2 className="mt-1 text-lg font-bold">Riwayat dan omzet</h2><p className="mt-1 text-sm text-slate-600">Telusuri transaksi dan metode pembayaran.</p></button>
-        <button onClick={() => onNavigate("TEAM")} className="rounded-xl border bg-white p-4 text-left hover:border-blue-300"><span className="text-sm font-semibold text-blue-800">03 · Kelola User</span><h2 className="mt-1 text-lg font-bold">Tim dan lokasi</h2><p className="mt-1 text-sm text-slate-600">Atur peran, akun, dan lokasi penugasan.</p></button>
+      <div className="mt-3 border-t border-slate-100 pt-3">
+        {pendingDeposits.length === 0 && correctionDeposits.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={17}/> Semua setoran Sales sudah diverifikasi</p> :
+          <div className="space-y-3"><p className="text-sm font-semibold text-amber-800">{pendingDeposits.length} setoran menunggu · {correctionDeposits.length} perlu perbaikan</p>
+            {periodDeposits.filter(deposit=>deposit.status==="PENDING"||deposit.status==="NEEDS_CORRECTION").slice(0,3).map(deposit=><article key={deposit.id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+              <div className="flex flex-wrap justify-between gap-2 text-sm"><b>{deposit.sales_user?.name ?? "Sales"} · {deposit.location?.name ?? "Lokasi"}</b><span className="text-xs text-slate-500">{deposit.deposit_date}</span></div>
+              <p className="mt-1 text-sm">Setoran {displayMoney(deposit.deposit_amount)}</p>
+              <label className="mt-2 block text-xs font-medium text-slate-600">Catatan pemeriksaan<textarea value={reviewNotes[deposit.id] ?? ""} onChange={event=>setReviewNotes(current=>({...current,[deposit.id]:event.target.value}))} className="mt-1 min-h-10 w-full rounded-lg border px-3 py-2 text-sm"/></label>
+              <div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"ACCEPTED")} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-50">Terima</button><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"NEEDS_CORRECTION")} className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-800 disabled:opacity-50">Minta Perbaikan</button></div>
+            </article>)}
+          </div>}
       </div>
     </section>
-  );
-}
 
+    <div className="grid gap-3 sm:grid-cols-2">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Tren 7 Hari</h2><p className="text-xs text-slate-500">Omzet dan laba kotor</p></div><TrendingUp size={18} className="text-[#0D9488]"/></div>
+        <div className="mt-4 flex items-end justify-between gap-1" role="img" aria-label="Grafik batang omzet dan laba kotor selama tujuh hari terakhir">
+          {lastSevenDays.map(day=><div key={day.day} className="flex min-w-0 flex-1 flex-col items-center gap-1"><svg viewBox="0 0 36 92" className="h-24 w-full max-w-9" aria-hidden="true"><rect x="3" y={88-(day.revenue/chartMax)*82} width="12" height={(day.revenue/chartMax)*82} rx="3" fill="#102b5c"/>{day.grossProfit != null && <rect x="19" y={88-(Math.max(0,day.grossProfit)/chartMax)*82} width="12" height={(Math.max(0,day.grossProfit)/chartMax)*82} rx="3" fill="#0D9488"/>}</svg><span className="text-[10px] text-slate-500">{day.label}</span></div>)}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#102b5c]"/>Omzet</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#0D9488]"/>Laba kotor</span></div>
+        {lastSevenDays.every(day=>day.grossProfit==null)&&<p className="mt-2 text-[11px] text-slate-500">Laba kotor harian belum tersedia karena data harga modal produk belum lengkap.</p>}
+      </section>
+      <button type="button" onClick={()=>onNavigate("WOPS")} className="flex min-h-36 flex-col justify-between rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left shadow-sm hover:bg-amber-100/70">
+        <span className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-amber-950">Perlu Perhatian</span><span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-amber-900">{lowStockCount} produk</span></span>
+        <span><span className="block text-2xl font-extrabold tabular-nums text-amber-950">{lowStockCount}</span><span className="text-xs text-amber-900">produk dengan stok ≤ 5 · Buka Stok</span></span>
+      </button>
+    </div>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold text-slate-900">Catat pengeluaran usaha</h2><p className="text-xs text-slate-500">Total periode ini: <strong className="tabular-nums">{displayMoney(totalExpense)}</strong></p></div><button type="button" onClick={()=>setExpenseOpen(value=>!value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#102b5c] px-3 text-xs font-semibold text-white"><Plus size={15}/> Catat Pengeluaran</button></div>
+      {expenseOpen && <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Pengeluaran baru</h3><button type="button" onClick={()=>setExpenseOpen(false)} aria-label="Tutup form" className="grid h-9 w-9 place-items-center rounded-full hover:bg-white"><X size={17}/></button></div>
+        <form onSubmit={addExpense} className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs font-semibold text-slate-600">Tanggal<input required type="date" value={expenseDate} onChange={event=>setExpenseDate(event.target.value)} className="min-h-11 block w-full rounded-lg border px-3 text-sm text-slate-900"/></label>
+          <label className="space-y-1 text-xs font-semibold text-slate-600">Kategori<select value={expenseCategory} onChange={event=>setExpenseCategory(event.target.value)} className="min-h-11 block w-full rounded-lg border px-3 text-sm text-slate-900">{Object.entries(categoryLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-xs font-semibold text-slate-600">Nominal (Rp)<input required type="number" min="0.01" max="1000000000000" step="0.01" inputMode="decimal" value={expenseAmount} onChange={event=>setExpenseAmount(event.target.value)} placeholder="Contoh: 250000" className="min-h-11 block w-full rounded-lg border px-3 text-sm text-slate-900"/></label>
+          <label className="space-y-1 text-xs font-semibold text-slate-600">Keterangan<input required minLength={1} maxLength={160} value={expenseDescription} onChange={event=>setExpenseDescription(event.target.value)} placeholder="Contoh: Bayar listrik toko" className="min-h-11 block w-full rounded-lg border px-3 text-sm text-slate-900"/></label>
+          <label className="space-y-1 text-xs font-semibold text-slate-600">Pembayaran<select value={expensePayment} onChange={event=>setExpensePayment(event.target.value)} className="min-h-11 block w-full rounded-lg border px-3 text-sm text-slate-900"><option value="CASH">Tunai</option><option value="TRANSFER">Transfer</option><option value="QRIS">QRIS</option><option value="OTHER">Lainnya</option></select></label>
+          <button disabled={expenseBusy} className="min-h-11 self-end rounded-lg bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{expenseBusy?"Menyimpan...":"Simpan Pengeluaran"}</button>
+        </form>
+      </div>}
+      <div className="mt-3 space-y-2">{recentExpenses.map(expense=><article key={expense.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{expense.description}</p><p className="text-[11px] text-slate-500">{expense.expense_date} · {categoryLabels[expense.category] ?? "Lainnya"}</p></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(expense.amount)}</strong></article>)}{recentExpenses.length===0&&<p className="border-t border-slate-100 pt-3 text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>}</div>
+    </section>
+
+    <div className="grid grid-cols-3 gap-2">
+      <button type="button" onClick={()=>onNavigate("WOPS")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Stok</span><span className="mt-1 block text-sm font-bold text-slate-900">Semua Lokasi</span></button>
+      <button type="button" onClick={()=>onNavigate("TX")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Laporan</span><span className="mt-1 block text-sm font-bold text-slate-900">Penjualan</span></button>
+      <button type="button" onClick={()=>onNavigate("TEAM")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Tim</span><span className="mt-1 block text-sm font-bold text-slate-900">Karyawan</span></button>
+    </div>
+  </section>;
+}
