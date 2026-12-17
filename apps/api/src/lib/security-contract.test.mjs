@@ -92,11 +92,11 @@ test("password minimum is consistently six characters across API and browser aut
   ];
   for (const path of paths) {
     const source = await read(path);
-    assert.doesNotMatch(source, /(?:min\\(8\\)|minLength=\\{8\\}|length\\s*<\\s*8|minimal 8 karakter)/i, path + " must not enforce an eight-character minimum");
+    assert.doesNotMatch(source, /(?:min\(8\)|minLength=\{8\}|length\s*<\s*8|minimal 8 karakter)/i, path + " must not enforce an eight-character minimum");
   }
-  assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
-  assert.match(await read("apps/api/src/routes/users.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
-  assert.match(await read("apps/web/src/App.tsx"), /newPassword\\.length\\s*<\\s*6/);
+  assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
+  assert.match(await read("apps/api/src/routes/users.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
+  assert.match(await read("apps/web/src/App.tsx"), /newPassword\.length\s*<\s*6/);
 });
 
 test("no service-role credential is referenced by browser application source", async () => {
