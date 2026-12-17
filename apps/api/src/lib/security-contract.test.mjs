@@ -177,3 +177,48 @@ test("tenant audit log endpoint is owner-only and capped at 100 newest records",
   assert.match(source, /user\.role !== "OWNER"/);
   assert.match(source, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)\.limit\(100\)/);
 });
+
+test("tenant write actions append tenant audit events", async () => {
+  const [products, users, locations, operations, helper] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/routes/users.ts"),
+    read("apps/api/src/routes/locations.ts"),
+    read("apps/api/src/routes/operations.ts"),
+    read("apps/api/src/lib/tenant-audit.ts")
+  ]);
+  for (const [source, action] of [
+    [products, "PRODUCT_CREATED"], [products, "PRODUCT_UPDATED"],
+    [users, "EMPLOYEE_CREATED"], [users, "EMPLOYEE_UPDATED"],
+    [locations, "LOCATION_SHIFT_LOCKED"], [locations, "LOCATION_SHIFT_UNLOCKED"],
+    [operations, "SALES_DEPOSIT_REVIEWED"]
+  ]) assert.ok(source.includes(action), "missing tenant audit action " + action);
+  assert.match(helper, /\.from\("tenant_audit_logs"\)\.insert/);
+  assert.match(helper, /tenant_id: input\.tenantId/);
+});
+
+test("subscription administration selects the newest row and audits both request and success", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  assert.match(source, /\.from\("tenant_subscriptions"\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)/);
+  assert.match(source, /superRoutes\.patch\("\/tenants\/:id\/subscription"/);
+  assert.match(source, /requireAudit\(c, "UPDATE_TENANT_SUBSCRIPTION_REQUESTED"/);
+  assert.match(source, /audit\(c, "UPDATE_TENANT_SUBSCRIPTION_SUCCEEDED"/);
+  assert.match(source, /extend_days/);
+  assert.match(source, /current_period_end/);
+});
+
+test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", async () => {
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(path));
+      else if (/\.(?:ts|tsx|js|jsx)$/.test(entry.name)) files.push(path);
+    }
+    return files;
+  }
+  for (const path of await walk(join(root, "apps/web/src"))) {
+    const source = await readFile(path, "utf8");
+    assert.doesNotMatch(source, /\bwindow\.(?:alert|confirm|prompt)\s*\(/, path);
+  }
+});

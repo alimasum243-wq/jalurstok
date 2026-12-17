@@ -10,9 +10,9 @@ type Ledger={id:string;created_at:string;reference_type:string;qty_change:number
 const field="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-blue-100";
 const money=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
 const stockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
-export default function WarehouseView({readOnly}:{readOnly:boolean}){
+export default function WarehouseView({readOnly,initialTab="products"}:{readOnly:boolean;initialTab?:"products"|"inbound"}){
  const [products,setProducts]=useState<Product[]>([]);const [locs,setLocs]=useState<Loc[]>([]);const [ledgers,setLedgers]=useState<Ledger[]>([]);
- const [tab,setTab]=useState<"products"|"inbound"|"transfer"|"ledger">("products");
+ const [tab,setTab]=useState<"products"|"inbound"|"transfer"|"ledger">(initialTab);
  const [scannerOpen,setScannerOpen]=useState(false);
  const [editing,setEditing]=useState<string|null>(null);const [deactivateId,setDeactivateId]=useState<string|null>(null);const [form,setForm]=useState({sku:"",barcode:"",name:"",base_unit:"PCS",purchase_unit:"",conversion_rate:"1",cost_price:"0",retail_price:"0",wholesale_price:"",wholesale_min_qty:""});
  const [inProd,setInProd]=useState("");const [inLoc,setInLoc]=useState("");const [inQty,setInQty]=useState("1");
