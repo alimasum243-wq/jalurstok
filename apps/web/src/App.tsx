@@ -12,7 +12,6 @@ import WarehouseView from "./components/WarehouseView";
 import WarehouseOperationsView from "./components/WarehouseOperationsView";
 import TransactionsView from "./components/TransactionsView";
 import TeamLocationsView from "./components/TeamLocationsView";
-import BusinessBrandingSettings from "./components/BusinessBrandingSettings";
 import OwnerDashboard from "./components/OwnerDashboard";
 import RoleOperationsView from "./components/RoleOperationsView";
 
@@ -162,7 +161,7 @@ export default function App() {
           <button type="button" onClick={()=>setTab("WOPS")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WOPS"?"bg-[#102b5c] text-white":"text-slate-600")}>Semua Lokasi</button>
         </div>}
         {tab==="WH"?<WarehouseView readOnly={me.access.read_only}/>:<WarehouseOperationsView readOnly={me.access.read_only}/>}
-      </div>}}
+      </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
     </main>
