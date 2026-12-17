@@ -128,8 +128,9 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
   const locationTypes = new Map(locations.map(location => [location.id, location.type ?? ""]));
   const stockByProduct = new Map<string, number>();
   for (const product of products) {
+    if (product.stock_qty == null) continue;
     if (locations.length && (!product.location_id || !["WAREHOUSE", "STORE"].includes(locationTypes.get(product.location_id) ?? ""))) continue;
-    const quantity = Math.max(0, Number(product.stock_qty ?? 0));
+    const quantity = Math.max(0, Number(product.stock_qty));
     stockByProduct.set(product.id, locations.length
       ? (stockByProduct.get(product.id) ?? 0) + quantity
       : Math.max(stockByProduct.get(product.id) ?? 0, quantity));
@@ -208,8 +209,8 @@ export default function OwnerDashboard({ onNavigate }: { onNavigate: (tab: "WOPS
     <div className="grid gap-3 sm:grid-cols-2">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Tren 7 Hari</h2><p className="text-xs text-slate-500">Omzet dan laba kotor</p></div><TrendingUp size={18} className="text-[#0D9488]"/></div>
-        <div className="mt-4 flex items-end justify-between gap-1" aria-label="Pilih tanggal pada grafik tren tujuh hari">
-          {lastSevenDays.map(day=><button key={day.day} type="button" aria-label={day.label + ", omzet " + money(day.revenue) + ", laba kotor " + money(day.grossProfit)} aria-pressed={selectedTrendDay===day.day} onClick={()=>setSelectedTrendDay(day.day)} className={"flex min-h-11 min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pt-1 " + (selectedTrendDay===day.day ? "bg-slate-100 ring-1 ring-[#102b5c]" : "hover:bg-slate-50")}>
+        <div className="mt-4 flex items-end justify-between gap-1 overflow-x-auto" aria-label="Pilih tanggal pada grafik tren tujuh hari">
+          {lastSevenDays.map(day=><button key={day.day} type="button" aria-label={day.label + ", omzet " + money(day.revenue) + ", laba kotor " + money(day.grossProfit)} aria-pressed={selectedTrendDay===day.day} onClick={()=>setSelectedTrendDay(day.day)} className={"flex min-h-11 min-w-[44px] flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pt-1 " + (selectedTrendDay===day.day ? "bg-slate-100 ring-1 ring-[#102b5c]" : "hover:bg-slate-50")}>
             <svg viewBox="0 0 36 92" className="h-24 w-full max-w-9" aria-hidden="true"><rect x="3" y={88-(day.revenue/chartMax)*82} width="12" height={(day.revenue/chartMax)*82} rx="3" fill="#102b5c"/><rect x="19" y={88-(Math.max(0,day.grossProfit)/chartMax)*82} width="12" height={(Math.max(0,day.grossProfit)/chartMax)*82} rx="3" fill="#0D9488"/></svg>
             <span className="text-[10px] font-medium text-slate-600">{day.label}</span>
           </button>)}
