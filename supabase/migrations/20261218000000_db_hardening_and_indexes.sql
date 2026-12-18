@@ -46,9 +46,6 @@ CREATE INDEX IF NOT EXISTS operating_expenses_tenant_date_created_idx
 CREATE INDEX IF NOT EXISTS tenant_audit_logs_tenant_created_idx
   ON public.tenant_audit_logs (tenant_id, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS tenant_audit_logs_tenant_actor_created_idx
-  ON public.tenant_audit_logs (tenant_id, actor_user_id, created_at DESC);
-
 CREATE INDEX IF NOT EXISTS support_reports_tenant_created_idx
   ON public.support_reports (tenant_id, created_at DESC);
 
@@ -120,7 +117,8 @@ CREATE OR REPLACE FUNCTION public.process_sale_transaction(
   p_customer_phone TEXT,
   p_payment_method TEXT,
   p_offline_sync_id TEXT,
-  p_items JSONB
+  p_items JSONB,
+  p_is_offline_sync BOOLEAN DEFAULT FALSE
 ) RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -141,6 +139,7 @@ DECLARE
   v_subtotal NUMERIC(14,2);
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
+    OR (p_is_offline_sync IS TRUE AND p_offline_sync_id IS NULL)
     OR p_invoice_number IS NULL OR pg_catalog.length(p_invoice_number) > 64
     OR p_payment_method NOT IN ('CASH', 'TRANSFER', 'QRIS')
     OR p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array'
@@ -195,15 +194,13 @@ BEGIN
     END IF;
   END IF;
 
-  -- Preflight all products and lock location-stock rows in deterministic order.
-  -- Grouping by product and price preserves distinct price snapshots while
-  -- ORDER BY product_id prevents opposite item order from deadlocking checkouts.
+  -- Validate each submitted line against the applicable price tier before
+  -- taking stock locks. This preserves per-line wholesale thresholds.
   FOR v_item IN
-    SELECT x.product_id, x.selling_price, pg_catalog.sum(x.qty)::BIGINT AS qty
+    SELECT x.product_id, x.qty, x.selling_price
     FROM pg_catalog.jsonb_to_recordset(p_items)
       AS x(product_id UUID, qty INTEGER, selling_price NUMERIC)
-    GROUP BY x.product_id, x.selling_price
-    ORDER BY x.product_id, x.selling_price
+    ORDER BY x.product_id, x.selling_price, x.qty
   LOOP
     IF v_item.product_id IS NULL OR v_item.qty IS NULL
       OR v_item.qty < 1 OR v_item.qty > 1000000
@@ -233,11 +230,26 @@ BEGIN
       v_expected := v_wholesale;
     END IF;
 
-    -- A non-null offline_sync_id identifies an item replayed from the
-    -- persistent offline queue. Keep the captured price snapshot in that case.
-    -- Online checkouts retain strict current-price validation.
-    IF p_offline_sync_id IS NULL AND v_item.selling_price <> v_expected THEN
+    IF NOT COALESCE(p_is_offline_sync, FALSE)
+      AND v_item.selling_price <> v_expected
+    THEN
       RAISE EXCEPTION 'Harga produk tidak sesuai dengan harga yang berlaku.';
+    END IF;
+  END LOOP;
+
+  -- Aggregate by product and captured price, then lock stock rows in a stable
+  -- product_id order. This matches the stock-transfer locking discipline.
+  FOR v_item IN
+    SELECT x.product_id, x.selling_price, pg_catalog.sum(x.qty)::BIGINT AS qty
+    FROM pg_catalog.jsonb_to_recordset(p_items)
+      AS x(product_id UUID, qty INTEGER, selling_price NUMERIC)
+    GROUP BY x.product_id, x.selling_price
+    ORDER BY x.product_id, x.selling_price
+  LOOP
+    IF v_item.product_id IS NULL OR v_item.qty IS NULL
+      OR v_item.qty < 1 OR v_item.qty > 1000000
+    THEN
+      RAISE EXCEPTION 'Jumlah atau harga produk tidak valid.';
     END IF;
 
     SELECT s.quantity INTO v_stock
@@ -321,10 +333,10 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION
-  public.process_sale_transaction(UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB)
+  public.process_sale_transaction(UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION
-  public.process_sale_transaction(UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB)
+  public.process_sale_transaction(UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN)
   TO service_role;
 
 -- ---------------------------------------------------------------------------
