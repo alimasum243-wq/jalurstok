@@ -1,4 +1,4 @@
-import { ArrowRight, Barcode, Check, CloudOff, MessageCircle, Package, ShoppingCart, Truck, Zap } from "lucide-react";
+import { ArrowRight, Barcode, Check, MessageCircle, Package, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
 
 interface LandingPageProps {
   onLogin: () => void;
