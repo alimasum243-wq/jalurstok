@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
+import { mapCheckoutRpcError, shouldValidateCurrentPrice } from "../lib/checkout-policy.mjs";
 import type { Bindings, Variables } from "../types";
 
 const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -49,7 +50,7 @@ txRoutes.post("/checkout", async (c) => {
     if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
     const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
       ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (!(parsed.data.is_offline_sync && Boolean(parsed.data.offline_sync_id?.trim())) && Number(item.selling_price) !== expected) {
+    if (shouldValidateCurrentPrice(parsed.data.is_offline_sync, parsed.data.offline_sync_id) && Number(item.selling_price) !== expected) {
       return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
     }
   }
@@ -62,17 +63,8 @@ txRoutes.post("/checkout", async (c) => {
     p_is_offline_sync: parsed.data.is_offline_sync
   });
   if (error) {
-    const message = error.message || "Transaksi gagal diproses.";
-    if (/langganan|subscription|paket langganan/i.test(message)) {
-      return c.json({ success: false, code: "SUBSCRIPTION_INACTIVE", message }, 403);
-    }
-    if (/stok tidak mencukupi|sedang dikunci|shift lock|sudah berubah/i.test(message)) {
-      return c.json({ success: false, code: "TRANSACTION_CONFLICT", message }, 409);
-    }
-    if (/data transaksi|jumlah atau harga|harga produk|produk tidak ditemukan|lokasi transaksi|pengguna tidak berhak|usaha tidak ditemukan/i.test(message)) {
-      return c.json({ success: false, code: "TRANSACTION_INVALID", message }, 400);
-    }
-    return c.json({ success: false, code: "TRANSACTION_FAILED", message: "Transaksi gagal diproses." }, 500);
+    const failure = mapCheckoutRpcError(error.message);
+    return c.json({ success: false, ...failure }, failure.status);
   }
   return c.json({ success: true, data }, 201);
 });
