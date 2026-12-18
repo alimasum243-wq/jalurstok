@@ -39,6 +39,7 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.match(source, /const seenBarcode = new Map<string, number>\(\)/);
   assert.match(source, /duplicateOfSku \|\| duplicateOfBarcode/);
   assert.match(source, /aktif: active/);
+  assert.match(source, /\^\\d\{1,3\}\(\?:\\\\\.\\d\{3\}\)\+\$/);
   assert.doesNotMatch(source, /active === "NO" \|\| active === "FALSE"/);
 });
 
