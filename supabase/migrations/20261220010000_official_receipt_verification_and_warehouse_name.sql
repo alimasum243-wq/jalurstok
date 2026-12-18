@@ -25,7 +25,7 @@ AS $function$
     END,
     'status', CASE WHEN tx.voided_at IS NULL THEN 'LUNAS' ELSE 'DIBATALKAN' END,
     'item_count', (
-      SELECT pg_catalog.count(*)::INTEGER
+      SELECT COALESCE(pg_catalog.sum(item.qty), 0)::INTEGER
       FROM public.transaction_items AS item
       WHERE item.transaction_id = tx.id
     )
