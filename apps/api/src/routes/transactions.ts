@@ -19,6 +19,20 @@ const checkoutSchema = z.object({
   }
 });
 
+txRoutes.get("/verify/:token", async (c) => {
+  const token = c.req.param("token");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
+    return c.json({ success: false, message: "Kode verifikasi nota tidak valid." }, 400, { "Cache-Control": "no-store" });
+  }
+  const { data, error } = await createAdminClient(c.env).rpc("verify_transaction_receipt", { p_token: token });
+  if (error) {
+    console.error("Receipt verification lookup failed", { code: error.code });
+    return c.json({ success: false, message: "Verifikasi nota sedang tidak tersedia." }, 503, { "Cache-Control": "no-store" });
+  }
+  if (!data) return c.json({ success: false, message: "Nota tidak ditemukan atau kode verifikasi tidak cocok." }, 404, { "Cache-Control": "no-store" });
+  return c.json({ success: true, data }, 200, { "Cache-Control": "no-store, max-age=0" });
+});
+
 txRoutes.post("/checkout", async (c) => {
   const { user, location } = c.get("auth");
   const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
@@ -69,7 +83,10 @@ txRoutes.post("/checkout", async (c) => {
     const failure = mapCheckoutRpcError(error.message);
     return c.json({ success: false, ...failure }, failure.status);
   }
-  return c.json({ success: true, data }, 201);
+  const { data: verification, error: verificationError } = await admin.from("transactions")
+    .select("verification_token").eq("tenant_id", user.tenant_id).eq("invoice_number", invoiceNumber).maybeSingle();
+  if (verificationError) console.error("Receipt verification token lookup failed", { code: verificationError.code });
+  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verification?.verification_token ?? null } }, 201);
 });
 
 txRoutes.get("/summary", async (c) => {
