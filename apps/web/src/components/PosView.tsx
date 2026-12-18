@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
-import { downloadReceiptPdf, generateReceiptPdf, shareReceiptPdf } from "../lib/receipt";
+
 import { labelPayment } from "../lib/labels";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
@@ -168,11 +168,13 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   } : null;
   async function downloadPdf() {
     if (!receiptPdfData) return;
+    const { generateReceiptPdf, downloadReceiptPdf } = await import("../lib/receipt");
     const file = await generateReceiptPdf(receiptPdfData);
     downloadReceiptPdf(file);
   }
   async function sharePdf() {
     if (!receiptPdfData) return;
+    const { generateReceiptPdf, shareReceiptPdf } = await import("../lib/receipt");
     const file = await generateReceiptPdf(receiptPdfData);
     await shareReceiptPdf(file, () => {
       if (receiptMessage) openWhatsAppReceipt({ ...receiptMessage, phone: receipt.phone });
