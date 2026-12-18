@@ -229,8 +229,8 @@ function escapeHtml(value: string): string {
   })[character] || character);
 }
 
-export function printReceipt(data: ReceiptPdfData): void {
-  const popup = window.open("", "_blank", "width=420,height=720");
+export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
+  const popup = popupWindow ?? window.open("", "_blank", "width=420,height=720");
   if (!popup) {
     throw new Error("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota.");
   }
