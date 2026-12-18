@@ -48,7 +48,19 @@ export default function App() {
   const [syncBusy,setSyncBusy] = useState(false);
   const [isOnline,setIsOnline] = useState(navigator.onLine);
   const syncingRef = useRef(false);
-  const refreshOfflineRows = useCallback(async()=>setOfflineRows(await offlineDb.offlineTxs.orderBy("created_at").toArray()),[]);
+  const refreshOfflineRows = useCallback(async()=>{
+    const tenantId = me?.tenant.id;
+    if (!tenantId) { setOfflineRows([]); return; }
+    const rows = await offlineDb.offlineTxs.where("tenant_id").equals(tenantId).sortBy("created_at");
+    setOfflineRows(rows);
+  },[me?.tenant.id]);
+  const onSyncCompleted = useCallback(()=>{
+    window.dispatchEvent(new Event("jalurstok:offline-sync-completed"));
+  },[]);
+  const handleSignOut = useCallback(async()=>{
+    await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
+    await supabase.auth.signOut();
+  },[]);
   const loadProfile = useCallback(async()=>{
     setProfileLoading(true);setProfileError("");
     try {
@@ -67,10 +79,12 @@ export default function App() {
     setTab(target);
   }, []);
   const syncOfflineQueue = useCallback(async()=>{
-    if(!session||!navigator.onLine||syncingRef.current)return;
+    const tenantId = me?.tenant.id;
+    if(!session||!tenantId||!navigator.onLine||syncingRef.current)return;
     syncingRef.current=true;setSyncBusy(true);
+    let didSync = false;
     try {
-      const pending=await offlineDb.offlineTxs.where("status").equals("PENDING").sortBy("created_at");
+      const pending=await offlineDb.offlineTxs.where("tenant_id").equals(tenantId).and(row=>row.status==="PENDING").sortBy("created_at");
       for(const row of pending){
         if(!row.id)continue;
         try {
@@ -78,6 +92,7 @@ export default function App() {
           if(res.ok) {
             // A 2xx response is final, including an idempotent duplicate replay.
             await offlineDb.offlineTxs.delete(row.id);
+            didSync = true;
           } else if(res.status>=400 && res.status<500 && ![408,429].includes(res.status)) {
             await offlineDb.offlineTxs.update(row.id,{
               status:"FAILED",
@@ -93,8 +108,13 @@ export default function App() {
           break;
         }
       }
-    } finally { syncingRef.current=false;setSyncBusy(false);await refreshOfflineRows(); }
-  },[session,refreshOfflineRows]);
+    } finally {
+      syncingRef.current=false;
+      setSyncBusy(false);
+      await refreshOfflineRows();
+      if (didSync) onSyncCompleted();
+    }
+  },[session,me?.tenant.id,refreshOfflineRows,onSyncCompleted]);
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
@@ -115,7 +135,14 @@ export default function App() {
     window.addEventListener("online",online);
     return()=>window.removeEventListener("online",online);
   },[session,isAdminPath,loadProfile,refreshOfflineRows,syncOfflineQueue]);
-  useEffect(()=>{if(session&&navigator.onLine)void syncOfflineQueue();},[session,syncOfflineQueue]);
+  useEffect(()=>{if(session&&me&&navigator.onLine)void syncOfflineQueue();},[session,me,syncOfflineQueue]);
+  useEffect(()=>{
+    if (!session || !me || pendingCount <= 0) return;
+    const retry = window.setInterval(()=>{
+      if (pendingCount > 0 && navigator.onLine && !syncingRef.current) void syncOfflineQueue();
+    },45000);
+    return ()=>window.clearInterval(retry);
+  },[session,me,pendingCount,syncOfflineQueue]);
   async function handlePasswordRecovery(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setRecoveryMessage("");
     if(newPassword.length<6){setRecoveryMessage("Kata sandi minimal 6 karakter.");return;}
@@ -131,7 +158,7 @@ export default function App() {
   if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={()=>setAuthMode("register")}/>;
   if(!session)return <AuthPage initialMode={authMode??"login"} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
   if(profileLoading&&!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="w-full max-w-md animate-pulse space-y-3 rounded-2xl border bg-white p-6"><div className="h-10 w-48 rounded bg-slate-200"/><div className="h-4 w-64 rounded bg-slate-100"/><div className="h-32 rounded-xl bg-slate-100"/></div></main>;
-  if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><button onClick={()=>void loadProfile()} className="w-full rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Coba Lagi</button><button onClick={()=>void supabase.auth.signOut()} className="w-full rounded-lg border px-4 py-2.5 text-sm">Keluar</button></section></main>;
+  if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><button onClick={()=>void loadProfile()} className="w-full rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Coba Lagi</button><button onClick={()=>void handleSignOut()} className="w-full rounded-lg border px-4 py-2.5 text-sm">Keluar</button></section></main>;
 
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
@@ -176,7 +203,7 @@ export default function App() {
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={navigateDashboard} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
-      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/>}
+      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} onQueueUpdated={refreshOfflineRows} onSyncCompleted={onSyncCompleted}/ >}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
         {isOwner&&<div className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white p-1">
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
@@ -189,7 +216,7 @@ export default function App() {
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
     </main>
     {menuOpen&&isOwner&&<div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"><div className="mb-2 flex items-center justify-between"><b className="text-sm text-[#102b5c]">Menu Usaha</b><button type="button" aria-label="Tutup menu" onClick={()=>setMenuOpen(false)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border"><X size={18}/></button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setWarehouseInitialTab("products");setTab("WH");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Gudang & Produk</button><button type="button" onClick={()=>{setTab("TEAM");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Kelola Tim & Usaha</button><button type="button" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-3 text-left text-sm font-semibold text-white">Perpanjangan WhatsApp</button></div></div>}
-    {isOwner&&menuOpen&&<div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"><div className="mb-2 flex items-center justify-between"><b className="text-sm text-[#102b5c]">Menu Usaha</b><button type="button" aria-label="Tutup menu" onClick={()=>setMenuOpen(false)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border"><X size={18}/></button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setTab("WH");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Gudang & Produk</button><button type="button" onClick={()=>{setTab("TEAM");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Kelola Tim & Usaha</button><button type="button" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-3 text-left text-sm font-semibold text-white">Perpanjangan WhatsApp</button></div></div>}
+
     <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-1 border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.08)] md:hidden">
       {isOwner?[{id:"HOME" as Tab,label:"Dasbor",icon:LayoutDashboard},{id:"WH" as Tab,label:"Stok",icon:Package},{id:"POS" as Tab,label:"Kasir",icon:ShoppingCart},{id:"TX" as Tab,label:"Penjualan",icon:Receipt}].map(item=>{const Icon=item.icon;const active=tab===item.id||(item.id==="WH"&&tab==="WOPS");return <button key={item.id} type="button" onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);setMenuOpen(false);}} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;}):nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" onClick={()=>setTab(item.id)} aria-current={active?"page":undefined} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(active?"text-[#102b5c]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;})}
       {isOwner&&<button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold "+(menuOpen?"text-[#102b5c]":"text-slate-500")}><MoreHorizontal size={20}/><span className="whitespace-nowrap">Menu</span></button>}
