@@ -42,6 +42,8 @@ export default function App() {
   const [me,setMe] = useState<MeData|null>(null);
   const [profileLoading,setProfileLoading] = useState(false);
   const [profileError,setProfileError] = useState("");
+  const [signOutLoading,setSignOutLoading] = useState(false);
+  const [signOutError,setSignOutError] = useState("");
   const [tab,setTab] = useState<Tab>("POS");
   const [menuOpen,setMenuOpen] = useState(false);
   const [warehouseInitialTab,setWarehouseInitialTab] = useState<"products"|"inbound">("products");
@@ -59,10 +61,29 @@ export default function App() {
     void refreshOfflineRows();
   },[refreshOfflineRows]);
   const handleSignOut = useCallback(async()=>{
-    await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
-    setOfflineRows([]);
-    await supabase.auth.signOut();
-  },[]);
+    if(signOutLoading)return;
+    setSignOutLoading(true);
+    setSignOutError("");
+    try {
+      const {error} = await supabase.auth.signOut({scope:"local"});
+      if(error)throw error;
+      setSession(null);
+      setMe(null);
+      setProfileError("");
+      setOfflineRows([]);
+      setAuthMode(null);
+      try {
+        await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
+      } catch {
+        // Cache cleanup must never prevent the authenticated session from ending.
+      }
+      window.location.replace("/");
+    } catch(error) {
+      setSignOutError(error instanceof Error?error.message:"Gagal keluar dari akun. Coba kembali.");
+    } finally {
+      setSignOutLoading(false);
+    }
+  },[signOutLoading]);
   const loadProfile = useCallback(async()=>{
     setProfileLoading(true);setProfileError("");
     try {
@@ -160,7 +181,7 @@ export default function App() {
   if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={()=>setAuthMode("register")}/>;
   if(!session)return <AuthPage initialMode={authMode??"login"} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
   if(profileLoading&&!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="w-full max-w-md animate-pulse space-y-3 rounded-2xl border bg-white p-6"><div className="h-10 w-48 rounded bg-slate-200"/><div className="h-4 w-64 rounded bg-slate-100"/><div className="h-32 rounded-xl bg-slate-100"/></div></main>;
-  if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><button onClick={()=>void loadProfile()} className="w-full rounded-lg bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Coba Lagi</button><button onClick={()=>void handleSignOut()} className="w-full rounded-lg border px-4 py-2.5 text-sm">Keluar</button></section></main>;
+  if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><p className="text-sm leading-6 text-slate-600">Sesi akun sudah dikenali, tetapi akun ini belum aktif atau belum terhubung ke profil usaha. Hubungi pemilik usaha atau pengelola JalurStok jika masalah berlanjut.</p>{signOutError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Keluar gagal: {signOutError}</p>}<button type="button" onClick={()=>void loadProfile()} disabled={profileLoading||signOutLoading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{profileLoading?"Memeriksa...":"Coba Lagi"}</button><button type="button" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar"}</button></section></main>;
 
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
