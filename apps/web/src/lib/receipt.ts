@@ -216,8 +216,12 @@ export function downloadReceiptPdf(file: File): void {
 export async function shareReceiptPdf(file: File, onFallback: () => void): Promise<void> {
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
-    await nav.share({ files: [file], title: file.name });
-    return;
+    try {
+      await nav.share({ files: [file], title: file.name });
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+    }
   }
   downloadReceiptPdf(file);
   onFallback();
