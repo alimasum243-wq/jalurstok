@@ -55,8 +55,9 @@ export default function App() {
     setOfflineRows(rows);
   },[me?.tenant.id]);
   const onSyncCompleted = useCallback(()=>{
+    void refreshOfflineRows();
     window.dispatchEvent(new Event("jalurstok:offline-sync-completed"));
-  },[]);
+  },[refreshOfflineRows]);
   const handleSignOut = useCallback(async()=>{
     await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
     await supabase.auth.signOut();
@@ -137,12 +138,12 @@ export default function App() {
   },[session,isAdminPath,loadProfile,refreshOfflineRows,syncOfflineQueue]);
   useEffect(()=>{if(session&&me&&navigator.onLine)void syncOfflineQueue();},[session,me,syncOfflineQueue]);
   useEffect(()=>{
-    if (!session || !me || pendingCount <= 0) return;
+    if (!session || !me || !offlineRows.some((row)=>row.status==="PENDING")) return;
     const retry = window.setInterval(()=>{
-      if (pendingCount > 0 && navigator.onLine && !syncingRef.current) void syncOfflineQueue();
+      if (offlineRows.some((row)=>row.status==="PENDING") && navigator.onLine && !syncingRef.current) void syncOfflineQueue();
     },45000);
     return ()=>window.clearInterval(retry);
-  },[session,me,pendingCount,syncOfflineQueue]);
+  },[session,me,offlineRows,syncOfflineQueue]);
   async function handlePasswordRecovery(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setRecoveryMessage("");
     if(newPassword.length<6){setRecoveryMessage("Kata sandi minimal 6 karakter.");return;}
