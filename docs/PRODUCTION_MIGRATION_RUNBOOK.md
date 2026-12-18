@@ -49,3 +49,17 @@ This migration:
 **Deployment order:** 1) review/apply this migration and verify it appears in Supabase migration history; 2) run repository tests/typechecks/build; 3) deploy Worker and Pages. The API will fail to cancel sales and audit endpoints will fail until the migration is applied. Do not deploy the API first.
 
 **Post-migration verification:** confirm the three tables have RLS enabled; verify no anon/authenticated table privileges and service_role grants; verify the RPC has no public EXECUTE; test an OWNER void on a non-production tenant and confirm one return header, matching item rows, positive SALE_VOID stock ledger rows, increased location stock, and an audit event; retry the same transaction and confirm it is rejected without a second stock increase. Verify tenant A cannot void tenant B's transaction.
+
+## Migration 20261218020000 — product Excel import (Batch 1)
+
+**Required before deploying the matching API/web commit.** Apply `supabase/migrations/20261218020000_product_excel_import.sql` through the approved manual Supabase Production Migration workflow.
+
+This migration:
+- Adds nullable `public.products.brand VARCHAR(80)`; existing products are unchanged.
+- Creates `public.product_import_batches` with tenant and actor references, per-tenant idempotency uniqueness, bounded row counts, JSONB result summary, and creation timestamp.
+- Enables RLS, revokes all table privileges from PUBLIC/anon/authenticated, and grants table privileges only to `service_role`.
+- Does not modify `location_stocks`, `stock_ledgers`, existing product rows, or historical migrations.
+
+Deployment order: review the SQL and production schema first; run the migration workflow in preview; obtain required production environment approval; apply; verify the new column/table, RLS and ACLs; then deploy the API and web assets. Do not apply this migration by ad-hoc SQL in production.
+
+Post-migration checks: verify `products.brand` is nullable; `product_import_batches` has RLS enabled and no anon/authenticated privileges; verify `(tenant_id, idempotency_key)` is unique; run tenant A/B isolation checks; retry one import with the same idempotency key and confirm it returns the original batch result; confirm import creates product master rows only and no stock or ledger rows.
