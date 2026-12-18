@@ -65,7 +65,7 @@ test("catalog PDF contains public prices only and trial-only branding", async ()
   assert.match(catalog, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
-  assert.match(warehouse, /products\.filter\(product=>product\.is_active!==false\)/);
+  assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);
   assert.match(warehouse, /Cetak Katalog PDF/);
   assert.match(warehouse, /Bagikan Katalog ke WA/);
   assert.match(receipt, /data\.isTrial/);
