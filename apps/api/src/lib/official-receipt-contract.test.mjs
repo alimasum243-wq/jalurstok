@@ -29,15 +29,19 @@ test("official receipts omit branch location and editable WhatsApp text", async 
 });
 
 test("public verification returns only the explicitly allowed receipt facts", async () => {
-  const [index, route, migration] = await Promise.all([
+  const [index, route, migration, page] = await Promise.all([
     read("apps/api/src/index.ts"),
     read("apps/api/src/routes/transactions.ts"),
-    read("supabase/migrations/20261220010000_official_receipt_verification_and_warehouse_name.sql")
+    read("supabase/migrations/20261220010000_official_receipt_verification_and_warehouse_name.sql"),
+    read("apps/web/src/pages/ReceiptVerificationPage.tsx")
   ]);
-  assert.match(index, /c\.req\.method === "GET" && \/\^\\\/api\\\/transactions\\\/verify\\\//);
+  assert.ok(index.includes('c.req.method === "GET"'));
+  assert.ok(index.includes('/^\\/api\\/transactions\\/verify\\/[0-9a-f-]{36}$/i.test(c.req.path)'));
   const verifyRoute = route.slice(route.indexOf('txRoutes.get("/verify/:token"'), route.indexOf('txRoutes.post("/checkout"'));
   assert.match(verifyRoute, /rpc\("verify_transaction_receipt"/);
   assert.match(verifyRoute, /Cache-Control/);
+  assert.match(page, /\/api\/transactions\/verify\//);
+  assert.match(page, /Nota Terverifikasi/);
   const fn = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.verify_transaction_receipt"), migration.indexOf("-- Keep registration"));
   for (const key of ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]) assert.match(fn,new RegExp("'" + key + "'"));
   assert.doesNotMatch(fn, /cost_price|customer_name|customer_phone|user_id/);
