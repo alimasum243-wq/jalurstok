@@ -53,7 +53,7 @@ test("product catalogue supports tenant-scoped search and bounded pagination bey
 });
 
 test("product import migration protects batch table and preserves nullable brand", async () => {
-  const sql = await read("../../../supabase/migrations/20261218020000_product_excel_import.sql");
+  const sql = await read("../../../../supabase/migrations/20261218020000_product_excel_import.sql");
   assert.match(sql, /ADD COLUMN IF NOT EXISTS brand VARCHAR\(80\)/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.product_import_batches/);
   assert.match(sql, /UNIQUE \(tenant_id, idempotency_key\)/);
