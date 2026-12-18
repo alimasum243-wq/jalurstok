@@ -127,7 +127,8 @@ test("all SECURITY DEFINER RPCs are explicitly revoked from public clients and g
     "process_stock_transfer",
     "process_stock_opname",
     "process_sales_stock_return",
-    "platform_admin_sales_analytics"
+    "platform_admin_sales_analytics",
+    "commit_product_import_batch"
   ];
   for (const name of functions) {
     assert.match(migrations, new RegExp("CREATE OR REPLACE FUNCTION public\\." + name + "\\([\\s\\S]*?SECURITY DEFINER"), name + " must remain SECURITY DEFINER");

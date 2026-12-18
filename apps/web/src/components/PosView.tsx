@@ -5,7 +5,7 @@ import { labelPayment } from "../lib/labels";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 
-export interface Product { id:string; sku:string; barcode?:string|null; name:string; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
+export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
