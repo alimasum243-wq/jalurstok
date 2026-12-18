@@ -372,3 +372,17 @@ test("initial session restoration is gated and React render failures show a reco
   assert.match(main, /Muat Ulang Halaman/);
   assert.match(main, /<AppErrorBoundary><App\/><\/AppErrorBoundary>/);
 });
+
+
+test("browser API requests time out and owner dashboard exposes a retry instead of endless loading", async () => {
+  const [api, owner] = await Promise.all([
+    read("apps/web/src/lib/api.ts"),
+    read("apps/web/src/components/OwnerDashboard.tsx")
+  ]);
+  assert.match(api, /const API_TIMEOUT_MS = 20_000/);
+  assert.match(api, /controller\.abort\(new Error\("API_TIMEOUT"\)\)/);
+  assert.match(api, /Server terlalu lama merespons/);
+  assert.match(owner, /if \(loading && !summary\) return/);
+  assert.match(owner, /onClick=\{\(\) => \{ void load\(\); void loadStable\(\); \}\}/);
+  assert.match(owner, />Coba Lagi<\/button>/);
+});
