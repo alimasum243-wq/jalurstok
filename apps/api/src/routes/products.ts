@@ -168,4 +168,275 @@ productRoutes.patch("/:id", async (c) => {
   return c.json({ success: true, data });
 });
 
+
+const importRowSchema = z.object({
+  sku: z.string().trim().min(1).max(64),
+  barcode: z.string().trim().max(64).optional().nullable(),
+  nama_produk: z.string().trim().min(2).max(160),
+  merek: z.string().trim().max(100).optional().nullable(),
+  satuan_dasar: z.string().trim().min(1).max(32).default("PCS"),
+  satuan_beli: z.string().trim().max(32).optional().nullable(),
+  isi_per_satuan_beli: z.number().finite().int().min(1).max(1_000_000).default(1),
+  harga_modal: z.number().finite().min(0).max(1_000_000_000_000),
+  harga_ecer: z.number().finite().min(0).max(1_000_000_000_000),
+  harga_grosir: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
+  min_qty_grosir: z.number().finite().int().min(1).max(1_000_000).optional().nullable(),
+  aktif: z.enum(["YA", "TIDAK"]).default("YA")
+});
+
+function parseImportNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value === "number") return value;
+  const raw = String(value).trim().replace(/\s/g, "");
+  if (!raw) return undefined;
+  const normalized = raw.includes(",")
+    ? raw.replace(/\./g, "").replace(",", ".")
+    : raw;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function normalizeImportInput(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const row = value as Record<string, unknown>;
+  const text = (input: unknown) => input === null || input === undefined ? "" : String(input).trim();
+  const active = text(row.aktif || "YA").toLocaleUpperCase("id-ID");
+  return {
+    sku: text(row.sku),
+    barcode: text(row.barcode) || null,
+    nama_produk: text(row.nama_produk),
+    merek: text(row.merek) || null,
+    satuan_dasar: text(row.satuan_dasar) || "PCS",
+    satuan_beli: text(row.satuan_beli) || null,
+    isi_per_satuan_beli: parseImportNumber(row.isi_per_satuan_beli) ?? 1,
+    harga_modal: parseImportNumber(row.harga_modal),
+    harga_ecer: parseImportNumber(row.harga_ecer),
+    harga_grosir: parseImportNumber(row.harga_grosir),
+    min_qty_grosir: parseImportNumber(row.min_qty_grosir),
+    aktif: active === "TIDAK" || active === "NO" || active === "FALSE" ? "TIDAK" : "YA"
+  };
+}
+
+function toImportProductData(row: z.infer<typeof importRowSchema>) {
+  return {
+    sku: row.sku,
+    barcode: row.barcode || null,
+    name: row.nama_produk,
+    brand: row.merek || null,
+    base_unit: row.satuan_dasar || "PCS",
+    purchase_unit: row.satuan_beli || null,
+    conversion_rate: row.isi_per_satuan_beli || 1,
+    cost_price: row.harga_modal,
+    retail_price: row.harga_ecer,
+    wholesale_price: row.harga_grosir ?? null,
+    wholesale_min_qty: row.min_qty_grosir ?? null,
+    is_active: row.aktif === "YA"
+  };
+}
+
+function normalizeDuplicateText(value: unknown): string {
+  return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function nameSimilarity(left: string, right: string): number {
+  if (left === right) return 1;
+  if (left.length < 3 || right.length < 3) return 0;
+  const grams = (value: string) => {
+    const result = new Set<string>();
+    for (let index = 0; index < value.length - 1; index += 1) result.add(value.slice(index, index + 2));
+    return result;
+  };
+  const a = grams(left);
+  const b = grams(right);
+  let common = 0;
+  for (const gram of a) if (b.has(gram)) common += 1;
+  return (2 * common) / (a.size + b.size);
+}
+
+async function loadTenantProducts(admin: ReturnType<typeof createAdminClient>, tenantId: string) {
+  const products: Array<{ id: string; sku: string; barcode: string | null; name: string; brand: string | null; base_unit: string; is_active: boolean }> = [];
+  const pageSize = 1000;
+  const maxRows = 100000;
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const { data, error } = await admin.from("products")
+      .select("id,sku,barcode,name,brand,base_unit,is_active")
+      .eq("tenant_id", tenantId)
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) return { data: [], error };
+    const page = data ?? [];
+    products.push(...page);
+    if (page.length < pageSize) return { data: products, error: null };
+  }
+  return { data: [], error: new Error("Katalog terlalu besar untuk diperiksa sekaligus. Gunakan pencarian atau hubungi dukungan.") };
+}
+
+productRoutes.post("/import/preview", async (c) => {
+  const { user } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
+    return c.json({ success: false, message: "Hanya Owner dan Admin Gudang yang dapat mengimpor produk." }, 403);
+  }
+
+  const body = z.object({ rows: z.array(z.unknown()).min(1).max(5000) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ success: false, message: "File Excel kosong atau berisi terlalu banyak baris (maksimal 5.000)." }, 400);
+
+  const admin = createAdminClient(c.env);
+  const catalog = await loadTenantProducts(admin, user.tenant_id);
+  if (catalog.error) return c.json({ success: false, message: "Gagal memeriksa katalog produk sebelum import." }, 500);
+
+  const existing = catalog.data;
+  const existingSku = new Map(existing.map(product => [normalizeDuplicateText(product.sku), product]));
+  const existingBarcode = new Map(existing.filter(product => product.barcode).map(product => [normalizeDuplicateText(product.barcode), product]));
+  const existingLikely = new Map(existing.map(product => [
+    [normalizeDuplicateText(product.name), normalizeDuplicateText(product.brand), normalizeDuplicateText(product.base_unit)].join("|"),
+    product
+  ]));
+  const seenSku = new Map<string, number>();
+  const seenBarcode = new Map<string, number>();
+
+  const rows = body.data.rows.map((raw, index) => {
+    const rowNumber = index + 2;
+    const parsed = importRowSchema.safeParse(normalizeImportInput(raw));
+    if (!parsed.success) {
+      const reasons = parsed.error.issues.map(issue => {
+        const field = issue.path.join(".");
+        return field ? field + ": " + issue.message : issue.message;
+      });
+      return { row_number: rowNumber, status: "INVALID" as const, reasons, data: null, duplicate_type: null, product_id: null, product_label: null, duplicate_of_row: null };
+    }
+
+    const data = toImportProductData(parsed.data);
+    const skuKey = normalizeDuplicateText(data.sku);
+    const barcodeKey = normalizeDuplicateText(data.barcode);
+    const duplicateOfSku = seenSku.get(skuKey);
+    const duplicateOfBarcode = barcodeKey ? seenBarcode.get(barcodeKey) : undefined;
+    if (!duplicateOfSku) seenSku.set(skuKey, rowNumber);
+    if (barcodeKey && !duplicateOfBarcode) seenBarcode.set(barcodeKey, rowNumber);
+
+    if (duplicateOfSku || duplicateOfBarcode) {
+      return {
+        row_number: rowNumber, status: "DUPLICATE" as const,
+        reasons: [duplicateOfSku ? "SKU sama dengan baris " + duplicateOfSku + " pada file ini." : "Barcode sama dengan baris " + duplicateOfBarcode + " pada file ini."],
+        data, duplicate_type: duplicateOfSku ? "EXACT_SKU" : "EXACT_BARCODE",
+        product_id: null, product_label: null, duplicate_of_row: duplicateOfSku ?? duplicateOfBarcode ?? null
+      };
+    }
+
+    const skuMatch = existingSku.get(skuKey);
+    const barcodeMatch = barcodeKey ? existingBarcode.get(barcodeKey) : undefined;
+    const likelyKey = [normalizeDuplicateText(data.name), normalizeDuplicateText(data.brand), normalizeDuplicateText(data.base_unit)].join("|");
+    const likelyMatch = existingLikely.get(likelyKey);
+    const exactMatch = skuMatch ?? barcodeMatch ?? likelyMatch;
+    if (exactMatch) {
+      const type = skuMatch ? "EXACT_SKU" : barcodeMatch ? "EXACT_BARCODE" : "LIKELY_SAME";
+      const reason = type === "EXACT_SKU" ? "SKU sudah terdaftar, termasuk produk nonaktif."
+        : type === "EXACT_BARCODE" ? "Barcode sudah digunakan produk lain."
+        : "Nama, merek, dan satuan cocok dengan produk yang sudah terdaftar.";
+      return {
+        row_number: rowNumber, status: "DUPLICATE" as const, reasons: [reason],
+        data, duplicate_type: type, product_id: exactMatch.id,
+        product_label: exactMatch.name + " · " + exactMatch.sku, duplicate_of_row: null
+      };
+    }
+
+    const normalizedName = normalizeDuplicateText(data.name);
+    const similar = existing
+      .map(product => ({ product, score: nameSimilarity(normalizedName, normalizeDuplicateText(product.name)) }))
+      .filter(item => item.score >= 0.88)
+      .sort((a, b) => b.score - a.score)[0];
+    if (similar) {
+      return {
+        row_number: rowNumber, status: "WARNING_SIMILAR" as const,
+        reasons: ["Nama produk sangat mirip dengan " + similar.product.name + " (SKU " + similar.product.sku + "). Pastikan bukan barang yang sama."],
+        data, duplicate_type: "SIMILAR_NAME", product_id: null,
+        product_label: similar.product.name + " · " + similar.product.sku, duplicate_of_row: null
+      };
+    }
+
+    return { row_number: rowNumber, status: "NEW" as const, reasons: [], data, duplicate_type: null, product_id: null, product_label: null, duplicate_of_row: null };
+  });
+
+  return c.json({
+    success: true,
+    data: {
+      total_rows: rows.length,
+      new_count: rows.filter(row => row.status === "NEW").length,
+      duplicate_count: rows.filter(row => row.status === "DUPLICATE").length,
+      warning_count: rows.filter(row => row.status === "WARNING_SIMILAR").length,
+      invalid_count: rows.filter(row => row.status === "INVALID").length,
+      rows
+    }
+  });
+});
+
+const importCommitSchema = z.object({
+  idempotency_key: z.string().uuid(),
+  duplicate_mode: z.enum(["SKIP", "UPDATE"]).default("SKIP"),
+  rows: z.array(z.object({
+    row_number: z.number().int().min(2).max(50001),
+    status: z.enum(["NEW", "DUPLICATE", "WARNING_SIMILAR", "INVALID"]),
+    action: z.enum(["INSERT", "UPDATE", "SKIP", "INVALID"]),
+    product_id: z.string().uuid().nullable().optional(),
+    data: z.unknown().optional(),
+    message: z.string().trim().max(500).optional()
+  })).min(1).max(5000)
+});
+
+productRoutes.post("/import/commit", async (c) => {
+  const { user } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
+    return c.json({ success: false, message: "Hanya Owner dan Admin Gudang yang dapat mengimpor produk." }, 403);
+  }
+
+  const parsed = importCommitSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Konfirmasi import produk tidak valid." }, 400);
+
+  const rpcRows = [];
+  for (const row of parsed.data.rows) {
+    if (row.action === "INVALID" || row.status === "INVALID") {
+      rpcRows.push({ row_number: row.row_number, action: "INVALID", message: row.message ?? "Data tidak valid." });
+      continue;
+    }
+    if (row.action === "SKIP") {
+      rpcRows.push({ row_number: row.row_number, action: "SKIP", message: row.message ?? "Produk dilewati sesuai pilihan." });
+      continue;
+    }
+    const product = productSchema.safeParse(row.data);
+    if (!product.success) {
+      return c.json({ success: false, message: "Data produk pada baris " + row.row_number + " tidak valid." }, 400);
+    }
+    if (row.action === "UPDATE" && (!row.product_id || row.status !== "DUPLICATE")) {
+      return c.json({ success: false, message: "Pilih produk yang cocok sebelum memperbarui baris " + row.row_number + "." }, 400);
+    }
+    if (row.action === "INSERT" && !["NEW", "WARNING_SIMILAR"].includes(row.status)) {
+      return c.json({ success: false, message: "Baris " + row.row_number + " terdeteksi duplikat dan tidak boleh ditambahkan sebagai produk baru." }, 400);
+    }
+    rpcRows.push({
+      row_number: row.row_number,
+      action: row.action,
+      product_id: row.product_id ?? null,
+      data: product.data,
+      message: row.message ?? null
+    });
+  }
+
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.rpc("commit_product_import_batch", {
+    p_tenant_id: user.tenant_id,
+    p_user_id: user.id,
+    p_idempotency_key: parsed.data.idempotency_key,
+    p_duplicate_mode: parsed.data.duplicate_mode,
+    p_rows: rpcRows
+  });
+  if (error) {
+    const message = /sedang diproses/i.test(error.message)
+      ? "Import dengan permintaan ini masih diproses. Tunggu sebentar lalu periksa kembali."
+      : "Import produk gagal disimpan. Tidak ada perubahan stok yang dilakukan.";
+    return c.json({ success: false, message }, /sedang diproses/i.test(error.message) ? 409 : 400);
+  }
+  return c.json({ success: true, data });
+});
+
 export default productRoutes;
