@@ -2,9 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../../../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = (path) => readFile(join(root, path), "utf8");
+
+test("sensitive operational tables cannot be read directly by browser roles", async () => {
+  const migration = await read("supabase/migrations/20261218210000_revoke_direct_authenticated_sensitive_select.sql");
+  for (const table of ["products", "operating_expenses", "tenant_audit_logs", "sales_deposits", "support_reports", "system_error_events"]) {
+    assert.ok(migration.includes("'" + table + "'"), table + " must be included in the direct-read revocation");
+  }
+  assert.match(migration, /REVOKE SELECT ON TABLE public\.%I FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /to_regclass/);
+});
 
 test("auth middleware derives tenant and assigned location only from the database profile", async () => {
   const source = await read("apps/api/src/middleware/auth.ts");
