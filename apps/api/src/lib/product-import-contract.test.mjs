@@ -75,6 +75,7 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
 test("product update validates wholesale pairs and handles duplicate SKU conflicts", async () => {
   const source = await read("apps/api/src/routes/products.ts");
   assert.match(source, /productPatchSchema = z\.object\(productFields\)\.partial\(\)\.superRefine/);
+  assert.match(source, /hasPriceField !== hasMinimumField/);
   assert.match(source, /value => typeof value === "string" && value\.trim\(\) === "" \? null : value/);
   assert.match(source, /error\?\.code === "23505"[\s\S]*?SKU sudah digunakan/);
   assert.match(source, /\.range\(offset, offset \+ pageSize - 1\)/);
