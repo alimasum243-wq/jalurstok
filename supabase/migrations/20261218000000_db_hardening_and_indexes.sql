@@ -701,6 +701,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.sales_stock_returns,
   public.sales_stock_return_items,
   public.operating_expenses,
+  public.sales_deposits,
   public.transaction_returns,
   public.transaction_return_items,
   public.tenant_audit_logs,
