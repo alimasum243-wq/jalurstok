@@ -95,7 +95,10 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
     doc.setFontSize(9);
     doc.setTextColor("#64748b");
     doc.text("NOTA PENJUALAN", textX, 36);
-    y = 48;
+    doc.setFontSize(7.5);
+    if (data.businessAddress) doc.text(doc.splitTextToSize(data.businessAddress, usable - 30).slice(0, 1), textX, 41);
+    if (data.businessPhone) doc.text("Telp/WA: " + data.businessPhone, textX, 45);
+    y = 54;
   };
   const ensureSpace = (height: number) => {
     if (y + height <= pageHeight - 18) return;
