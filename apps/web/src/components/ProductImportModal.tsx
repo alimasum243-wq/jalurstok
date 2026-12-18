@@ -46,7 +46,7 @@ interface ExcelWorksheet {
   rowCount: number;
   addRow(values: unknown[]): { font: Record<string, unknown>; height: number };
   getRow(row: number): { getCell(column: number): { value: unknown; text?: string } };
-  getColumn(column: number): { width: number };
+  getColumn(column: number): { width: number; numFmt?: string };
   dataValidations: { add(address: string, validation: Record<string, unknown>): void };
   views: Array<Record<string, unknown>>;
   autoFilter?: string;
@@ -106,6 +106,8 @@ async function downloadTemplate() {
   sheet.autoFilter = "A1:L1";
   const widths = [18, 20, 34, 20, 18, 18, 22, 18, 18, 18, 20, 12];
   widths.forEach((width, index) => { sheet.getColumn(index + 1).width = width; });
+  sheet.getColumn(1).numFmt = "@";
+  sheet.getColumn(2).numFmt = "@";
   const header = sheet.getRow(1) as unknown as { font: Record<string, unknown>; height: number; fill: Record<string, unknown>; alignment: Record<string, unknown> };
   header.font = { bold: true, color: { argb: "FFFFFFFF" } };
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF102B5C" } };
