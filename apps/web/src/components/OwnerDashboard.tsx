@@ -95,6 +95,19 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   useEffect(() => { void loadStable(); }, [loadStable]);
   useEffect(() => { try { localStorage.setItem("jalurstok:owner-hide-money", hiddenMoney ? "1" : "0"); } catch { /* Storage may be unavailable. */ } }, [hiddenMoney]);
 
+  const lastSevenDays = useMemo(() => {
+    const daily = new Map(dailyTrend.map(item => [item.date, item]));
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = shiftDate(today, index - 6);
+      const totals = daily.get(day);
+      return { day, label: new Date(day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "short" }), revenue: totals?.revenue ?? 0, grossProfit: totals?.gross_profit ?? 0 };
+    });
+  }, [dailyTrend, today]);
+  useEffect(() => {
+    const latestTransactionDay = [...lastSevenDays].reverse().find(day => day.revenue > 0)?.day ?? today;
+    setSelectedTrendDay(latestTransactionDay);
+  }, [lastSevenDays, today]);
+
   if (loading && !summary) return <section className="animate-pulse space-y-4" aria-label="Memuat dasbor pemilik">
     <div className="h-9 w-56 rounded-xl bg-slate-200"/>
     <div className="h-11 rounded-xl bg-slate-100"/>
@@ -150,18 +163,6 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const lowStockCount = [...stockByProduct.values()].filter(quantity => quantity <= 5).length;
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-  const lastSevenDays = useMemo(() => {
-    const daily = new Map(dailyTrend.map(item => [item.date, item]));
-    return Array.from({ length: 7 }, (_, index) => {
-      const day = shiftDate(today, index - 6);
-      const totals = daily.get(day);
-      return { day, label: new Date(day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "short" }), revenue: totals?.revenue ?? 0, grossProfit: totals?.gross_profit ?? 0 };
-    });
-  }, [dailyTrend, today]);
-  useEffect(() => {
-    const latestTransactionDay = [...lastSevenDays].reverse().find(day => day.revenue > 0)?.day ?? today;
-    setSelectedTrendDay(latestTransactionDay);
-  }, [lastSevenDays, today]);
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);

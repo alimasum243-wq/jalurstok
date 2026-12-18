@@ -386,3 +386,16 @@ test("browser API requests time out and owner dashboard exposes a retry instead 
   assert.match(owner, /onClick=\{\(\) => \{ void load\(\); void loadStable\(\); \}\}/);
   assert.match(owner, />Coba Lagi<\/button>/);
 });
+
+test("OwnerDashboard declares every React hook before its loading early return", async () => {
+  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const earlyReturn = source.indexOf("if (loading && !summary) return");
+  assert.ok(earlyReturn >= 0, "dashboard loading early return must remain explicit");
+  const hookCalls = [...source.matchAll(/\b(useState|useEffect|useMemo|useCallback|useRef)\s*\(/g)];
+  assert.ok(hookCalls.length > 0, "expected React hooks in OwnerDashboard");
+  for (const hook of hookCalls) {
+    assert.ok(hook.index < earlyReturn, hook[1] + " must be declared before the loading early return");
+  }
+  assert.ok(source.indexOf("const lastSevenDays = useMemo(") < earlyReturn);
+  assert.ok(source.indexOf("setSelectedTrendDay(latestTransactionDay)") < earlyReturn);
+});
