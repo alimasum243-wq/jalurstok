@@ -478,3 +478,31 @@ test("OwnerDashboard uses Jakarta calendar dates and one stock-balance request",
   assert.match(source, /\/api\/inventory\/balances/);
   assert.doesNotMatch(source, /\/api\/products\?location_id=/);
 });
+
+
+test("Supabase token refresh and same-account focus preserve the active page and loaded profile", async () => {
+  const source = await read("apps/web/src/App.tsx");
+  assert.match(source, /const activeUserIdRef = useRef<string \\| null>\\(null\\)/);
+  assert.match(source, /const initialTabAppliedRef = useRef\\(false\\)/);
+  assert.match(source, /const sessionUserId = \\(session as \\{ user\\?: \\{ id\\?: string \\} \\} \\| null\\)\\?\\.user\\?\\.id \\?\\? null/);
+  assert.match(source, /\\},\\[sessionUserId,isAdminPath,loadProfile\\]\\)/);
+  const authListenerStart = source.indexOf("supabase.auth.onAuthStateChange((event,current)=>");
+  const authListenerEnd = source.indexOf("return()=>{mounted=false;sub.subscription.unsubscribe();};", authListenerStart);
+  const authListener = source.slice(authListenerStart, authListenerEnd);
+  assert.match(authListener, /if\\(event==="SIGNED_OUT" \\|\\| !current\\)/);
+  assert.match(authListener, /const accountChanged = activeUserIdRef\\.current !== currentUserId/);
+  assert.match(authListener, /if\\(accountChanged\\)\\{[\\s\\S]*?setMe\\(null\\)/);
+  assert.match(source, /if \\(!initialTabAppliedRef\\.current\\) \\{[\\s\\S]*?setTab\\("HOME"\\)[\\s\\S]*?initialTabAppliedRef\\.current = true/);
+  assert.match(source, /activeUserIdRef\\.current = data\\.session\\?\\.user\\.id \\?\\? null/);
+});
+
+test("product import preview validates wholesale price and minimum quantity as a pair", async () => {
+  const source = await read("apps/api/src/routes/products.ts");
+  assert.match(source, /const importRowSchema = z\\.object\\([\\s\\S]*?\\.superRefine\\(\\(row, context\\) =>/);
+  assert.match(source, /hasWholesalePrice !== hasWholesaleMinimum/);
+  assert.match(source, /Harga grosir dan minimal jumlah grosir harus diisi berpasangan\\./);
+  assert.match(source, /issue\\.code === "custom" && issue\\.message/);
+  for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
+    assert.ok(source.includes(column), "missing official Excel column " + column);
+  }
+});
