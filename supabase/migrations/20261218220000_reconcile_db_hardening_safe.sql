@@ -493,7 +493,10 @@ BEGIN
 END;
 $privileges$;
 
--- 6. RLS policies never replace SQL privileges. Do not grant SELECT here.
+-- 6. No browser-facing tenant helper/policies are introduced here: the source migration's
+-- SECURITY DEFINER current_user_tenant_id helper would require authenticated EXECUTE,
+-- conflicting with the service_role-only rule. RLS never replaces SQL privileges;
+-- do not grant SELECT here.
 -- Explicitly preserve the revocation from 20261218210000 and protect the
 -- product-import staging table as well.
 REVOKE SELECT ON TABLE
@@ -506,4 +509,3 @@ REVOKE SELECT ON TABLE
   public.product_import_batches
 FROM PUBLIC, anon, authenticated;
 
-COMMIT;
