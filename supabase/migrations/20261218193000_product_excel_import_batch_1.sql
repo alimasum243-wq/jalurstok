@@ -41,14 +41,10 @@ CREATE INDEX IF NOT EXISTS product_import_batches_tenant_created_idx
 
 ALTER TABLE public.product_import_batches ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS jalurstok_tenant_select ON public.product_import_batches;
-CREATE POLICY jalurstok_tenant_select ON public.product_import_batches
-  FOR SELECT TO authenticated
-  USING (tenant_id = (SELECT public.current_user_tenant_id()));
 
 REVOKE ALL ON TABLE public.product_import_batches FROM PUBLIC, anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON TABLE public.product_import_batches FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE public.product_import_batches TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.product_import_batches TO service_role;
 
 CREATE OR REPLACE FUNCTION public.commit_product_import_batch(
