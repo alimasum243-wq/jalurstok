@@ -14,7 +14,7 @@ interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;p
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated, onSyncCompleted }: {
+export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated }: {
   businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; tenantId: string; role?: string; assignedLocationId?: string | null;
   onQueueUpdated?: () => void; onSyncCompleted?: () => void;
 }) {
@@ -107,7 +107,6 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     let active = true;
     const refresh = async () => {
       await loadProducts();
-      if (active && onSyncCompleted) onSyncCompleted();
     };
     void refresh();
     return () => { active = false; };
