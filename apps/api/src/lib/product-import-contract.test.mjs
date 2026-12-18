@@ -24,7 +24,8 @@ test("preview delegates all four duplicate classes to the normalized product mat
   assert.match(helper, /productNameSimilarity\(name, item\.name\)/);
   assert.match(route, /getTenantProducts\(admin, user\.tenant_id\)/);
   assert.match(route, /\.eq\("tenant_id", tenantId\)/);
-  assert.doesNotMatch(route.slice(route.indexOf("async function getTenantProducts"), route.indexOf("function validateRows")), /\\.eq\\("is_active",\\s*true\\)/);
+  const productScan = route.slice(route.indexOf("async function getTenantProducts"), route.indexOf("function validateRows"));
+  assert.ok(!productScan.includes('.eq("is_active", true)'));
 });
 
 test("product import commit is idempotent per tenant and records its batch", async () => {
