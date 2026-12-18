@@ -43,6 +43,8 @@ export default function App() {
   const [idleWarningSeconds,setIdleWarningSeconds] = useState<number|null>(null);
   const lastActivityRef = useRef(Date.now());
   const idleLogoutStartedRef = useRef(false);
+  const activeUserIdRef = useRef<string | null>(null);
+  const initialTabAppliedRef = useRef(false);
   const [authMode,setAuthMode] = useState<"login"|"register"|null>(null);
   const [passwordRecovery,setPasswordRecovery]=useState(false);
   const [newPassword,setNewPassword]=useState("");
@@ -69,6 +71,8 @@ export default function App() {
     try {
       const {error} = await supabase.auth.signOut({scope:"local"});
       if(error)throw error;
+      activeUserIdRef.current = null;
+      initialTabAppliedRef.current = false;
       setSession(null);
       setMe(null);
       setProfileError("");
@@ -85,9 +89,12 @@ export default function App() {
     try {
       const result = await apiFetch<ApiResponse<MeData>>("/api/me");
       if (!result.ok) throw new Error(result.data.message || "Profil usaha gagal dimuat.");
-      setMe(result.data.data ?? null);
-      if (result.data.data?.user.role === "OWNER") setTab("HOME");
       if (!result.data.data) throw new Error("Data profil usaha tidak tersedia.");
+      setMe(result.data.data);
+      if (!initialTabAppliedRef.current) {
+        if (result.data.data.user.role === "OWNER") setTab("HOME");
+        initialTabAppliedRef.current = true;
+      }
     } catch(error) {
       setMe(null);setProfileError(error instanceof Error?error.message:"Profil usaha gagal dimuat.");
     } finally { setProfileLoading(false); }
@@ -115,22 +122,40 @@ export default function App() {
     window.addEventListener("offline",onOffline);
     return()=>{window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
   },[]);
+  const sessionUserId = (session as { user?: { id?: string } } | null)?.user?.id ?? null;
   useEffect(()=>{
-    if(!session||isAdminPath)return;
+    if(!sessionUserId||isAdminPath)return;
     void loadProfile();
-  },[session,isAdminPath,loadProfile]);
+  },[sessionUserId,isAdminPath,loadProfile]);
   useEffect(()=>{
     if(supabaseConfigError){setAuthLoading(false);return;}
     let mounted=true;
     void supabase.auth.getSession().then(({data,error})=>{
       if(!mounted)return;
       if(error)console.error("Gagal memulihkan sesi:",error);
+      activeUserIdRef.current = data.session?.user.id ?? null;
       setSession(data.session);
     }).catch(error=>{
       if(mounted)console.error("Gagal memuat sesi:",error);
     }).finally(()=>{if(mounted)setAuthLoading(false);});
     const {data:sub}=supabase.auth.onAuthStateChange((event,current)=>{
-      setSession(current);setMe(null);setProfileError("");
+      const currentUserId = current?.user?.id ?? null;
+      if(event==="SIGNED_OUT" || !current){
+        activeUserIdRef.current = null;
+        initialTabAppliedRef.current = false;
+        setSession(null);
+        setMe(null);
+        setProfileError("");
+      }else{
+        const accountChanged = activeUserIdRef.current !== currentUserId;
+        if(accountChanged){
+          activeUserIdRef.current = currentUserId;
+          initialTabAppliedRef.current = false;
+          setMe(null);
+          setProfileError("");
+        }
+        setSession(current);
+      }
       if(event==="PASSWORD_RECOVERY")setPasswordRecovery(true);
     });
     return()=>{mounted=false;sub.subscription.unsubscribe();};
