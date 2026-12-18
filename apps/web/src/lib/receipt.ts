@@ -11,6 +11,7 @@ export interface ReceiptPdfData {
   status?: "LUNAS" | "DIBATALKAN";
   cashReceived?: number | null;
   change?: number | null;
+  isTrial?: boolean;
 }
 
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
@@ -198,6 +199,11 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   ctx.textAlign = "center";
   ctx.fillText("Terima kasih atas kepercayaan Anda.", canvas.width / 2, y);
   ctx.fillText("Nota ini diterbitkan secara resmi oleh " + data.businessName + ".", canvas.width / 2, y + 36);
+  if (data.isTrial) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "bold 20px Arial";
+    ctx.fillText("Dibuat dengan JalurStok · jalurstok.my.id", canvas.width / 2, y + 92);
+  }
   ctx.textAlign = "left";
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Gagal membuat dokumen PDF.")), "image/jpeg", 0.94));
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -249,6 +255,7 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
     </div>`).join("");
   const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";
   const receiptStatus = data.status || "LUNAS";
+  const trialFooter = data.isTrial ? '<div class="trial"><img src="/icon-192.png" alt="JalurStok" onerror="this.style.display=\'none\'"><span>Dibuat dengan JalurStok · jalurstok.my.id</span></div>' : "";
   const statusClass = receiptStatus === "DIBATALKAN" ? "cancelled" : "paid";
   popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota ${escapeHtml(data.invoice)}</title><style>
     @page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}
@@ -256,12 +263,12 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
     h1{font-size:16px;margin:0 0 4px}.muted{color:#475569;font-size:10px}.meta{border-bottom:1px dashed #64748b;padding-bottom:8px;margin-bottom:8px}
     .item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}
     .total{display:flex;justify-content:space-between;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}
-    footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}
+    footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}.trial{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:#64748b;font-size:9px}.trial img{width:18px;height:18px;object-fit:contain}
     .paid{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.cancelled{display:inline-block;background:#fee2e2;color:#991b1b;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}
     @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
   </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="${statusClass}">${receiptStatus}</span></header>
   <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div><div>Cabang: ${escapeHtml(data.locationName||"Lokasi usaha")}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
   ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
-  <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
+  <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.${trialFooter}</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
   popup.document.close();
 }
