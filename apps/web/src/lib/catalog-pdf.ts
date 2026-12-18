@@ -1,0 +1,117 @@
+export interface CatalogPdfData {
+  businessName: string;
+  businessLogoUrl?: string | null;
+  businessPhone?: string | null;
+  businessAddress?: string | null;
+  isTrial?: boolean;
+  products: Array<{
+    sku: string;
+    name: string;
+    brand?: string | null;
+    unit: string;
+    retailPrice: number;
+    wholesalePrice?: number | null;
+    wholesaleMinQty?: number | null;
+  }>;
+}
+const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
+const dateWib = () => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date()) + " WIB";
+async function loadImage(url: string): Promise<HTMLImageElement | null> {
+  try {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.src = url;
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("image")); });
+    return image;
+  } catch { return null; }
+}
+async function toDataUrl(image: HTMLImageElement): Promise<string | null> {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png");
+  } catch { return null; }
+}
+export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const left = 12;
+  const right = width - 12;
+  const logo = data.businessLogoUrl ? await loadImage(data.businessLogoUrl) : null;
+  const logoData = logo ? await toDataUrl(logo) : null;
+  const trialLogo = data.isTrial ? await loadImage("/icon-192.png") : null;
+  const trialLogoData = trialLogo ? await toDataUrl(trialLogo) : null;
+  const rows = data.products.filter(product => product && product.name.trim()).sort((a,b)=>a.name.localeCompare(b.name,"id"));
+  let y = 16;
+  const header = () => {
+    doc.setFillColor("#102b5c");
+    doc.roundedRect(left, 10, right-left, 2.5, 1, 1, "F");
+    if (logoData && logo) {
+      const scale = Math.min(20 / logo.width, 17 / logo.height);
+      doc.addImage(logoData, "PNG", left, 17, logo.width*scale, logo.height*scale);
+    } else {
+      doc.setFillColor("#102b5c");
+      doc.roundedRect(left, 17, 16, 16, 3, 3, "F");
+      doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor("#ffffff");
+      doc.text((data.businessName.trim().slice(0,1)||"U").toUpperCase(),left+8,27,{align:"center"});
+    }
+    doc.setFont("helvetica","bold");doc.setFontSize(16);doc.setTextColor("#0f172a");
+    doc.text(doc.splitTextToSize(data.businessName, right-left-28).slice(0,2),left+24,23);
+    doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor("#102b5c");
+    doc.text("DAFTAR HARGA RESMI",left+24,31);
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
+    let identityY=36;
+    if(data.businessAddress){doc.text(doc.splitTextToSize(data.businessAddress,right-left-28).slice(0,1),left+24,identityY);identityY+=4;}
+    if(data.businessPhone){doc.text("Telp/WA: "+data.businessPhone,left+24,identityY);identityY+=4;}
+    doc.text("Dicetak: "+dateWib(),right,identityY,{align:"right"});
+    y=Math.max(48,identityY+7);
+    doc.setFillColor("#102b5c");doc.roundedRect(left,y,right-left,9,1.5,1.5,"F");
+    doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor("#ffffff");
+    doc.text("SKU",left+3,y+6);doc.text("NAMA PRODUK",left+35,y+6);doc.text("MEREK",left+105,y+6);
+    doc.text("SATUAN",left+145,y+6);doc.text("HARGA ECER",left+177,y+6,{align:"right"});
+    doc.text("HARGA GROSIR",right-3,y+6,{align:"right"});
+    y+=13;
+  };
+  header();
+  for(const product of rows){
+    const nameLines=doc.splitTextToSize(product.name,65);
+    const brandLines=doc.splitTextToSize(product.brand||"—",35);
+    const rowHeight=Math.max(8,Math.max(nameLines.length,brandLines.length)*4+2);
+    if(y+rowHeight>height-20){doc.addPage();header();}
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#0f172a");
+    doc.text(doc.splitTextToSize(product.sku||"—",28).slice(0,1),left+3,y+3);
+    doc.text(nameLines,left+35,y+3);
+    doc.text(brandLines.slice(0,2),left+105,y+3);
+    doc.text(doc.splitTextToSize(product.unit||"—",15).slice(0,1),left+145,y+3);
+    doc.text(money(product.retailPrice),left+177,y+3,{align:"right"});
+    doc.text(product.wholesalePrice==null?"—":money(product.wholesalePrice)+(product.wholesaleMinQty? " / min "+product.wholesaleMinQty:""),right-3,y+3,{align:"right"});
+    y+=rowHeight;doc.setDrawColor("#e2e8f0");doc.line(left,y,right,y);y+=2;
+  }
+  y=Math.min(y+6,height-14);
+  doc.setDrawColor("#cbd5e1");doc.line(left,y,right,y);
+  if(data.isTrial){
+    y+=7;
+    if(trialLogoData)doc.addImage(trialLogoData,"PNG",width/2-2,y-3.5,4,4);
+    doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor("#64748b");
+    doc.text("Dibuat dengan JalurStok · jalurstok.my.id",width/2,y+4,{align:"center"});
+  }
+  return new File([doc.output("blob")],"Katalog-Harga-"+new Date().toISOString().slice(0,10)+".pdf",{type:"application/pdf"});
+}
+export function downloadCatalogPdf(file: File): void {
+  const url=URL.createObjectURL(file);const anchor=document.createElement("a");anchor.href=url;anchor.download=file.name;
+  document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+export async function shareCatalogPdf(file: File,businessName:string,onFallback:()=>void):Promise<void>{
+  const nav=navigator as Navigator & {canShare?:(data:ShareData)=>boolean};
+  if(typeof nav.share==="function"&&typeof nav.canShare==="function"&&nav.canShare({files:[file]})){
+    try{await nav.share({files:[file],title:file.name,text:"Terlampir daftar harga resmi dari "+businessName+"."});return;}
+    catch(error){if(error instanceof DOMException&&error.name==="AbortError")return;}
+  }
+  downloadCatalogPdf(file);onFallback();
+}
