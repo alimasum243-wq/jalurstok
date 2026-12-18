@@ -9,7 +9,7 @@ const features = [
   {
     icon: ShoppingCart,
     title: "Kasir Cepat & Nota WhatsApp 1-Klik",
-    description: "Terima tunai, transfer, dan QRIS. Harga grosir dihitung otomatis sesuai tingkat harga pelanggan.",
+    description: "Terima tunai dan non-tunai (Transfer Bank, QRIS, dll.). Harga grosir dihitung otomatis sesuai tingkat harga pelanggan.",
     accent: "bg-blue-50 text-[#1a3f7a]",
   },
   {
