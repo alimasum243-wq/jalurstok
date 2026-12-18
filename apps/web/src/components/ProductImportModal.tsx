@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { apiFetch } from "../lib/api";
 import { Download, FileSpreadsheet, Upload, X, CheckCircle2, AlertTriangle } from "lucide-react";
@@ -16,6 +16,7 @@ interface PreviewRow {
   product_label: string | null;
   duplicate_of_row: number | null;
   action: ImportAction;
+  initial_stock: number;
 }
 interface ImportSummary {
   batch_id: string;
@@ -27,6 +28,7 @@ interface ImportSummary {
   rows: Array<{ row_number: number; status: string; sku?: string; message: string }>;
 }
 interface ApiResult<T> { success?: boolean; message?: string; data?: T; }
+interface ImportLocation { id: string; name: string; is_locked: boolean; }
 
 const columns = [
   "sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli",
@@ -251,6 +253,19 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [locations, setLocations] = useState<ImportLocation[]>([]);
+  const [initialStockLocation, setInitialStockLocation] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<ApiResult<ImportLocation[]>>("/api/locations").then(response => {
+      if (!active || !response.ok) return;
+      const available = (response.data.data ?? []).filter(location => !location.is_locked);
+      setLocations(available);
+      setInitialStockLocation(current => current || available[0]?.id || "");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const visibleRows = useMemo(() => filter === "ALL" ? rows : rows.filter(row => row.status === filter), [rows, filter]);
   const counts = useMemo(() => ({
@@ -283,7 +298,8 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
       if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan file import gagal.");
       setRows(response.data.data.rows.map(row => ({
         ...row,
-        action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP"
+        action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP",
+        initial_stock: 0
       })));
       setIdempotencyKey(crypto.randomUUID());
     } catch (caught) {
@@ -315,12 +331,14 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         body: JSON.stringify({
           idempotency_key: idempotencyKey,
           duplicate_mode: duplicateMode,
+          location_id: rows.some(row => row.status === "NEW" && row.action === "INSERT" && row.initial_stock > 0) ? initialStockLocation : null,
           rows: rows.map(row => ({
             row_number: row.row_number,
             status: row.status,
             action: row.action,
             product_id: row.product_id,
             data: row.data,
+            initial_stock: row.status === "NEW" && row.action === "INSERT" ? row.initial_stock : 0,
             message: row.reasons.join(" ")
           }))
         })
@@ -349,7 +367,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
 
       <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
-          <strong>Import Batch 1 hanya mengelola katalog dan harga produk.</strong> Proses ini tidak menambah atau mengubah stok. Gunakan menu Stok Masuk atau Penyesuaian untuk mencatat perubahan stok.
+          <strong>Produk baru langsung Aktif.</strong> Stok awal opsional hanya diproses untuk baris produk baru melalui RPC Stok Masuk resmi dan tercatat pada kartu mutasi. Baris Duplikat, Perbarui, dan Lewati tidak pernah menambah stok.
         </div>
 
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -380,6 +398,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
             <div className="rounded-xl bg-red-50 p-3"><p className="text-2xl font-bold text-red-700">{counts.invalidCount}</p><p className="text-xs text-red-800">Bermasalah</p></div>
           </div>
 
+          <label className="block max-w-sm space-y-1"><span className="text-xs font-semibold text-slate-700">Lokasi Stok Awal untuk produk baru</span><select value={initialStockLocation} onChange={event=>setInitialStockLocation(event.target.value)} className="min-h-10 w-full rounded-lg border border-slate-300 px-3" disabled={!locations.length}><option value="">Pilih lokasi stok</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
               Tampilkan
@@ -403,7 +422,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
           <div className="max-h-[38vh] overflow-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead className="sticky top-0 bg-slate-100 text-slate-700">
-                <tr><th className="p-3">Baris</th><th className="p-3">SKU / Produk</th><th className="p-3">Status</th><th className="p-3">Keterangan</th><th className="p-3">Tindakan</th></tr>
+                <tr><th className="p-3">Baris</th><th className="p-3">SKU / Produk</th><th className="p-3">Status</th><th className="p-3">Keterangan</th><th className="p-3">Stok Awal</th><th className="p-3">Tindakan</th></tr>
               </thead>
               <tbody>
                 {visibleRows.map(row => <tr key={row.row_number} className="border-t border-slate-100 align-top">
@@ -411,6 +430,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
                   <td className="p-3"><strong>{String(row.data?.sku ?? "—")}</strong><p className="mt-1 text-slate-500">{String(row.data?.name ?? "Data tidak valid")}</p>{row.product_label && <p className="mt-1 text-blue-700">Cocok: {row.product_label}</p>}</td>
                   <td className="p-3"><span className={"inline-flex rounded-full px-2 py-1 font-semibold " + (row.status === "NEW" ? "bg-emerald-100 text-emerald-800" : row.status === "INVALID" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800")}>{row.status === "NEW" ? "Baru" : row.status === "DUPLICATE" ? "Duplikat" : row.status === "WARNING_SIMILAR" ? "Nama mirip" : "Bermasalah"}</span></td>
                   <td className="max-w-xs whitespace-normal p-3 text-slate-600">{row.reasons.join(" ")}{row.duplicate_of_row && " Duplikat baris " + row.duplicate_of_row + "."}</td>
+                  <td className="p-3"><input aria-label={"Stok awal baris " + row.row_number} type="number" min="0" max="1000000" step="1" inputMode="numeric" value={row.initial_stock} disabled={row.status !== "NEW" || row.action !== "INSERT"} onChange={event=>setRows(current=>current.map(item=>item.row_number===row.row_number?{...item,initial_stock:Math.max(0,Math.min(1000000,Math.floor(Number(event.target.value)||0)))}:item))} className="w-24 rounded-lg border border-slate-300 px-2 py-2 disabled:bg-slate-100 disabled:text-slate-400"/></td>
                   <td className="p-3">
                     <select aria-label={"Tindakan baris " + row.row_number} value={row.action} onChange={event => changeRowAction(row.row_number, event.target.value as ImportAction)} disabled={row.status === "INVALID" || (row.status === "DUPLICATE" && !row.product_id)} className="min-h-9 rounded-lg border border-slate-300 px-2">
                       {row.status === "NEW" && <option value="INSERT">Tambahkan</option>}
@@ -439,7 +459,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
 
       <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-4">
         <button type="button" onClick={onClose} className={buttonClass + " border border-slate-300 text-slate-700"}>{summary ? "Tutup" : "Batal"}</button>
-        {!summary && rows.length > 0 && <button type="button" disabled={loading} onClick={() => void commitImport()} className={buttonClass + " bg-[#102b5c] text-white disabled:opacity-50"}>{loading ? "Memproses..." : "Konfirmasi Import"}</button>}
+        {!summary && rows.length > 0 && <button type="button" disabled={loading || (rows.some(row=>row.status==="NEW"&&row.action==="INSERT"&&row.initial_stock>0)&&!initialStockLocation)} onClick={() => void commitImport()} className={buttonClass + " bg-[#102b5c] text-white disabled:opacity-50"}>{loading ? "Memproses..." : "Konfirmasi Import"}</button>}
       </footer>
     </section>
   </div>, document.body);
