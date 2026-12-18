@@ -65,7 +65,8 @@ function makePdf(jpeg: Uint8Array, width: number, height: number): Blob {
   push(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
   for (const offset of offsets.slice(1)) push(String(offset).padStart(10, "0") + " 00000 n \n");
   push(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
-  return new Blob(chunks, { type: "application/pdf" });
+  const parts = chunks.map(chunk => chunk.slice().buffer as ArrayBuffer);
+  return new Blob(parts, { type: "application/pdf" });
 }
 
 export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
