@@ -34,7 +34,7 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.match(source, /\.eq\("tenant_id", tenantId\)/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
   assert.match(source, /p_user_id: user\.id/);
-  assert.match(source, /brand: z\.string\(\)\.trim\(\)\.max\(100\)/);
+  assert.match(source, /brand: z\.preprocess/);
   assert.match(source, /is_active/);
   assert.match(source, /const seenSku = new Map<string, number>\(\)/);
   assert.match(source, /const seenBarcode = new Map<string, number>\(\)/);
@@ -82,7 +82,7 @@ test("product update validates wholesale pairs and handles duplicate SKU conflic
 
 test("superadmin UUID path parameters are validated before database access", async () => {
   const source = await read("apps/api/src/routes/superadmin.ts");
-  assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 4);
+  assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 5);
 });
 
 test("warehouse can edit imported inactive products while stock actions only offer active products", async () => {
