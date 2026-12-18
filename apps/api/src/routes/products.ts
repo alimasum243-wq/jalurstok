@@ -67,12 +67,13 @@ productRoutes.get("/", async (c) => {
     .slice(0, 80)
     .trim();
 
+  const includeInactive = canViewAllLocations && c.req.query("include_inactive") === "true";
   let query = admin
     .from("products")
     .select("*")
     .eq("tenant_id", user.tenant_id)
-    .eq("is_active", true)
     .order("name");
+  if (!includeInactive) query = query.eq("is_active", true);
 
   if (c.req.query("page") !== undefined) {
     query = query.range((page - 1) * limit, page * limit - 1);
