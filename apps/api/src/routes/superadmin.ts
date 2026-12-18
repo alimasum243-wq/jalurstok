@@ -4,6 +4,7 @@ import { createAdminClient } from "../lib/supabase";
 import { platformAdminMiddleware } from "../middleware/platform-admin";
 import { z } from "zod";
 import type { Bindings, Variables } from "../types";
+import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 superRoutes.use("*", platformAdminMiddleware);
@@ -48,10 +49,11 @@ superRoutes.get("/tenants", async (c) => {
   ]);
   if (error || usersError) return c.json({ success: false, message: "Gagal memuat daftar usaha dan pengguna." }, 500);
   const tenantIds = (tenants ?? []).map(t => t.id);
-  const { data: subscriptions, error: subscriptionsError } = tenantIds.length
-    ? await admin.from("tenant_subscriptions").select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at").in("tenant_id", tenantIds).order("created_at", { ascending: false })
-    : { data: [], error: null };
-  if (subscriptionsError) return c.json({ success: false, message: "Gagal memuat status langganan." }, 500);
+  const subscriptionsResult = await queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
+    .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
+    .in("tenant_id", batch).order("created_at", { ascending: false }));
+  if (subscriptionsResult.error) return c.json({ success: false, message: "Gagal memuat status langganan." }, 500);
+  const subscriptions = subscriptionsResult.data.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const latestSubscription = new Map<string, NonNullable<typeof subscriptions>[number]>();
   for (const row of subscriptions ?? []) if (!latestSubscription.has(row.tenant_id)) latestSubscription.set(row.tenant_id, row);
   const usersByTenant = new Map<string, typeof users>();
