@@ -60,7 +60,6 @@ export function openWhatsAppRenewal(params: {
     "Sisa masa aktif: " + remaining,
     "",
     "Mohon informasi pembayaran dan bantuan aktivasi/perpanjangan."
-  ].join("
-");
+  ].join("\n");
   window.open("https://wa.me/6285777792792?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
 }
