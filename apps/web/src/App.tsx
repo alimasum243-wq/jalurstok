@@ -35,6 +35,26 @@ interface MeData {
   subscription?: { current_period_end?: string; status?: string; plan_id?: string };
 }
 type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT";
+const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
+const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
+const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
+const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT"];
+function readSavedTab(): Tab | null {
+  const queryTab = new URLSearchParams(window.location.search).get("tab")?.toUpperCase();
+  if (queryTab && validTabs.includes(queryTab as Tab)) return queryTab as Tab;
+  try { const stored = window.sessionStorage.getItem(ACTIVE_TAB_STORAGE_KEY)?.toUpperCase(); if (stored && validTabs.includes(stored as Tab)) return stored as Tab; } catch { /* URL fallback. */ }
+  return null;
+}
+function clearSavedNavigation(): void {
+  try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
+}
+function allowedTabsForRole(role: string): Tab[] {
+  if (role === "OWNER") return validTabs;
+  if (role === "CASHIER") return ["POS", "TX"];
+  if (role === "SALES") return ["POS", "OPS", "TX"];
+  if (role === "WAREHOUSE_ADMIN") return ["WH", "WOPS", "TX"];
+  return [];
+}
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -58,7 +78,7 @@ export default function App() {
   const [profileError,setProfileError] = useState("");
   const [signOutLoading,setSignOutLoading] = useState(false);
   const [signOutError,setSignOutError] = useState("");
-  const [tab,setTab] = useState<Tab>("POS");
+  const [tab,setTab] = useState<Tab>(() => readSavedTab() ?? "POS");
   const [menuOpen,setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
@@ -73,6 +93,8 @@ export default function App() {
       if(error)throw error;
       activeUserIdRef.current = null;
       initialTabAppliedRef.current = false;
+      clearSavedNavigation();
+      const url = new URL(window.location.href);url.searchParams.delete("tab");window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
       setSession(null);
       setMe(null);
       setProfileError("");
@@ -92,7 +114,10 @@ export default function App() {
       if (!result.data.data) throw new Error("Data profil usaha tidak tersedia.");
       setMe(result.data.data);
       if (!initialTabAppliedRef.current) {
-        if (result.data.data.user.role === "OWNER") setTab("HOME");
+        const allowedTabs = allowedTabsForRole(result.data.data.user.role);
+        const savedTab = readSavedTab();
+        const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
+        setTab(savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
         initialTabAppliedRef.current = true;
       }
     } catch(error) {
@@ -115,6 +140,12 @@ export default function App() {
     return()=>{document.removeEventListener("pointerdown",onPointerDown);document.removeEventListener("keydown",onKeyDown);};
   },[menuOpen]);
   useEffect(()=>{setMenuOpen(false);},[tab]);
+  useEffect(()=>{
+    if(!me || !sessionUserId || isAdminPath)return;
+    try{window.sessionStorage.setItem(ACTIVE_TAB_STORAGE_KEY,tab);}catch{/* URL is the fallback. */}
+    const url=new URL(window.location.href);
+    if(url.searchParams.get("tab")!==tab){url.searchParams.set("tab",tab);window.history.replaceState({},document.title,url.pathname+url.search+url.hash);}
+  },[tab,me,sessionUserId,isAdminPath]);
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
@@ -143,12 +174,15 @@ export default function App() {
       if(event==="SIGNED_OUT" || !current){
         activeUserIdRef.current = null;
         initialTabAppliedRef.current = false;
+        clearSavedNavigation();
+        const url=new URL(window.location.href);url.searchParams.delete("tab");window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
         setSession(null);
         setMe(null);
         setProfileError("");
       }else{
         const accountChanged = activeUserIdRef.current !== currentUserId;
         if(accountChanged){
+          if(activeUserIdRef.current !== null) clearSavedNavigation();
           activeUserIdRef.current = currentUserId;
           initialTabAppliedRef.current = false;
           setMe(null);
@@ -203,6 +237,8 @@ export default function App() {
             setIdleWarningSeconds(0);
             return;
           }
+          clearSavedNavigation();
+          const url=new URL(window.location.href);url.searchParams.delete("tab");window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
           setSession(null);setMe(null);setAuthMode("login");
           try{localStorage.removeItem(storageKey);}catch{/* Ignore unavailable storage. */}
         })();
