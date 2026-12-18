@@ -62,7 +62,6 @@ export default function App() {
       setMe(null);
       setProfileError("");
       setAuthMode(null);
-      try {
       window.location.replace("/");
     } catch(error) {
       setSignOutError(error instanceof Error?error.message:"Gagal keluar dari akun. Coba kembali.");
