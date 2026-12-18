@@ -13,9 +13,9 @@ const features = [
     accent: "bg-blue-50 text-[#1a3f7a]",
   },
   {
-    icon: CloudOff,
-    title: "Mode Offline Tanpa Khawatir Sinyal",
-    description: "Transaksi tetap berjalan saat internet terputus. Data tersinkron otomatis saat koneksi kembali.",
+    icon: RefreshCw,
+    title: "Sinkronisasi Operasional Real-Time",
+    description: "Kasir, gudang, dan tim Sales bekerja dengan data stok terbaru melalui satu alur online yang terhubung.",
     accent: "bg-emerald-50 text-[#0D9488]",
   },
   {
@@ -26,7 +26,7 @@ const features = [
   },
   {
     icon: Zap,
-    title: "Super Ringan Tanpa Beban Foto",
+    title: "Ringan & Hemat Kuota",
     description: "Katalog berbasis teks dan barcode membantu menghemat kuota serta tetap nyaman di HP spek standar.",
     accent: "bg-teal-50 text-[#0D9488]",
   },
