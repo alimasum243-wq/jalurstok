@@ -229,7 +229,7 @@ function escapeHtml(value: string): string {
 }
 
 export function printReceipt(data: ReceiptPdfData): void {
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=420,height=720");
+  const popup = window.open("", "_blank", "width=420,height=720");
   if (!popup) {
     throw new Error("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota.");
   }
