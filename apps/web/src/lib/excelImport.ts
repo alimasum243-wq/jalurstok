@@ -79,6 +79,7 @@ export async function parseProductWorkbook(file: File): Promise<ImportProductRow
   await workbook.xlsx.load(await file.arrayBuffer());
   const sheet = workbook.getWorksheet("Produk") ?? workbook.worksheets[0];
   if (!sheet || sheet.rowCount < 2) throw new Error("Sheet Produk tidak memiliki baris data.");
+  if (sheet.rowCount > 1001) throw new Error("Maksimal 1.000 baris produk per batch.");
   const headers = new Map<string, number>();
   sheet.getRow(1).eachCell((cell, column) => headers.set(String(cell.text).trim().toLocaleLowerCase("id-ID").replace(" (opsional)", ""), column));
   const required = ["sku", "nama produk", "satuan dasar", "harga modal", "harga ecer"];
