@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 
 export const PRODUCT_IMPORT_HEADERS = [
   "SKU", "Barcode", "Nama Produk", "Merek (Opsional)", "Satuan Dasar",
@@ -21,8 +21,8 @@ const parseOptionalNumber = (value: unknown, row: number, label: string): number
   if (!Number.isFinite(parsed)) throw new Error(`Baris ${row}: ${label} harus berupa angka.`);
   return parsed;
 };
-const cellValue = (cell: ExcelJS.Cell, row: number, label: string): unknown => {
-  if (cell.type === ExcelJS.ValueType.Formula) {
+const cellValue = (cell: ExcelJS.Cell, row: number, label: string, formulaType: number): unknown => {
+  if (cell.type === formulaType) {
     throw new Error(`Baris ${row}: rumus Excel tidak diperbolehkan pada kolom ${label}.`);
   }
   const value = cell.value;
@@ -31,7 +31,8 @@ const cellValue = (cell: ExcelJS.Cell, row: number, label: string): unknown => {
 };
 
 export async function downloadProductTemplate(): Promise<void> {
-  const workbook = new ExcelJS.Workbook();
+  const exceljs = (await import("exceljs")).default;
+  const workbook = new exceljs.Workbook();
   workbook.creator = "JalurStok";
   workbook.subject = "Template resmi import master produk Batch 1";
   workbook.created = new Date();
@@ -71,9 +72,10 @@ export async function downloadProductTemplate(): Promise<void> {
 }
 
 export async function parseProductWorkbook(file: File): Promise<ImportProductRow[]> {
+  const exceljs = (await import("exceljs")).default;
   if (!file.name.toLocaleLowerCase("id-ID").endsWith(".xlsx")) throw new Error("Gunakan file Excel .xlsx.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran file maksimal 10 MB.");
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new exceljs.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());
   const sheet = workbook.getWorksheet("Produk") ?? workbook.worksheets[0];
   if (!sheet || sheet.rowCount < 2) throw new Error("Sheet Produk tidak memiliki baris data.");
@@ -83,7 +85,7 @@ export async function parseProductWorkbook(file: File): Promise<ImportProductRow
   for (const header of required) if (!headers.has(header)) throw new Error(`Kolom wajib "${header}" tidak ditemukan. Unduh template resmi JalurStok.`);
   const get = (row: ExcelJS.Row, header: string, excelRow: number) => {
     const column = headers.get(header.toLocaleLowerCase("id-ID"));
-    return column ? cellValue(row.getCell(column), excelRow, header) : null;
+    return column ? cellValue(row.getCell(column), excelRow, header, exceljs.ValueType.Formula) : null;
   };
   const rows: ImportProductRow[] = [];
   sheet.eachRow((row, rowNumber) => {
@@ -109,15 +111,15 @@ export async function parseProductWorkbook(file: File): Promise<ImportProductRow
   return rows;
 }
 
-export function downloadImportFailureReport(failures: Array<{excel_row:number;sku:string;message:string}>): void {
-  const workbook = new ExcelJS.Workbook();
+export async function downloadImportFailureReport(failures: Array<{excel_row:number;sku:string;message:string}>): Promise<void> {
+  const exceljs = (await import("exceljs")).default;
+  const workbook = new exceljs.Workbook();
   const sheet = workbook.addWorksheet("Baris Bermasalah");
   sheet.addRow(["Baris Excel", "SKU", "Keterangan"]);
   failures.forEach(item => sheet.addRow([item.excel_row, safeCellText(item.sku), safeCellText(item.message)]));
   sheet.getRow(1).font = { bold: true };
-  void workbook.xlsx.writeBuffer().then(buffer => {
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = "Laporan-Import-Produk-Bermasalah.xlsx"; link.click(); URL.revokeObjectURL(url);
-  });
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = url; link.download = "Laporan-Import-Produk-Bermasalah.xlsx"; link.click(); URL.revokeObjectURL(url);
 }
