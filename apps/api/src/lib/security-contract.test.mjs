@@ -544,3 +544,17 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   const expected = ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"];
   for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
 });
+
+test("PDF and QR dependencies are bundled by Vite instead of externalized", async () => {
+  const manifest = JSON.parse(await read("apps/web/package.json"));
+  assert.ok(manifest.dependencies?.jspdf, "jspdf must be a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.dependencies?.qrcode, "qrcode must be a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.devDependencies?.["@types/qrcode"], "@types/qrcode must provide the official TypeScript declarations");
+
+  const viteConfig = await read("apps/web/vite.config.ts");
+  assert.doesNotMatch(
+    viteConfig,
+    /external\\s*:[\\s\\S]{0,240}["'](?:jspdf|qrcode)["']/,
+    "Vite must not externalize jspdf or qrcode"
+  );
+});
