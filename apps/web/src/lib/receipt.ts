@@ -214,11 +214,11 @@ export function downloadReceiptPdf(file: File): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export async function shareReceiptPdf(file: File, onFallback: () => void): Promise<void> {
+export async function shareReceiptPdf(file: File, onFallback: () => void, shareText = "Berikut nota resmi dari usaha Anda."): Promise<void> {
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
     try {
-      await nav.share({ files: [file], title: file.name, text: "Berikut nota penjualan Anda." });
+      await nav.share({ files: [file], title: file.name, text: shareText });
       return;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
