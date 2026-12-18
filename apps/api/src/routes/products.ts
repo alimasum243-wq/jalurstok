@@ -145,9 +145,12 @@ productRoutes.post("/import/commit", async c => {
   const validated = validateRows(body.rows, await getTenantProducts(admin, user.tenant_id));
   const { data: batch, error: batchError } = await admin.from("product_import_batches").insert({ tenant_id: user.tenant_id, actor_user_id: user.id, idempotency_key: key, source_type: "XLSX", total_rows: validated.length, summary: { status: "PROCESSING" } }).select("id").single();
   if (batchError || !batch) {
-    const { data: raced } = await admin.from("product_import_batches").select("summary").eq("tenant_id", user.tenant_id).eq("idempotency_key", key).maybeSingle();
+    const { data: raced } = await admin.from("product_import_batches").select("id,actor_user_id,summary").eq("tenant_id", user.tenant_id).eq("idempotency_key", key).maybeSingle();
     if (raced?.summary?.status === "PROCESSING") return c.json({ success: false, message: "Import dengan kunci ini masih diproses. Tunggu sebentar lalu coba kembali." }, 409);
-    if (raced) return c.json({ success: true, data: raced.summary, idempotent_replay: true });
+    if (raced) {
+      if (!(await ensureProductImportAudit(admin, c.env, user.tenant_id, raced.actor_user_id ?? user.id, raced.id, raced.summary ?? {}))) return c.json({ success: false, message: "Import sudah selesai, tetapi audit belum tersimpan. Coba kembali." }, 503);
+      return c.json({ success: true, data: raced.summary, idempotent_replay: true });
+    }
     return c.json({ success: false, message: "Import belum dapat dimulai. Silakan coba kembali." }, 503);
   }
   let inserted = 0, skipped = 0, failed = 0;
