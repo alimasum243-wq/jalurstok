@@ -65,6 +65,7 @@ txRoutes.post("/checkout", async (c) => {
     p_is_offline_sync: false
   });
   if (error) {
+    console.error("POS checkout RPC failed", { code: error.code, message: error.message.slice(0, 200) });
     const failure = mapCheckoutRpcError(error.message);
     return c.json({ success: false, ...failure }, failure.status);
   }
