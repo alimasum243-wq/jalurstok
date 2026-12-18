@@ -1,4 +1,3 @@
-import { labelPayment } from "./labels";
 export function openWhatsAppRenewal(params: {
   businessName: string;
   ownerEmail: string;
