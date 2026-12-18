@@ -289,7 +289,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
       if(file.size>10*1024*1024)throw new Error("Ukuran file maksimal 10 MB.");
       const parsedRows=extension==="csv"?await parseCsvFile(file):await parseWorkbook(file);
       const response = await apiFetch<ApiResult<{
-        rows: Array<Omit<PreviewRow, "action">>;
+        rows: Array<Omit<PreviewRow, "action" | "initial_stock">>;
         total_rows: number;
       }>>("/api/products/import/preview", {
         method: "POST",
