@@ -107,12 +107,12 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   };
 
   const updateQty = (item: CartItem, qty: number) => {
-    setCheckoutKey(crypto.randomUUID());
-    if (qty <= 0) { setCart((rows) => rows.filter((row) => row.id !== item.id)); return; }
+    if (qty <= 0) { setCheckoutKey(crypto.randomUUID()); setCart((rows) => rows.filter((row) => row.id !== item.id)); return; }
     if (item.stock_qty !== null && qty > item.stock_qty) {
       setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
       return;
     }
+    setCheckoutKey(crypto.randomUUID());
     setCart((rows) => rows.map((row) => row.id === item.id ? { ...row, qty } : row));
   };
 
