@@ -8,6 +8,7 @@ export interface ReceiptPdfData {
   items: Array<{ name: string; qty: number; price: number }>;
   total: number;
   payment: string;
+  status?: "LUNAS" | "DIBATALKAN";
   cashReceived?: number | null;
   change?: number | null;
 }
@@ -109,13 +110,14 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   ctx.font = "24px Arial";
   ctx.fillText("NOTA PENJUALAN", left + 178, y + 58);
   y += 138;
-  ctx.fillStyle = "#dcfce7";
+  const receiptStatus = data.status || "LUNAS";
+  ctx.fillStyle = receiptStatus === "DIBATALKAN" ? "#fee2e2" : "#dcfce7";
   ctx.beginPath();
   ctx.roundRect(left, y, right - left, 62, 16);
   ctx.fill();
-  ctx.fillStyle = "#166534";
+  ctx.fillStyle = receiptStatus === "DIBATALKAN" ? "#991b1b" : "#166534";
   ctx.font = "bold 27px Arial";
-  ctx.fillText("LUNAS", left + 24, y + 41);
+  ctx.fillText(receiptStatus, left + 24, y + 41);
   ctx.fillStyle = "#475569";
   ctx.font = "23px Arial";
   ctx.textAlign = "right";
@@ -238,6 +240,8 @@ export function printReceipt(data: ReceiptPdfData): void {
       <div class="line"><span>${item.qty} × ${money(item.price)}</span><strong>${money(item.qty * item.price)}</strong></div>
     </div>`).join("");
   const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";
+  const receiptStatus = data.status || "LUNAS";
+  const statusClass = receiptStatus === "DIBATALKAN" ? "cancelled" : "paid";
   popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota ${escapeHtml(data.invoice)}</title><style>
     @page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}
     header{text-align:center;border-bottom:1px dashed #64748b;padding-bottom:10px;margin-bottom:10px}.logo{max-width:48mm;max-height:22mm;object-fit:contain;margin:0 auto 8px}
@@ -245,9 +249,9 @@ export function printReceipt(data: ReceiptPdfData): void {
     .item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}
     .total{display:flex;justify-content:space-between;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}
     footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}
-    .paid{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}
+    .paid{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.cancelled{display:inline-block;background:#fee2e2;color:#991b1b;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}
     @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
-  </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="paid">LUNAS</span></header>
+  </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="${statusClass}">${receiptStatus}</span></header>
   <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div><div>Cabang: ${escapeHtml(data.locationName||"Lokasi usaha")}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
   ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
   <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
