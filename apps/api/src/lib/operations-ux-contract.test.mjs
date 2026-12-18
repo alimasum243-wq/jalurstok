@@ -30,7 +30,7 @@ test("POS mobile cart observer and contact picker have safe fallbacks", async ()
   assert.match(pos, /new IntersectionObserver/);
   assert.match(pos, /cartRef\.current/);
   assert.match(pos, /pb-28 lg:pb-0/);
-  assert.match(pos, /navigator\.contacts\.select\(\["name", "tel"\], \{ multiple: false \}\)/);
+  assert.match(pos, /contactNavigator\.contacts\.select\(\["name", "tel"\], \{ multiple: false \}\)/);
   assert.match(pos, /Akses kontak tersedia di Chrome Android; silakan ketik manual/);
   assert.match(pos, /error\.name === "AbortError"/);
   assert.match(pos, /startsWith\("\+62"\)/);
