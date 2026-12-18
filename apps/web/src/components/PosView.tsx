@@ -193,7 +193,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     locationName: receipt.locationName, customerName: receipt.customerName,
     items: receipt.items, total: receipt.total, payment: receipt.payment,
     cashReceived: receipt.cashReceived, change: receipt.change, isTrial: subscriptionStatus === "TRIALING"
-  } : null, [receipt?.invoice, receipt?.createdAt, receipt?.items, receipt?.total, receipt?.payment, receipt?.customerName, receipt?.locationName, receipt?.cashReceived, receipt?.change, businessName, businessLogoUrl]);
+  } : null, [receipt?.invoice, receipt?.createdAt, receipt?.items, receipt?.total, receipt?.payment, receipt?.customerName, receipt?.locationName, receipt?.cashReceived, receipt?.change, businessName, businessLogoUrl, subscriptionStatus]);
 
   useEffect(() => {
     let active = true;
