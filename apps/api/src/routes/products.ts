@@ -56,6 +56,14 @@ async function getTenantProducts(admin: ReturnType<typeof createAdminClient>, te
   }
   return result;
 }
+async function ensureProductImportAudit(admin: ReturnType<typeof createAdminClient>, env: Bindings, tenantId: string, actorUserId: string, batchId: string, summary: Record<string, unknown>): Promise<boolean> {
+  const { data, error } = await admin.from("tenant_audit_logs").select("id").eq("tenant_id", tenantId).eq("action", "PRODUCT_BULK_IMPORTED").eq("entity_type", "product_import_batch").eq("entity_id", batchId).maybeSingle();
+  if (error) return false;
+  if (data) return true;
+  const inserted = Number(summary.inserted ?? 0), skipped = Number(summary.skipped ?? 0), failed = Number(summary.failed ?? 0);
+  return writeTenantAuditLog(env, { tenantId, actorUserId, action: "PRODUCT_BULK_IMPORTED", entityType: "product_import_batch", entityId: batchId, summary: `Import produk: ${inserted} ditambahkan, ${skipped} dilewati, ${failed} gagal.`, metadata: summary });
+}
+
 function validateRows(rows: unknown[], existing: ProductRecord[]) {
   const seenSku = new Set<string>();
   const seenBarcode = new Set<string>();
@@ -131,6 +139,7 @@ productRoutes.post("/import/commit", async c => {
   if (lookupError) return c.json({ success: false, message: "Gagal memeriksa riwayat import." }, 500);
   if (previous) {
     if (previous.summary?.status === "PROCESSING") return c.json({ success: false, message: "Import dengan kunci ini masih diproses. Tunggu sebentar lalu coba kembali." }, 409);
+    if (!(await ensureProductImportAudit(admin, c.env, user.tenant_id, previous.actor_user_id ?? user.id, previous.id, previous.summary ?? {}))) return c.json({ success: false, message: "Import sudah selesai, tetapi audit belum tersimpan. Coba kembali." }, 503);
     return c.json({ success: true, data: previous.summary, idempotent_replay: true });
   }
   const validated = validateRows(body.rows, await getTenantProducts(admin, user.tenant_id));
@@ -158,7 +167,7 @@ productRoutes.post("/import/commit", async c => {
   const summary = { status: "COMPLETED", batch_id: batch.id, total: validated.length, inserted, skipped, failed, imported_rows: importedRows, failures };
   const { error: updateError } = await admin.from("product_import_batches").update({ inserted_count: inserted, skipped_count: skipped, failed_count: failed, summary }).eq("id", batch.id).eq("tenant_id", user.tenant_id);
   if (updateError) return c.json({ success: false, message: "Produk diproses tetapi laporan batch gagal disimpan. Hubungi administrator.", data: summary }, 503);
-  const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_BULK_IMPORTED", entityType: "product_import_batch", entityId: batch.id, summary: `Import produk: ${inserted} ditambahkan, ${skipped} dilewati, ${failed} gagal.`, metadata: summary });
+  const audited = await ensureProductImportAudit(admin, c.env, user.tenant_id, user.id, batch.id, summary);
   if (!audited) return c.json({ success: false, message: "Import selesai tetapi audit gagal dicatat.", data: summary }, 503);
   return c.json({ success: true, data: summary }, 201);
 });
