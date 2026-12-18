@@ -34,6 +34,8 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.match(source, /\.eq\("tenant_id", tenantId\)/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
   assert.match(source, /p_user_id: user\.id/);
+  assert.match(source, /p_location_id: parsed\.data\.location_id/);
+  assert.match(source, /initial_stock: row\.status === "NEW" && row\.action === "INSERT"/);
   assert.match(source, /brand: z\.preprocess/);
   assert.match(source, /is_active/);
   assert.match(source, /const seenSku = new Map<string, number>\(\)/);
@@ -55,12 +57,15 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   assert.doesNotMatch(modal, /esm\.sh|vite-ignore/);
   assert.match(modal, /addWorksheet\("Produk"\)/);
   assert.match(modal, /addWorksheet\("Panduan"\)/);
+  assert.match(modal, /initial_stock: 0/);
+  assert.match(modal, /Lokasi Stok Awal untuk produk baru/);
+  assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/);
   assert.match(modal, /getColumn\(1\)\.numFmt = "@"/);
   assert.match(modal, /getColumn\(2\)\.numFmt = "@"/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(modal.includes(column), "missing template column " + column);
   }
-  assert.match(modal, /tidak menambah atau mengubah stok/i);
+  assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/i);
   assert.match(warehouse, /Tambah Produk/);
   assert.match(warehouse, /Import Excel/);
   assert.match(warehouse, /saveProduct/);
@@ -97,4 +102,17 @@ test("warehouse can edit imported inactive products while stock actions only off
   assert.match(warehouse, /products\.filter\(product=>product\.is_active!==false\)/);
   assert.match(products, /const includeInactive = canViewAllLocations && c\.req\.query\("include_inactive"\) === "true"/);
   assert.match(pos, /is_active\?:boolean/);
+});
+
+test("opening stock import is atomic, tenant-scoped, and protected by batch idempotency", async () => {
+  const sql = await read("supabase/migrations/20261219010000_product_import_initial_stock.sql");
+  assert.match(sql, /commit_product_import_batch\([\s\S]*?p_location_id UUID/);
+  assert.match(sql, /IF v_existing_status = 'COMPLETED' THEN[\s\S]*?RETURN v_existing_summary/);
+  assert.match(sql, /UNIQUE \(tenant_id, idempotency_key\)/);
+  assert.match(sql, /public\.process_stock_inbound\([\s\S]*?p_tenant_id, p_location_id, v_product_id, v_initial_stock/);
+  assert.match(sql, /RETURNING id INTO v_product_id/);
+  assert.match(sql, /v_initial_stock > 0 AND \(p_location_id IS NULL OR v_action <> 'INSERT'\)/);
+  assert.match(sql, /u\.tenant_id = p_tenant_id[\s\S]*?u\.role IN \('OWNER', 'WAREHOUSE_ADMIN'\)/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.commit_product_import_batch\(UUID, UUID, TEXT, TEXT, JSONB, UUID\)/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.commit_product_import_batch\(UUID, UUID, TEXT, TEXT, JSONB, UUID\)[\s\S]*?TO service_role/);
 });

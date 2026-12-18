@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("POS exposes only cash and non-cash while retaining legacy QRIS labels", async () => {
+  const [pos, labels, history, dashboard] = await Promise.all([
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/lib/labels.ts"),
+    read("apps/web/src/components/TransactionsView.tsx"),
+    read("apps/web/src/components/OwnerDashboard.tsx")
+  ]);
+  assert.match(pos, /useState<"CASH" \| "TRANSFER">\("CASH"\)/);
+  assert.match(pos, /grid grid-cols-2 gap-2/);
+  assert.match(pos, /payment_method: pay/);
+  assert.match(pos, /Non-Tunai mencakup Transfer Bank, QRIS, E-Wallet, atau Kartu/);
+  assert.match(labels, /TRANSFER: "Non-Tunai"/);
+  assert.match(labels, /QRIS: "Non-Tunai"/);
+  assert.match(history, /paymentFilter==="NON_CASH"\?tx\.payment_method==="TRANSFER"\|\|tx\.payment_method==="QRIS"/);
+  assert.match(dashboard, /Non-Tunai/);
+  assert.doesNotMatch(pos, /setPay\("QRIS"\)/);
+});
+
+test("POS mobile cart observer and contact picker have safe fallbacks", async () => {
+  const pos = await read("apps/web/src/components/PosView.tsx");
+  assert.match(pos, /new IntersectionObserver/);
+  assert.match(pos, /cartRef\.current/);
+  assert.match(pos, /pb-28 lg:pb-0/);
+  assert.match(pos, /contactNavigator\.contacts\.select\(\["name", "tel"\], \{ multiple: false \}\)/);
+  assert.match(pos, /Akses kontak tersedia di Chrome Android; silakan ketik manual/);
+  assert.match(pos, /error\.name === "AbortError"/);
+  assert.match(pos, /startsWith\("\+62"\)/);
+  assert.match(pos, /aria-label="Pilih dari kontak HP"/);
+});
+
+test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", async () => {
+  const [receipt, whatsapp, pos, history, app] = await Promise.all([
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/whatsapp.ts"),
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/TransactionsView.tsx"),
+    read("apps/web/src/App.tsx")
+  ]);
+  assert.match(receipt, /await import\("jspdf"\)/);
+  assert.match(receipt, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(receipt, /data\.isTrial/);
+  assert.match(receipt, /nav\.share\(\{ files: \[file\], title: file\.name, text:/);
+  assert.match(whatsapp, /params\.isTrial \?/);
+  assert.match(pos, /subscriptionStatus === "TRIALING"/);
+  assert.match(history, /subscriptionStatus==="TRIALING"/);
+  assert.match(app, /subscriptionStatus=\{me\.subscription\?\.status\?\?""\} role=\{role\}/);
+});
+
+test("landing and business menu use consistent branding and payment copy", async () => {
+  const [landing, app] = await Promise.all([
+    read("apps/web/src/pages/LandingPage.tsx"),
+    read("apps/web/src/App.tsx")
+  ]);
+  assert.match(landing, /tunai dan non-tunai \(Transfer Bank, QRIS, dll\.\)/);
+  assert.match(app, /Profil, Logo & Tim/);
+  assert.doesNotMatch(app, /Kelola Tim & Usaha/);
+});

@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
+
 import { labelPayment } from "../lib/labels";
-import { Camera } from "lucide-react";
+import { Camera, Contact } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
-interface ReceiptState { invoice:string; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; createdAt:string; }
+interface ReceiptState { invoice:string; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; customerName:string; locationName:string; cashReceived:number; change:number; createdAt:string; }
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
@@ -23,16 +24,53 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [checkoutKey, setCheckoutKey] = useState(() => crypto.randomUUID());
-  const [pay, setPay] = useState<"CASH" | "TRANSFER" | "QRIS">("CASH");
+  const [pay, setPay] = useState<"CASH" | "TRANSFER">("CASH");
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
+  const [contactInfo, setContactInfo] = useState("");
   const [cashReceived, setCashReceived] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{type:"error"|"success"|"info";text:string}|null>(null);
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
+  const [receiptPdfFile, setReceiptPdfFile] = useState<File|null>(null);
+  const [receiptTools, setReceiptTools] = useState<typeof import("../lib/receipt") | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
+  const [showCartShortcut, setShowCartShortcut] = useState(false);
   const cartRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const target = cartRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setShowCartShortcut(!entry.isIntersecting), { root: null, threshold: 0.12 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
+  async function choosePhoneContact() {
+    type ContactPickerNavigator = Navigator & { contacts?: { select: (properties: string[], options?: { multiple?: boolean }) => Promise<Array<{ name?: string[]; tel?: string[] }>> } };
+    const contactNavigator = navigator as ContactPickerNavigator;
+    if (!("contacts" in navigator) || !("ContactsManager" in window) || !contactNavigator.contacts) {
+      setContactInfo("Akses kontak tersedia di Chrome Android; silakan ketik manual.");
+      return;
+    }
+    try {
+      const selected = await contactNavigator.contacts.select(["name", "tel"], { multiple: false });
+      const contact = selected[0];
+      if (!contact) return;
+      if (contact.name?.[0]) setCustomerName(contact.name[0].trim());
+      if (contact.tel?.[0]) {
+        let normalized = contact.tel[0].replace(/[\s\-()]/g, "");
+        if (normalized.startsWith("+62")) normalized = "0" + normalized.slice(3);
+        else if (normalized.startsWith("62")) normalized = "0" + normalized.slice(2);
+        setPhone(normalized);
+      }
+      setContactInfo("");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setContactInfo("Kontak tidak dapat dibuka. Silakan isi manual.");
+    }
+  }
 
   const products = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id-ID");
@@ -134,7 +172,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),customerName:customerName.trim(),locationName:locations.find((location)=>location.id===locationId)?.name||"Lokasi usaha",cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,createdAt:new Date().toISOString()});
         setCart([]); setCheckoutKey(crypto.randomUUID()); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) { setMessage({type:"error",text:"Koneksi ke server terputus. Transaksi belum disimpan; periksa internet lalu coba kembali."}); return; }
@@ -146,10 +184,49 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   const receiptMessage = useMemo(() => receipt ? {
     phone: receipt.phone, invoice: receipt.invoice, businessName, items: receipt.items,
-    total: receipt.total, payment: receipt.payment, pendingSync: false
+    total: receipt.total, payment: receipt.payment, pendingSync: false, customerName: receipt.customerName,
+    locationName: receipt.locationName, createdAt: receipt.createdAt, isTrial: subscriptionStatus === "TRIALING"
   } : null, [receipt,businessName]);
 
-  return <div className="space-y-4"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+  const receiptPdfData = useMemo(() => receipt ? {
+    businessName, businessLogoUrl, invoice: receipt.invoice, createdAt: receipt.createdAt,
+    locationName: receipt.locationName, customerName: receipt.customerName,
+    items: receipt.items, total: receipt.total, payment: receipt.payment,
+    cashReceived: receipt.cashReceived, change: receipt.change, isTrial: subscriptionStatus === "TRIALING"
+  } : null, [receipt?.invoice, receipt?.createdAt, receipt?.items, receipt?.total, receipt?.payment, receipt?.customerName, receipt?.locationName, receipt?.cashReceived, receipt?.change, businessName, businessLogoUrl, subscriptionStatus]);
+
+  useEffect(() => {
+    let active = true;
+    if (!receiptPdfData) {
+      setReceiptPdfFile(null);
+      setReceiptTools(null);
+      return () => { active = false; };
+    }
+    void import("../lib/receipt").then(async tools => {
+      const file = await tools.generateReceiptPdf(receiptPdfData);
+      if (active) {
+        setReceiptTools(tools);
+        setReceiptPdfFile(file);
+      }
+    }).catch(() => {
+      if (active) setMessage({ type: "error", text: "Transaksi tersimpan, tetapi PDF nota gagal disiapkan. Anda tetap dapat mencetak struk atau mengirim nota teks." });
+    });
+    return () => { active = false; };
+  }, [receiptPdfData]);
+
+  function downloadPdf() {
+    if (!receiptPdfFile || !receiptTools) return;
+    receiptTools.downloadReceiptPdf(receiptPdfFile);
+  }
+  function sharePdf() {
+    if (!receiptPdfFile || !receiptTools) return;
+    const receiptPhone = receipt?.phone ?? "";
+    void receiptTools.shareReceiptPdf(receiptPdfFile, () => {
+      if (receiptMessage) openWhatsAppReceipt({ ...receiptMessage, phone: receiptPhone });
+    });
+  }
+
+  return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
@@ -166,24 +243,24 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Keranjang</h2><p className="mt-1 text-xs text-slate-500">Periksa barang dan jumlah sebelum menyimpan.</p></div><span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">{cart.length} produk</span></div>
       {cart.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-sm"><div className="min-w-0"><div className="truncate font-medium">{item.name}</div><div className="text-xs tabular-nums text-slate-500">{money(priceOf(item))} × {item.qty}{item.wholesale_price!=null&&item.wholesale_min_qty!=null&&item.qty>=item.wholesale_min_qty?<span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">Grosir aktif</span>:null}</div></div><div className="flex shrink-0 items-center gap-1"><button type="button" aria-label={`Kurangi ${item.name}`} onClick={()=>updateQty(item,item.qty-1)} className="min-h-10 min-w-10 rounded-xl border text-lg">−</button><span className="min-w-7 text-center font-semibold tabular-nums">{item.qty}</span><button type="button" aria-label={`Tambah ${item.name}`} onClick={()=>updateQty(item,item.qty+1)} className="min-h-10 min-w-10 rounded-xl border text-lg">+</button></div></div>)}
       {!cart.length&&<div className="rounded-xl border border-dashed bg-slate-50 px-4 py-7 text-center"><p className="font-semibold text-slate-700">Keranjang masih kosong</p><p className="mt-1 text-sm text-slate-500">Pilih produk dari daftar untuk mulai transaksi.</p></div>}
-      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nama pembeli (opsional)</span><input value={customerName} onChange={(e)=>setCustomerName(e.target.value)} className="min-h-11 w-full rounded-xl border px-3 py-3 text-base"/></label>
+      <div className="space-y-1"><label className="block text-xs font-semibold text-slate-600" htmlFor="pos-customer-name">Nama Pembeli (opsional)</label><div className="flex gap-2"><input id="pos-customer-name" value={customerName} onChange={(e)=>setCustomerName(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base"/><button type="button" onClick={()=>void choosePhoneContact()} aria-label="Pilih dari kontak HP" title="Pilih dari kontak HP" className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Contact size={19}/></button></div>{contactInfo&&<p role="status" className="text-xs text-amber-700">{contactInfo}</p>}</div>
       <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nomor WhatsApp (opsional)</span><input value={phone} onChange={(e)=>setPhone(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Contoh: 081234567890"/></label>
-      <div className="grid grid-cols-3 gap-2">{(["CASH","TRANSFER","QRIS"] as const).map((m)=><button key={m} type="button" onClick={()=>setPay(m)} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay===m?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>{labelPayment(m)}</button>)}</div>
+      <div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>setPay("CASH")} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="CASH"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Tunai</button><button type="button" onClick={()=>setPay("TRANSFER")} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="TRANSFER"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Non-Tunai</button></div>{pay==="TRANSFER"&&<p className="text-xs text-slate-500">Non-Tunai mencakup Transfer Bank, QRIS, E-Wallet, atau Kartu.</p>}
       <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><div className="flex items-center justify-between gap-3 text-sm font-semibold text-blue-950"><span>Total pembayaran</span><span className="text-right text-xl font-bold tabular-nums">{money(total)}</span></div><p className="mt-2 text-xs text-blue-800">{cart.reduce((sum,item)=>sum+item.qty,0)} barang · Pembayaran {labelPayment(pay)}</p></div>
-      {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setCashReceived(String(total))} className="rounded-xl border bg-white px-3 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="rounded-xl border bg-white px-3 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
+      {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" inputMode="numeric" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} placeholder="0" className="w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><button type="button" onClick={()=>setCashReceived(String(total))} className="min-h-10 rounded-xl border bg-white px-2 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="min-h-10 rounded-xl border bg-white px-2 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
       {message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
-      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">Transaksi berhasil</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>window.print()} className="rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
+      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">Transaksi berhasil</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={downloadPdf} className="min-h-10 rounded-xl border border-[#102b5c] bg-white px-3 py-2 text-xs font-semibold text-[#102b5c] disabled:opacity-50">{receiptPdfFile?"Unduh PDF":"Menyiapkan PDF..."}</button><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={sharePdf} className="min-h-10 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Bagikan PDF ke WA</button><button type="button" onClick={()=>window.print()} className="min-h-10 rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="min-h-10 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-40">Kirim Teks WA</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
       <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
       <section className="receipt-print hidden text-black">
         <header className="mb-3 text-center">{businessLogoUrl&&<img src={businessLogoUrl} alt={`Logo ${businessName}`} className="mx-auto mb-2"/>}<h1 className="text-base font-bold">{businessName}</h1><p className="text-xs">Struk Pembelian</p></header>
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
         <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
         <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p></div>
-        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
+        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><img src="/icon-192.png" alt="JalurStok" className="mx-auto mb-1 h-7 w-7 object-contain" onError={event=>{event.currentTarget.style.display="none";}}/><p>Dibuat dengan JalurStok · jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
-    {cart.length > 0 && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+    {cart.length > 0 && showCartShortcut && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-[0_8px_30px_rgba(15,23,42,.18)] backdrop-blur">
         <div className="min-w-0"><p className="text-xs font-semibold text-slate-500">{cart.reduce((sum,item)=>sum+item.qty,0)} barang di keranjang</p><p className="truncate text-base font-bold tabular-nums text-[#102b5c]">{money(total)}</p></div>
         <button type="button" onClick={()=>cartRef.current?.scrollIntoView({behavior:"smooth",block:"start"})} className="min-h-11 shrink-0 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#183c78]">Lihat Keranjang / Bayar</button>
