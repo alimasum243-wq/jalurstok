@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal, LogOut } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
-import { offlineDb, type OfflineTx } from "./lib/offlineDb";
 import { labelRole, labelSubscription, labelPlan } from "./lib/labels";
 import { openWhatsAppRenewal } from "./lib/whatsapp";
 import AuthPage from "./pages/AuthPage";
@@ -51,19 +50,7 @@ export default function App() {
   const [tab,setTab] = useState<Tab>("POS");
   const [menuOpen,setMenuOpen] = useState(false);
   const [warehouseInitialTab,setWarehouseInitialTab] = useState<"products"|"inbound">("products");
-  const [offlineRows,setOfflineRows] = useState<OfflineTx[]>([]);
-  const [syncBusy,setSyncBusy] = useState(false);
   const [isOnline,setIsOnline] = useState(navigator.onLine);
-  const syncingRef = useRef(false);
-  const refreshOfflineRows = useCallback(async()=>{
-    const tenantId = me?.tenant.id;
-    if (!tenantId) { setOfflineRows([]); return; }
-    const rows = await offlineDb.offlineTxs.where("tenant_id").equals(tenantId).sortBy("created_at");
-    setOfflineRows(rows);
-  },[me?.tenant.id]);
-  const onSyncCompleted = useCallback(()=>{
-    void refreshOfflineRows();
-  },[refreshOfflineRows]);
   const handleSignOut = useCallback(async()=>{
     if(signOutLoading)return;
     setSignOutLoading(true);
@@ -74,13 +61,8 @@ export default function App() {
       setSession(null);
       setMe(null);
       setProfileError("");
-      setOfflineRows([]);
       setAuthMode(null);
       try {
-        await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
-      } catch {
-        // Cache cleanup must never prevent the authenticated session from ending.
-      }
       window.location.replace("/");
     } catch(error) {
       setSignOutError(error instanceof Error?error.message:"Gagal keluar dari akun. Coba kembali.");
@@ -105,43 +87,6 @@ export default function App() {
     if (target === "WH") setWarehouseInitialTab("products");
     setTab(target);
   }, []);
-  const syncOfflineQueue = useCallback(async()=>{
-    const tenantId = me?.tenant.id;
-    if(!session||!tenantId||!navigator.onLine||syncingRef.current)return;
-    syncingRef.current=true;setSyncBusy(true);
-    let didSync = false;
-    try {
-      const pending=await offlineDb.offlineTxs.where("tenant_id").equals(tenantId).and(row=>row.status==="PENDING").sortBy("created_at");
-      for(const row of pending){
-        if(!row.id)continue;
-        try {
-          const res=await apiFetch<ApiResponse<unknown>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(row.payload)});
-          if(res.ok) {
-            // A 2xx response is final, including an idempotent duplicate replay.
-            await offlineDb.offlineTxs.delete(row.id);
-            didSync = true;
-          } else if(res.status>=400 && res.status<500 && ![408,429].includes(res.status)) {
-            await offlineDb.offlineTxs.update(row.id,{
-              status:"FAILED",
-              error_message:res.data.message||`Transaksi ditolak server (HTTP ${res.status}).`
-            });
-          } else {
-            // Network errors, timeouts, 408/429 and 5xx remain PENDING for retry.
-            break;
-          }
-        } catch(error) {
-          // TypeError (fetch/network) and timeout exceptions are retryable.
-          if(error instanceof TypeError || (error instanceof DOMException && error.name==="TimeoutError")) break;
-          break;
-        }
-      }
-    } finally {
-      syncingRef.current=false;
-      setSyncBusy(false);
-      await refreshOfflineRows();
-      if (didSync) window.dispatchEvent(new Event("jalurstok:offline-sync-completed"));
-    }
-  },[session,me?.tenant.id,refreshOfflineRows]);
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
@@ -149,6 +94,10 @@ export default function App() {
     window.addEventListener("offline",onOffline);
     return()=>{window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
   },[]);
+  useEffect(()=>{
+    if(!session||isAdminPath)return;
+    void loadProfile();
+  },[session,isAdminPath,loadProfile]);
   useEffect(()=>{
     if(supabaseConfigError){setAuthLoading(false);return;}
     let mounted=true;
@@ -208,7 +157,7 @@ export default function App() {
             setIdleWarningSeconds(0);
             return;
           }
-          setSession(null);setMe(null);setOfflineRows([]);setAuthMode("login");
+          setSession(null);setMe(null);setAuthMode("login");
           try{localStorage.removeItem(storageKey);}catch{/* Ignore unavailable storage. */}
         })();
         return;
@@ -235,21 +184,6 @@ export default function App() {
       idleLogoutStartedRef.current=false;
     };
   },[session,passwordRecovery]);
-  useEffect(()=>{
-    if(!session||isAdminPath)return;
-    void loadProfile();void refreshOfflineRows();
-    const online=()=>{void syncOfflineQueue();};
-    window.addEventListener("online",online);
-    return()=>window.removeEventListener("online",online);
-  },[session,isAdminPath,loadProfile,refreshOfflineRows,syncOfflineQueue]);
-  useEffect(()=>{if(session&&me&&navigator.onLine)void syncOfflineQueue();},[session,me,syncOfflineQueue]);
-  useEffect(()=>{
-    if (!session || !me || !offlineRows.some((row)=>row.status==="PENDING")) return;
-    const retry = window.setInterval(()=>{
-      if (offlineRows.some((row)=>row.status==="PENDING") && navigator.onLine && !syncingRef.current) void syncOfflineQueue();
-    },45000);
-    return ()=>window.clearInterval(retry);
-  },[session,me,offlineRows,syncOfflineQueue]);
   async function handlePasswordRecovery(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setRecoveryMessage("");
     if(newPassword.length<6){setRecoveryMessage("Kata sandi minimal 6 karakter.");return;}
@@ -259,6 +193,7 @@ export default function App() {
     catch(error){setRecoveryMessage(error instanceof Error?error.message:"Gagal memperbarui kata sandi.");}
     finally{setRecoveryLoading(false);}
   }
+  if(!isOnline)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-4 rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-amber-50 text-amber-700"><span className="text-2xl">!</span></div><h1 className="text-xl font-bold text-slate-900">Koneksi internet diperlukan</h1><p className="text-sm leading-6 text-slate-600">JalurStok hanya dapat digunakan saat perangkat terhubung ke internet. Periksa koneksi, lalu coba lagi.</p><button type="button" onClick={()=>window.location.reload()} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Coba Lagi</button></section></main>;
   if(authLoading)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div role="status" aria-live="polite" className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="mx-auto h-10 w-auto"/><div className="h-3 animate-pulse rounded bg-slate-100"/><div className="h-3 w-2/3 animate-pulse rounded bg-slate-100"/><p className="text-center text-sm text-slate-500">Memeriksa sesi...</p></div></main>;
   if(supabaseConfigError)return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="mb-2 text-lg font-bold text-slate-900">JalurStok belum siap</h1><p className="text-sm leading-6 text-red-700">{supabaseConfigError}</p></div></main>;
   if(passwordRecovery)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><form onSubmit={handlePasswordRecovery} className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-auto w-full max-w-[260px]"/><div><h1 className="text-xl font-bold text-slate-900">Atur Kata Sandi Baru</h1><p className="mt-1 text-sm text-slate-600">Gunakan kata sandi minimal 6 karakter.</p></div><label className="block space-y-1"><span className="text-sm font-medium">Kata sandi baru</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showNewPassword?"text":"password"} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showNewPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowNewPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showNewPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label><label className="block space-y-1"><span className="text-sm font-medium">Konfirmasi kata sandi</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showConfirmPassword?"Sembunyikan konfirmasi":"Tampilkan konfirmasi"} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showConfirmPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{recoveryMessage&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{recoveryMessage}</p>}<button disabled={recoveryLoading} className="w-full rounded-lg bg-[#102b5c] py-3 text-sm font-semibold text-white disabled:opacity-50">{recoveryLoading?"Menyimpan...":"Simpan Kata Sandi Baru"}</button></form></main>;
@@ -272,9 +207,7 @@ export default function App() {
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
   const isOwner=role==="OWNER";
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
-  const pendingCount=offlineRows.filter(r=>r.status==="PENDING").length;
-  const failedRows=offlineRows.filter(r=>r.status==="FAILED");
-  const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
+    const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
     ...(isOwner?[
       {id:"HOME" as const,label:"Dasbor",icon:LayoutDashboard},
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
@@ -302,17 +235,16 @@ export default function App() {
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-icon.svg" alt="JalurStok" className="h-9 w-9 shrink-0 object-contain sm:hidden"/><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="hidden h-10 w-auto max-w-[150px] shrink-0 object-contain sm:block"/>{me.tenant.logo_url&&<img src={me.tenant.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"/>}<div className="min-w-0 border-l pl-2 sm:pl-3"><p className="truncate text-sm font-bold text-slate-900">{me.tenant.business_name}</p><p className="truncate text-xs text-slate-500">{me.user.name} · {labelRole(role)} · {me.location?.name||"Semua Lokasi"}</p></div></div>
-        <div className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${isOnline?"bg-emerald-50 text-emerald-700":"bg-amber-100 text-amber-900"}`}>{isOnline?"● Online":"● Offline"}</span>{days!==null&&<span className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${days<=1?"bg-red-100 text-red-800":days<=3?"bg-amber-100 text-amber-900":"bg-blue-50 text-blue-800"}`}>{labelSubscription(me.subscription?.status)} · {days} hari</span>}{!isOwner&&<><BugReportButton compact/><button type="button" onClick={()=>void handleSignOut()} aria-label="Keluar" title="Keluar" className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600"><LogOut size={17}/></button></>}</div>
+        <div className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">● Online</span>{days!==null&&<span className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${days<=1?"bg-red-100 text-red-800":days<=3?"bg-amber-100 text-amber-900":"bg-blue-50 text-blue-800"}`}>{labelSubscription(me.subscription?.status)} · {days} hari</span>}{!isOwner&&<><BugReportButton compact/><button type="button" onClick={()=>void handleSignOut()} aria-label="Keluar" title="Keluar" className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600"><LogOut size={17}/></button></>}</div>
       </div>
       <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<><button onClick={()=>setTab("AUDIT")} aria-current={tab==="AUDIT"?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+(tab==="AUDIT"?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>Riwayat Audit</button><BugReportButton compact/><button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Menu ▾</button></>}</nav>
     </header>
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
       
-      {(pendingCount>0||failedRows.length>0)&&<section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-live="polite"><div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm text-amber-950">Antrean offline</b><p className="text-xs text-amber-900">{pendingCount} menunggu · {failedRows.length} gagal</p></div><button type="button" onClick={()=>void syncOfflineQueue()} disabled={syncBusy||!navigator.onLine||pendingCount===0} className="rounded-lg bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{syncBusy?"Menyinkronkan...":"Sinkronkan Sekarang"}</button></div>{failedRows.map(row=><div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-white p-2"><p className="min-w-0 text-xs text-red-700">{row.error_message||row.offline_sync_id}</p><button type="button" onClick={async()=>{if(row.id)await offlineDb.offlineTxs.delete(row.id);await refreshOfflineRows();}} className="shrink-0 rounded border px-3 py-1.5 text-xs text-red-700">Hapus</button></div>)}</section>}
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={navigateDashboard} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
-      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} onQueueUpdated={refreshOfflineRows} onSyncCompleted={onSyncCompleted}/ >}
+      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/ >}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
         {isOwner&&<div className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white p-1">
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
