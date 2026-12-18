@@ -211,7 +211,9 @@ function parseImportNumber(value: unknown): number | undefined {
   if (!raw) return undefined;
   const normalized = raw.includes(",")
     ? raw.replace(/\./g, "").replace(",", ".")
-    : raw;
+    : /^\d{1,3}(?:\.\d{3})+$/.test(raw)
+      ? raw.replace(/\./g, "")
+      : raw;
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
