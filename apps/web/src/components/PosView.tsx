@@ -22,6 +22,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [checkoutKey, setCheckoutKey] = useState(() => crypto.randomUUID());
   const [pay, setPay] = useState<"CASH" | "TRANSFER" | "QRIS">("CASH");
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -80,6 +81,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   const add = (product: Product) => {
     setMessage(null);
+    setCheckoutKey(crypto.randomUUID());
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
     if (product.stock_qty !== null && nextQty > product.stock_qty) {
@@ -105,6 +107,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   };
 
   const updateQty = (item: CartItem, qty: number) => {
+    setCheckoutKey(crypto.randomUUID());
     if (qty <= 0) { setCart((rows) => rows.filter((row) => row.id !== item.id)); return; }
     if (item.stock_qty !== null && qty > item.stock_qty) {
       setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
@@ -118,8 +121,9 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
     setBusy(true); setMessage(null);
-    const syncId = "SALE-" + crypto.randomUUID();
+    const syncId = "SALE-" + checkoutKey;
     const payload = {
+      offline_sync_id: checkoutKey,
       location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
       customer_phone: phone.trim() || null,
       items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
@@ -130,7 +134,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
         setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),createdAt:new Date().toISOString()});
-        setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
+        setCart([]); setCheckoutKey(crypto.randomUUID()); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) { setMessage({type:"error",text:"Koneksi ke server terputus. Transaksi belum disimpan; periksa internet lalu coba kembali."}); return; }
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
