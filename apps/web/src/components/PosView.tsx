@@ -81,13 +81,13 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   const add = (product: Product) => {
     setMessage(null);
-    setCheckoutKey(crypto.randomUUID());
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
     if (product.stock_qty !== null && nextQty > product.stock_qty) {
       setMessage({ type: "error", text: "Jumlah melebihi stok yang tersedia." });
       return;
     }
+    setCheckoutKey(crypto.randomUUID());
     setCart((current) => existing
       ? current.map((item) => item.id === product.id ? { ...item, qty: nextQty } : item)
       : [...current, { ...product, qty: 1 }]);
@@ -108,6 +108,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   const updateQty = (item: CartItem, qty: number) => {
     if (qty <= 0) { setCheckoutKey(crypto.randomUUID()); setCart((rows) => rows.filter((row) => row.id !== item.id)); return; }
+    if (qty === item.qty) return;
     if (item.stock_qty !== null && qty > item.stock_qty) {
       setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
       return;
