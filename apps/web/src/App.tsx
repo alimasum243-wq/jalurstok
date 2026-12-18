@@ -75,10 +75,23 @@ export default function App() {
         if(!row.id)continue;
         try {
           const res=await apiFetch<ApiResponse<unknown>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(row.payload)});
-          if(res.ok)await offlineDb.offlineTxs.delete(row.id);
-          else if([400,403,404,423].includes(res.status))await offlineDb.offlineTxs.update(row.id,{status:"FAILED",error_message:res.data.message||"Transaksi ditolak server."});
-          else if(res.status===0)break;
-        } catch { break; }
+          if(res.ok) {
+            // A 2xx response is final, including an idempotent duplicate replay.
+            await offlineDb.offlineTxs.delete(row.id);
+          } else if(res.status>=400 && res.status<500 && ![408,429].includes(res.status)) {
+            await offlineDb.offlineTxs.update(row.id,{
+              status:"FAILED",
+              error_message:res.data.message||`Transaksi ditolak server (HTTP ${res.status}).`
+            });
+          } else {
+            // Network errors, timeouts, 408/429 and 5xx remain PENDING for retry.
+            break;
+          }
+        } catch(error) {
+          // TypeError (fetch/network) and timeout exceptions are retryable.
+          if(error instanceof TypeError || (error instanceof DOMException && error.name==="TimeoutError")) break;
+          break;
+        }
       }
     } finally { syncingRef.current=false;setSyncBusy(false);await refreshOfflineRows(); }
   },[session,refreshOfflineRows]);
