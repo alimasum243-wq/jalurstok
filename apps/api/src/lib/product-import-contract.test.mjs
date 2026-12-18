@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { detectProductDuplicate } from "./product-import.mjs";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -60,4 +61,36 @@ test("product import migration protects batch table and preserves nullable brand
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
   assert.match(sql, /REVOKE ALL ON TABLE public\.product_import_batches FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.product_import_batches TO service_role/);
+});
+
+test("unit: case-insensitive SKU collision includes inactive products", () => {
+  const existing = [{ id:"p1", sku:"abc-001", barcode:null, name:"Oli Mesin", brand:"A", base_unit:"PCS", is_active:false }];
+  const result = detectProductDuplicate({ sku:"ABC-001", name:"Produk Baru", brand:null, base_unit:"PCS" }, existing);
+  assert.equal(result.status, "DUPLICATE_SKU");
+  assert.equal(result.product.id, "p1");
+});
+
+test("unit: barcode collision is case-insensitive", () => {
+  const existing = [{ id:"p2", sku:"SKU-2", barcode:"8991234567890", name:"Produk Lama", brand:null, base_unit:"PCS", is_active:true }];
+  const result = detectProductDuplicate({ sku:"SKU-NEW", barcode:"8991234567890", name:"Produk Baru", brand:null, base_unit:"PCS" }, existing);
+  assert.equal(result.status, "DUPLICATE_BARCODE");
+  assert.equal(result.product.id, "p2");
+});
+
+test("unit: exact normalized name, brand and unit requires review", () => {
+  const existing = [{ id:"p3", sku:"SKU-3", barcode:null, name:"Filter Oli / Mesin", brand:"Merek A", base_unit:"PCS", is_active:true }];
+  const result = detectProductDuplicate({ sku:"SKU-NEW", name:"Filter Oli Mesin", brand:"MEREK A", base_unit:"pcs" }, existing);
+  assert.equal(result.status, "POSSIBLE_DUPLICATE");
+});
+
+test("unit: high-similarity product names are flagged for review", () => {
+  const existing = [{ id:"p4", sku:"SKU-4", barcode:null, name:"Mobil Super 2000 10W-40", brand:"Mobil", base_unit:"PCS", is_active:true }];
+  const result = detectProductDuplicate({ sku:"SKU-NEW", name:"Mobil Super 2000 10W-4O", brand:"Mobil", base_unit:"PCS" }, existing);
+  assert.equal(result.status, "SIMILAR_NAME");
+});
+
+test("unit: different product remains ready for import", () => {
+  const existing = [{ id:"p5", sku:"SKU-5", barcode:null, name:"Oli Mesin", brand:"A", base_unit:"PCS", is_active:true }];
+  const result = detectProductDuplicate({ sku:"SKU-NEW", name:"Kampas Rem Depan", brand:"B", base_unit:"SET" }, existing);
+  assert.equal(result.status, "READY");
 });
