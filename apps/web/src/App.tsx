@@ -56,7 +56,6 @@ export default function App() {
   },[me?.tenant.id]);
   const onSyncCompleted = useCallback(()=>{
     void refreshOfflineRows();
-    window.dispatchEvent(new Event("jalurstok:offline-sync-completed"));
   },[refreshOfflineRows]);
   const handleSignOut = useCallback(async()=>{
     await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
@@ -114,9 +113,9 @@ export default function App() {
       syncingRef.current=false;
       setSyncBusy(false);
       await refreshOfflineRows();
-      if (didSync) onSyncCompleted();
+      if (didSync) window.dispatchEvent(new Event("jalurstok:offline-sync-completed"));
     }
-  },[session,me?.tenant.id,refreshOfflineRows,onSyncCompleted]);
+  },[session,me?.tenant.id,refreshOfflineRows]);
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
