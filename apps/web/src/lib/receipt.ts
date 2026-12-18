@@ -255,7 +255,8 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
       <div class="name">${escapeHtml(item.name)}</div>
       <div class="line"><span>${item.qty} × ${money(item.price)}</span><strong>${money(item.qty * item.price)}</strong></div>
     </div>`).join("");
-  const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";\n  const businessIdentity = [data.businessAddress, data.businessPhone ? "Telp/WA: " + data.businessPhone : ""].filter(Boolean).map(value => `<div class="muted">${escapeHtml(value)}</div>`).join("");
+  const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";
+  const businessIdentity = [data.businessAddress, data.businessPhone ? "Telp/WA: " + data.businessPhone : ""].filter(Boolean).map(value => `<div class="muted">${escapeHtml(value)}</div>`).join("");
   const receiptStatus = data.status || "LUNAS";
   const trialFooter = data.isTrial ? '<div class="trial"><img src="/icon-192.png" alt="JalurStok" onerror="this.style.display=\'none\'"><span>Dibuat dengan JalurStok · jalurstok.my.id</span></div>' : "";
   const statusClass = receiptStatus === "DIBATALKAN" ? "cancelled" : "paid";
