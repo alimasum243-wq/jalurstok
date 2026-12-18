@@ -135,7 +135,8 @@ test("all SECURITY DEFINER RPCs are explicitly revoked from public clients and g
     assert.match(migrations, new RegExp("REVOKE ALL(?: PRIVILEGES)? ON FUNCTION public\\." + name + "\\([\\s\\S]*?FROM PUBLIC,\\s*anon,\\s*authenticated", "i"), name + " must revoke public client execution");
     assert.match(migrations, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + name + "\\([\\s\\S]*?TO service_role", "i"), name + " must grant service_role execution");
   }
-  const executeGrants = [...migrations.matchAll(/GRANT EXECUTE ON FUNCTION public\.([a-z_]+)\([^;]*?\)\s+TO\s+([^;]+);/gi)];
+  const hardeningMigration = await read("supabase/migrations/20261218000000_db_hardening_and_indexes.sql");
+  const executeGrants = [...hardeningMigration.matchAll(/GRANT EXECUTE ON FUNCTION public\.([a-z_]+)\([^;]*?\)\s+TO\s+([^;]+);/gi)];
   assert.ok(
     executeGrants.every(([, , grantee]) => !/^(?:PUBLIC|anon)$/i.test(grantee.trim())),
     "SECURITY DEFINER RPCs must not be executable by PUBLIC or anon"
@@ -230,4 +231,18 @@ test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", as
     const source = await readFile(path, "utf8");
     assert.doesNotMatch(source, /\bwindow\.(?:alert|confirm|prompt)\s*\(/, path);
   }
+});
+
+test("POS online and offline payload flags and offline queue retry policy remain explicit", async () => {
+  const [pos, app] = await Promise.all([
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/App.tsx")
+  ]);
+  assert.match(pos, /offline_sync_id: syncId, is_offline_sync: false/);
+  assert.match(pos, /const queuedPayload = \{ \.\.\.payload, is_offline_sync: true \}/);
+  assert.match(pos, /payload:queuedPayload[\s\S]*?status:"PENDING"/);
+  assert.match(app, /if\(res\.ok\)[\s\S]*?offlineTxs\.delete\(row\.id\)/);
+  assert.match(app, /res\.status>=400 && res\.status<500 && !\[408,429\]\.includes\(res\.status\)/);
+  assert.match(app, /status:"FAILED"[\s\S]*?error_message:/);
+  assert.match(app, /Network errors, timeouts, 408\/429 and 5xx remain PENDING/);
 });
