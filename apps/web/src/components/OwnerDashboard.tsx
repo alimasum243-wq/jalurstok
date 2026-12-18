@@ -14,8 +14,18 @@ type Product = { id: string; cost_price?: number | null; stock_qty?: number | nu
 type Location = { id: string; name: string; type?: string };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
-const dateKey = (date: Date) => { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000); return local.toISOString().slice(0, 10); };
-const shiftDate = (date: string, days: number) => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + days); return dateKey(d); };
+const dateKey = (date: Date) => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+};
+const shiftDate = (date: string, days: number) => {
+  const value = new Date(date + "T00:00:00.000Z");
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+};
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
 export default function OwnerDashboard({ onNavigate, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null }) {
@@ -68,25 +78,25 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       const trendFrom = shiftDate(today, -6);
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
-      const [depositResponse, trendResponse, locationResponse] = await Promise.all([
+      const [depositResponse, trendResponse, locationResponse, balanceResponse] = await Promise.all([
         apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits"),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd)),
-        apiFetch<{ data: Location[] }>("/api/locations")
+        apiFetch<{ data: Location[] }>("/api/locations"),
+        apiFetch<{ data: Array<{ product_id: string; location_id: string; quantity: number; product: { id: string } | null; location: { id: string; name: string; type: string } | null }> }>("/api/inventory/balances")
       ]);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
-      if (locationResponse.ok && locationResponse.data.data.length) {
-        const availableLocations = locationResponse.data.data;
-        setLocations(availableLocations);
-        const locationProducts = await Promise.all(availableLocations.map(async location => {
-          const response = await apiFetch<{ data: Product[] }>("/api/products?location_id=" + encodeURIComponent(location.id));
-          return response.ok ? (response.data.data ?? []).map(product => ({ ...product, location_id: location.id, location_name: location.name })) : [];
-        }));
-        setProducts(locationProducts.flat());
+      const availableLocations = locationResponse.ok ? locationResponse.data.data ?? [] : [];
+      setLocations(availableLocations);
+      if (balanceResponse.ok) {
+        setProducts((balanceResponse.data.data ?? []).filter(row => row.product && row.location).map(row => ({
+          id: row.product_id,
+          stock_qty: Number(row.quantity),
+          location_id: row.location_id,
+          location_name: row.location?.name
+        })));
       } else {
-        setLocations([]);
-        const productResponse = await apiFetch<{ data: Product[] }>("/api/products");
-        if (productResponse.ok) setProducts(productResponse.data.data ?? []);
+        setProducts([]);
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dasbor."); }
   }, [today]);
