@@ -93,12 +93,12 @@ function downloadBlob(blob: Blob, filename: string) {
 function downloadCsvTemplate() {
   const example = ["CONTOH-HAPUS", "8990000000001", "Contoh Kampas Rem Depan", "Honda", "PCS", "BOX", "10", "25000", "35000", "32000", "10", "YA"];
   const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
-  const content = "\\uFEFF" + [columns, example].map(row => row.map(value => quote(String(value))).join(";")).join("\\r\\n");
+  const content = "\uFEFF" + [columns, example].map(row => row.map(value => quote(String(value))).join(";")).join("\r\n");
   downloadBlob(new Blob([content], { type: "text/csv;charset=utf-8" }), "Template-Produk-JalurStok.csv");
 }
 function parseCsvRecords(content: string): string[][] {
-  const text = content.replace(/^\\uFEFF/, "");
-  const firstLine = text.split(/\\r?\\n/, 1)[0] ?? "";
+  const text = content.replace(/^\uFEFF/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const countDelimiter = (delimiter: string) => {
     let count = 0, quoted = false;
     for (let i=0;i<firstLine.length;i++) {
@@ -113,7 +113,7 @@ function parseCsvRecords(content: string): string[][] {
     const char=text[i];
     if(char==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
     else if(!quoted&&char===delimiter){row.push(cell);cell="";}
-    else if(!quoted&&(char==="\\n"||char==="\\r")){if(char==="\\r"&&text[i+1]==="\\n")i++;row.push(cell);cell="";if(row.some(value=>value.trim()!==""))records.push(row);row=[];}
+    else if(!quoted&&(char==="\n"||char==="\r")){if(char==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";if(row.some(value=>value.trim()!==""))records.push(row);row=[];}
     else cell+=char;
   }
   if(quoted)throw new Error("CSV memiliki tanda kutip yang belum ditutup.");
@@ -122,7 +122,7 @@ function parseCsvRecords(content: string): string[][] {
 }
 function parseCsvNumber(value:string,field:string):number|null{
   const raw=value.trim();if(!raw)return null;
-  const normalized=raw.includes(",")?raw.replace(/\\./g,"").replace(",","."):/^\\d{1,3}(?:\\.\\d{3})+$/.test(raw)?raw.replace(/\\./g,""):raw;
+  const normalized=raw.includes(",")?raw.replace(/\./g,"").replace(",","."):/^\d{1,3}(?:\.\d{3})+$/.test(raw)?raw.replace(/\./g,""):raw;
   const parsed=Number(normalized);if(!Number.isFinite(parsed))throw new Error(field+" harus berupa angka pada file CSV.");
   return parsed;
 }
