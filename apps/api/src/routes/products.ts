@@ -390,6 +390,7 @@ productRoutes.post("/import/preview", async (c) => {
 
 const importCommitSchema = z.object({
   idempotency_key: z.string().uuid(),
+  location_id: z.string().uuid().nullable().optional(),
   duplicate_mode: z.enum(["SKIP", "UPDATE"]).default("SKIP"),
   rows: z.array(z.object({
     row_number: z.number().int().min(2).max(50001),
@@ -397,6 +398,7 @@ const importCommitSchema = z.object({
     action: z.enum(["INSERT", "UPDATE", "SKIP", "INVALID"]),
     product_id: z.string().uuid().nullable().optional(),
     data: z.unknown().optional(),
+    initial_stock: z.number().int().min(0).max(1_000_000).optional().default(0),
     message: z.string().trim().max(500).optional()
   })).min(1).max(5000)
 });
@@ -420,6 +422,9 @@ productRoutes.post("/import/commit", async (c) => {
       rpcRows.push({ row_number: row.row_number, action: "SKIP", message: row.message ?? "Produk dilewati sesuai pilihan." });
       continue;
     }
+    if ((row.initial_stock ?? 0) > 0 && (row.status !== "NEW" || row.action !== "INSERT" || !parsed.data.location_id)) {
+      return c.json({ success: false, message: "Stok awal hanya boleh untuk produk baru dan wajib memilih lokasi." }, 400);
+    }
     const product = productSchema.safeParse(row.data);
     if (!product.success) {
       return c.json({ success: false, message: "Data produk pada baris " + row.row_number + " tidak valid." }, 400);
@@ -435,6 +440,7 @@ productRoutes.post("/import/commit", async (c) => {
       action: row.action,
       product_id: row.product_id ?? null,
       data: product.data,
+      initial_stock: row.status === "NEW" && row.action === "INSERT" ? row.initial_stock ?? 0 : 0,
       message: row.message ?? null
     });
   }
@@ -445,7 +451,8 @@ productRoutes.post("/import/commit", async (c) => {
     p_user_id: user.id,
     p_idempotency_key: parsed.data.idempotency_key,
     p_duplicate_mode: parsed.data.duplicate_mode,
-    p_rows: rpcRows
+    p_rows: rpcRows,
+    p_location_id: parsed.data.location_id ?? null
   });
   if (error) {
     const message = /sedang diproses/i.test(error.message)
