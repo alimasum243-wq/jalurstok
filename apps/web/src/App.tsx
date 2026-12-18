@@ -340,7 +340,7 @@ export default function App() {
         </div>}
         {tab==="WH"?<WarehouseView readOnly={me.access.read_only} initialTab={warehouseInitialTab}/>:<WarehouseOperationsView readOnly={me.access.read_only}/>}
       </div>}
-      {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} role={role}/>}
+      {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} role={role}/>}
       {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
       </Suspense>
