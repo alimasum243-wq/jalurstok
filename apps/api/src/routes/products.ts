@@ -186,6 +186,24 @@ const importRowSchema = z.object({
   aktif: z.enum(["YA", "TIDAK"]).default("YA")
 });
 
+const importFieldLabels: Record<string, string> = {
+  sku: "SKU", barcode: "Barcode", nama_produk: "Nama produk", merek: "Merek",
+  satuan_dasar: "Satuan dasar", satuan_beli: "Satuan beli",
+  isi_per_satuan_beli: "Isi per satuan beli", harga_modal: "Harga modal",
+  harga_ecer: "Harga ecer", harga_grosir: "Harga grosir",
+  min_qty_grosir: "Minimal jumlah grosir", aktif: "Status aktif"
+};
+
+function importIssueReason(issue: { path: PropertyKey[]; code: string }): string {
+  const field = String(issue.path[0] ?? "");
+  const label = importFieldLabels[field] ?? "Data";
+  if (issue.code === "invalid_type") return label + " wajib diisi atau menggunakan format yang benar.";
+  if (issue.code === "too_small") return label + " belum memenuhi nilai minimum.";
+  if (issue.code === "too_big") return label + " melebihi batas yang diizinkan.";
+  if (issue.code === "invalid_value") return label + " memiliki pilihan yang tidak dikenali.";
+  return label + " tidak valid. Periksa kembali nilainya.";
+}
+
 function parseImportNumber(value: unknown): number | undefined {
   if (value === null || value === undefined || value === "") return undefined;
   if (typeof value === "number") return value;
@@ -278,10 +296,7 @@ productRoutes.post("/import/preview", async (c) => {
     const rowNumber = index + 2;
     const parsed = importRowSchema.safeParse(normalizeImportInput(raw));
     if (!parsed.success) {
-      const reasons = parsed.error.issues.map(issue => {
-        const field = issue.path.join(".");
-        return field ? field + ": " + issue.message : issue.message;
-      });
+      const reasons = parsed.error.issues.map(importIssueReason);
       return { row_number: rowNumber, status: "INVALID" as const, reasons, data: null, duplicate_type: null, product_id: null, product_label: null, duplicate_of_row: null };
     }
 
