@@ -240,7 +240,7 @@ test("POS online and offline payload flags and offline queue retry policy remain
   ]);
   assert.match(pos, /offline_sync_id: syncId, is_offline_sync: false/);
   assert.match(pos, /const queuedPayload = \{ \.\.\.payload, is_offline_sync: true \}/);
-  assert.match(pos, /payload:queuedPayload[\s\S]*?status:"PENDING"/);
+  assert.match(pos, /offlineDb\.transaction\("rw", offlineDb\.offlineTxs, offlineDb\.products,[\s\S]*?offlineDb\.offlineTxs\.add\([\s\S]*?tenant_id: tenantId[\s\S]*?status: "PENDING"[\s\S]*?offlineDb\.products\.put/);
   assert.match(app, /if\(res\.ok\)[\s\S]*?offlineTxs\.delete\(row\.id\)/);
   assert.match(app, /res\.status>=400 && res\.status<500 && !\[408,429\]\.includes\(res\.status\)/);
   assert.match(app, /status:"FAILED"[\s\S]*?error_message:/);
