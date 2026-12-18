@@ -60,7 +60,7 @@ txRoutes.post("/checkout", async (c) => {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
-    p_offline_sync_id: null, p_items: parsed.data.items,
+    p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
     p_is_offline_sync: false
   });
   if (error) {
