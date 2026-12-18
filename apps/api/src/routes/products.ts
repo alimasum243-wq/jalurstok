@@ -206,6 +206,16 @@ const importRowSchema = z.object({
   harga_grosir: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
   min_qty_grosir: z.number().finite().int().min(1).max(1_000_000).optional().nullable(),
   aktif: z.enum(["YA", "TIDAK"]).default("YA")
+}).superRefine((row, context) => {
+  const hasWholesalePrice = row.harga_grosir != null;
+  const hasWholesaleMinimum = row.min_qty_grosir != null;
+  if (hasWholesalePrice !== hasWholesaleMinimum) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: hasWholesalePrice ? ["min_qty_grosir"] : ["harga_grosir"],
+      message: "Harga grosir dan minimal jumlah grosir harus diisi berpasangan."
+    });
+  }
 });
 
 const importFieldLabels: Record<string, string> = {
@@ -216,13 +226,14 @@ const importFieldLabels: Record<string, string> = {
   min_qty_grosir: "Minimal jumlah grosir", aktif: "Status aktif"
 };
 
-function importIssueReason(issue: { path: PropertyKey[]; code: string }): string {
+function importIssueReason(issue: { path: PropertyKey[]; code: string; message?: string }): string {
   const field = String(issue.path[0] ?? "");
   const label = importFieldLabels[field] ?? "Data";
   if (issue.code === "invalid_type") return label + " wajib diisi atau menggunakan format yang benar.";
   if (issue.code === "too_small") return label + " belum memenuhi nilai minimum.";
   if (issue.code === "too_big") return label + " melebihi batas yang diizinkan.";
   if (issue.code === "invalid_value") return label + " memiliki pilihan yang tidak dikenali.";
+  if (issue.code === "custom" && issue.message) return issue.message;
   return label + " tidak valid. Periksa kembali nilainya.";
 }
 
