@@ -48,7 +48,7 @@ function makePdf(jpeg: Uint8Array, width: number, height: number): Blob {
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`,
-    "<< /Length 36 >>\nstream\nq\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\nendstream",
+    "<< /Length 31 >>\nstream\nq\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\nendstream",
     `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`
   ];
   objects.forEach((object, index) => {
@@ -220,4 +220,37 @@ export async function shareReceiptPdf(file: File, onFallback: () => void): Promi
   }
   downloadReceiptPdf(file);
   onFallback();
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character] || character);
+}
+
+export function printReceipt(data: ReceiptPdfData): void {
+  const popup = window.open("", "_blank", "noopener,noreferrer,width=420,height=720");
+  if (!popup) {
+    throw new Error("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota.");
+  }
+  const rows = data.items.map(item => `
+    <div class="item">
+      <div class="name">${escapeHtml(item.name)}</div>
+      <div class="line"><span>${item.qty} × ${money(item.price)}</span><strong>${money(item.qty * item.price)}</strong></div>
+    </div>`).join("");
+  const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";
+  popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota ${escapeHtml(data.invoice)}</title><style>
+    @page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}
+    header{text-align:center;border-bottom:1px dashed #64748b;padding-bottom:10px;margin-bottom:10px}.logo{max-width:48mm;max-height:22mm;object-fit:contain;margin:0 auto 8px}
+    h1{font-size:16px;margin:0 0 4px}.muted{color:#475569;font-size:10px}.meta{border-bottom:1px dashed #64748b;padding-bottom:8px;margin-bottom:8px}
+    .item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}
+    .total{display:flex;justify-content:space-between;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}
+    footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}
+    .paid{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}
+    @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
+  </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="paid">LUNAS</span></header>
+  <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div><div>Cabang: ${escapeHtml(data.locationName||"Lokasi usaha")}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
+  ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"?`<p>Uang diterima: ${money(data.cashReceived||0)}<br>Kembalian: ${money(data.change||0)}</p>`:""}
+  <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
+  popup.document.close();
 }
