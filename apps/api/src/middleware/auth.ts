@@ -91,12 +91,6 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     !["ACTIVE", "TRIALING"].includes(subscription.status) ||
     new Date(subscription.current_period_end).getTime() <= Date.now();
 
-  if (subscriptionError) {
-    return c.json({ success: false, message: "Gagal memeriksa langganan." }, 500);
-  }
-  if (!subscription) {
-    return c.json({ success: false, message: "Langganan tidak ditemukan." }, 403);
-  }
   if (locationError) {
     return c.json({ success: false, message: "Gagal memeriksa lokasi pengguna." }, 500);
   }
