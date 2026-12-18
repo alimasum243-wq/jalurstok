@@ -34,11 +34,34 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     return c.json({ success: false, message: "Akun tidak aktif atau profil pengguna tidak ditemukan." }, 403);
   }
 
-  const { data: tenant, error: tenantError } = await admin
-    .from("tenants")
-    .select("id, business_name, logo_url, is_suspended")
-    .eq("id", profile.tenant_id)
-    .maybeSingle();
+  const assignedLocationPromise = profile.assigned_location_id
+    ? admin
+        .from("locations")
+        .select("id, name, type, is_locked")
+        .eq("id", profile.assigned_location_id)
+        .eq("tenant_id", profile.tenant_id)
+        .maybeSingle()
+    : Promise.resolve({ data: null, error: null });
+
+  const [tenantResult, subscriptionResult, assignedLocationResult] = await Promise.all([
+    admin
+      .from("tenants")
+      .select("id, business_name, logo_url, is_suspended")
+      .eq("id", profile.tenant_id)
+      .maybeSingle(),
+    admin
+      .from("tenant_subscriptions")
+      .select("status, created_at, current_period_end, plan_id")
+      .eq("tenant_id", profile.tenant_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle<SubscriptionInfo>(),
+    assignedLocationPromise
+  ]);
+
+  const { data: tenant, error: tenantError } = tenantResult;
+  const { data: subscription, error: subscriptionError } = subscriptionResult;
+  const { data: assignedLocation, error: locationError } = assignedLocationResult;
 
   if (tenantError) {
     return c.json({ success: false, message: "Gagal memeriksa status usaha." }, 500);
