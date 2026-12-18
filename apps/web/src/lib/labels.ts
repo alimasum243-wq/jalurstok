@@ -9,10 +9,11 @@ export const LOCATION_TYPE_LABELS: Record<string, string> = {
   STORE: "Toko",
   SALES_AGENT: "Stok Sales"
 };
+export const PAYMENT_DESCRIPTION = "Transfer Bank, QRIS, E-Wallet, atau Kartu";
 export const PAYMENT_LABELS: Record<string, string> = {
   CASH: "Tunai",
-  TRANSFER: "Transfer Bank",
-  QRIS: "QRIS"
+  TRANSFER: "Non-Tunai",
+  QRIS: "Non-Tunai"
 };
 export const MOVEMENT_LABELS: Record<string, string> = {
   INBOUND: "Stok Masuk",
