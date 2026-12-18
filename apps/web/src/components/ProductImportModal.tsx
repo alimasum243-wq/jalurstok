@@ -90,6 +90,59 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function downloadCsvTemplate() {
+  const example = ["CONTOH-HAPUS", "8990000000001", "Contoh Kampas Rem Depan", "Honda", "PCS", "BOX", "10", "25000", "35000", "32000", "10", "YA"];
+  const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+  const content = "\\uFEFF" + [columns, example].map(row => row.map(value => quote(String(value))).join(";")).join("\\r\\n");
+  downloadBlob(new Blob([content], { type: "text/csv;charset=utf-8" }), "Template-Produk-JalurStok.csv");
+}
+function parseCsvRecords(content: string): string[][] {
+  const text = content.replace(/^\\uFEFF/, "");
+  const firstLine = text.split(/\\r?\\n/, 1)[0] ?? "";
+  const countDelimiter = (delimiter: string) => {
+    let count = 0, quoted = false;
+    for (let i=0;i<firstLine.length;i++) {
+      if(firstLine[i]==='"'){if(quoted&&firstLine[i+1]==='"')i++;else quoted=!quoted;}
+      else if(!quoted&&firstLine[i]===delimiter)count++;
+    }
+    return count;
+  };
+  const delimiter=countDelimiter(";")>countDelimiter(",")?";":",";
+  const records:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<text.length;i++){
+    const char=text[i];
+    if(char==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+    else if(!quoted&&char===delimiter){row.push(cell);cell="";}
+    else if(!quoted&&(char==="\\n"||char==="\\r")){if(char==="\\r"&&text[i+1]==="\\n")i++;row.push(cell);cell="";if(row.some(value=>value.trim()!==""))records.push(row);row=[];}
+    else cell+=char;
+  }
+  if(quoted)throw new Error("CSV memiliki tanda kutip yang belum ditutup.");
+  row.push(cell);if(row.some(value=>value.trim()!==""))records.push(row);
+  return records;
+}
+function parseCsvNumber(value:string,field:string):number|null{
+  const raw=value.trim();if(!raw)return null;
+  const normalized=raw.includes(",")?raw.replace(/\\./g,"").replace(",","."):/^\\d{1,3}(?:\\.\\d{3})+$/.test(raw)?raw.replace(/\\./g,""):raw;
+  const parsed=Number(normalized);if(!Number.isFinite(parsed))throw new Error(field+" harus berupa angka pada file CSV.");
+  return parsed;
+}
+async function parseCsvFile(file:File):Promise<Record<string,ExcelCellValue>[]>{
+  const records=parseCsvRecords(await file.text());if(!records.length)throw new Error("File CSV masih kosong.");
+  const headers=records[0].map(value=>value.trim().toLocaleLowerCase("id-ID"));
+  if(headers.length!==columns.length||headers.some((value,index)=>value!==columns[index]))throw new Error("Header CSV tidak sesuai Template JalurStok. Gunakan 12 kolom standar dan jangan mengubah urutannya.");
+  const numericColumns=new Set(["isi_per_satuan_beli","harga_modal","harga_ecer","harga_grosir","min_qty_grosir"]);
+  const rows=records.slice(1).map((record,index)=>{
+    if(record.length>columns.length)throw new Error("Jumlah kolom pada baris "+(index+2)+" tidak sesuai template.");
+    const values:Record<string,ExcelCellValue>={};
+    columns.forEach((column,columnIndex)=>{const raw=(record[columnIndex]??"").trim();values[column]=numericColumns.has(column)?parseCsvNumber(raw,fieldLabels[column]??column):raw===""?null:raw;});
+    if(values.isi_per_satuan_beli==null)values.isi_per_satuan_beli=1;
+    if(values.aktif==null)values.aktif="YA";
+    return values;
+  }).filter(row=>Object.values(row).some(value=>value!==null&&String(value).trim()!==""));
+  if(!rows.length)throw new Error("Belum ada data produk pada file CSV.");
+  if(rows.length>5000)throw new Error("Maksimal 5.000 baris produk dalam satu kali import.");
+  return rows;
+}
 async function downloadTemplate() {
   const ExcelJS = await loadExcelJs();
   const workbook = new ExcelJS.Workbook();
@@ -216,9 +269,10 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
     setFileName(file.name);
     setLoading(true);
     try {
-      if (!file.name.toLocaleLowerCase("id-ID").endsWith(".xlsx")) throw new Error("Gunakan file Excel .xlsx dari Template Resmi JalurStok.");
-      if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran file maksimal 10 MB.");
-      const parsedRows = await parseWorkbook(file);
+      const extension=file.name.toLocaleLowerCase("id-ID").split(".").pop();
+      if(extension!=="xlsx"&&extension!=="csv")throw new Error("Pilih file .xlsx atau .csv Template JalurStok.");
+      if(file.size>10*1024*1024)throw new Error("Ukuran file maksimal 10 MB.");
+      const parsedRows=extension==="csv"?await parseCsvFile(file):await parseWorkbook(file);
       const response = await apiFetch<ApiResult<{
         rows: Array<Omit<PreviewRow, "action">>;
         total_rows: number;
@@ -226,14 +280,14 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         method: "POST",
         body: JSON.stringify({ rows: parsedRows })
       });
-      if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan file Excel gagal.");
+      if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan file import gagal.");
       setRows(response.data.data.rows.map(row => ({
         ...row,
         action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP"
       })));
       setIdempotencyKey(crypto.randomUUID());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "File Excel tidak dapat dibaca.");
+      setError(caught instanceof Error ? caught.message : "File import tidak dapat dibaca.");
     } finally {
       setLoading(false);
       event.target.value = "";
@@ -287,7 +341,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
     <section role="dialog" aria-modal="true" aria-labelledby="product-import-title" className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
       <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
         <div className="min-w-0">
-          <h2 id="product-import-title" className="text-lg font-bold text-slate-950">Import Produk Excel</h2>
+          <h2 id="product-import-title" className="text-lg font-bold text-slate-950">Import Produk</h2>
           <p className="mt-1 text-sm text-slate-600">Masukkan banyak produk sekaligus menggunakan template resmi JalurStok.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Tutup import produk" className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600"><X size={18}/></button>
@@ -302,14 +356,18 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
 
         {!summary && <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" disabled={loading} onClick={() => void downloadTemplate().catch(caught => setError(caught instanceof Error ? caught.message : "Template gagal dibuat."))} className={buttonClass + " flex items-center justify-center gap-2 border border-slate-300 text-slate-700 disabled:opacity-50"}>
-              <Download size={18}/> Download Template Excel
+            <button type="button" disabled={loading} onClick={() => void downloadTemplate().catch(caught => setError(caught instanceof Error ? caught.message : "Template Excel gagal dibuat."))} className={buttonClass + " flex items-center justify-center gap-2 border border-slate-300 text-slate-700 disabled:opacity-50"}>
+              <FileSpreadsheet size={18}/> Download Template Excel
             </button>
-            <label className={buttonClass + " flex cursor-pointer items-center justify-center gap-2 bg-[#102b5c] text-white " + (loading ? "pointer-events-none opacity-50" : "")}>
-              <Upload size={18}/> {loading ? "Memeriksa file..." : "Pilih File .xlsx"}
-              <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={loading} onChange={handleFileChange} className="sr-only"/>
+            <button type="button" disabled={loading} onClick={downloadCsvTemplate} className={buttonClass + " flex items-center justify-center gap-2 border border-emerald-300 text-emerald-800 disabled:opacity-50"}>
+              <Download size={18}/> Download Template CSV
+            </button>
+            <label className={buttonClass + " flex cursor-pointer items-center justify-center gap-2 bg-[#102b5c] text-white sm:col-span-2 " + (loading ? "pointer-events-none opacity-50" : "")}>
+              <Upload size={18}/> {loading ? "Memeriksa file..." : "Pilih File .xlsx atau .csv"}
+              <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" disabled={loading} onChange={handleFileChange} className="sr-only"/>
             </label>
           </div>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jika pemilih file di HP sering menutup halaman, gunakan file .csv yang lebih ringan atau lakukan import melalui browser laptop/PC.</p>
           {fileName && <p className="text-xs text-slate-500">File: {fileName}</p>}
           <p className="text-xs leading-5 text-slate-500">Maksimal 10 MB dan 5.000 baris. Hapus baris contoh CONTOH-HAPUS sebelum mengunggah. Jangan mengubah nama atau urutan header.</p>
         </>}
