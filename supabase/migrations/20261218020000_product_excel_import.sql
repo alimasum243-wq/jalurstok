@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS public.product_import_batches (
   CONSTRAINT product_import_batches_tenant_idempotency_unique UNIQUE (tenant_id, idempotency_key)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS products_tenant_sku_case_insensitive_uidx
+  ON public.products (tenant_id, lower(sku));
+
 CREATE INDEX IF NOT EXISTS product_import_batches_tenant_created_idx
   ON public.product_import_batches (tenant_id, created_at DESC);
 
