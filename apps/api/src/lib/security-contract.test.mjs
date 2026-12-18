@@ -537,24 +537,16 @@ test("product import supports user spreadsheets, editable mappings, and ignores 
     read("apps/api/src/routes/products.ts"),
     read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql")
   ]);
-  assert.match(modal, /parseWorkbookRecords/);
-  assert.match(modal, /parseCsvRecords\\(await file\\.text\\(\\)\\)/);
-  assert.match(modal, /Pencocokan Kolom Otomatis/);
-  assert.match(modal, /Konfirmasi Kolom & Preview/);
-  assert.match(modal, /Buat SKU otomatis/);
-  assert.match(modal, /Diabaikan \\(stok dimasukkan lewat menu Stok Masuk\\)/);
-  assert.match(modal, /import\\("exceljs"\\)/);
-  assert.match(parser, /records\\.slice\\(0, 20\\)/);
-  assert.match(parser, /summaryPattern/);
-  assert.match(parser, /repeatedHeaderMatches >= 4/);
-  assert.match(parser, /parseLocalizedNumber/);
-  assert.match(parser, /value\\.replace\\(thousands, ""\\)\\.replace\\(decimal, "\\."\\)/);
-  for (const alias of ["nama barang", "nama item", "deskripsi", "pabrik", "hpp", "harga beli", "eceran", "harga jual", "wholesale", "partai"]) {
-    assert.ok(parser.includes('"' + alias + '"'), "missing header alias " + alias);
+  for (const text of ["parseWorkbookRecords", "parseCsvRecords(await file.text())", "Pencocokan Kolom Otomatis", "Konfirmasi Kolom & Preview", "Buat SKU otomatis", "Diabaikan (stok dimasukkan lewat menu Stok Masuk)", 'import("exceljs")']) {
+    assert.ok(modal.includes(text), "missing import UI contract: " + text);
   }
-  assert.match(route, /\\.from\\("products"\\)[\\s\\S]*?\\.eq\\("tenant_id", user\\.tenant_id\\)/);
-  assert.match(route, /commit_product_import_batch/);
-  assert.match(migration, /PRODUCT_BULK_IMPORT/);
+  for (const text of ["records.slice(0, 20)", "summaryPattern", "repeatedHeaderMatches >= 4", "parseLocalizedNumber", 'replace(thousands, "").replace(decimal, ".")', '"nama barang"', '"nama item"', '"deskripsi"', '"pabrik"', '"hpp"', '"harga beli"', '"eceran"', '"harga jual"', '"wholesale"', '"partai"']) {
+    assert.ok(parser.includes(text), "missing parser contract: " + text);
+  }
+  assert.ok(route.includes('.from("products")'));
+  assert.ok(route.includes('.eq("tenant_id", user.tenant_id)'));
+  assert.ok(route.includes("commit_product_import_batch"));
+  assert.ok(migration.includes("PRODUCT_BULK_IMPORT"));
   assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
-  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\\/api\\/inventory/);
+  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
 });
