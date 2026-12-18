@@ -151,7 +151,8 @@ productRoutes.post("/import/commit", async c => {
     const parsed = importRowSchema.safeParse(row.data);
     if (!parsed.success) { failed++; failures.push({ excel_row: row.excel_row, sku: "", message: parsed.error.issues.map(issue => issue.message).join(" ") }); continue; }
     const { data, error } = await admin.from("products").insert({ ...parsed.data, tenant_id: user.tenant_id, is_active: true }).select("id").single();
-    if (error || !data) { failed++; failures.push({ excel_row: row.excel_row, sku: parsed.data.sku, message: error?.code === "23505" ? "SKU sudah digunakan; baris dilewati." : "Produk gagal disimpan." }); }
+    if (error?.code === "23505") { skipped++; }
+    else if (error || !data) { failed++; failures.push({ excel_row: row.excel_row, sku: parsed.data.sku, message: "Produk gagal disimpan." }); }
     else { inserted++; importedRows.push(row.excel_row); }
   }
   const summary = { status: "COMPLETED", batch_id: batch.id, total: validated.length, inserted, skipped, failed, imported_rows: importedRows, failures };
