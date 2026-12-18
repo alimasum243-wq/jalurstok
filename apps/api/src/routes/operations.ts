@@ -62,22 +62,21 @@ routes.get("/owner/summary", async (c) => {
   const previousDateFrom = new Date(previousStartDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
-  const currentQueries = [
+  const [transactions, expenses, anyTransactions, anyProducts] = await Promise.all([
     admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).limit(10000),
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000),
     admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
     admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1)
-  ];
-  const previousQueries = comparePeriod ? [
+  ]);
+  const previousResults = comparePeriod ? await Promise.all([
     admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).limit(10000),
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).limit(10000)
-  ] : [];
-  const [transactions, expenses, anyTransactions, anyProducts, ...previousResults] = await Promise.all([...currentQueries, ...previousQueries]);
-  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults.some(result => result.error)) {
+  ]) : null;
+  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults?.some(result => result.error)) {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
   const rows = transactions.data ?? [];
@@ -125,7 +124,7 @@ routes.get("/owner/summary", async (c) => {
     .slice(0, 3);
   let previousRevenue: number | null = null;
   let previousOperatingProfit: number | null = null;
-  if (comparePeriod) {
+  if (previousResults) {
     const previousTransactions = previousResults[0].data ?? [];
     const previousExpenses = previousResults[1].data ?? [];
     const previousCogs = previousTransactions.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
