@@ -2,8 +2,6 @@
 -- Idempotent; does not modify existing business rows.
 -- Apply only after reviewing this migration and confirming API deployment.
 
-BEGIN;
-
 -- 1. All 16 query / foreign-key indexes from 20261218000000.
 CREATE INDEX IF NOT EXISTS stock_ledgers_tenant_location_product_created_idx
   ON public.stock_ledgers (tenant_id, location_id, product_id, created_at DESC);
