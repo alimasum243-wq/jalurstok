@@ -34,8 +34,7 @@ ${item.qty} × Rp${item.price.toLocaleString("id-ID")} = *Rp${(item.qty * item.p
     "",
     `Terima kasih atas kepercayaan Anda kepada ${params.businessName}.`,
     params.isTrial ? "Dibuat dengan JalurStok · jalurstok.my.id" : null
-  ].filter(Boolean).join("
-");
+  ].filter(Boolean).join("\n");
   const clean = (params.phone || "").replace(/\D/g, "").replace(/^0/, "62");
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(lines)}`, "_blank", "noopener,noreferrer");
 }
