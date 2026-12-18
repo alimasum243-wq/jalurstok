@@ -464,7 +464,178 @@ BEGIN
 END;
 $function$;
 
--- 5. Revoke EXECUTE from browser/public roles on every SECURITY DEFINER
+-- 5. Tenant-scoped read-only access only for non-sensitive tables.
+-- The tenant lookup is SECURITY INVOKER (not SECURITY DEFINER). Its users
+-- lookup is bounded by the users self-row policy below, avoiding RLS recursion.
+CREATE OR REPLACE FUNCTION public.current_user_tenant_id()
+RETURNS UUID
+LANGUAGE SQL
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT u.tenant_id
+  FROM public.users AS u
+  WHERE u.id = (SELECT auth.uid())
+    AND u.is_active = TRUE
+  LIMIT 1;
+$function$;
+
+REVOKE ALL PRIVILEGES ON FUNCTION public.current_user_tenant_id()
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.current_user_tenant_id()
+  TO authenticated;
+
+-- RLS is enabled on these tables in production; keep it enabled and replace
+-- only the named JalurStok read policy so this block is safe to rerun.
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.location_stocks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_ledgers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_opnames ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sales_stock_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transaction_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transaction_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_transfer_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sales_stock_return_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transaction_return_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.tenants;
+CREATE POLICY jalurstok_tenant_select ON public.tenants
+  FOR SELECT TO authenticated
+  USING (id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.tenant_subscriptions;
+CREATE POLICY jalurstok_tenant_select ON public.tenant_subscriptions
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.locations;
+CREATE POLICY jalurstok_tenant_select ON public.locations
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+-- A user's row is the only row exposed through the users table. The API uses
+-- service_role for tenant-wide user administration.
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.users;
+CREATE POLICY jalurstok_tenant_select ON public.users
+  FOR SELECT TO authenticated
+  USING (id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.location_stocks;
+CREATE POLICY jalurstok_tenant_select ON public.location_stocks
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.stock_ledgers;
+CREATE POLICY jalurstok_tenant_select ON public.stock_ledgers
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.stock_transfers;
+CREATE POLICY jalurstok_tenant_select ON public.stock_transfers
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.transactions;
+CREATE POLICY jalurstok_tenant_select ON public.transactions
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.stock_opnames;
+CREATE POLICY jalurstok_tenant_select ON public.stock_opnames
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.sales_stock_returns;
+CREATE POLICY jalurstok_tenant_select ON public.sales_stock_returns
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.transaction_returns;
+CREATE POLICY jalurstok_tenant_select ON public.transaction_returns
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
+-- Child rows inherit tenant scope through their parent table.
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.transaction_items;
+CREATE POLICY jalurstok_tenant_select ON public.transaction_items
+  FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.transactions AS parent
+    WHERE parent.id = transaction_items.transaction_id
+      AND parent.tenant_id = (SELECT public.current_user_tenant_id())
+  ));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.stock_transfer_items;
+CREATE POLICY jalurstok_tenant_select ON public.stock_transfer_items
+  FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.stock_transfers AS parent
+    WHERE parent.id = stock_transfer_items.transfer_id
+      AND parent.tenant_id = (SELECT public.current_user_tenant_id())
+  ));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.sales_stock_return_items;
+CREATE POLICY jalurstok_tenant_select ON public.sales_stock_return_items
+  FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.sales_stock_returns AS parent
+    WHERE parent.id = sales_stock_return_items.return_id
+      AND parent.tenant_id = (SELECT public.current_user_tenant_id())
+  ));
+
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.transaction_return_items;
+CREATE POLICY jalurstok_tenant_select ON public.transaction_return_items
+  FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.transaction_returns AS parent
+    WHERE parent.id = transaction_return_items.return_id
+      AND parent.tenant_id = (SELECT public.current_user_tenant_id())
+  ));
+
+-- Grant SELECT only to the non-sensitive tenant-scoped read model.
+GRANT SELECT ON TABLE
+  public.tenants,
+  public.tenant_subscriptions,
+  public.locations,
+  public.users,
+  public.location_stocks,
+  public.stock_ledgers,
+  public.stock_transfers,
+  public.transactions,
+  public.stock_opnames,
+  public.sales_stock_returns,
+  public.transaction_returns,
+  public.transaction_items,
+  public.stock_transfer_items,
+  public.sales_stock_return_items,
+  public.transaction_return_items
+TO authenticated;
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE
+  public.tenants,
+  public.tenant_subscriptions,
+  public.locations,
+  public.users,
+  public.location_stocks,
+  public.stock_ledgers,
+  public.stock_transfers,
+  public.transactions,
+  public.stock_opnames,
+  public.sales_stock_returns,
+  public.transaction_returns,
+  public.transaction_items,
+  public.stock_transfer_items,
+  public.sales_stock_return_items,
+  public.transaction_return_items
+FROM PUBLIC, anon, authenticated;
+
+-- 6. Revoke EXECUTE from browser/public roles on every SECURITY DEFINER
 -- function in public, including renamed internal implementations. The API
 -- uses the service-role client for every .rpc() call.
 DO $privileges$
@@ -491,10 +662,8 @@ BEGIN
 END;
 $privileges$;
 
--- 6. No browser-facing tenant helper/policies are introduced here: the source migration's
--- SECURITY DEFINER current_user_tenant_id helper would require authenticated EXECUTE,
--- conflicting with the service_role-only rule. RLS never replaces SQL privileges;
--- do not grant SELECT here.
+-- 7. RLS does not replace SQL privileges. The sensitive tables below intentionally
+-- receive no SELECT policy and no SELECT grant. Revoke explicitly as a final guard.
 -- Explicitly preserve the revocation from 20261218210000 and protect the
 -- product-import staging table as well.
 REVOKE SELECT ON TABLE
