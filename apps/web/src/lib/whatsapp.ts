@@ -7,6 +7,7 @@ export function openWhatsAppReceipt(params: {
   total: number;
   payment: string;
   pendingSync?: boolean;
+  status?: "LUNAS" | "DIBATALKAN";
   customerName?: string | null;
   locationName?: string | null;
   createdAt?: string | null;
@@ -26,7 +27,7 @@ export function openWhatsAppReceipt(params: {
     ...params.items.map((item) => `${item.name}\n${item.qty} × Rp${item.price.toLocaleString("id-ID")} = *Rp${(item.qty * item.price).toLocaleString("id-ID")}*`),
     "━━━━━━━━━━━━━━━━━━━━",
     `Metode pembayaran: ${labelPayment(params.payment)}`,
-    params.pendingSync ? "*Status: MENUNGGU SINKRONISASI*" : "*Status: LUNAS*",
+    params.pendingSync ? "*Status: MENUNGGU SINKRONISASI*" : params.status === "DIBATALKAN" ? "*Status: DIBATALKAN*" : "*Status: LUNAS*",
     `*TOTAL AKHIR: Rp${params.total.toLocaleString("id-ID")}*`,
     "",
     `Terima kasih atas kepercayaan Anda kepada ${params.businessName}.`
