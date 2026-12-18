@@ -14,7 +14,7 @@ interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;p
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated }: {
+export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated, onSyncCompleted }: {
   businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; tenantId: string; role?: string; assignedLocationId?: string | null;
   onQueueUpdated?: () => void; onSyncCompleted?: () => void;
 }) {
@@ -83,7 +83,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       const cached = await offlineDb.locations.where("tenant_id").equals(tenantId).toArray();
       if (active && cached.length) {
         setLocations(cached);
-        if (!locationId) setLocationId(assignedLocationId || cached.find((row) => !row.is_locked)?.id || "");
+        setLocationId((current) => cached.some((row) => row.id === current) ? current : assignedLocationId || cached.find((row) => !row.is_locked)?.id || "");
       }
       if (!navigator.onLine) return;
       try {
@@ -96,7 +96,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         });
         if (!active) return;
         setLocations(rows);
-        setLocationId((current) => current || assignedLocationId || rows.find((row) => !row.is_locked)?.id || "");
+        setLocationId((current) => rows.some((row) => row.id === current) ? current : assignedLocationId || rows.find((row) => !row.is_locked)?.id || "");
       } catch {
         // Cached locations remain available when the network is unavailable.
       }
@@ -110,10 +110,13 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   }, [tenantId, locationId, catalogRevision]);
 
   useEffect(() => {
-    const handleSyncCompleted = () => setCatalogRevision((revision) => revision + 1);
+    const handleSyncCompleted = () => {
+      setCatalogRevision((revision) => revision + 1);
+      onSyncCompleted?.();
+    };
     window.addEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
     return () => window.removeEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
-  }, []);
+  }, [onSyncCompleted]);
 
   const priceOf = (item: CartItem) => item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price;
   const total = cart.reduce((sum,item) => sum + priceOf(item) * item.qty, 0);
