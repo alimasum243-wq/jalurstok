@@ -1,22 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { offlineDb, type CachedProduct, type CachedLocation } from "../lib/offlineDb";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
 import { labelPayment } from "../lib/labels";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 
-export interface Product extends CachedProduct {}
-interface CartItem extends Product { qty: number; }
-interface LocationOption extends CachedLocation {}
+export interface Product { id:string; sku:string; barcode?:string|null; name:string; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
+interface CartItem extends Product { qty:number; }
+interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
-interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; pending:boolean; createdAt:string; }
+interface ReceiptState { invoice:string; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; createdAt:string; }
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated, onSyncCompleted }: {
-  businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; tenantId: string; role?: string; assignedLocationId?: string | null;
-  onQueueUpdated?: () => void; onSyncCompleted?: () => void;
+export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null }: {
+  businessName:string; businessLogoUrl:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
   const [locations, setLocations] = useState<LocationOption[]>([]);
@@ -32,7 +30,6 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [message, setMessage] = useState<{type:"error"|"success"|"info";text:string}|null>(null);
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [catalogRevision, setCatalogRevision] = useState(0);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
   const cartRef = useRef<HTMLElement | null>(null);
 
@@ -42,83 +39,39 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     return catalog.filter((p) => [p.name, p.sku, p.barcode ?? ""].some((value) => value.toLocaleLowerCase("id-ID").includes(term)));
   }, [catalog, query]);
 
-  const refreshCatalogFromCache = async (activeLocationId: string) => {
-    if (!tenantId || !activeLocationId) { setCatalog([]); return; }
-    const rows = await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, activeLocationId]).toArray();
-    setCatalog(rows);
-  };
-
-  const loadProducts = async () => {
-    if (!tenantId || !locationId) { setCatalog([]); return; }
-    let loadedOnline = false;
-    if (navigator.onLine) {
-      try {
-        const params = new URLSearchParams({ location_id: locationId });
-        const res = await apiFetch<ApiResponse<Product[]>>("/api/products?" + params.toString());
-        if (res.ok) {
-          const rows = (res.data.data ?? []).map((product) => ({ ...product, tenant_id: tenantId, location_id: locationId }));
-          await offlineDb.transaction("rw", offlineDb.products, async () => {
-            await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, locationId]).delete();
-            if (rows.length) await offlineDb.products.bulkPut(rows);
-          });
-          setCatalog(rows);
-          loadedOnline = true;
-        } else if (res.status !== 0) {
-          setMessage({ type: "error", text: res.data.message || "Gagal memuat katalog produk." });
-        }
-      } catch {
-        loadedOnline = false;
-      }
-    }
-    if (!loadedOnline) {
-      await refreshCatalogFromCache(locationId);
-      const cached = await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, locationId]).count();
-      if (cached) setMessage({ type: "info", text: "Offline: menggunakan katalog produk tersimpan untuk lokasi ini." });
-    }
-  };
-
   useEffect(() => {
     let active = true;
     setLocationId(assignedLocationId ?? "");
     setCart([]);
     const loadLocations = async () => {
-      const cached = await offlineDb.locations.where("tenant_id").equals(tenantId).toArray();
-      if (active && cached.length) {
-        setLocations(cached);
-        setLocationId((current) => cached.some((row) => row.id === current) ? current : assignedLocationId || cached.find((row) => !row.is_locked)?.id || "");
-      }
-      if (!navigator.onLine) return;
       try {
         const response = await apiFetch<ApiResponse<LocationOption[]>>("/api/locations");
-        if (!response.ok || !active) return;
-        const rows = (response.data.data ?? []).map((row) => ({ ...row, tenant_id: tenantId }));
-        await offlineDb.transaction("rw", offlineDb.locations, async () => {
-          await offlineDb.locations.where("tenant_id").equals(tenantId).delete();
-          if (rows.length) await offlineDb.locations.bulkPut(rows);
-        });
+        if (!response.ok) throw new Error(response.data.message || "Gagal memuat lokasi usaha.");
+        const rows = response.data.data ?? [];
         if (!active) return;
         setLocations(rows);
         setLocationId((current) => rows.some((row) => row.id === current) ? current : assignedLocationId || rows.find((row) => !row.is_locked)?.id || "");
-      } catch {
-        // Cached locations remain available when the network is unavailable.
+      } catch (error) {
+        if (active) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat lokasi usaha."});
       }
     };
     void loadLocations();
     return () => { active = false; };
   }, [tenantId, assignedLocationId]);
 
-  useEffect(() => {
-    void loadProducts();
-  }, [tenantId, locationId, catalogRevision]);
-
-  useEffect(() => {
-    const handleSyncCompleted = () => {
-      setCatalogRevision((revision) => revision + 1);
-      onSyncCompleted?.();
-    };
-    window.addEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
-    return () => window.removeEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
-  }, [onSyncCompleted]);
+  const loadProducts = async () => {
+    if (!tenantId || !locationId) { setCatalog([]); return; }
+    try {
+      const params = new URLSearchParams({ location_id: locationId });
+      const res = await apiFetch<ApiResponse<Product[]>>("/api/products?" + params.toString());
+      if (!res.ok) throw new Error(res.data.message || "Gagal memuat katalog produk.");
+      setCatalog(res.data.data ?? []);
+    } catch (error) {
+      setCatalog([]);
+      setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat katalog produk."});
+    }
+  };
+  useEffect(() => { void loadProducts(); }, [tenantId, locationId]);
 
   const priceOf = (item: CartItem) => item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price;
   const total = cart.reduce((sum,item) => sum + priceOf(item) * item.qty, 0);
@@ -160,79 +113,35 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     setCart((rows) => rows.map((row) => row.id === item.id ? { ...row, qty } : row));
   };
 
-  const queueOfflineTransaction = async (syncId: string, payload: Record<string, unknown>, items: CartItem[]) => {
-    await offlineDb.transaction("rw", offlineDb.offlineTxs, offlineDb.products, async () => {
-      const deductions: Array<{ product: Product; qty: number }> = [];
-      for (const item of items) {
-        const cached = await offlineDb.products.get([tenantId, locationId, item.id]);
-        if (!cached) throw new Error(`Produk ${item.name} tidak tersedia di cache lokasi ini.`);
-        if (cached.stock_qty !== null && cached.stock_qty < item.qty) {
-          throw new Error(`Stok ${item.name} tidak mencukupi. Tersedia ${cached.stock_qty}.`);
-        }
-        deductions.push({ product: cached, qty: item.qty });
-      }
-      await offlineDb.offlineTxs.add({
-        tenant_id: tenantId, offline_sync_id: syncId, payload,
-        created_at: new Date().toISOString(), status: "PENDING"
-      });
-      for (const deduction of deductions) {
-        if (deduction.product.stock_qty !== null) {
-          await offlineDb.products.put({
-            ...deduction.product,
-            stock_qty: Math.max(0, deduction.product.stock_qty - deduction.qty)
-          });
-        }
-      }
-    });
-    await refreshCatalogFromCache(locationId);
-    onQueueUpdated?.();
-  };
-
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
     if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     setBusy(true); setMessage(null);
-    const syncId = "OFF-" + crypto.randomUUID();
+    if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
+    const syncId = "SALE-" + crypto.randomUUID();
     const payload = {
       location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
-      customer_phone: phone.trim() || null, offline_sync_id: syncId, is_offline_sync: false,
+      customer_phone: phone.trim() || null,
       items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
     };
-    const queuedPayload = { ...payload, is_offline_sync: true };
     const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
     const checkoutTotal = total;
-    const checkedOutItems = [...cart];
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
         setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:false,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
-      if (res.status===0 || !navigator.onLine) {
-        await queueOfflineTransaction(syncId, queuedPayload, checkedOutItems);
-        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
-        setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."}); return;
-      }
+      if (res.status===0 || !navigator.onLine) { setMessage({type:"error",text:"Koneksi ke server terputus. Transaksi belum disimpan; periksa internet lalu coba kembali."}); return; }
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
     } catch (error) {
-      const networkFailure = error instanceof TypeError
-        || (error instanceof DOMException && error.name === "TimeoutError")
-        || !navigator.onLine;
-      if (networkFailure) {
-        try {
-          await queueOfflineTransaction(syncId, queuedPayload, checkedOutItems);
-          setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
-          setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
-        } catch (queueError) {
-          setMessage({type:"error",text:queueError instanceof Error?queueError.message:"Stok lokal tidak mencukupi. Keranjang tetap tersimpan."});
-        }
-      } else setMessage({type:"error",text:error instanceof Error?error.message:"Koneksi bermasalah. Keranjang tetap tersimpan."});
+      setMessage({type:"error",text:error instanceof Error?error.message:"Koneksi bermasalah. Transaksi belum disimpan; keranjang tetap tersedia."});
     } finally { setBusy(false); }
   }
 
   const receiptMessage = useMemo(() => receipt ? {
     phone: receipt.phone, invoice: receipt.invoice, businessName, items: receipt.items,
-    total: receipt.total, payment: receipt.payment, pendingSync: receipt.pending
+    total: receipt.total, payment: receipt.payment, pendingSync: false
   } : null, [receipt,businessName]);
 
   return <div className="space-y-4"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
@@ -258,13 +167,13 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setCashReceived(String(total))} className="rounded-xl border bg-white px-3 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="rounded-xl border bg-white px-3 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
       {message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
-      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">{receipt.pending?"Transaksi menunggu sinkronisasi":"Transaksi berhasil"}</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>window.print()} className="rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
+      {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">Transaksi berhasil</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>window.print()} className="rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
       <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
       <section className="receipt-print hidden text-black">
         <header className="mb-3 text-center">{businessLogoUrl&&<img src={businessLogoUrl} alt={`Logo ${businessName}`} className="mx-auto mb-2"/>}<h1 className="text-base font-bold">{businessName}</h1><p className="text-xs">Struk Pembelian</p></header>
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
         <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
-        <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p>{receipt.pending&&<p className="mt-1 font-bold">Menunggu sinkronisasi</p>}</div>
+        <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p></div>
         <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
