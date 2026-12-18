@@ -99,7 +99,7 @@ function downloadCsvTemplate() {
 }
 function parseCsvRecords(content: string): string[][] {
   const text = content.replace(/^\uFEFF/, "");
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = text.split(/\r?\n/).slice(0, 20).join("\n");
   const countDelimiter = (delimiter: string) => {
     let count = 0, quoted = false;
     for (let i=0;i<firstLine.length;i++) {
@@ -350,7 +350,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
             <div className="grid gap-2 sm:grid-cols-2">
               {([
                 ["nama_produk","Nama Produk",true],["sku","SKU",false],["barcode","Barcode",false],["merek","Merek",false],
-                ["satuan_dasar","Satuan Dasar",false],["harga_modal","Harga Modal",true],["harga_ecer","Harga Ecer",true],
+                ["satuan_dasar","Satuan Dasar",false],["satuan_beli","Satuan Beli",false],["isi_per_satuan_beli","Isi per Satuan Beli",false],["harga_modal","Harga Modal",true],["harga_ecer","Harga Ecer",true],
                 ["harga_grosir","Harga Grosir",false],["min_qty_grosir","Minimal Qty Grosir",false]
               ] as Array<[ImportField,string,boolean]>).map(([field,label,required])=><label key={field} className="space-y-1 text-xs font-semibold text-slate-700">{label}{required&&" *"}
                 <select className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2" value={columnMapping[field] ?? ""} onChange={event=>setColumnMapping(current=>({...current,[field]:event.target.value===""?undefined:Number(event.target.value)}))}>
@@ -361,8 +361,8 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
               <label className="flex items-start gap-2"><input type="checkbox" checked={autoGenerateSku} onChange={event=>setAutoGenerateSku(event.target.checked)}/><span><strong>Buat SKU otomatis</strong><br/>Jika kolom SKU tidak tersedia, SKU dibuat dari awalan merek/nama produk dan nomor urut.</span></label>
-              <p className="mt-2">Kolom Qty/Stok: <strong>Diabaikan (stok dimasukkan lewat menu Stok Masuk)</strong>.</p>
-              {columnMapping.min_qty_grosir !== undefined && <p className="mt-2 text-amber-800">Pastikan minimal qty grosir bukan 1, karena harga grosir langsung digunakan di kasir untuk pembelian 1 pcs.</p>}
+              <p className="mt-2">Kolom Qty/Stok: <strong>Diabaikan (stok dimasukkan lewat menu Stok Masuk)</strong>. Nilai stok pada file tidak pernah dikirim ke API import.</p>
+              {columnMapping.min_qty_grosir !== undefined && importGrid.dataRows.some(row => String(row.values[columnMapping.min_qty_grosir!] ?? "").trim() === "1") && <p className="mt-2 text-amber-800">Peringatan: ditemukan min_qty_grosir = 1. Harga grosir akan langsung digunakan di kasir untuk pembelian 1 pcs.</p>}
             </div>
             <button type="button" disabled={loading||columnMapping.nama_produk===undefined} onClick={()=>void confirmColumnMapping()} className={buttonClass+" w-full bg-[#102b5c] text-white disabled:opacity-50"}>{loading?"Memeriksa...":"Konfirmasi Kolom & Preview"}</button>
           </section>
