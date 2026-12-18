@@ -348,3 +348,26 @@ test("logout from missing or inactive profile always ends the local Supabase ses
   assert.match(source, /disabled=\{signOutLoading\}/);
   assert.match(source, /Keluar gagal:/);
 });
+
+
+test("browser session expires after 12 hours idle with a five-minute warning and preserves offline queue", async () => {
+  const source = await read("apps/web/src/App.tsx");
+  assert.match(source, /const idleLimit=12\*60\*60\*1000/);
+  assert.match(source, /const warningLimit=5\*60\*1000/);
+  assert.match(source, /supabase\.auth\.signOut\(\{scope:"local"\}\)/);
+  assert.match(source, /Tetap Masuk/);
+  assert.match(source, /pointerdown.*keydown.*touchstart.*scroll.*click/);
+  assert.match(source, /localStorage\.setItem\(storageKey,String\(now\)\)/);
+  assert.doesNotMatch(source, /offlineDb\.offlineTxs\.clear\(/);
+});
+
+test("initial session restoration is gated and React render failures show a recovery screen", async () => {
+  const [app, main] = await Promise.all([
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/main.tsx")
+  ]);
+  assert.match(app, /if\(authLoading\)return/);
+  assert.match(main, /class AppErrorBoundary extends Component/);
+  assert.match(main, /Muat Ulang Halaman/);
+  assert.match(main, /<AppErrorBoundary><App\/><\/AppErrorBoundary>/);
+});

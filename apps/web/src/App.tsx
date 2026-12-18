@@ -31,6 +31,10 @@ type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT";
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
   const [session,setSession] = useState<unknown>(null);
+  const [authLoading,setAuthLoading] = useState(true);
+  const [idleWarningSeconds,setIdleWarningSeconds] = useState<number|null>(null);
+  const lastActivityRef = useRef(Date.now());
+  const idleLogoutStartedRef = useRef(false);
   const [authMode,setAuthMode] = useState<"login"|"register"|null>(null);
   const [passwordRecovery,setPasswordRecovery]=useState(false);
   const [newPassword,setNewPassword]=useState("");
@@ -146,11 +150,91 @@ export default function App() {
     return()=>{window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
   },[]);
   useEffect(()=>{
-    if(supabaseConfigError)return;
-    void supabase.auth.getSession().then(({data})=>setSession(data.session));
-    const {data:sub}=supabase.auth.onAuthStateChange((event,current)=>{setSession(current);setMe(null);setProfileError("");if(event==="PASSWORD_RECOVERY")setPasswordRecovery(true);});
-    return()=>sub.subscription.unsubscribe();
+    if(supabaseConfigError){setAuthLoading(false);return;}
+    let mounted=true;
+    void supabase.auth.getSession().then(({data,error})=>{
+      if(!mounted)return;
+      if(error)console.error("Gagal memulihkan sesi:",error);
+      setSession(data.session);
+    }).catch(error=>{
+      if(mounted)console.error("Gagal memuat sesi:",error);
+    }).finally(()=>{if(mounted)setAuthLoading(false);});
+    const {data:sub}=supabase.auth.onAuthStateChange((event,current)=>{
+      setSession(current);setMe(null);setProfileError("");
+      if(event==="PASSWORD_RECOVERY")setPasswordRecovery(true);
+    });
+    return()=>{mounted=false;sub.subscription.unsubscribe();};
   },[]);
+
+  useEffect(()=>{
+    if(!session||passwordRecovery)return;
+    const storageKey="jalurstok:last-activity";
+    const idleLimit=12*60*60*1000;
+    const warningLimit=5*60*1000;
+    const readLastActivity=()=>{
+      try{
+        const stored=Number(localStorage.getItem(storageKey));
+        if(Number.isFinite(stored)&&stored>0)return stored;
+      }catch{/* Storage may be unavailable; use this tab's activity clock. */}
+      return lastActivityRef.current;
+    };
+    const writeActivity=()=>{
+      const now=Date.now();
+      lastActivityRef.current=now;
+      try{localStorage.setItem(storageKey,String(now));}catch{/* In-memory fallback remains active. */}
+      setIdleWarningSeconds(null);
+    };
+    const onActivity=()=>{
+      if(Date.now()-lastActivityRef.current>30_000)writeActivity();
+    };
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key===storageKey&&event.newValue){
+        const next=Number(event.newValue);
+        if(Number.isFinite(next)&&next>lastActivityRef.current){
+          lastActivityRef.current=next;
+          setIdleWarningSeconds(null);
+        }
+      }
+    };
+    const checkIdle=()=>{
+      const elapsed=Math.max(0,Date.now()-readLastActivity());
+      const remaining=idleLimit-elapsed;
+      if(remaining<=0&&!idleLogoutStartedRef.current){
+        idleLogoutStartedRef.current=true;
+        void (async()=>{
+          const {error}=await supabase.auth.signOut({scope:"local"});
+          if(error){
+            idleLogoutStartedRef.current=false;
+            setIdleWarningSeconds(0);
+            return;
+          }
+          setSession(null);setMe(null);setOfflineRows([]);setAuthMode("login");
+          try{localStorage.removeItem(storageKey);}catch{/* Ignore unavailable storage. */}
+        })();
+        return;
+      }
+      setIdleWarningSeconds(remaining<=warningLimit?Math.max(0,Math.ceil(remaining/1000)):null);
+    };
+    try{
+      const stored=Number(localStorage.getItem(storageKey));
+      if(Number.isFinite(stored)&&stored>0)lastActivityRef.current=stored;
+      else writeActivity();
+    }catch{lastActivityRef.current=Date.now();}
+    const activityEvents=["pointerdown","keydown","touchstart","scroll","click"];
+    activityEvents.forEach(name=>window.addEventListener(name,onActivity,{passive:true}));
+    window.addEventListener("storage",onStorage);
+    const interval=window.setInterval(checkIdle,15_000);
+    const onVisible=()=>{if(document.visibilityState==="visible")checkIdle();};
+    document.addEventListener("visibilitychange",onVisible);
+    checkIdle();
+    return()=>{
+      window.clearInterval(interval);
+      activityEvents.forEach(name=>window.removeEventListener(name,onActivity));
+      window.removeEventListener("storage",onStorage);
+      document.removeEventListener("visibilitychange",onVisible);
+      idleLogoutStartedRef.current=false;
+    };
+  },[session,passwordRecovery]);
   useEffect(()=>{
     if(!session||isAdminPath)return;
     void loadProfile();void refreshOfflineRows();
@@ -175,6 +259,7 @@ export default function App() {
     catch(error){setRecoveryMessage(error instanceof Error?error.message:"Gagal memperbarui kata sandi.");}
     finally{setRecoveryLoading(false);}
   }
+  if(authLoading)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div role="status" aria-live="polite" className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="mx-auto h-10 w-auto"/><div className="h-3 animate-pulse rounded bg-slate-100"/><div className="h-3 w-2/3 animate-pulse rounded bg-slate-100"/><p className="text-center text-sm text-slate-500">Memeriksa sesi...</p></div></main>;
   if(supabaseConfigError)return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="mb-2 text-lg font-bold text-slate-900">JalurStok belum siap</h1><p className="text-sm leading-6 text-red-700">{supabaseConfigError}</p></div></main>;
   if(passwordRecovery)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><form onSubmit={handlePasswordRecovery} className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-auto w-full max-w-[260px]"/><div><h1 className="text-xl font-bold text-slate-900">Atur Kata Sandi Baru</h1><p className="mt-1 text-sm text-slate-600">Gunakan kata sandi minimal 6 karakter.</p></div><label className="block space-y-1"><span className="text-sm font-medium">Kata sandi baru</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showNewPassword?"text":"password"} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showNewPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowNewPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showNewPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label><label className="block space-y-1"><span className="text-sm font-medium">Konfirmasi kata sandi</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showConfirmPassword?"Sembunyikan konfirmasi":"Tampilkan konfirmasi"} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showConfirmPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{recoveryMessage&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{recoveryMessage}</p>}<button disabled={recoveryLoading} className="w-full rounded-lg bg-[#102b5c] py-3 text-sm font-semibold text-white disabled:opacity-50">{recoveryLoading?"Menyimpan...":"Simpan Kata Sandi Baru"}</button></form></main>;
   if(isAdminPath)return <AdminPage/>;
@@ -213,6 +298,7 @@ export default function App() {
     ]:[])
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
+    {idleWarningSeconds!==null&&<section role="alert" aria-live="assertive" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-lg"><div className="min-w-0"><p className="text-sm font-bold text-amber-950">Sesi akan berakhir karena tidak ada aktivitas</p><p className="text-sm text-amber-900">Otomatis keluar dalam {Math.floor(idleWarningSeconds/60)} menit {idleWarningSeconds%60} detik.</p></div><button type="button" onClick={()=>{const now=Date.now();lastActivityRef.current=now;try{localStorage.setItem("jalurstok:last-activity",String(now));}catch{/* Ignore unavailable storage. */}setIdleWarningSeconds(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Tetap Masuk</button></section>}
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-icon.svg" alt="JalurStok" className="h-9 w-9 shrink-0 object-contain sm:hidden"/><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="hidden h-10 w-auto max-w-[150px] shrink-0 object-contain sm:block"/>{me.tenant.logo_url&&<img src={me.tenant.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"/>}<div className="min-w-0 border-l pl-2 sm:pl-3"><p className="truncate text-sm font-bold text-slate-900">{me.tenant.business_name}</p><p className="truncate text-xs text-slate-500">{me.user.name} · {labelRole(role)} · {me.location?.name||"Semua Lokasi"}</p></div></div>
