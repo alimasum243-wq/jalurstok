@@ -38,7 +38,7 @@ txRoutes.post("/checkout", async (c) => {
     .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
   if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
   if (!targetLocation) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
-  if (targetLocation.is_locked) return c.json({ success: false, message: "Lokasi sedang dikunci (Shift Lock)." }, 423);
+  if (targetLocation.is_locked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci (Shift Lock)." }, 409);
   const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
   const { data: products, error: productError } = await admin.from("products")
     .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
