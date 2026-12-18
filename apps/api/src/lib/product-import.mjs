@@ -1,5 +1,5 @@
 export function normalizeProductText(value) {
-  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("id-ID").replace(/[\\u0300-\\u036f]/g, "").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase("id-ID").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
 export function productNameSimilarity(left, right) {
