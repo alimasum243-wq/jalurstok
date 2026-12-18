@@ -79,13 +79,16 @@ routes.get("/owner/summary", async (c) => {
   const previousDateFrom = new Date(previousStartDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
-  const [transactions, expenses, anyTransactions, anyProducts] = await Promise.all([
+  const todayStart = jakartaDayStart();
+  const [transactions, expenses, anyTransactions, anyProducts, voidedToday, priceChangesToday] = await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).range(from, to)),
     fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).range(from, to)),
     admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
-    admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1)
+    admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1),
+    admin.from("transactions").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).not("voided_at", "is", null).gte("voided_at", todayStart),
+    admin.from("tenant_audit_logs").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).eq("action", "PRODUCT_UPDATED").gte("created_at", todayStart)
   ]);
   const previousResults = comparePeriod ? await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
@@ -93,7 +96,7 @@ routes.get("/owner/summary", async (c) => {
     fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).range(from, to))
   ]) : null;
-  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults?.some(result => result.error)) {
+  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || voidedToday.error || priceChangesToday.error || previousResults?.some(result => result.error)) {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
   const rows = transactions.data ?? [];
@@ -164,6 +167,8 @@ routes.get("/owner/summary", async (c) => {
       transaction_count: rows.length,
       has_any_transactions: (anyTransactions.data ?? []).length > 0,
       has_any_products: (anyProducts.data ?? []).length > 0,
+      voided_today_count: voidedToday.count ?? 0,
+      price_changes_today_count: priceChangesToday.count ?? 0,
       payment_cash: paymentCash,
       payment_non_cash: paymentNonCash,
       daily_trend: dailyTrend,
