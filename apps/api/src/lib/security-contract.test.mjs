@@ -403,3 +403,67 @@ test("OwnerDashboard declares every React hook before its loading early return",
   assert.ok(source.indexOf("const lastSevenDays = useMemo(") < earlyReturn);
   assert.ok(source.indexOf("setSelectedTrendDay(latestTransactionDay)") < earlyReturn);
 });
+
+
+test("legacy service worker removes old caches, unregisters itself, and is never cached", async () => {
+  const sw = await read("apps/web/public/sw.js");
+  const headers = await read("apps/web/public/_headers");
+  assert.match(sw, /self\.addEventListener\(["']install["'][\s\S]*?self\.skipWaiting\(\)/);
+  assert.match(sw, /caches\.keys\(\)/);
+  assert.match(sw, /caches\.delete\(cacheName\)/);
+  assert.match(sw, /self\.registration\.unregister\(\)/);
+  assert.match(sw, /client\.navigate\(client\.url\)/);
+  assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control: no-store, no-cache, must-revalidate/);
+  assert.match(headers, /\/index\.html[\s\S]*?Cache-Control: no-cache, must-revalidate/);
+  assert.match(headers, /\/assets\/\*[\s\S]*?max-age=31536000, immutable/);
+});
+
+test("API preflight cache and product catalog limits are bounded and tenant-scoped", async () => {
+  const [index, products] = await Promise.all([
+    read("apps/api/src/index.ts"),
+    read("apps/api/src/routes/products.ts")
+  ]);
+  assert.match(index, /maxAge:\s*86400/);
+  assert.match(products, /\.eq\("tenant_id", user\.tenant_id\)/);
+  assert.match(products, /Math\.min\(requestedLimit, 1000\)/);
+  assert.match(products, /query\.range\(\(page - 1\) \* limit, page \* limit - 1\)/);
+  assert.match(products, /query\.limit\(limit\)/);
+});
+
+test("large ID enrichment queries use the shared 100-ID batching helper", async () => {
+  const paths = [
+    "apps/api/src/routes/inventory.ts",
+    "apps/api/src/routes/transactions.ts",
+    "apps/api/src/routes/operations.ts",
+    "apps/api/src/routes/superadmin.ts"
+  ];
+  for (const path of paths) {
+    const source = await read(path);
+    assert.match(source, /queryInBatches/ , path + " must batch ID lookups");
+  }
+  const helper = await read("apps/api/src/lib/query-in-batches.mjs");
+  assert.match(helper, /batchSize = 100/);
+  assert.match(helper, /index \+= batchSize/);
+});
+
+test("online POS checkout reuses a stable key and database RPC deduplicates by tenant", async () => {
+  const [pos, route, migration] = await Promise.all([
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/api/src/routes/transactions.ts"),
+    read("supabase/migrations/20261216000002_batch1_security_tenant_isolation.sql")
+  ]);
+  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+  assert.match(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\)/);
+  assert.match(route, /p_offline_sync_id:\s*parsed\.data\.offline_sync_id\s*\?\?\s*null/);
+  assert.match(migration, /pg_advisory_xact_lock[\s\S]*?p_tenant_id::TEXT \|\| ':' \|\| p_offline_sync_id/);
+  assert.match(migration, /t\.tenant_id = p_tenant_id AND t\.offline_sync_id = p_offline_sync_id/);
+  assert.doesNotMatch(pos, /is_offline_sync|queueOfflineTransaction|offlineDb/);
+});
+
+test("OwnerDashboard uses Jakarta calendar dates and one stock-balance request", async () => {
+  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  assert.match(source, /timeZone:\s*"Asia\/Jakarta"/);
+  assert.match(source, /setUTCDate/);
+  assert.match(source, /\/api\/inventory\/balances/);
+  assert.doesNotMatch(source, /\/api\/products\?location_id=/);
+});
