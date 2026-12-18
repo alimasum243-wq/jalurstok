@@ -83,7 +83,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
     if (product.stock_qty !== null && nextQty > product.stock_qty) {
-      setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
+      setMessage({ type: "error", text: "Jumlah melebihi stok yang tersedia." });
       return;
     }
     setCart((current) => existing
@@ -116,8 +116,8 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
     if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
-    setBusy(true); setMessage(null);
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
+    setBusy(true); setMessage(null);
     const syncId = "SALE-" + crypto.randomUUID();
     const payload = {
       location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
@@ -129,7 +129,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:false,createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) { setMessage({type:"error",text:"Koneksi ke server terputus. Transaksi belum disimpan; periksa internet lalu coba kembali."}); return; }
