@@ -13,6 +13,7 @@ interface AdminTenant {
   users_count:number; active_users_count:number;
 }
 interface AdminTenantUser { id:string; name:string; email:string; role:string; is_active:boolean; }
+interface AdminFeedbackCount { status:string; }
 interface ApiResponse<T> { success:boolean; data:T; message?:string; error?:string; }
 type AdminTab="analytics"|"tenants"|"feedback";
 type SubscriptionDraft={plan_id:string;status:string;billing_cycle:string;end_date:string};
