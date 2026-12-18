@@ -1,0 +1,64 @@
+name: Refresh PDF and QR dependency lock
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lock-and-verify:
+    if: github.head_ref == 'fix/bundle-pdf-qr-dependencies'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Generate synchronized lockfile
+        run: npm install --package-lock-only --workspace @jalurstok/web
+      - name: Commit generated lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(deps): sync PDF and QR lockfile"
+            git push origin "HEAD:${{ github.head_ref }}"
+          fi
+      - name: Clean install
+        run: npm ci
+      - name: API tests
+        run: npm test
+      - name: API typecheck
+        run: npm run typecheck:api
+      - name: Web typecheck
+        run: npm run typecheck:web
+      - name: Production web build
+        run: npm run build:web
+      - name: Assert PDF and QR imports are bundled locally
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdir, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+          const dir = "apps/web/dist/assets";
+          const files = (await readdir(dir)).filter((file) => file.endsWith(".js"));
+          const bareImport = /\\bimport\\s*\\(\\s*["'](?:jspdf|qrcode)["']\\s*\\)/;
+          const matches = [];
+          for (const file of files) {
+            const source = await readFile(join(dir, file), "utf8");
+            if (bareImport.test(source)) matches.push(file);
+          }
+          if (matches.length) {
+            throw new Error("Bare jspdf/qrcode imports remain in: " + matches.join(", "));
+          }
+          console.log("Verified " + files.length + " built JS assets: no bare jspdf/qrcode imports.");
+          NODE
