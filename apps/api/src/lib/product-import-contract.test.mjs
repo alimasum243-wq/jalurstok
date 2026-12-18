@@ -65,7 +65,7 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(modal.includes(column), "missing template column " + column);
   }
-  assert.match(modal, /tidak menambah atau mengubah stok/i);
+  assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/i);
   assert.match(warehouse, /Tambah Produk/);
   assert.match(warehouse, /Import Excel/);
   assert.match(warehouse, /saveProduct/);
