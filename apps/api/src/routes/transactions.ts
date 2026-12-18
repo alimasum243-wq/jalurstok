@@ -51,7 +51,7 @@ txRoutes.post("/checkout", async (c) => {
     if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
     const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
       ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (true && Number(item.selling_price) !== expected) {
+    if (Number(item.selling_price) !== expected) {
       return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
     }
   }
