@@ -13,8 +13,8 @@ interface ReceiptState { invoice:string; verificationToken:string|null; items:Ar
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null }: {
-  businessName:string; businessLogoUrl:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null;
+export default function PosView({ businessName, businessLogoUrl, businessPhone, businessAddress, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null }: {
+  businessName:string; businessLogoUrl:string|null; businessPhone:string|null; businessAddress:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
   const [locations, setLocations] = useState<LocationOption[]>([]);
