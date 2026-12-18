@@ -115,6 +115,12 @@ test("warehouse label migration and landing page use Gudang Utama", async () => 
     read("supabase/migrations/20261220010000_official_receipt_verification_and_warehouse_name.sql"),
     read("apps/web/src/pages/LandingPage.tsx")
   ]);
+  const registration = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.register_tenant"), migration.indexOf("UPDATE public.locations"));
+  assert.match(registration, /SECURITY DEFINER/);
+  assert.match(registration, /SET search_path = ''/);
+  assert.match(registration, /FROM auth\.users AS u WHERE u\.id = p_auth_user_id/);
+  assert.match(registration, /Identitas akun registrasi tidak valid/);
+  assert.match(registration, /IF EXISTS \(SELECT 1 FROM public\.users AS u WHERE u\.id = p_auth_user_id\)/);
   assert.match(migration, /'Gudang Utama', 'WAREHOUSE'/);
   assert.match(migration, /UPDATE public\.locations[\s\S]*SET name = 'Gudang Utama'[\s\S]*WHERE name = 'Gudang Pusat'[\s\S]*AND type = 'WAREHOUSE'/);
   assert.match(landing, /Gudang Utama/);
