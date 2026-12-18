@@ -81,17 +81,17 @@ routes.get("/owner/summary", async (c) => {
   const admin = createAdminClient(c.env);
   const [transactions, expenses, anyTransactions, anyProducts] = await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).order("created_at").order("id").range(from, to)),
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).range(from, to)),
     fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).order("expense_date").order("id").range(from, to)),
+      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).range(from, to)),
     admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
     admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1)
   ]);
   const previousResults = comparePeriod ? await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).order("created_at").order("id").range(from, to)),
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).range(from, to)),
     fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).order("expense_date").order("id").range(from, to))
+      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).range(from, to))
   ]) : null;
   if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults?.some(result => result.error)) {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
