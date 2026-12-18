@@ -49,7 +49,8 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
   assert.match(receipt, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /nav\.share\(\{ files: \[file\], title: file\.name, text:/);
-  assert.match(whatsapp, /params\.isTrial \?/);
+  assert.match(whatsapp, /openWhatsAppRenewal/);
+  assert.match(whatsapp, /wa\.me\/6285777792792/);
   assert.match(pos, /subscriptionStatus === "TRIALING"/);
   assert.match(history, /subscriptionStatus==="TRIALING"/);
   assert.match(app, /subscriptionStatus=\{me\.subscription\?\.status\?\?""\} role=\{role\}/);
