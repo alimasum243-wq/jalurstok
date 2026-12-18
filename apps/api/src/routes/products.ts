@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { buildProductDuplicateIndex, findProductDuplicate, normalizeDuplicateText } from "../lib/product-import-rules.mjs";
 
 
 const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -234,25 +235,6 @@ function toImportProductData(row: z.infer<typeof importRowSchema>) {
   };
 }
 
-function normalizeDuplicateText(value: unknown): string {
-  return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-function nameSimilarity(left: string, right: string): number {
-  if (left === right) return 1;
-  if (left.length < 3 || right.length < 3) return 0;
-  const grams = (value: string) => {
-    const result = new Set<string>();
-    for (let index = 0; index < value.length - 1; index += 1) result.add(value.slice(index, index + 2));
-    return result;
-  };
-  const a = grams(left);
-  const b = grams(right);
-  let common = 0;
-  for (const gram of a) if (b.has(gram)) common += 1;
-  return (2 * common) / (a.size + b.size);
-}
 
 async function loadTenantProducts(admin: ReturnType<typeof createAdminClient>, tenantId: string) {
   const products: Array<{ id: string; sku: string; barcode: string | null; name: string; brand: string | null; base_unit: string; is_active: boolean }> = [];
@@ -287,12 +269,7 @@ productRoutes.post("/import/preview", async (c) => {
   if (catalog.error) return c.json({ success: false, message: "Gagal memeriksa katalog produk sebelum import." }, 500);
 
   const existing = catalog.data;
-  const existingSku = new Map(existing.map(product => [normalizeDuplicateText(product.sku), product]));
-  const existingBarcode = new Map(existing.filter(product => product.barcode).map(product => [normalizeDuplicateText(product.barcode), product]));
-  const existingLikely = new Map(existing.map(product => [
-    [normalizeDuplicateText(product.name), normalizeDuplicateText(product.brand), normalizeDuplicateText(product.base_unit)].join("|"),
-    product
-  ]));
+  const duplicateIndex = buildProductDuplicateIndex(existing);
   const seenSku = new Map<string, number>();
   const seenBarcode = new Map<string, number>();
 
@@ -324,34 +301,23 @@ productRoutes.post("/import/preview", async (c) => {
       };
     }
 
-    const skuMatch = existingSku.get(skuKey);
-    const barcodeMatch = barcodeKey ? existingBarcode.get(barcodeKey) : undefined;
-    const likelyKey = [normalizeDuplicateText(data.name), normalizeDuplicateText(data.brand), normalizeDuplicateText(data.base_unit)].join("|");
-    const likelyMatch = existingLikely.get(likelyKey);
-    const exactMatch = skuMatch ?? barcodeMatch ?? likelyMatch;
-    if (exactMatch) {
-      const type = skuMatch ? "EXACT_SKU" : barcodeMatch ? "EXACT_BARCODE" : "LIKELY_SAME";
+    const duplicate = findProductDuplicate(duplicateIndex, data);
+    if (duplicate) {
+      const type = duplicate.type;
+      const isSimilar = type === "SIMILAR_NAME";
       const reason = type === "EXACT_SKU" ? "SKU sudah terdaftar, termasuk produk nonaktif."
         : type === "EXACT_BARCODE" ? "Barcode sudah digunakan produk lain."
-        : "Nama, merek, dan satuan cocok dengan produk yang sudah terdaftar.";
+        : type === "LIKELY_SAME" ? "Nama, merek, dan satuan cocok dengan produk yang sudah terdaftar."
+        : "Nama produk sangat mirip dengan " + duplicate.product.name + " (SKU " + duplicate.product.sku + "). Pastikan bukan barang yang sama.";
       return {
-        row_number: rowNumber, status: "DUPLICATE" as const, reasons: [reason],
-        data, duplicate_type: type, product_id: exactMatch.id,
-        product_label: exactMatch.name + " · " + exactMatch.sku, duplicate_of_row: null
-      };
-    }
-
-    const normalizedName = normalizeDuplicateText(data.name);
-    const similar = existing
-      .map(product => ({ product, score: nameSimilarity(normalizedName, normalizeDuplicateText(product.name)) }))
-      .filter(item => item.score >= 0.88)
-      .sort((a, b) => b.score - a.score)[0];
-    if (similar) {
-      return {
-        row_number: rowNumber, status: "WARNING_SIMILAR" as const,
-        reasons: ["Nama produk sangat mirip dengan " + similar.product.name + " (SKU " + similar.product.sku + "). Pastikan bukan barang yang sama."],
-        data, duplicate_type: "SIMILAR_NAME", product_id: null,
-        product_label: similar.product.name + " · " + similar.product.sku, duplicate_of_row: null
+        row_number: rowNumber,
+        status: isSimilar ? "WARNING_SIMILAR" as const : "DUPLICATE" as const,
+        reasons: [reason],
+        data,
+        duplicate_type: type,
+        product_id: isSimilar ? null : duplicate.product.id,
+        product_label: duplicate.product.name + " · " + duplicate.product.sku,
+        duplicate_of_row: null
       };
     }
 
