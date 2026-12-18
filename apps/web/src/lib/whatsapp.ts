@@ -10,7 +10,7 @@ export function openWhatsAppReceipt(params: {
   status?: "LUNAS" | "DIBATALKAN";
   customerName?: string | null;
   locationName?: string | null;
-  createdAt?: string | null;
+  createdAt?: string | null;\n  isTrial?: boolean;
 }) {
   const date = new Intl.DateTimeFormat("id-ID", {
     dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta"
@@ -30,7 +30,7 @@ export function openWhatsAppReceipt(params: {
     params.pendingSync ? "*Status: MENUNGGU SINKRONISASI*" : params.status === "DIBATALKAN" ? "*Status: DIBATALKAN*" : "*Status: LUNAS*",
     `*TOTAL AKHIR: Rp${params.total.toLocaleString("id-ID")}*`,
     "",
-    `Terima kasih atas kepercayaan Anda kepada ${params.businessName}.`
+    `Terima kasih atas kepercayaan Anda kepada ${params.businessName}.`,\n    params.isTrial ? "Dibuat dengan JalurStok · jalurstok.my.id" : null
   ].filter(Boolean).join("\n");
   const clean = (params.phone || "").replace(/\D/g, "").replace(/^0/, "62");
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(lines)}`, "_blank", "noopener,noreferrer");
