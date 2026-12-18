@@ -78,22 +78,25 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       const trendFrom = shiftDate(today, -6);
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
-      const [depositResponse, trendResponse, locationResponse, balanceResponse] = await Promise.all([
+      const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
         apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits"),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd)),
-        apiFetch<{ data: Location[] }>("/api/locations"),
-        apiFetch<{ data: Array<{ product_id: string; location_id: string; quantity: number; product: { id: string } | null; location: { id: string; name: string; type: string } | null }> }>("/api/inventory/balances")
+        apiFetch<{ data: Product[] }>("/api/products?limit=1000"),
+        apiFetch<{ data: Array<{ product_id: string; quantity: number; location: { type: string } | null }> }>("/api/inventory/balances")
       ]);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
-      const availableLocations = locationResponse.ok ? locationResponse.data.data ?? [] : [];
-      setLocations(availableLocations);
-      if (balanceResponse.ok) {
-        setProducts((balanceResponse.data.data ?? []).filter(row => row.product && row.location).map(row => ({
-          id: row.product_id,
-          stock_qty: Number(row.quantity),
-          location_id: row.location_id,
-          location_name: row.location?.name
+      setLocations([]);
+      if (productResponse.ok && balanceResponse.ok) {
+        const stockTotals = new Map<string, number>();
+        for (const row of balanceResponse.data.data ?? []) {
+          if (!row.location || !["WAREHOUSE", "STORE"].includes(row.location.type)) continue;
+          stockTotals.set(row.product_id, (stockTotals.get(row.product_id) ?? 0) + Number(row.quantity));
+        }
+        setProducts((productResponse.data.data ?? []).map(product => ({
+          id: product.id,
+          cost_price: product.cost_price,
+          stock_qty: stockTotals.get(product.id) ?? 0
         })));
       } else {
         setProducts([]);
