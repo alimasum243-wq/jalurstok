@@ -497,7 +497,7 @@ test("Supabase token refresh and same-account focus preserve the active page and
   const accountChangeBlock = authListener.slice(accountChangeStart, accountChangeEnd);
   assert.ok(accountChangeBlock.includes("setMe(null)"));
   assert.ok(accountChangeBlock.includes("initialTabAppliedRef.current = false"));
-  assert.match(source, /if \(!initialTabAppliedRef\.current\) \{[\s\S]*?setTab\("HOME"\)[\s\S]*?initialTabAppliedRef\.current = true/);
+  assert.match(source, /if \(!initialTabAppliedRef\.current\) \{[\s\S]*?setTab\(savedTab && allowedTabs\.includes\(savedTab\) \? savedTab : fallbackTab\)[\s\S]*?initialTabAppliedRef\.current = true/);
   assert.ok(source.includes("activeUserIdRef.current = data.session?.user.id ?? null"));
 });
 
@@ -510,4 +510,37 @@ test("product import preview validates wholesale price and minimum quantity as a
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(source.includes(column), "missing official Excel column " + column);
   }
+});
+
+
+test("active navigation survives Android tab discard and respects account role and admin path", async () => {
+  const [app, warehouse] = await Promise.all([
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/WarehouseView.tsx")
+  ]);
+  assert.match(app, /jalurstok:active-tab/);
+  assert.match(app, /url\.searchParams\.set\("tab",tab\)/);
+  assert.match(app, /window\.history\.replaceState/);
+  assert.match(app, /allowedTabsForRole/);
+  assert.match(app, /readSavedTab\(allowedTabs\)/);
+  assert.match(app, /if\(!me \|\| !sessionUserId \|\| isAdminPath\)return/);
+  assert.match(app, /clearSavedNavigation\(\)/);
+  assert.match(app, /if\(isAdminPath\)return <Suspense/);
+  assert.match(warehouse, /jalurstok:warehouse-tab/);
+  assert.match(warehouse, /jalurstok:product-import-open/);
+});
+
+test("CSV product import uses a lightweight parser and preserves the 12-column template", async () => {
+  const source = await read("apps/web/src/components/ProductImportModal.tsx");
+  assert.match(source, /function parseCsvRecords\(content: string\): string\[\]\[\]/);
+  assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
+  assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
+  assert.match(source, /async function parseCsvFile\(file: File\)/);
+  assert.match(source, /extension==="csv"\?await parseCsvFile\(file\):await parseWorkbook\(file\)/);
+  assert.match(source, /function downloadCsvTemplate\(\)/);
+  assert.match(source, /Download Template CSV/);
+  assert.match(source, /Jika pemilih file di HP sering menutup halaman/);
+  assert.match(source, /import\("exceljs"\)/);
+  const expected = ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"];
+  for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
 });
