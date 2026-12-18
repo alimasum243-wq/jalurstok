@@ -135,7 +135,7 @@ test("all SECURITY DEFINER RPCs are explicitly revoked from public clients and g
     assert.match(migrations, new RegExp("REVOKE ALL(?: PRIVILEGES)? ON FUNCTION public\\." + name + "\\([\\s\\S]*?FROM PUBLIC,\\s*anon,\\s*authenticated", "i"), name + " must revoke public client execution");
     assert.match(migrations, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + name + "\\([\\s\\S]*?TO service_role", "i"), name + " must grant service_role execution");
   }
-  const executeGrants = [...migrations.matchAll(/GRANT EXECUTE ON FUNCTION public\\.([a-z_]+)\\([^;]*?\\)\\s+TO\\s+([^;]+);/gi)];
+  const executeGrants = [...migrations.matchAll(/GRANT EXECUTE ON FUNCTION public\.([a-z_]+)\([^;]*?\)\s+TO\s+([^;]+);/gi)];
   assert.ok(
     executeGrants.every(([, , grantee]) => !/^(?:PUBLIC|anon)$/i.test(grantee.trim())),
     "SECURITY DEFINER RPCs must not be executable by PUBLIC or anon"
