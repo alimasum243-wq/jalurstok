@@ -77,6 +77,8 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   useEffect(() => {
     let active = true;
+    setLocationId(assignedLocationId ?? "");
+    setCart([]);
     const loadLocations = async () => {
       const cached = await offlineDb.locations.where("tenant_id").equals(tenantId).toArray();
       if (active && cached.length) {
@@ -104,12 +106,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   }, [tenantId, assignedLocationId]);
 
   useEffect(() => {
-    let active = true;
-    const refresh = async () => {
-      await loadProducts();
-    };
-    void refresh();
-    return () => { active = false; };
+    void loadProducts();
   }, [tenantId, locationId, catalogRevision]);
 
   useEffect(() => {
