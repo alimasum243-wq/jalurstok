@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseLocalizedNumber } from "../../../web/src/lib/product-import-number.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -549,4 +550,13 @@ test("product import supports user spreadsheets, editable mappings, and ignores 
   assert.ok(migration.includes("PRODUCT_BULK_IMPORT"));
   assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
   assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
+});
+
+test("localized product prices parse Indonesian and international formats accurately", () => {
+  assert.equal(parseLocalizedNumber("Rp9,000"), 9000);
+  assert.equal(parseLocalizedNumber("Rp 10.500"), 10500);
+  assert.equal(parseLocalizedNumber("1,200"), 1200);
+  assert.equal(parseLocalizedNumber("Rp10.500,00"), 10500);
+  assert.equal(parseLocalizedNumber("1,25"), 1.25);
+  assert.equal(parseLocalizedNumber(""), null);
 });
