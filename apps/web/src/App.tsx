@@ -58,6 +58,7 @@ export default function App() {
   const [signOutError,setSignOutError] = useState("");
   const [tab,setTab] = useState<Tab>("POS");
   const [menuOpen,setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLElement>(null);
   const [warehouseInitialTab,setWarehouseInitialTab] = useState<"products"|"inbound">("products");
   const [isOnline,setIsOnline] = useState(navigator.onLine);
   const handleSignOut = useCallback(async()=>{
@@ -95,6 +96,17 @@ export default function App() {
     if (target === "WH") setWarehouseInitialTab("products");
     setTab(target);
   }, []);
+  useEffect(()=>{
+    if(!menuOpen)return;
+    const onPointerDown=(event:PointerEvent)=>{
+      if(event.target instanceof Node&&!menuContainerRef.current?.contains(event.target))setMenuOpen(false);
+    };
+    const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setMenuOpen(false);};
+    document.addEventListener("pointerdown",onPointerDown);
+    document.addEventListener("keydown",onKeyDown);
+    return()=>{document.removeEventListener("pointerdown",onPointerDown);document.removeEventListener("keydown",onKeyDown);};
+  },[menuOpen]);
+  useEffect(()=>{setMenuOpen(false);},[tab]);
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
@@ -240,12 +252,12 @@ export default function App() {
   ];
   return <div className="min-h-screen bg-slate-50 pb-24 md:pb-6">
     {idleWarningSeconds!==null&&<section role="alert" aria-live="assertive" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-lg"><div className="min-w-0"><p className="text-sm font-bold text-amber-950">Sesi akan berakhir karena tidak ada aktivitas</p><p className="text-sm text-amber-900">Otomatis keluar dalam {Math.floor(idleWarningSeconds/60)} menit {idleWarningSeconds%60} detik.</p></div><button type="button" onClick={()=>{const now=Date.now();lastActivityRef.current=now;try{localStorage.setItem("jalurstok:last-activity",String(now));}catch{/* Ignore unavailable storage. */}setIdleWarningSeconds(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Tetap Masuk</button></section>}
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <header ref={menuContainerRef} className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-icon.svg" alt="JalurStok" className="h-9 w-9 shrink-0 object-contain sm:hidden"/><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="hidden h-10 w-auto max-w-[150px] shrink-0 object-contain sm:block"/>{me.tenant.logo_url&&<img src={me.tenant.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"/>}<div className="min-w-0 border-l pl-2 sm:pl-3"><p className="truncate text-sm font-bold text-slate-900">{me.tenant.business_name}</p><p className="truncate text-xs text-slate-500">{me.user.name} · {labelRole(role)} · {me.location?.name||"Semua Lokasi"}</p></div></div>
         <div className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">● Online</span>{days!==null&&<span className={`hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${days<=1?"bg-red-100 text-red-800":days<=3?"bg-amber-100 text-amber-900":"bg-blue-50 text-blue-800"}`}>{labelSubscription(me.subscription?.status)} · {days} hari</span>}{!isOwner&&<><BugReportButton compact/><button type="button" onClick={()=>void handleSignOut()} aria-label="Keluar" title="Keluar" className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600"><LogOut size={17}/></button></>}</div>
       </div>
-      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<><button onClick={()=>setTab("AUDIT")} aria-current={tab==="AUDIT"?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+(tab==="AUDIT"?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>Riwayat Audit</button><BugReportButton compact/><button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Menu ▾</button></>}</nav>
+      <nav className="mx-auto hidden max-w-7xl gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<><button onClick={()=>setTab("AUDIT")} aria-current={tab==="AUDIT"?"page":undefined} className={"rounded-lg px-4 py-2 text-sm font-semibold "+(tab==="AUDIT"?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>Riwayat Audit</button><button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Menu ▾</button></>}</nav>
     </header>
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
       
