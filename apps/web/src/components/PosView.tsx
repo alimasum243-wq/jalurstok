@@ -9,7 +9,7 @@ export interface Product { id:string; sku:string; barcode?:string|null; name:str
 interface CartItem extends Product { qty:number; }
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
-interface ReceiptState { invoice:string; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; createdAt:string; }
+interface ReceiptState { invoice:string; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; customerName:string; locationName:string; cashReceived:number; change:number; createdAt:string; }
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
@@ -32,7 +32,16 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
+  const [showCartShortcut, setShowCartShortcut] = useState(false);
   const cartRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const target = cartRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setShowCartShortcut(!entry.isIntersecting), { root: null, threshold: 0.12 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   const products = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id-ID");
@@ -134,7 +143,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),customerName:customerName.trim(),locationName:locations.find((location)=>location.id===locationId)?.name||"Lokasi usaha",cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,createdAt:new Date().toISOString()});
         setCart([]); setCheckoutKey(crypto.randomUUID()); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) { setMessage({type:"error",text:"Koneksi ke server terputus. Transaksi belum disimpan; periksa internet lalu coba kembali."}); return; }
@@ -149,7 +158,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     total: receipt.total, payment: receipt.payment, pendingSync: false
   } : null, [receipt,businessName]);
 
-  return <div className="space-y-4"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+  return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
@@ -170,7 +179,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nomor WhatsApp (opsional)</span><input value={phone} onChange={(e)=>setPhone(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Contoh: 081234567890"/></label>
       <div className="grid grid-cols-3 gap-2">{(["CASH","TRANSFER","QRIS"] as const).map((m)=><button key={m} type="button" onClick={()=>setPay(m)} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay===m?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>{labelPayment(m)}</button>)}</div>
       <div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><div className="flex items-center justify-between gap-3 text-sm font-semibold text-blue-950"><span>Total pembayaran</span><span className="text-right text-xl font-bold tabular-nums">{money(total)}</span></div><p className="mt-2 text-xs text-blue-800">{cart.reduce((sum,item)=>sum+item.qty,0)} barang · Pembayaran {labelPayment(pay)}</p></div>
-      {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setCashReceived(String(total))} className="rounded-xl border bg-white px-3 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="rounded-xl border bg-white px-3 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
+      {pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" inputMode="numeric" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><button type="button" onClick={()=>setCashReceived(String(total))} className="min-h-10 rounded-xl border bg-white px-2 py-2 text-xs font-semibold">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="min-h-10 rounded-xl border bg-white px-2 py-2 text-xs">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
       {message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
       {receipt&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div><h3 className="font-bold text-emerald-900">Transaksi berhasil</h3><p className="text-xs text-emerald-800">Nota {receipt.invoice} · {money(receipt.total)}</p></div><label className="block space-y-1"><span className="text-xs font-semibold text-emerald-900">Nomor WhatsApp untuk nota (opsional)</span><input value={receipt.phone} onChange={(e)=>setReceipt({...receipt,phone:e.target.value})} className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm" placeholder="08xxxxxxxxxx"/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>window.print()} className="rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white">Cetak Struk</button><button type="button" disabled={!receipt.phone.trim()||!receiptMessage} onClick={()=>receiptMessage&&openWhatsAppReceipt({...receiptMessage,phone:receipt.phone})} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Kirim Nota via WhatsApp</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setMessage(null);}} className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
@@ -183,7 +192,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
-    {cart.length > 0 && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+    {cart.length > 0 && showCartShortcut && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-[0_8px_30px_rgba(15,23,42,.18)] backdrop-blur">
         <div className="min-w-0"><p className="text-xs font-semibold text-slate-500">{cart.reduce((sum,item)=>sum+item.qty,0)} barang di keranjang</p><p className="truncate text-base font-bold tabular-nums text-[#102b5c]">{money(total)}</p></div>
         <button type="button" onClick={()=>cartRef.current?.scrollIntoView({behavior:"smooth",block:"start"})} className="min-h-11 shrink-0 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#183c78]">Lihat Keranjang / Bayar</button>
