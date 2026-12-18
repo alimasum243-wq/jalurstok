@@ -25,9 +25,10 @@ export function detectProductHeader(records: string[][]): ImportGrid {
   for (let rowIndex = 0; rowIndex < scan; rowIndex++) {
     const cells = records[rowIndex].map(normalize);
     const mapping: Partial<Record<ImportField, number>> = {};
+    const claimedColumns = new Set<number>();
     for (const field of Object.keys(aliases) as ImportField[]) {
-      const index = cells.findIndex(cell => cell && aliases[field].some(alias => matches(cell, normalize(alias))));
-      if (index >= 0) mapping[field] = index;
+      const index = cells.findIndex((cell, columnIndex) => cell && !claimedColumns.has(columnIndex) && aliases[field].some(alias => matches(cell, normalize(alias))));
+      if (index >= 0) { mapping[field] = index; claimedColumns.add(index); }
     }
     const score = Object.keys(mapping).length + (mapping.nama_produk !== undefined ? 3 : 0) + (mapping.harga_modal !== undefined ? 1 : 0) + (mapping.harga_ecer !== undefined ? 1 : 0);
     if (score > bestScore) { bestScore = score; bestIndex = rowIndex; bestMapping = mapping; }
@@ -38,15 +39,10 @@ export function detectProductHeader(records: string[][]): ImportGrid {
     const values = records[index] ?? [];
     const nonEmpty = values.map(value => value.trim()).filter(Boolean);
     if (!nonEmpty.length) continue;
-    if (summaryPattern.test(nonEmpty[0])) {
-      const nextRows = records.slice(index + 1, index + 4);
-      const nextLooksLikeHeader = nextRows.some(row => {
-        const normalized = row.map(normalize);
-        return normalized.filter(cell => Object.values(aliases).flat().some(alias => matches(cell, normalize(alias)))).length >= 4;
-      });
-      if (nextLooksLikeHeader) break;
-      continue;
-    }
+    const normalizedRow = values.map(normalize);
+    const repeatedHeaderMatches = normalizedRow.filter(cell => cell && Object.values(aliases).some(list => list.some(alias => matches(cell, normalize(alias))))).length;
+    if (repeatedHeaderMatches >= 4 || normalizedRow.some(cell => /^(ringkasan|rekap|summary|resume)\\b/.test(cell))) break;
+    if (summaryPattern.test(nonEmpty[0]) || nonEmpty.some(cell => summaryPattern.test(cell))) continue;
     if (nonEmpty.length === 1 && /^(keterangan|catatan|sumber data|dicetak pada)\b/i.test(nonEmpty[0])) continue;
     dataRows.push({ rowNumber: index + 1, values });
   }
