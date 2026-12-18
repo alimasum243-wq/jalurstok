@@ -7,17 +7,30 @@ export function openWhatsAppReceipt(params: {
   total: number;
   payment: string;
   pendingSync?: boolean;
+  customerName?: string | null;
+  locationName?: string | null;
+  createdAt?: string | null;
 }) {
+  const date = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta"
+  }).format(params.createdAt ? new Date(params.createdAt) : new Date()) + " WIB";
   const lines = [
-    `*NOTA ${params.businessName.toUpperCase()}*`,
-    `No: ${params.invoice}`,
-    `Bayar: ${labelPayment(params.payment)}`,
+    `*NOTA PENJUALAN | ${params.businessName.toUpperCase()}*`,
+    "━━━━━━━━━━━━━━━━━━━━",
+    `No. Nota: ${params.invoice}`,
+    `Tanggal: ${date}`,
+    params.locationName ? `Cabang: ${params.locationName}` : null,
+    params.customerName ? `Pelanggan: ${params.customerName}` : null,
+    "━━━━━━━━━━━━━━━━━━━━",
+    "*RINCIAN PEMBELIAN*",
+    ...params.items.map((item) => `${item.name}\n${item.qty} × Rp${item.price.toLocaleString("id-ID")} = *Rp${(item.qty * item.price).toLocaleString("id-ID")}*`),
+    "━━━━━━━━━━━━━━━━━━━━",
+    `Metode pembayaran: ${labelPayment(params.payment)}`,
     params.pendingSync ? "*Status: MENUNGGU SINKRONISASI*" : "*Status: LUNAS*",
-    "----------------",
-    ...params.items.map((i) => `${i.name} (${i.qty}x) = Rp${(i.qty * i.price).toLocaleString("id-ID")}`),
-    "----------------",
-    `*TOTAL: Rp${params.total.toLocaleString("id-ID")}*`
-  ].join("\n");
+    `*TOTAL AKHIR: Rp${params.total.toLocaleString("id-ID")}*`,
+    "",
+    `Terima kasih atas kepercayaan Anda kepada ${params.businessName}.`
+  ].filter(Boolean).join("\n");
   const clean = (params.phone || "").replace(/\D/g, "").replace(/^0/, "62");
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(lines)}`, "_blank", "noopener,noreferrer");
 }
