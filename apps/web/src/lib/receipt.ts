@@ -178,10 +178,8 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   ctx.textAlign = "left";
   y += 158;
   drawMeta("Metode Pembayaran", data.payment);
-  if (data.payment === "CASH") {
-    drawMeta("Uang Diterima", money(data.cashReceived || 0));
-    drawMeta("Kembalian", money(data.change || 0));
-  }
+  if (data.payment === "CASH" && data.cashReceived != null) drawMeta("Uang Diterima", money(data.cashReceived));
+  if (data.payment === "CASH" && data.change != null) drawMeta("Kembalian", money(data.change));
   y += 40;
   ctx.strokeStyle = "#cbd5e1";
   ctx.beginPath();
@@ -251,7 +249,7 @@ export function printReceipt(data: ReceiptPdfData): void {
     @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
   </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="paid">LUNAS</span></header>
   <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div><div>Cabang: ${escapeHtml(data.locationName||"Lokasi usaha")}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
-  ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"?`<p>Uang diterima: ${money(data.cashReceived||0)}<br>Kembalian: ${money(data.change||0)}</p>`:""}
+  ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
   <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
   popup.document.close();
 }
