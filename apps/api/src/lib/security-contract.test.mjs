@@ -530,17 +530,28 @@ test("active navigation survives Android tab discard and respects account role a
   assert.match(warehouse, /jalurstok:product-import-open/);
 });
 
-test("CSV product import uses a lightweight parser and preserves the 12-column template", async () => {
-  const source = await read("apps/web/src/components/ProductImportModal.tsx");
-  assert.match(source, /function parseCsvRecords\(content: string\): string\[\]\[\]/);
-  assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
-  assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
-  assert.ok(source.includes("async function parseCsvFile(file:File)"));
-  assert.ok(source.includes('extension==="csv"?await parseCsvFile(file):await parseWorkbook(file)'));
-  assert.match(source, /function downloadCsvTemplate\(\)/);
-  assert.match(source, /Download Template CSV/);
-  assert.match(source, /Jika pemilih file di HP sering menutup halaman/);
-  assert.match(source, /import\("exceljs"\)/);
-  const expected = ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"];
-  for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
+test("product import supports user spreadsheets, editable mappings, and ignores stock columns", async () => {
+  const [modal, parser, route] = await Promise.all([
+    read("apps/web/src/components/ProductImportModal.tsx"),
+    read("apps/web/src/lib/product-import-parser.ts"),
+    read("apps/api/src/routes/products.ts")
+  ]);
+  assert.match(modal, /parseWorkbookRecords/);
+  assert.match(modal, /parseCsvRecords\(await file\.text\(\)\)/);
+  assert.match(modal, /Pencocokan Kolom Otomatis/);
+  assert.match(modal, /Konfirmasi Kolom & Preview/);
+  assert.match(modal, /Buat SKU otomatis/);
+  assert.match(modal, /Diabaikan \(stok dimasukkan lewat menu Stok Masuk\)/);
+  assert.match(modal, /import\("exceljs"\)/);
+  assert.match(parser, /records\.slice\(0, 20\)/);
+  assert.match(parser, /summaryPattern/);
+  assert.match(parser, /repeatedHeaderMatches >= 4/);
+  assert.match(parser, /parseLocalizedNumber/);
+  assert.match(parser, /value\.replace\(thousands, ""\)\.replace\(decimal, "\."\)/);
+  for (const alias of ["nama barang", "nama item", "deskripsi", "pabrik", "hpp", "harga beli", "eceran", "harga jual", "wholesale", "partai"]) {
+    assert.ok(parser.includes('"' + alias + '"'), "missing header alias " + alias);
+  }
+  assert.match(route, /\.from\("products"\)[\s\S]*?\.eq\("tenant_id", user\.tenant_id\)/);
+  assert.match(route, /PRODUCT_BULK_IMPORT/);
+  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
 });
