@@ -41,7 +41,7 @@ export function detectProductHeader(records: string[][]): ImportGrid {
     if (!nonEmpty.length) continue;
     const normalizedRow = values.map(normalize);
     const repeatedHeaderMatches = normalizedRow.filter(cell => cell && Object.values(aliases).some(list => list.some(alias => matches(cell, normalize(alias))))).length;
-    if (repeatedHeaderMatches >= 4 || normalizedRow.some(cell => /^(ringkasan|rekap|summary|resume)\\b/.test(cell))) break;
+    if (repeatedHeaderMatches >= 4 || normalizedRow.some(cell => /^(ringkasan|rekap|summary|resume)\b/.test(cell))) break;
     if (summaryPattern.test(nonEmpty[0]) || nonEmpty.some(cell => summaryPattern.test(cell))) continue;
     if (nonEmpty.length === 1 && /^(keterangan|catatan|sumber data|dicetak pada)\b/i.test(nonEmpty[0])) continue;
     dataRows.push({ rowNumber: index + 1, values });
