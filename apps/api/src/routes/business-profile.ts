@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { writeTenantAuditLog } from "../lib/tenant-audit";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const BUCKET = "tenant-logos";
@@ -60,6 +61,35 @@ routes.patch("/name", async (c) => {
   if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
 
   return c.json({ success: true, data: { business_name: data.business_name } });
+});
+
+routes.patch("/contact", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah kontak dan alamat toko." }, 403);
+  const body = await c.req.json<{ phone?: unknown; address?: unknown }>().catch(() => null);
+  if (!body || (body.phone !== undefined && body.phone !== null && typeof body.phone !== "string") ||
+      (body.address !== undefined && body.address !== null && typeof body.address !== "string")) {
+    return c.json({ success: false, message: "Nomor telepon dan alamat harus berupa teks." }, 400);
+  }
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const address = typeof body.address === "string" ? body.address.trim() : "";
+  if (phone.length > 30 || /[\\u0000-\\u001f\\u007f]/.test(phone) ||
+      address.length > 240 || /[\\u0000-\\u001f\\u007f]/.test(address)) {
+    return c.json({ success: false, message: "Nomor telepon maksimal 30 karakter dan alamat maksimal 240 karakter." }, 400);
+  }
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("tenants").update({
+    phone: phone || null, address: address || null
+  }).eq("id", user.tenant_id).select("phone,address").maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal menyimpan alamat dan nomor telepon toko." }, 500);
+  if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_CONTACT_UPDATED",
+    entityType: "tenant", summary: "Nomor telepon dan alamat usaha diperbarui.",
+    metadata: { phone_updated: true, address_updated: true }
+  });
+  if (!audited) return c.json({ success: false, message: "Profil diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { phone: data.phone, address: data.address } });
 });
 
 routes.post("/logo", async (c) => {
