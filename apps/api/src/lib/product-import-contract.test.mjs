@@ -51,6 +51,8 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   assert.match(modal, /exceljs@4\.4\.0/);
   assert.match(modal, /addWorksheet\("Produk"\)/);
   assert.match(modal, /addWorksheet\("Panduan"\)/);
+  assert.match(modal, /getColumn\(1\)\.numFmt = "@"/);
+  assert.match(modal, /getColumn\(2\)\.numFmt = "@"/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(modal.includes(column), "missing template column " + column);
   }
