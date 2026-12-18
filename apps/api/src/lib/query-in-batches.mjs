@@ -11,12 +11,13 @@ export async function queryInBatches(ids, query, batchSize = 100) {
     batches.push(uniqueIds.slice(index, index + batchSize));
   }
 
-  const results = await Promise.all(batches.map((batch) => query(batch)));
-  const failed = results.find((result) => result.error);
-  if (failed) return { data: [], error: failed.error };
+  const rows = [];
+  for (let index = 0; index < batches.length; index += 5) {
+    const group = await Promise.all(batches.slice(index, index + 5).map((batch) => query(batch)));
+    const failed = group.find((result) => result.error);
+    if (failed) return { data: [], error: failed.error };
+    rows.push(...group.flatMap((result) => result.data ?? []));
+  }
 
-  return {
-    data: results.flatMap((result) => result.data ?? []),
-    error: null
-  };
+  return { data: rows, error: null };
 }
