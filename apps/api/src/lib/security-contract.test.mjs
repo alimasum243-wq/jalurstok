@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseLocalizedNumber } from "../../../web/src/lib/product-import-number.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -530,17 +531,33 @@ test("active navigation survives Android tab discard and respects account role a
   assert.match(warehouse, /jalurstok:product-import-open/);
 });
 
-test("CSV product import uses a lightweight parser and preserves the 12-column template", async () => {
-  const source = await read("apps/web/src/components/ProductImportModal.tsx");
-  assert.match(source, /function parseCsvRecords\(content: string\): string\[\]\[\]/);
-  assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
-  assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
-  assert.ok(source.includes("async function parseCsvFile(file:File)"));
-  assert.ok(source.includes('extension==="csv"?await parseCsvFile(file):await parseWorkbook(file)'));
-  assert.match(source, /function downloadCsvTemplate\(\)/);
-  assert.match(source, /Download Template CSV/);
-  assert.match(source, /Jika pemilih file di HP sering menutup halaman/);
-  assert.match(source, /import\("exceljs"\)/);
-  const expected = ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"];
-  for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
+test("product import supports user spreadsheets, editable mappings, and ignores stock columns", async () => {
+  const [modal, parser, route, migration] = await Promise.all([
+    read("apps/web/src/components/ProductImportModal.tsx"),
+    read("apps/web/src/lib/product-import-parser.ts"),
+    read("apps/api/src/routes/products.ts"),
+    read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql")
+  ]);
+  for (const text of ["parseWorkbookRecords", "parseCsvRecords(await file.text())", "Pencocokan Kolom Otomatis", "Konfirmasi Kolom & Preview", "Buat SKU otomatis", "Diabaikan (stok dimasukkan lewat menu Stok Masuk)", 'import("exceljs")']) {
+    assert.ok(modal.includes(text), "missing import UI contract: " + text);
+  }
+  for (const text of ["Math.min(records.length, 20)", "summaryPattern", "repeatedHeaderMatches >= 4", "parseLocalizedNumber", '"nama barang"', '"nama item"', '"deskripsi"', '"pabrik"', '"hpp"', '"harga beli"', '"eceran"', '"harga jual"', '"wholesale"', '"partai"']) {
+    assert.ok(parser.includes(text), "missing parser contract: " + text);
+  }
+  assert.ok(route.includes('.from("products")'));
+  assert.ok(route.includes('.eq("tenant_id", user.tenant_id)'));
+  assert.ok(parser.includes('from "./product-import-number.mjs"'));
+  assert.ok(route.includes("commit_product_import_batch"));
+  assert.ok(migration.includes("PRODUCT_BULK_IMPORT"));
+  assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
+  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
+});
+
+test("localized product prices parse Indonesian and international formats accurately", () => {
+  assert.equal(parseLocalizedNumber("Rp9,000"), 9000);
+  assert.equal(parseLocalizedNumber("Rp 10.500"), 10500);
+  assert.equal(parseLocalizedNumber("1,200"), 1200);
+  assert.equal(parseLocalizedNumber("Rp10.500,00"), 10500);
+  assert.equal(parseLocalizedNumber("1,25"), 1.25);
+  assert.equal(parseLocalizedNumber(""), null);
 });
