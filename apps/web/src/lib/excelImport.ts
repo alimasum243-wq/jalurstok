@@ -22,7 +22,7 @@ const parseOptionalNumber = (value: unknown, row: number, label: string): number
   return parsed;
 };
 const cellValue = (cell: ExcelJS.Cell, row: number, label: string): unknown => {
-  if (cell.type === ExcelJS.ValueType.Formula || cell.type === ExcelJS.ValueType.SharedString && typeof cell.value === "object") {
+  if (cell.type === ExcelJS.ValueType.Formula) {
     throw new Error(`Baris ${row}: rumus Excel tidak diperbolehkan pada kolom ${label}.`);
   }
   const value = cell.value;
@@ -78,7 +78,7 @@ export async function parseProductWorkbook(file: File): Promise<ImportProductRow
   const sheet = workbook.getWorksheet("Produk") ?? workbook.worksheets[0];
   if (!sheet || sheet.rowCount < 2) throw new Error("Sheet Produk tidak memiliki baris data.");
   const headers = new Map<string, number>();
-  sheet.getRow(1).eachCell((cell, column) => headers.set(String(cell.text).trim().toLocaleLowerCase("id-ID"), column));
+  sheet.getRow(1).eachCell((cell, column) => headers.set(String(cell.text).trim().toLocaleLowerCase("id-ID").replace(" (opsional)", ""), column));
   const required = ["sku", "nama produk", "satuan dasar", "harga modal", "harga ecer"];
   for (const header of required) if (!headers.has(header)) throw new Error(`Kolom wajib "${header}" tidak ditemukan. Unduh template resmi JalurStok.`);
   const get = (row: ExcelJS.Row, header: string, excelRow: number) => {
