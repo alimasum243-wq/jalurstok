@@ -4,13 +4,14 @@ import { downloadImportFailureReport, downloadProductTemplate, parseProductWorkb
 
 type PreviewRow = { excel_row:number; status:string; import_allowed:boolean; reasons:string[]; product:{id:string;sku:string;name:string;brand:string|null;base_unit:string;is_active:boolean}|null; data:ImportProductRow };
 type PreviewResponse = { success?:boolean; message?:string; data?:{rows:PreviewRow[];counts:{ready:number;duplicates:number;review:number;errors:number}} };
+type ImportCounts = {ready:number;duplicates:number;review:number;errors:number};
 type CommitResponse = { success?:boolean; message?:string; data?:{batch_id:string;total:number;inserted:number;skipped:number;failed:number;failures:Array<{excel_row:number;sku:string;message:string}>}; idempotent_replay?:boolean };
 
 export default function ProductExcelImport({ disabled, onImported }:{disabled:boolean;onImported:()=>Promise<void>|void}) {
   const inputRef=useRef<HTMLInputElement>(null);
   const [rows,setRows]=useState<PreviewRow[]>([]);
   const [decisions,setDecisions]=useState<Record<number,boolean>>({});
-  const [counts,setCounts]=useState<PreviewResponse["data"] extends infer T ? T extends {counts:infer C}?C:never:never>();
+  const [counts,setCounts]=useState<ImportCounts|undefined>(undefined);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
@@ -42,7 +43,6 @@ export default function ProductExcelImport({ disabled, onImported }:{disabled:bo
     finally {setBusy(false);}
   }
   const count=(key:"ready"|"duplicates"|"review"|"errors")=>counts?.[key]??0;
-  const reviewedCount=rows.filter(row=>["POSSIBLE_DUPLICATE","SIMILAR_NAME"].includes(row.status)).length;
   return <section className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-sm sm:p-5">
     <div><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-slate-900">Import Excel</h2><span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-900">Batch 1: Template Resmi JalurStok</span></div><p className="mt-1 text-sm text-slate-600">Tambahkan banyak master produk sekaligus. Stok awal setiap produk tetap 0.</p></div>
     <div className="grid gap-3 sm:grid-cols-2">
