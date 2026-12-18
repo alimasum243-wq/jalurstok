@@ -242,7 +242,11 @@ test("all JalurStok roles require an online connection and POS never queues offl
   assert.match(app, /if\(!isOnline\)return[\s\S]*?Koneksi internet diperlukan/);
   assert.match(app, /window\.addEventListener\("offline",onOffline\)/);
   assert.doesNotMatch(app, /offlineDb|offlineTxs|Antrean offline|Sinkronkan Sekarang/);
-  assert.doesNotMatch(pos, /offlineDb|offline_sync_id|is_offline_sync|queueOfflineTransaction|menunggu sinkronisasi/i);
+  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+  assert.match(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\)/);
+  assert.doesNotMatch(pos, /offlineDb|is_offline_sync|queueOfflineTransaction|menunggu sinkronisasi/i);
+  assert.match(await read("apps/api/src/routes/transactions.ts"), /p_offline_sync_id:\s*parsed\.data\.offline_sync_id\s*\?\?\s*null/);
+  assert.match(await read("supabase/migrations/20261216000002_batch1_security_tenant_isolation.sql"), /pg_advisory_xact_lock[\s\S]*?offline_sync_id/);
   assert.match(pos, /Koneksi internet diperlukan\. Transaksi belum disimpan/);
   assert.match(pos, /Koneksi ke server terputus\. Transaksi belum disimpan/);
   assert.doesNotMatch(vite, /VitePWA|vite-plugin-pwa/);
