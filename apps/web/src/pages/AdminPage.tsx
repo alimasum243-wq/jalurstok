@@ -61,6 +61,15 @@ export default function AdminPage(){
   },[verifyAdmin]);
 
   const handleNewCount=useCallback((count:number)=>setNewFeedbackCount(count),[]);
+  useEffect(()=>{
+    if(!admin)return;
+    let active=true;
+    void apiFetch<ApiResponse<AdminFeedbackCount[]>>("/api/superadmin/reports").then(result=>{
+      if(active&&result.ok)setNewFeedbackCount((result.data.data??[]).filter(report=>report.status==="NEW").length);
+    }).catch(()=>undefined);
+    return()=>{active=false;};
+  },[admin]);
+
   const selectedTenant=tenants.find(tenant=>tenant.id===manageTenantId)??null;
   const visibleTenants=useMemo(()=>tenants.filter(tenant=>[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")))),[tenants,tenantQuery]);
 
