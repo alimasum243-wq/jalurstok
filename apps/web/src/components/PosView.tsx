@@ -1,30 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { offlineDb, type CachedProduct } from "../lib/offlineDb";
+import { offlineDb, type CachedProduct, type CachedLocation } from "../lib/offlineDb";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
 import { labelPayment } from "../lib/labels";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 
-export interface Product extends CachedProduct {
-  cost_price?: number;
-  purchase_unit?: string | null;
-  conversion_rate?: number;
-}
+export interface Product extends CachedProduct {}
 interface CartItem extends Product { qty: number; }
-interface LocationOption { id: string; name: string; is_locked: boolean; }
+interface LocationOption extends CachedLocation {}
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
 interface ReceiptState { invoice: string; items: Array<{name:string;qty:number;price:number}>; total:number; payment:string; phone:string; pending:boolean; createdAt:string; }
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, role = "CASHIER", assignedLocationId = null }: {
-  businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; role?: string; assignedLocationId?: string | null;
+export default function PosView({ businessName, businessLogoUrl, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, onQueueUpdated, onSyncCompleted }: {
+  businessName: string; businessLogoUrl: string | null; subscriptionStatus: string; readOnly: boolean; tenantId: string; role?: string; assignedLocationId?: string | null;
+  onQueueUpdated?: () => void; onSyncCompleted?: () => void;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [locationId, setLocationId] = useState(assignedLocationId ?? "");
-  const [products, setProducts] = useState<Product[]>([]);
+  const [catalog, setCatalog] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [pay, setPay] = useState<"CASH" | "TRANSFER" | "QRIS">("CASH");
@@ -35,41 +32,92 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [message, setMessage] = useState<{type:"error"|"success"|"info";text:string}|null>(null);
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [catalogRevision, setCatalogRevision] = useState(0);
+
+  const products = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase("id-ID");
+    if (!term) return catalog;
+    return catalog.filter((p) => [p.name, p.sku, p.barcode ?? ""].some((value) => value.toLocaleLowerCase("id-ID").includes(term)));
+  }, [catalog, query]);
+
+  const refreshCatalogFromCache = async (activeLocationId: string) => {
+    if (!tenantId || !activeLocationId) { setCatalog([]); return; }
+    const rows = await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, activeLocationId]).toArray();
+    setCatalog(rows);
+  };
+
+  const loadProducts = async () => {
+    if (!tenantId || !locationId) { setCatalog([]); return; }
+    let loadedOnline = false;
+    if (navigator.onLine) {
+      try {
+        const params = new URLSearchParams({ location_id: locationId });
+        const res = await apiFetch<ApiResponse<Product[]>>("/api/products?" + params.toString());
+        if (res.ok) {
+          const rows = (res.data.data ?? []).map((product) => ({ ...product, tenant_id: tenantId, location_id: locationId }));
+          await offlineDb.transaction("rw", offlineDb.products, async () => {
+            await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, locationId]).delete();
+            if (rows.length) await offlineDb.products.bulkPut(rows);
+          });
+          setCatalog(rows);
+          loadedOnline = true;
+        } else if (res.status !== 0) {
+          setMessage({ type: "error", text: res.data.message || "Gagal memuat katalog produk." });
+        }
+      } catch {
+        loadedOnline = false;
+      }
+    }
+    if (!loadedOnline) {
+      await refreshCatalogFromCache(locationId);
+      const cached = await offlineDb.products.where("[tenant_id+location_id]").equals([tenantId, locationId]).count();
+      if (cached) setMessage({ type: "info", text: "Offline: menggunakan katalog produk tersimpan untuk lokasi ini." });
+    }
+  };
 
   useEffect(() => {
     let active = true;
-    apiFetch<ApiResponse<LocationOption[]>>("/api/locations").then((r) => {
-      if (!active || !r.ok) return;
-      const rows = r.data.data ?? [];
-      setLocations(rows);
-      if (!locationId) setLocationId(assignedLocationId || rows.find((x) => !x.is_locked)?.id || "");
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [assignedLocationId]);
-
-  const loadProducts = async () => {
-    let catalog: Product[] | null = null;
-    if (navigator.onLine) {
+    const loadLocations = async () => {
+      const cached = await offlineDb.locations.where("tenant_id").equals(tenantId).toArray();
+      if (active && cached.length) {
+        setLocations(cached);
+        if (!locationId) setLocationId(assignedLocationId || cached.find((row) => !row.is_locked)?.id || "");
+      }
+      if (!navigator.onLine) return;
       try {
-        const params = new URLSearchParams();
-        if (locationId) params.set("location_id", locationId);
-        const res = await apiFetch<ApiResponse<Product[]>>("/api/products" + (params.toString() ? "?" + params.toString() : ""));
-        if (res.ok) {
-          catalog = res.data.data ?? [];
-          await offlineDb.products.bulkPut(catalog);
-        } else if (res.status !== 0) setMessage({type:"error",text:res.data.message || "Gagal memuat katalog produk."});
-      } catch { catalog = null; }
-    }
-    if (!catalog) {
-      const cached = await offlineDb.products.toArray();
-      catalog = locationId ? cached : cached;
-      if (catalog.length) setMessage({type:"info",text:"Offline: menggunakan katalog produk yang tersimpan di perangkat."});
-    }
-    const term = query.trim().toLocaleLowerCase("id-ID");
-    setProducts(term ? catalog.filter((p) => [p.name,p.sku,p.barcode ?? ""].some((v) => v.toLocaleLowerCase("id-ID").includes(term))) : catalog);
-  };
+        const response = await apiFetch<ApiResponse<LocationOption[]>>("/api/locations");
+        if (!response.ok || !active) return;
+        const rows = (response.data.data ?? []).map((row) => ({ ...row, tenant_id: tenantId }));
+        await offlineDb.transaction("rw", offlineDb.locations, async () => {
+          await offlineDb.locations.where("tenant_id").equals(tenantId).delete();
+          if (rows.length) await offlineDb.locations.bulkPut(rows);
+        });
+        if (!active) return;
+        setLocations(rows);
+        setLocationId((current) => current || assignedLocationId || rows.find((row) => !row.is_locked)?.id || "");
+      } catch {
+        // Cached locations remain available when the network is unavailable.
+      }
+    };
+    void loadLocations();
+    return () => { active = false; };
+  }, [tenantId, assignedLocationId]);
 
-  useEffect(() => { void loadProducts(); }, [query, locationId]);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      await loadProducts();
+      if (active && onSyncCompleted) onSyncCompleted();
+    };
+    void refresh();
+    return () => { active = false; };
+  }, [tenantId, locationId, catalogRevision]);
+
+  useEffect(() => {
+    const handleSyncCompleted = () => setCatalogRevision((revision) => revision + 1);
+    window.addEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
+    return () => window.removeEventListener("jalurstok:offline-sync-completed", handleSyncCompleted);
+  }, []);
 
   const priceOf = (item: CartItem) => item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price;
   const total = cart.reduce((sum,item) => sum + priceOf(item) * item.qty, 0);
@@ -78,37 +126,67 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
 
   const add = (product: Product) => {
     setMessage(null);
-    if (navigator.onLine && product.stock_qty !== null && product.stock_qty <= 0) {
-      setMessage({type:"error",text:"Stok produk ini sedang habis."}); return;
-    }
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
-    if (navigator.onLine && product.stock_qty !== null && nextQty > product.stock_qty) {
-      setMessage({type:"error",text:"Jumlah melebihi stok yang tersedia."}); return;
+    if (product.stock_qty !== null && nextQty > product.stock_qty) {
+      setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
+      return;
     }
-    setCart((current) => existing ? current.map((item) => item.id === product.id ? {...item,qty:nextQty} : item) : [...current,{...product,qty:1}]);
+    setCart((current) => existing
+      ? current.map((item) => item.id === product.id ? { ...item, qty: nextQty } : item)
+      : [...current, { ...product, qty: 1 }]);
   };
 
   const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     const term = query.trim().toLocaleLowerCase("id-ID");
     if (!term) return;
-    const matches = products.filter((p) => p.sku.toLocaleLowerCase("id-ID") === term || (p.barcode ?? "").toLocaleLowerCase("id-ID") === term);
-    if (matches.length === 1 && (matches[0].stock_qty === null || matches[0].stock_qty > (cart.find((i)=>i.id===matches[0].id)?.qty ?? 0))) {
-      add(matches[0]); setQuery("");
+    const matches = products.filter((product) => product.sku.toLocaleLowerCase("id-ID") === term || (product.barcode ?? "").toLocaleLowerCase("id-ID") === term);
+    if (matches.length === 1 && (matches[0].stock_qty === null || matches[0].stock_qty > (cart.find((item) => item.id === matches[0].id)?.qty ?? 0))) {
+      add(matches[0]);
+      setQuery("");
     }
   };
 
   const updateQty = (item: CartItem, qty: number) => {
-    if (qty <= 0) { setCart((rows)=>rows.filter((r)=>r.id!==item.id)); return; }
-    if (navigator.onLine && item.stock_qty !== null && qty > item.stock_qty) {
-      setMessage({type:"error",text:"Jumlah melebihi stok yang tersedia."}); return;
+    if (qty <= 0) { setCart((rows) => rows.filter((row) => row.id !== item.id)); return; }
+    if (item.stock_qty !== null && qty > item.stock_qty) {
+      setMessage({ type: "error", text: "Jumlah melebihi stok lokal yang tersedia." });
+      return;
     }
-    setCart((rows)=>rows.map((r)=>r.id===item.id?{...r,qty}:r));
+    setCart((rows) => rows.map((row) => row.id === item.id ? { ...row, qty } : row));
+  };
+
+  const queueOfflineTransaction = async (syncId: string, payload: Record<string, unknown>, items: CartItem[]) => {
+    await offlineDb.transaction("rw", offlineDb.offlineTxs, offlineDb.products, async () => {
+      const deductions: Array<{ product: Product; qty: number }> = [];
+      for (const item of items) {
+        const cached = await offlineDb.products.get([tenantId, locationId, item.id]);
+        if (!cached) throw new Error(`Produk ${item.name} tidak tersedia di cache lokasi ini.`);
+        if (cached.stock_qty !== null && cached.stock_qty < item.qty) {
+          throw new Error(`Stok ${item.name} tidak mencukupi. Tersedia ${cached.stock_qty}.`);
+        }
+        deductions.push({ product: cached, qty: item.qty });
+      }
+      await offlineDb.offlineTxs.add({
+        tenant_id: tenantId, offline_sync_id: syncId, payload,
+        created_at: new Date().toISOString(), status: "PENDING"
+      });
+      for (const deduction of deductions) {
+        if (deduction.product.stock_qty !== null) {
+          await offlineDb.products.put({
+            ...deduction.product,
+            stock_qty: Math.max(0, deduction.product.stock_qty - deduction.qty)
+          });
+        }
+      }
+    });
+    await refreshCatalogFromCache(locationId);
+    onQueueUpdated?.();
   };
 
   async function checkout() {
-    if (!cart.length || readOnly || busy || !locationId) return;
+    if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
     if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     setBusy(true); setMessage(null);
     const syncId = "OFF-" + crypto.randomUUID();
@@ -120,6 +198,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     const queuedPayload = { ...payload, is_offline_sync: true };
     const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
     const checkoutTotal = total;
+    const checkedOutItems = [...cart];
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
@@ -127,7 +206,7 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) {
-        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload:queuedPayload,created_at:new Date().toISOString(),status:"PENDING"});
+        await queueOfflineTransaction(syncId, queuedPayload, checkedOutItems);
         setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."}); return;
       }
@@ -137,10 +216,14 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         || (error instanceof DOMException && error.name === "TimeoutError")
         || !navigator.onLine;
       if (networkFailure) {
-        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload:queuedPayload,created_at:new Date().toISOString(),status:"PENDING"});
-        setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
-        setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
-      } else setMessage({type:"error",text:"Koneksi bermasalah. Keranjang tetap tersimpan."});
+        try {
+          await queueOfflineTransaction(syncId, queuedPayload, checkedOutItems);
+          setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
+          setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
+        } catch (queueError) {
+          setMessage({type:"error",text:queueError instanceof Error?queueError.message:"Stok lokal tidak mencukupi. Keranjang tetap tersimpan."});
+        }
+      } else setMessage({type:"error",text:error instanceof Error?error.message:"Koneksi bermasalah. Keranjang tetap tersimpan."});
     } finally { setBusy(false); }
   }
 
