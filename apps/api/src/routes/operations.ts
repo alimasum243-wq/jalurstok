@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
@@ -32,7 +33,7 @@ routes.get("/audit-logs", async (c) => {
     .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
   const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
-  const actors = ids.length ? await admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", ids) : { data: [], error: null };
+  const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
   if (actors.error) return c.json({ success: false, message: "Gagal melengkapi pelaku aktivitas." }, 500);
   const byId = new Map((actors.data ?? []).map(actor => [actor.id, actor]));
   return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })) });
