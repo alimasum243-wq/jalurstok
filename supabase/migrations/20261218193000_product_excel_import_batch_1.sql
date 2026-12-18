@@ -95,7 +95,7 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(p_tenant_id::TEXT || ':product-import:' || p_idempotency_key, 0)
+    pg_catalog.hashtextextended(p_tenant_id::TEXT || ':product-import', 0)
   );
 
   SELECT b.id, b.status, b.summary_json
@@ -171,6 +171,19 @@ BEGIN
         v_product_id := NULLIF(v_item->>'product_id', '')::UUID;
         IF v_product_id IS NULL THEN
           RAISE EXCEPTION 'Produk tujuan pembaruan tidak valid.';
+        END IF;
+
+        SELECT p.id INTO v_existing_product_id
+        FROM public.products AS p
+        WHERE p.tenant_id = p_tenant_id
+          AND p.id <> v_product_id
+          AND (
+            pg_catalog.lower(pg_catalog.btrim(p.sku)) = pg_catalog.lower(v_sku)
+            OR (v_barcode IS NOT NULL AND pg_catalog.btrim(COALESCE(p.barcode, '')) = v_barcode)
+          )
+        LIMIT 1;
+        IF v_existing_product_id IS NOT NULL THEN
+          RAISE EXCEPTION 'SKU atau barcode sudah digunakan produk lain.';
         END IF;
 
         UPDATE public.products
