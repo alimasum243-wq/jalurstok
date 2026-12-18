@@ -203,11 +203,11 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   }
   if (verificationQr) {
     y += 5;
-    doc.addImage(verificationQr, "PNG", pageWidth / 2 - 10, y, 20, 20);
+    doc.addImage(verificationQr, "PNG", right - 20, y, 20, 20);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor("#64748b");
-    doc.text("Pindai untuk cek keaslian nota", pageWidth / 2, y + 24, { align: "center" });
+    doc.text("Pindai untuk cek keaslian nota", right, y + 24, { align: "right" });
   }
 
   const safeInvoice = data.invoice.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -259,6 +259,7 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
   const receiptStatus = data.status || "LUNAS";
   const trialFooter = data.isTrial ? '<div class="trial"><img src="/icon-192.png" alt="JalurStok" onerror="this.style.display=\'none\'"><span>Dibuat dengan JalurStok · jalurstok.my.id</span></div>' : "";
   const statusClass = receiptStatus === "DIBATALKAN" ? "cancelled" : "paid";
+  const paymentLabel = data.payment === "CASH" ? "Tunai" : "Non-Tunai (Transfer Bank / QRIS)";
   popup.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota ${escapeHtml(data.invoice)}</title><style>
     @page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}
     header{text-align:center;border-bottom:1px dashed #64748b;padding-bottom:10px;margin-bottom:10px}.logo{max-width:48mm;max-height:22mm;object-fit:contain;margin:0 auto 8px}
@@ -270,7 +271,7 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
     @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
   </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1>${businessIdentity}<div>NOTA PENJUALAN</div><span class="${statusClass}">${receiptStatus}</span></header>
   <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
-  ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
+  ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(paymentLabel)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
   <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.${trialFooter}</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
   popup.document.close();
 }
