@@ -533,7 +533,7 @@ test("active navigation survives Android tab discard and respects account role a
 test("CSV product import uses a lightweight parser and preserves the 12-column template", async () => {
   const source = await read("apps/web/src/components/ProductImportModal.tsx");
   assert.match(source, /function parseCsvRecords\(content: string\): string\[\]\[\]/);
-  assert.match(source, /countDelimiter\(";"\) > countDelimiter\(","\)/);
+  assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
   assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
   assert.match(source, /async function parseCsvFile\(file: File\)/);
   assert.match(source, /extension==="csv"\?await parseCsvFile\(file\):await parseWorkbook\(file\)/);
