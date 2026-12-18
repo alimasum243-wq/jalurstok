@@ -8,21 +8,21 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 test("product import is restricted to owner and warehouse admin and derives tenant from verified profile", async () => {
   const route = await read("../routes/products.ts");
   assert.match(route, /const allowedRoles = \["OWNER", "WAREHOUSE_ADMIN"\]/);
+  assert.match(route, /allowedRoles\.includes\(user\.role\)/);
   assert.match(route, /user\.tenant_id/);
   assert.doesNotMatch(route, /body\.tenant_id|body\?\.tenant_id/);
   assert.match(route, /\.eq\("tenant_id", user\.tenant_id\)/);
 });
 
-test("preview detects all four duplicate classes, including inactive SKU records", async () => {
+test("preview delegates all four duplicate classes to the normalized product matcher and includes inactive records", async () => {
   const route = await read("../routes/products.ts");
-  assert.match(route, /DUPLICATE_SKU/);
-  assert.match(route, /DUPLICATE_BARCODE/);
-  assert.match(route, /POSSIBLE_DUPLICATE/);
-  assert.match(route, /SIMILAR_NAME/);
-  assert.match(route, /normalize\(item\.sku\) === sku/);
-  assert.match(route, /normalize\(item\.barcode\) === barcode/);
-  assert.match(route, /normalize\(item\.name\) === name && normalize\(item\.brand\) === brand && normalize\(item\.base_unit\) === unit/);
-  assert.match(route, /similarity\(name, normalize\(item\.name\)\)/);
+  const helper = await read("./product-import.mjs");
+  for (const status of ["DUPLICATE_SKU", "DUPLICATE_BARCODE", "POSSIBLE_DUPLICATE", "SIMILAR_NAME"]) assert.ok(helper.includes(status));
+  assert.match(helper, /normalizeProductText\(item\.sku\) === sku/);
+  assert.match(helper, /normalizeProductText\(item\.barcode\) === barcode/);
+  assert.match(helper, /normalizeProductText\(item\.name\) === name && normalizeProductText\(item\.brand\) === brand && normalizeProductText\(item\.base_unit\) === unit/);
+  assert.match(helper, /productNameSimilarity\(name, item\.name\)/);
+  assert.match(route, /getTenantProducts\(admin, user\.tenant_id\)/);
   assert.match(route, /\.eq\("tenant_id", tenantId\)/);
   assert.doesNotMatch(route.slice(route.indexOf("async function getTenantProducts"), route.indexOf("function validateRows")), /is_active/);
 });
