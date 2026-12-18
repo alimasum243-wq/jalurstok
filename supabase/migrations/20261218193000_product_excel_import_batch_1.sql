@@ -1,6 +1,22 @@
 ALTER TABLE public.products
   ADD COLUMN IF NOT EXISTS brand TEXT;
 
+DO $migration$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.products
+    GROUP BY tenant_id, pg_catalog.lower(pg_catalog.btrim(sku))
+    HAVING pg_catalog.count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Migrasi import produk dibatalkan: ditemukan SKU duplikat tanpa membedakan huruf besar/kecil. Rapikan SKU yang bentrok terlebih dahulu.';
+  END IF;
+END;
+$migration$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS products_tenant_sku_case_insensitive_uidx
+  ON public.products (tenant_id, pg_catalog.lower(pg_catalog.btrim(sku)));
+
 CREATE TABLE IF NOT EXISTS public.product_import_batches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
