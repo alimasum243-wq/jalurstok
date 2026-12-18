@@ -162,11 +162,15 @@ productRoutes.post("/import/commit", async c => {
   const key = body.idempotency_key!;
   const { data: previous, error: lookupError } = await admin.from("product_import_batches").select("*").eq("tenant_id", user.tenant_id).eq("idempotency_key", key).maybeSingle();
   if (lookupError) return c.json({ success: false, message: "Gagal memeriksa riwayat import." }, 500);
-  if (previous) return c.json({ success: true, data: previous.summary, idempotent_replay: true });
+  if (previous) {
+    if (previous.summary?.status === "PROCESSING") return c.json({ success: false, message: "Import dengan kunci ini masih diproses. Tunggu sebentar lalu coba kembali." }, 409);
+    return c.json({ success: true, data: previous.summary, idempotent_replay: true });
+  }
   const validated = validateRows(body.rows, await getTenantProducts(admin, user.tenant_id));
   const { data: batch, error: batchError } = await admin.from("product_import_batches").insert({ tenant_id: user.tenant_id, actor_user_id: user.id, idempotency_key: key, source_type: "XLSX", total_rows: validated.length, summary: { status: "PROCESSING" } }).select("id").single();
   if (batchError || !batch) {
     const { data: raced } = await admin.from("product_import_batches").select("summary").eq("tenant_id", user.tenant_id).eq("idempotency_key", key).maybeSingle();
+    if (raced?.summary?.status === "PROCESSING") return c.json({ success: false, message: "Import dengan kunci ini masih diproses. Tunggu sebentar lalu coba kembali." }, 409);
     if (raced) return c.json({ success: true, data: raced.summary, idempotent_replay: true });
     return c.json({ success: false, message: "Import belum dapat dimulai. Silakan coba kembali." }, 503);
   }
@@ -183,7 +187,7 @@ productRoutes.post("/import/commit", async c => {
     if (error || !data) { failed++; failures.push({ excel_row: row.excel_row, sku: parsed.data.sku, message: error?.code === "23505" ? "SKU sudah digunakan; baris dilewati." : "Produk gagal disimpan." }); }
     else { inserted++; importedRows.push(row.excel_row); }
   }
-  const summary = { batch_id: batch.id, total: validated.length, inserted, skipped, failed, imported_rows: importedRows, failures };
+  const summary = { status: "COMPLETED", batch_id: batch.id, total: validated.length, inserted, skipped, failed, imported_rows: importedRows, failures };
   const { error: updateError } = await admin.from("product_import_batches").update({ inserted_count: inserted, skipped_count: skipped, failed_count: failed, summary }).eq("id", batch.id).eq("tenant_id", user.tenant_id);
   if (updateError) return c.json({ success: false, message: "Produk diproses tetapi laporan batch gagal disimpan. Hubungi administrator.", data: summary }, 503);
   const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_BULK_IMPORTED", entityType: "product_import_batch", entityId: batch.id, summary: `Import produk: ${inserted} ditambahkan, ${skipped} dilewati, ${failed} gagal.`, metadata: summary });
