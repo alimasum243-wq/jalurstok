@@ -13,6 +13,7 @@ export default function TransactionsView({ businessName, role = "CASHIER" }: { b
   const [dailyTotal, setDailyTotal] = useState(0);
   const [dailyCount,setDailyCount]=useState(0);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [query,setQuery]=useState("");
   const [paymentFilter,setPaymentFilter]=useState("ALL");
   const [phoneDrafts,setPhoneDrafts]=useState<Record<string,string>>({});
@@ -22,7 +23,7 @@ export default function TransactionsView({ businessName, role = "CASHIER" }: { b
   const [voidReason,setVoidReason]=useState("");
   const [voidBusy,setVoidBusy]=useState(false);
   const [actionMessage,setActionMessage]=useState("");
-  const load = async () => { try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } };
+  const load = async () => { setLoading(true); try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } finally { setLoading(false); } };
   useEffect(() => { void load(); if(role==="OWNER"||role==="WAREHOUSE_ADMIN") apiFetch<{data:TxLocation[]}>("/api/locations").then(r=>{if(r.ok)setLocations(r.data.data??[]);}).catch(()=>undefined); }, [role]);
   async function voidTransaction(id:string) {
     if (!voidReason.trim() || voidBusy) return;
@@ -36,6 +37,7 @@ export default function TransactionsView({ businessName, role = "CASHIER" }: { b
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Pembatalan transaksi gagal."); }
     finally { setVoidBusy(false); }
   }
+  if (loading && !rows.length) return <section className="animate-pulse space-y-4" aria-label="Memuat transaksi"><div className="h-9 w-56 rounded-xl bg-slate-200"/><div className="h-28 rounded-2xl bg-slate-200"/><div className="h-20 rounded-2xl bg-slate-100"/><div className="h-32 rounded-2xl bg-slate-100"/></section>;
   const filteredRows=rows.filter((tx)=>[tx.invoice_number,tx.customer_name??"",tx.cashier?.name??""].some((v)=>v.toLocaleLowerCase("id-ID").includes(query.toLocaleLowerCase("id-ID")))&&(paymentFilter==="ALL"||tx.payment_method===paymentFilter)&&(locationFilter==="ALL"||(tx.location?.id?tx.location.id===locationFilter:tx.location?.name===locations.find(l=>l.id===locationFilter)?.name)));
   return <section className="space-y-4">
     <header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Aktivitas penjualan</p><h1 className="text-2xl font-bold text-slate-950">Laporan Transaksi</h1><p className="text-sm text-slate-600">Telusuri nota, metode pembayaran, dan lokasi transaksi.</p></header><button type="button" onClick={()=>exportCsv("jalurstok-transaksi",["Invoice","Tanggal","Lokasi","Kasir","Pembeli","Metode","Total Rp","Status","Alasan pembatalan"],filteredRows.map(tx=>[tx.invoice_number,new Date(tx.created_at).toLocaleString("id-ID"),tx.location?.name??"",tx.cashier?.name??"",tx.customer_name??"",labelPayment(tx.payment_method),Number(tx.total_amount),tx.voided_at?"DIBATALKAN":"AKTIF",tx.void_reason??""]))} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Ekspor CSV ({filteredRows.length})</button>

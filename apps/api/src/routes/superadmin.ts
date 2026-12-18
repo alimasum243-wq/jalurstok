@@ -135,12 +135,22 @@ superRoutes.get("/analytics", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_CROSS_TENANT_ANALYTICS_REQUESTED", undefined, { from: from ?? null, to: to ?? null });
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin.rpc("platform_admin_sales_analytics", {
-    p_from: from ?? null,
-    p_to: to ?? null
-  });
-  if (error || !data) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
-  return c.json({ success: true, data: { ...data, from: from ?? null, to: to ?? null, note: "Transaksi yang dibatalkan dan stoknya dikembalikan tidak dihitung dalam omzet." } });
+  const [{ data, error }, { data: subscriptions, error: subscriptionError }] = await Promise.all([
+    admin.rpc("platform_admin_sales_analytics", { p_from: from ?? null, p_to: to ?? null }),
+    admin.from("tenant_subscriptions").select("tenant_id,status,created_at").order("created_at", { ascending: false }).limit(5000)
+  ]);
+  if (error || !data || subscriptionError) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
+  const latestStatus = new Map<string, string>();
+  for (const row of subscriptions ?? []) if (!latestStatus.has(row.tenant_id)) latestStatus.set(row.tenant_id, row.status);
+  const statuses = [...latestStatus.values()];
+  return c.json({ success: true, data: {
+    ...data,
+    active_tenants: statuses.filter(status => status === "ACTIVE").length,
+    trial_tenants: statuses.filter(status => status === "TRIALING").length,
+    from: from ?? null,
+    to: to ?? null,
+    note: "Transaksi yang dibatalkan dan stoknya dikembalikan tidak dihitung dalam omzet."
+  } });
 });
 
 superRoutes.get("/reports", async (c) => {
@@ -150,6 +160,8 @@ superRoutes.get("/reports", async (c) => {
   const admin = createAdminClient(c.env);
   let query = admin.from("support_reports").select("*, tenants(business_name), users(name, email, role)").order("created_at", { ascending: false }).limit(200);
   if (status && ["NEW", "IN_PROGRESS", "FIXED", "CLOSED"].includes(status)) query = query.eq("status", status);
+  const category = c.req.query("category");
+  if (category && ["SUGGESTION", "ISSUE", "UI_UX", "OTHER"].includes(category)) query = query.eq("category", category);
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat laporan pelanggan. Pastikan migration Control Panel sudah diterapkan." }, 500);
   return c.json({ success: true, data: data ?? [] });
@@ -166,23 +178,13 @@ superRoutes.patch("/reports/:id", async (c) => {
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (body.status !== undefined) update.status = body.status;
   if (body.admin_notes !== undefined) update.admin_notes = body.admin_notes;
-  const { data, error } = await createAdminClient(c.env).from("support_reports").update(update).eq("id", c.req.param("id")).select("id, status, admin_notes").maybeSingle();
+  const { data, error } = await createAdminClient(c.env).from("support_reports").update(update).eq("id", c.req.param("id")).select("id, status, admin_notes, category").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui laporan." }, 500);
   if (!data) return c.json({ success: false, message: "Laporan tidak ditemukan." }, 404);
   if (!(await audit(c, "UPDATE_SUPPORT_REPORT_SUCCEEDED", undefined, { report_id: data.id, status: data.status }))) {
     return c.json({ success: false, message: "Perubahan tersimpan, tetapi pencatatan hasil audit gagal. Periksa log keamanan." }, 503);
   }
   return c.json({ success: true, data });
-});
-
-superRoutes.get("/errors", async (c) => {
-  const auditFailure = await requireAudit(c, "VIEW_SYSTEM_ERRORS_REQUESTED");
-  if (auditFailure) return auditFailure;
-  const { data, error } = await createAdminClient(c.env).from("system_error_events")
-    .select("id, tenant_id, request_path, request_method, error_code, message, created_at, tenants(business_name)")
-    .order("created_at", { ascending: false }).limit(200);
-  if (error) return c.json({ success: false, message: "Gagal memuat log error." }, 500);
-  return c.json({ success: true, data: data ?? [] });
 });
 
 superRoutes.post("/tenants/:id/password-reset", async (c) => {

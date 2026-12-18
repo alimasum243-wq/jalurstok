@@ -71,7 +71,6 @@ test("Superadmin sensitive reads and mutations require durable audit writes", as
     "VIEW_TENANT_USERS_REQUESTED",
     "VIEW_CROSS_TENANT_ANALYTICS_REQUESTED",
     "VIEW_SUPPORT_REPORTS_REQUESTED",
-    "VIEW_SYSTEM_ERRORS_REQUESTED",
     "UPDATE_SUPPORT_REPORT_REQUESTED",
     "SEND_OWNER_PASSWORD_RESET_REQUESTED",
     "UPDATE_TENANT_SUSPENSION_REQUESTED"
@@ -273,4 +272,62 @@ test("warehouse mobile tabs and optional product pricing fields stay compact", a
   assert.match(source, /placeholder=\{\["cost_price","retail_price"\]\.includes\(k\)\?"0":undefined\}/);
   assert.match(source, /Opsi Grosir & Satuan Beli \(Opsional\)/);
   assert.match(source, /setAdvancedOptionsOpen\(p\.wholesale_price!=null\|\|conversionRate>1\)/);
+});
+
+
+test("user feedback is categorized, tenant-scoped, and no longer emits automatic client error events", async () => {
+  const [support, button, superadmin] = await Promise.all([
+    read("apps/api/src/routes/support.ts"),
+    read("apps/web/src/components/BugReportButton.tsx"),
+    read("apps/api/src/routes/superadmin.ts")
+  ]);
+  assert.match(support, /category: z\.enum\(\["SUGGESTION", "ISSUE", "UI_UX", "OTHER"\]\)\.default\("ISSUE"\)/);
+  assert.match(support, /tenant_id: auth\.user\.tenant_id[\s\S]*?category: parsed\.data\.category[\s\S]*?page_path:/);
+  assert.doesNotMatch(support, /supportRoutes\.post\("\/events"/);
+  assert.match(button, /Kirim Masukan & Saran/);
+  assert.match(button, /page_path: window\.location\.pathname/);
+  assert.doesNotMatch(button, /\/api\/support\/events|unhandledrejection|addEventListener\("error"/);
+  assert.match(superadmin, /category = c\.req\.query\("category"\)/);
+  assert.match(superadmin, /admin_notes/);
+  assert.doesNotMatch(superadmin, /superRoutes\.get\("\/errors"/);
+});
+
+test("Control Panel has three business-focused tabs and no technical Error API surface", async () => {
+  const [page, insights] = await Promise.all([
+    read("apps/web/src/pages/AdminPage.tsx"),
+    read("apps/web/src/pages/AdminInsights.tsx")
+  ]);
+  const source = page + "\n" + insights;
+  assert.match(page, /Ringkasan & Omzet/);
+  assert.match(page, /Daftar Usaha/);
+  assert.match(page, /Masukan & Saran/);
+  assert.match(page, /role="dialog"/);
+  assert.match(insights, /Catatan Perbaikan/);
+  assert.match(insights, /Simpan Catatan Perbaikan/);
+  assert.match(insights, /Saran Fitur/);
+  assert.match(insights, /Kendala \/ Masalah/);
+  assert.doesNotMatch(source, /Error API|Laporan bug|system_error_events|\/api\/superadmin\/errors/);
+});
+
+test("cashier floating cart, skeleton loading, and warehouse quick product search are present", async () => {
+  const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app] = await Promise.all([
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/OwnerDashboard.tsx"),
+    read("apps/web/src/components/TransactionsView.tsx"),
+    read("apps/web/src/components/AuditLogsView.tsx"),
+    read("apps/web/src/components/WarehouseView.tsx"),
+    read("apps/web/src/components/WarehouseOperationsView.tsx"),
+    read("apps/web/src/components/ProductQuickSearch.tsx"),
+    read("apps/web/src/App.tsx")
+  ]);
+  assert.match(pos, /Lihat Keranjang \/ Bayar/);
+  assert.match(pos, /scrollIntoView\(\{behavior:"smooth"/);
+  assert.match(pos, /recentlyAdded/);
+  for (const source of [owner, transactions, audit, app]) assert.match(source, /animate-pulse/);
+  assert.match(warehouse, /ProductQuickSearch/);
+  assert.match(warehouse, /supplier_name:inSupplier/);
+  assert.match(warehouse, /supplier_invoice:inInvoice/);
+  assert.match(operations, /ProductQuickSearch/);
+  assert.doesNotMatch(operations, /Stok Masuk Supplier|SupplierReceiptView/);
+  assert.match(quickSearch, /barcode/);
 });

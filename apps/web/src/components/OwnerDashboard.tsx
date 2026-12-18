@@ -40,7 +40,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const [methodInfoOpen, setMethodInfoOpen] = useState(false);
   const [hiddenMoney, setHiddenMoney] = useState(() => { try { return localStorage.getItem("jalurstok:owner-hide-money") === "1"; } catch { return false; } });
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [expenseBusy, setExpenseBusy] = useState(false);
   const displayMoney = (value: number | null | undefined) => hiddenMoney && value != null ? "••••••" : money(value);
@@ -94,6 +94,14 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadStable(); }, [loadStable]);
   useEffect(() => { try { localStorage.setItem("jalurstok:owner-hide-money", hiddenMoney ? "1" : "0"); } catch { /* Storage may be unavailable. */ } }, [hiddenMoney]);
+
+  if (loading && !summary) return <section className="animate-pulse space-y-4" aria-label="Memuat dasbor pemilik">
+    <div className="h-9 w-56 rounded-xl bg-slate-200"/>
+    <div className="h-11 rounded-xl bg-slate-100"/>
+    <div className="h-40 rounded-2xl bg-slate-200"/>
+    <div className="grid gap-3 sm:grid-cols-2"><div className="h-28 rounded-2xl bg-slate-100"/><div className="h-28 rounded-2xl bg-slate-100"/></div>
+    <div className="h-48 rounded-2xl bg-slate-100"/>
+  </section>;
 
   function choosePreset(value: RangePreset) {
     setPreset(value);

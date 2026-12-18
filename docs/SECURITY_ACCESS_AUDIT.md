@@ -59,3 +59,13 @@ Supabase Auth's Leaked Password Protection remains a dashboard-level setting and
 - No customer credit/receivables, supplier debt/payables, discounts, or cashier shift close/reconciliation workflows are implemented.
 - CSV downloads include UTF-8 BOM, quoted cells, escaped quotes, and formula-injection prefix protection.
 - Camera barcode scanning uses the rear camera where supported; camera tracks are stopped on close or successful detection. Manual barcode entry remains available when permissions or browser support are unavailable.
+
+
+## User feedback and Control Panel updates (2026-12-18)
+
+- Authenticated users submit categorized feedback through `POST /api/support/reports`. Accepted categories are `SUGGESTION`, `ISSUE`, `UI_UX`, and `OTHER`; the API derives `tenant_id` and `user_id` from the verified authenticated profile and validates the optional in-app `page_path`.
+- Migration `20261218010000_support_feedback_categories.sql` adds `support_reports.category VARCHAR(32) NOT NULL DEFAULT 'ISSUE'`, preserving existing rows and classifying legacy reports as issues. It also adds a category/status/time index.
+- Superadmin report reads and updates remain behind `platformAdminMiddleware`, audit the request before protected reads/writes, and permit only the four feedback categories and the existing bounded report statuses. `admin_notes` is persisted through `PATCH /api/superadmin/reports/:id`.
+- The browser no longer posts automatic runtime errors to `/api/support/events`; the Superadmin UI no longer exposes technical Error API logs. The underlying historical `system_error_events` table is retained for compatibility and is not exposed in the Control Panel.
+- Platform omzet analytics exclude voided transactions at the database function level. The Control Panel presents three separated work areas: Ringkasan & Omzet, Daftar Usaha, and Masukan & Saran.
+- The migration is committed to the repository only. It has **not** been applied to Supabase Production; production deployment must apply this migration before categorized feedback submissions can be stored.
