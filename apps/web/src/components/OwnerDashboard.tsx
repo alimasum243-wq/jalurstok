@@ -10,7 +10,7 @@ type TopProduct = { product_id: string; name: string; qty_sold: number; total_sa
 type Summary = { has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
-type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
+type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
 const dateKey = (date: Date) => {
@@ -84,7 +84,6 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       ]);
       if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
-      setLocations([]);
       if (productResponse.ok && balanceResponse.ok) {
         const stockTotals = new Map<string, number>();
         for (const row of balanceResponse.data.data ?? []) {
@@ -161,17 +160,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const pendingDeposits = deposits.filter(deposit => deposit.status === "PENDING");
   const correctionDeposits = deposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
   const outstandingDeposits = deposits.filter(deposit => deposit.status === "PENDING" || deposit.status === "NEEDS_CORRECTION");
-  const locationTypes = new Map(locations.map(location => [location.id, location.type ?? ""]));
-  const stockByProduct = new Map<string, number>();
-  for (const product of products) {
-    if (product.stock_qty == null) continue;
-    if (locations.length && (!product.location_id || !["WAREHOUSE", "STORE"].includes(locationTypes.get(product.location_id) ?? ""))) continue;
-    const quantity = Math.max(0, Number(product.stock_qty));
-    stockByProduct.set(product.id, locations.length
-      ? (stockByProduct.get(product.id) ?? 0) + quantity
-      : Math.max(stockByProduct.get(product.id) ?? 0, quantity));
-  }
-  const lowStockCount = [...stockByProduct.values()].filter(quantity => quantity <= 5).length;
+  const lowStockCount = products.filter(product => product.stock_qty != null && product.stock_qty <= 5).length;
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
