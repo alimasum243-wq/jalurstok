@@ -33,6 +33,11 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.match(source, /p_user_id: user\.id/);
   assert.match(source, /brand: z\.string\(\)\.trim\(\)\.max\(100\)/);
   assert.match(source, /is_active/);
+  assert.match(source, /const seenSku = new Map<string, number>\(\)/);
+  assert.match(source, /const seenBarcode = new Map<string, number>\(\)/);
+  assert.match(source, /duplicateOfSku \|\| duplicateOfBarcode/);
+  assert.match(source, /aktif: active/);
+  assert.doesNotMatch(source, /active === "NO" \|\| active === "FALSE"/);
 });
 
 test("product import UI uses a pinned ExcelJS browser module and keeps manual product entry", async () => {
