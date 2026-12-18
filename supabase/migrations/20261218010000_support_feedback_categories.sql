@@ -17,7 +17,7 @@ CREATE OR REPLACE FUNCTION public.platform_admin_sales_analytics(
 ) RETURNS JSONB
 LANGUAGE SQL
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
   WITH tenant_sales AS (
     SELECT
