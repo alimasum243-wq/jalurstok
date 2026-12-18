@@ -117,7 +117,7 @@ export default function AdminPage(){
       const suspended=!selectedTenant.is_suspended;
       const result=await apiFetch<ApiResponse<{id:string;is_suspended:boolean}>>("/api/superadmin/tenants/"+selectedTenant.id+"/suspend",{method:"PATCH",body:JSON.stringify({is_suspended:suspended})});
       if(!result.ok)throw new Error(result.data.message||"Gagal mengubah akses usaha.");
-      setTenants(rows=>rows.map(row=>row.id===selectedTenant.id?{...row,is_suspended:result.data.is_suspended}:row));
+      setTenants(rows=>rows.map(row=>row.id===selectedTenant.id?{...row,is_suspended:result.data.data.is_suspended}:row));
       setNotice(suspended?"Akses usaha ditangguhkan.":"Akses usaha berhasil diaktifkan.");
     }catch(cause){setError(cause instanceof Error?cause.message:"Gagal mengubah akses usaha.");}
     finally{setLoading(false);}
