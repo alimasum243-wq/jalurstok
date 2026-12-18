@@ -492,8 +492,11 @@ test("Supabase token refresh and same-account focus preserve the active page and
   const authListener = source.slice(authListenerStart, authListenerEnd);
   assert.ok(authListener.includes('if(event==="SIGNED_OUT" || !current)'));
   assert.ok(authListener.includes("const accountChanged = activeUserIdRef.current !== currentUserId"));
-  assert.match(authListener, /if\(accountChanged\)\{[\s\S]*?setMe\(null\)/);
-  assert.ok(authListener.indexOf("setMe(null)") > authListener.indexOf("if(accountChanged)"));
+  const accountChangeStart = authListener.indexOf("if(accountChanged){");
+  const accountChangeEnd = authListener.indexOf("setSession(current)", accountChangeStart);
+  const accountChangeBlock = authListener.slice(accountChangeStart, accountChangeEnd);
+  assert.ok(accountChangeBlock.includes("setMe(null)"));
+  assert.ok(accountChangeBlock.includes("initialTabAppliedRef.current = false"));
   assert.match(source, /if \(!initialTabAppliedRef\.current\) \{[\s\S]*?setTab\("HOME"\)[\s\S]*?initialTabAppliedRef\.current = true/);
   assert.ok(source.includes("activeUserIdRef.current = data.session?.user.id ?? null"));
 });
