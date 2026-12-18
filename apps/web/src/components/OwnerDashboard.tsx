@@ -40,7 +40,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const [methodInfoOpen, setMethodInfoOpen] = useState(false);
   const [hiddenMoney, setHiddenMoney] = useState(() => { try { return localStorage.getItem("jalurstok:owner-hide-money") === "1"; } catch { return false; } });
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [expenseBusy, setExpenseBusy] = useState(false);
   const displayMoney = (value: number | null | undefined) => hiddenMoney && value != null ? "••••••" : money(value);
