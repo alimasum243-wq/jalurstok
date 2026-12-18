@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { detectProductDuplicate, normalizeProductText } from "../lib/product-import.mjs";
 
 const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const allowedRoles = ["OWNER", "WAREHOUSE_ADMIN"];
@@ -45,19 +46,6 @@ const importRowSchema = z.object({
 });
 type ImportRow = z.infer<typeof importRowSchema>;
 type ProductRecord = { id: string; sku: string; barcode: string | null; name: string; brand: string | null; base_unit: string; is_active: boolean };
-const normalize = (value: string | null | undefined) => (value ?? "").normalize("NFKC").toLocaleLowerCase("id-ID").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
-function similarity(a: string, b: string): number {
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  if (Math.abs(a.length - b.length) > Math.max(a.length, b.length) * 0.35) return 0;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    previous = current;
-  }
-  return 1 - previous[b.length] / Math.max(a.length, b.length);
-}
 async function getTenantProducts(admin: ReturnType<typeof createAdminClient>, tenantId: string): Promise<ProductRecord[]> {
   const result: ProductRecord[] = [];
   for (let offset = 0; ; offset += 1000) {
@@ -76,33 +64,12 @@ function validateRows(rows: unknown[], existing: ProductRecord[]) {
     const parsed = importRowSchema.safeParse(raw);
     if (!parsed.success) return { excel_row: excelRow, status: "VALIDATION_ERROR", import_allowed: false, reasons: parsed.error.issues.map(issue => issue.message), product: null, data: raw };
     const row = parsed.data;
-    const sku = normalize(row.sku);
-    const barcode = normalize(row.barcode);
-    const reasons: string[] = [];
-    let status = "READY";
-    let product: ProductRecord | null = null;
-    const dbSku = existing.find(item => normalize(item.sku) === sku);
-    const dbBarcode = barcode ? existing.find(item => normalize(item.barcode) === barcode) : undefined;
-    const fileSkuDuplicate = seenSku.has(sku);
-    const fileBarcodeDuplicate = Boolean(barcode && seenBarcode.has(barcode));
-    if (dbSku || fileSkuDuplicate) {
-      status = "DUPLICATE_SKU"; product = dbSku ?? null;
-      reasons.push(fileSkuDuplicate ? "SKU sudah digunakan pada baris lain dalam file." : "SKU sudah digunakan produk lain pada usaha ini, termasuk produk nonaktif.");
-    } else if (dbBarcode || fileBarcodeDuplicate) {
-      status = "DUPLICATE_BARCODE"; product = dbBarcode ?? null;
-      reasons.push(fileBarcodeDuplicate ? "Barcode sudah digunakan pada baris lain dalam file." : "Barcode sudah digunakan produk lain pada usaha ini.");
-    } else {
-      const name = normalize(row.name), brand = normalize(row.brand), unit = normalize(row.base_unit);
-      const exact = existing.find(item => normalize(item.name) === name && normalize(item.brand) === brand && normalize(item.base_unit) === unit);
-      if (exact) { status = "POSSIBLE_DUPLICATE"; product = exact; reasons.push("Nama, merek, dan satuan sama dengan produk yang sudah ada."); }
-      else {
-        const similar = existing.map(item => ({ item, score: similarity(name, normalize(item.name)) })).filter(item => item.score >= 0.88).sort((a, b) => b.score - a.score)[0];
-        if (similar) { status = "SIMILAR_NAME"; product = similar.item; reasons.push("Nama produk sangat mirip dengan produk yang sudah ada."); }
-      }
-    }
+    const duplicate = detectProductDuplicate(row, existing, seenSku, seenBarcode);
+    const sku = normalizeProductText(row.sku);
+    const barcode = normalizeProductText(row.barcode);
     if (sku) seenSku.add(sku);
     if (barcode) seenBarcode.add(barcode);
-    return { excel_row: excelRow, status, import_allowed: status === "READY", reasons, product: product ? { id: product.id, sku: product.sku, name: product.name, brand: product.brand, base_unit: product.base_unit, is_active: product.is_active } : null, data: row };
+    return { excel_row: excelRow, status: duplicate.status, import_allowed: duplicate.status === "READY", reasons: duplicate.reason ? [duplicate.reason] : [], product: duplicate.product ? { id: duplicate.product.id, sku: duplicate.product.sku, name: duplicate.product.name, brand: duplicate.product.brand, base_unit: duplicate.product.base_unit, is_active: duplicate.product.is_active } : null, data: row };
   });
 }
 
