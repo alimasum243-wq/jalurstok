@@ -74,7 +74,7 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = 1240;
   const estimatedRowsHeight = data.items.reduce((height, item) => {
-    const lineCount = (item.name.match(/.{1,30}(?:\\s|$)/g) || [item.name]).slice(0, 2).length;
+    const lineCount = (item.name.match(/.{1,30}(?:\s|$)/g) || [item.name]).slice(0, 2).length;
     return height + Math.max(58, lineCount * 30 + 24);
   }, 0);
   canvas.height = Math.max(1754, 1650 + estimatedRowsHeight);
