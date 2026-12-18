@@ -19,9 +19,14 @@ function nameSimilarity(left, right) {
 }
 
 function trigrams(value) {
-  const result = new Set();
-  for (let index = 0; index <= value.length - 3; index += 1) result.add(value.slice(index, index + 3));
-  return result;
+  const all = [];
+  for (let index = 0; index <= value.length - 3; index += 1) all.push(value.slice(index, index + 3));
+  if (all.length <= 8) return new Set(all);
+  const selected = new Set();
+  for (let index = 0; index < 8; index += 1) {
+    selected.add(all[Math.round(index * (all.length - 1) / 7)]);
+  }
+  return selected;
 }
 
 export function buildProductDuplicateIndex(products) {
