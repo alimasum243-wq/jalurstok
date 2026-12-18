@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - feat/platform-superadmin-control-panel
+      - fix/performance-stability-import-products-batch-1
+      - feat/product-excel-import-batch-1
   pull_request:
     branches:
       - main
