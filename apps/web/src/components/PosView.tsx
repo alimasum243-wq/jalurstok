@@ -176,8 +176,9 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     if (!receiptPdfData) return;
     const { generateReceiptPdf, shareReceiptPdf } = await import("../lib/receipt");
     const file = await generateReceiptPdf(receiptPdfData);
+    const receiptPhone = receipt?.phone ?? "";
     await shareReceiptPdf(file, () => {
-      if (receiptMessage) openWhatsAppReceipt({ ...receiptMessage, phone: receipt.phone });
+      if (receiptMessage) openWhatsAppReceipt({ ...receiptMessage, phone: receiptPhone });
     });
   }
 
