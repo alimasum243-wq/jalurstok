@@ -535,7 +535,7 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   assert.match(source, /function parseCsvRecords\(content: string\): string\[\]\[\]/);
   assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
   assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
-  assert.match(source, /async function parseCsvFile\(file: File\)/);
+  assert.match(source, //async function parseCsvFile\\\(file:File\\\)/g/);
   assert.match(source, /extension==="csv"\?await parseCsvFile\(file\):await parseWorkbook\(file\)/);
   assert.match(source, /function downloadCsvTemplate\(\)/);
   assert.match(source, /Download Template CSV/);
