@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
-import { mapCheckoutRpcError, shouldValidateCurrentPrice } from "../lib/checkout-policy.mjs";
+import { mapCheckoutRpcError } from "../lib/checkout-policy.mjs";
 import type { Bindings, Variables } from "../types";
 
 const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -22,6 +22,7 @@ txRoutes.post("/checkout", async (c) => {
   const { user, location } = c.get("auth");
   const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
+  if (parsed.data.is_offline_sync) return c.json({ success: false, code: "ONLINE_ONLY", message: "Transaksi offline tidak didukung. Hubungkan perangkat ke internet lalu buat transaksi kembali." }, 400);
   const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
   const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
   const assignedLocationId = location?.id ?? user.assigned_location_id;
@@ -50,7 +51,7 @@ txRoutes.post("/checkout", async (c) => {
     if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
     const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
       ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (shouldValidateCurrentPrice(parsed.data.is_offline_sync, parsed.data.offline_sync_id) && Number(item.selling_price) !== expected) {
+    if (Number(item.selling_price) !== expected) {
       return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
     }
   }
@@ -59,8 +60,8 @@ txRoutes.post("/checkout", async (c) => {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
-    p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
-    p_is_offline_sync: parsed.data.is_offline_sync
+    p_offline_sync_id: null, p_items: parsed.data.items,
+    p_is_offline_sync: false
   });
   if (error) {
     const failure = mapCheckoutRpcError(error.message);
