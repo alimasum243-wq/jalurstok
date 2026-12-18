@@ -32,7 +32,7 @@ test("public verification returns only the explicitly allowed receipt facts", as
   const [index, route, migration, page] = await Promise.all([
     read("apps/api/src/index.ts"),
     read("apps/api/src/routes/transactions.ts"),
-    read("supabase/migrations/20261220010000_official_receipt_verification_and_warehouse_name.sql"),
+    read("supabase/migrations/20261219020000_official_receipt_verification_and_warehouse_name.sql"),
     read("apps/web/src/pages/ReceiptVerificationPage.tsx")
   ]);
   assert.ok(index.includes('c.req.method === "GET"'));
@@ -112,7 +112,7 @@ test("owner security badges are Jakarta-day scoped and navigate to audit", async
 
 test("warehouse label migration and landing page use Gudang Utama", async () => {
   const [migration, landing] = await Promise.all([
-    read("supabase/migrations/20261220010000_official_receipt_verification_and_warehouse_name.sql"),
+    read("supabase/migrations/20261219020000_official_receipt_verification_and_warehouse_name.sql"),
     read("apps/web/src/pages/LandingPage.tsx")
   ]);
   const registration = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.register_tenant"), migration.indexOf("UPDATE public.locations"));
