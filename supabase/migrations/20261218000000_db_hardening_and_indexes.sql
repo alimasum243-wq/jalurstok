@@ -139,6 +139,10 @@ DECLARE
   v_stock INTEGER;
   v_new_stock INTEGER;
   v_subtotal NUMERIC(14,2);
+  v_role TEXT;
+  v_assigned_location UUID;
+  v_suspended BOOLEAN;
+  v_locked BOOLEAN;
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
     OR (p_is_offline_sync IS TRUE AND p_offline_sync_id IS NULL)
@@ -153,28 +157,32 @@ BEGIN
 
   PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.tenants AS t
-    WHERE t.id = p_tenant_id AND t.is_suspended = FALSE
-  ) THEN
+  SELECT t.is_suspended INTO v_suspended
+  FROM public.tenants AS t
+  WHERE t.id = p_tenant_id
+  FOR SHARE;
+  IF v_suspended IS DISTINCT FROM FALSE THEN
     RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.users AS u
-    WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE
-      AND u.role IN ('OWNER', 'WAREHOUSE_ADMIN', 'CASHIER', 'SALES')
-      AND (u.role NOT IN ('CASHIER', 'SALES') OR u.assigned_location_id = p_location_id)
-  ) THEN
-    RAISE EXCEPTION 'Pengguna tidak berhak membuat transaksi atau lokasi tidak sesuai penugasan.';
+  SELECT u.role, u.assigned_location_id
+    INTO v_role, v_assigned_location
+  FROM public.users AS u
+  WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE
+  FOR SHARE;
+  IF v_role IS NULL OR v_role NOT IN ('OWNER', 'WAREHOUSE_ADMIN', 'CASHIER', 'SALES') THEN
+    RAISE EXCEPTION 'Pengguna tidak berhak membuat transaksi.';
+  END IF;
+  IF v_role IN ('CASHIER', 'SALES') AND v_assigned_location IS DISTINCT FROM p_location_id THEN
+    RAISE EXCEPTION 'Lokasi transaksi tidak sesuai penugasan pengguna.';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.locations AS l
-    WHERE l.id = p_location_id AND l.tenant_id = p_tenant_id AND l.is_locked = FALSE
-  ) THEN
-    RAISE EXCEPTION 'Lokasi transaksi tidak ditemukan atau sedang dikunci.';
-  END IF;
+  SELECT l.is_locked INTO v_locked
+  FROM public.locations AS l
+  WHERE l.id = p_location_id AND l.tenant_id = p_tenant_id
+  FOR SHARE;
+  IF v_locked IS NULL THEN RAISE EXCEPTION 'Lokasi transaksi tidak ditemukan.'; END IF;
+  IF v_locked THEN RAISE EXCEPTION 'Lokasi transaksi sedang dikunci.'; END IF;
 
   IF p_offline_sync_id IS NOT NULL THEN
     PERFORM pg_catalog.pg_advisory_xact_lock(
