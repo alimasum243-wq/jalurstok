@@ -114,9 +114,10 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     const syncId = "OFF-" + crypto.randomUUID();
     const payload = {
       location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
-      customer_phone: phone.trim() || null, offline_sync_id: syncId,
+      customer_phone: phone.trim() || null, offline_sync_id: syncId, is_offline_sync: false,
       items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
     };
+    const queuedPayload = { ...payload, is_offline_sync: true };
     const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
     const checkoutTotal = total;
     try {
@@ -126,14 +127,17 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         setCart([]); setCashReceived(""); setMessage({type:"success",text:"Transaksi berhasil disimpan."}); await loadProducts(); return;
       }
       if (res.status===0 || !navigator.onLine) {
-        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
+        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload:queuedPayload,created_at:new Date().toISOString(),status:"PENDING"});
         setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."}); return;
       }
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
-    } catch {
-      if (!navigator.onLine) {
-        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload,created_at:new Date().toISOString(),status:"PENDING"});
+    } catch (error) {
+      const networkFailure = error instanceof TypeError
+        || (error instanceof DOMException && error.name === "TimeoutError")
+        || !navigator.onLine;
+      if (networkFailure) {
+        await offlineDb.offlineTxs.add({offline_sync_id:syncId,payload:queuedPayload,created_at:new Date().toISOString(),status:"PENDING"});
         setReceipt({invoice:syncId,items:receiptItems,total:checkoutTotal,payment:pay,phone:phone.trim(),pending:true,createdAt:new Date().toISOString()});
         setCart([]); setCashReceived(""); setMessage({type:"info",text:"Transaksi tersimpan di perangkat dan menunggu sinkronisasi."});
       } else setMessage({type:"error",text:"Koneksi bermasalah. Keranjang tetap tersimpan."});
