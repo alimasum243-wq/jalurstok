@@ -554,7 +554,7 @@ test("PDF and QR dependencies are bundled by Vite instead of externalized", asyn
   const viteConfig = await read("apps/web/vite.config.ts");
   assert.doesNotMatch(
     viteConfig,
-    /external\\s*:[\\s\\S]{0,240}["'](?:jspdf|qrcode)["']/,
+    /external\s*:[\s\S]{0,240}["'](?:jspdf|qrcode)["']/,
     "Vite must not externalize jspdf or qrcode"
   );
 });
