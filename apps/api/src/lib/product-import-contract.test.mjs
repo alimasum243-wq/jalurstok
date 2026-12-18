@@ -58,6 +58,7 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   assert.match(warehouse, /Import Excel/);
   assert.match(warehouse, /saveProduct/);
   assert.match(warehouse, /ProductImportModal/);
+  assert.match(warehouse, /q="\+encodeURIComponent\(productQuery\.trim\(\)\)/);
 });
 
 test("warehouse can edit imported inactive products while stock actions only offer active products", async () => {
