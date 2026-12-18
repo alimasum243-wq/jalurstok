@@ -67,7 +67,8 @@ routes.get("/owner/summary", async (c) => {
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).limit(10000),
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000),
-    admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).is("voided_at", null).limit(1)
+    admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
+    admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1)
   ];
   const previousQueries = comparePeriod ? [
     admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
@@ -75,8 +76,8 @@ routes.get("/owner/summary", async (c) => {
     admin.from("operating_expenses").select("amount")
       .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).limit(10000)
   ] : [];
-  const [transactions, expenses, anyTransactions, ...previousResults] = await Promise.all([...currentQueries, ...previousQueries]);
-  if (transactions.error || expenses.error || anyTransactions.error || previousResults.some(result => result.error)) {
+  const [transactions, expenses, anyTransactions, anyProducts, ...previousResults] = await Promise.all([...currentQueries, ...previousQueries]);
+  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults.some(result => result.error)) {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
   const rows = transactions.data ?? [];
@@ -146,6 +147,7 @@ routes.get("/owner/summary", async (c) => {
       operating_expense_count: expenseRows.length,
       transaction_count: rows.length,
       has_any_transactions: (anyTransactions.data ?? []).length > 0,
+      has_any_products: (anyProducts.data ?? []).length > 0,
       payment_cash: paymentCash,
       payment_non_cash: paymentNonCash,
       daily_trend: dailyTrend,
