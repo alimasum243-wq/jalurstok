@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import { mapCheckoutRpcError } from "../lib/checkout-policy.mjs";
 import type { Bindings, Variables } from "../types";
+import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const checkoutSchema = z.object({
@@ -41,11 +42,11 @@ txRoutes.post("/checkout", async (c) => {
   if (!targetLocation) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
   if (targetLocation.is_locked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci (Shift Lock)." }, 409);
   const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
-  const { data: products, error: productError } = await admin.from("products")
+  const productsResult = await queryInBatches(ids, batch => admin.from("products")
     .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
-    .eq("tenant_id", user.tenant_id).in("id", ids);
-  if (productError) return c.json({ success: false, message: "Gagal memeriksa harga produk." }, 500);
-  const productMap = new Map((products ?? []).map((p) => [p.id, p]));
+    .eq("tenant_id", user.tenant_id).in("id", batch));
+  if (productsResult.error) return c.json({ success: false, message: "Gagal memeriksa harga produk." }, 500);
+  const productMap = new Map(productsResult.data.map((p) => [p.id, p]));
   for (const item of parsed.data.items) {
     const p = productMap.get(item.product_id);
     if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
@@ -117,14 +118,14 @@ txRoutes.get("/", async (c) => {
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const productIds = [...new Set(rows.flatMap((r) => (r.transaction_items ?? []).map((i: { product_id: string }) => i.product_id)))];
   const [locations, users, products] = await Promise.all([
-    locationIds.length ? admin.from("locations").select("id, name").eq("tenant_id", user.tenant_id).in("id", locationIds) : Promise.resolve({ data: [], error: null }),
-    userIds.length ? admin.from("users").select("id, name").eq("tenant_id", user.tenant_id).in("id", userIds) : Promise.resolve({ data: [], error: null }),
-    productIds.length ? admin.from("products").select("id, name, sku").eq("tenant_id", user.tenant_id).in("id", productIds) : Promise.resolve({ data: [], error: null })
+    queryInBatches(locationIds, batch => admin.from("locations").select("id, name").eq("tenant_id", user.tenant_id).in("id", batch)),
+    queryInBatches(userIds, batch => admin.from("users").select("id, name").eq("tenant_id", user.tenant_id).in("id", batch)),
+    queryInBatches(productIds, batch => admin.from("products").select("id, name, sku").eq("tenant_id", user.tenant_id).in("id", batch))
   ]);
   if (locations.error || users.error || products.error) return c.json({ success: false, message: "Gagal melengkapi detail transaksi." }, 500);
-  const lMap = new Map((locations.data ?? []).map((v) => [v.id, v]));
-  const uMap = new Map((users.data ?? []).map((v) => [v.id, v]));
-  const pMap = new Map((products.data ?? []).map((v) => [v.id, v]));
+  const lMap = new Map(locations.data.map((v) => [v.id, v]));
+  const uMap = new Map(users.data.map((v) => [v.id, v]));
+  const pMap = new Map(products.data.map((v) => [v.id, v]));
   return c.json({ success: true, data: rows.map((r) => ({
     ...r, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
     transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
