@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/performance-stability-import-products-batch-1
 
 permissions:
   contents: read
