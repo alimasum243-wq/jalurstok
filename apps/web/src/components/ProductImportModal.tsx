@@ -367,7 +367,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
 
       <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
-          <strong>Produk baru langsung Aktif.</strong> Stok awal opsional hanya diproses untuk baris produk baru melalui RPC Stok Masuk resmi dan tercatat pada kartu mutasi. Baris Duplikat, Perbarui, dan Lewati tidak pernah menambah stok.
+          <strong>Produk baru langsung Aktif.</strong> Import tidak menambah atau mengubah stok untuk baris Duplikat, Perbarui, atau Lewati. Stok awal opsional hanya diproses untuk baris produk baru melalui RPC Stok Masuk resmi dan tercatat pada kartu mutasi.
         </div>
 
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
