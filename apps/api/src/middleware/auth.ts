@@ -70,14 +70,6 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     return c.json({ success: false, message: "Akun usaha sedang ditangguhkan." }, 403);
   }
 
-  const { data: subscription, error: subscriptionError } = await admin
-    .from("tenant_subscriptions")
-    .select("status, created_at, current_period_end, plan_id")
-    .eq("tenant_id", profile.tenant_id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle<SubscriptionInfo>();
-
   if (subscriptionError) {
     return c.json({ success: false, message: "Gagal memeriksa langganan." }, 500);
   }
@@ -99,23 +91,19 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     !["ACTIVE", "TRIALING"].includes(subscription.status) ||
     new Date(subscription.current_period_end).getTime() <= Date.now();
 
-  let location: AuthContext["location"] = null;
-  if (profile.assigned_location_id) {
-    const { data: assignedLocation, error: locationError } = await admin
-      .from("locations")
-      .select("id, name, type, is_locked")
-      .eq("id", profile.assigned_location_id)
-      .eq("tenant_id", profile.tenant_id)
-      .maybeSingle();
-
-    if (locationError) {
-      return c.json({ success: false, message: "Gagal memeriksa lokasi pengguna." }, 500);
-    }
-    if (!assignedLocation) {
-      return c.json({ success: false, message: "Lokasi penugasan tidak valid." }, 403);
-    }
-    location = assignedLocation;
+  if (subscriptionError) {
+    return c.json({ success: false, message: "Gagal memeriksa langganan." }, 500);
   }
+  if (!subscription) {
+    return c.json({ success: false, message: "Langganan tidak ditemukan." }, 403);
+  }
+  if (locationError) {
+    return c.json({ success: false, message: "Gagal memeriksa lokasi pengguna." }, 500);
+  }
+  if (profile.assigned_location_id && !assignedLocation) {
+    return c.json({ success: false, message: "Lokasi penugasan tidak valid." }, 403);
+  }
+  const location: AuthContext["location"] = assignedLocation;
 
   c.set("auth", {
     user: profile,
