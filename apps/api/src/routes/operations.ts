@@ -43,6 +43,7 @@ routes.get("/owner/summary", async (c) => {
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const fromValue = c.req.query("from");
   const toValue = c.req.query("to");
+  const preset = c.req.query("preset");
   const startDate = fromValue ? new Date(fromValue) : new Date(jakartaDayStart());
   const endDate = toValue ? new Date(toValue) : new Date();
   if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || startDate > endDate) {
@@ -52,14 +53,32 @@ routes.get("/owner/summary", async (c) => {
   const end = endDate.toISOString();
   const dateFrom = new Date(startDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const dateTo = new Date(endDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const comparePeriod = preset === "today" || preset === "7d" || preset === "month";
+  const previousDuration = endDate.getTime() - startDate.getTime() + 1;
+  const previousStartDate = new Date(startDate.getTime() - previousDuration);
+  const previousEndDate = new Date(startDate.getTime() - 1);
+  const previousStart = previousStartDate.toISOString();
+  const previousEnd = previousEndDate.toISOString();
+  const previousDateFrom = new Date(previousStartDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
-  const [transactions, expenses] = await Promise.all([
-    admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(cost_price_snapshot,qty,subtotal)")
+  const currentQueries = [
+    admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).limit(10000),
     admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000)
-  ]);
-  if (transactions.error || expenses.error) return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
+      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000),
+    admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).is("voided_at", null).limit(1)
+  ];
+  const previousQueries = comparePeriod ? [
+    admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).limit(10000),
+    admin.from("operating_expenses").select("amount")
+      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).limit(10000)
+  ] : [];
+  const [transactions, expenses, anyTransactions, ...previousResults] = await Promise.all([...currentQueries, ...previousQueries]);
+  if (transactions.error || expenses.error || anyTransactions.error || previousResults.some(result => result.error)) {
+    return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
+  }
   const rows = transactions.data ?? [];
   const revenue = rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
   const cogs = rows.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
@@ -73,6 +92,7 @@ routes.get("/owner/summary", async (c) => {
   const paymentNonCash = rows.filter(row => row.payment_method === "TRANSFER" || row.payment_method === "QRIS")
     .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
   const dailyTotals = new Map<string, { revenue: number; cogs: number }>();
+  const productTotals = new Map<string, { product_id: string; name: string; qty_sold: number; total_sales: number }>();
   for (const row of rows) {
     const day = new Date(new Date(row.created_at).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const current = dailyTotals.get(day) ?? { revenue: 0, cogs: 0 };
@@ -82,10 +102,39 @@ routes.get("/owner/summary", async (c) => {
         sum + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
     );
     dailyTotals.set(day, current);
+    for (const item of row.transaction_items ?? []) {
+      const productId = item.product_id;
+      if (!productId) continue;
+      const relatedProduct = item.product as { name?: string } | { name?: string }[] | null;
+      const productName = Array.isArray(relatedProduct) ? relatedProduct[0]?.name : relatedProduct?.name;
+      const currentProduct = productTotals.get(productId) ?? {
+        product_id: productId, name: productName ?? "Produk", qty_sold: 0, total_sales: 0
+      };
+      currentProduct.qty_sold += Number(item.qty || 0);
+      currentProduct.total_sales += Number(item.subtotal || 0);
+      if (productName) currentProduct.name = productName;
+      productTotals.set(productId, currentProduct);
+    }
   }
   const dailyTrend = Array.from(dailyTotals, ([date, totals]) => ({
     date, revenue: totals.revenue, gross_profit: totals.revenue - totals.cogs
   })).sort((a, b) => a.date.localeCompare(b.date));
+  const topProducts = [...productTotals.values()]
+    .sort((a, b) => b.qty_sold - a.qty_sold || b.total_sales - a.total_sales)
+    .slice(0, 3);
+  let previousRevenue: number | null = null;
+  let previousOperatingProfit: number | null = null;
+  if (comparePeriod) {
+    const previousTransactions = previousResults[0].data ?? [];
+    const previousExpenses = previousResults[1].data ?? [];
+    const previousCogs = previousTransactions.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
+      (subtotal: number, item: { cost_price_snapshot: number; qty: number }) =>
+        subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
+    ), 0);
+    previousRevenue = previousTransactions.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+    const previousOperatingExpenses = previousExpenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    previousOperatingProfit = previousRevenue - previousCogs - previousOperatingExpenses;
+  }
   return c.json({
     success: true,
     data: {
@@ -96,9 +145,13 @@ routes.get("/owner/summary", async (c) => {
       operating_profit: revenue - cogs - operatingExpenses,
       operating_expense_count: expenseRows.length,
       transaction_count: rows.length,
+      has_any_transactions: (anyTransactions.data ?? []).length > 0,
       payment_cash: paymentCash,
       payment_non_cash: paymentNonCash,
       daily_trend: dailyTrend,
+      top_products: topProducts,
+      previous_revenue: previousRevenue,
+      previous_operating_profit: previousOperatingProfit,
       net_profit: null,
       net_profit_available: false,
       period_start: start,
