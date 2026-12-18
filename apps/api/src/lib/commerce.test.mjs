@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { shouldValidateCurrentPrice, mapCheckoutRpcError } from "./checkout-policy.mjs";
+import { mapCheckoutRpcError } from "./checkout-policy.mjs";
 
 function sellingPrice(product, qty) {
   return product.wholesale_price != null && product.wholesale_min_qty != null && qty >= product.wholesale_min_qty
