@@ -582,6 +582,11 @@ CREATE POLICY jalurstok_tenant_select ON public.tenant_audit_logs
   FOR SELECT TO authenticated
   USING (tenant_id = (SELECT public.current_user_tenant_id()));
 
+DROP POLICY IF EXISTS jalurstok_tenant_select ON public.sales_deposits;
+CREATE POLICY jalurstok_tenant_select ON public.sales_deposits
+  FOR SELECT TO authenticated
+  USING (tenant_id = (SELECT public.current_user_tenant_id()));
+
 DROP POLICY IF EXISTS jalurstok_tenant_select ON public.support_reports;
 CREATE POLICY jalurstok_tenant_select ON public.support_reports
   FOR SELECT TO authenticated
@@ -647,6 +652,7 @@ GRANT SELECT ON TABLE
   public.sales_stock_returns,
   public.sales_stock_return_items,
   public.operating_expenses,
+  public.sales_deposits,
   public.transaction_returns,
   public.transaction_return_items,
   public.tenant_audit_logs,
