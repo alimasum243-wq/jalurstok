@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/platform-superadmin-control-panel
+      - feat/owner-dashboard-retail-ux
   pull_request:
     branches:
       - main
