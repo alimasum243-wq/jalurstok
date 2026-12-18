@@ -7,7 +7,7 @@ import { labelPlan, labelSubscription } from "../lib/labels";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
 type TopProduct = { product_id: string; name: string; qty_sold: number; total_sales: number };
-type Summary = { has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
+type Summary = { voided_today_count?: number; price_changes_today_count?: number; has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
@@ -194,6 +194,10 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
     </div>}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><p className="min-w-0 flex-1">{error}</p><button type="button" onClick={() => { void load(); void loadStable(); }} className="min-h-10 shrink-0 rounded-lg border border-red-200 bg-white px-3 font-semibold text-red-800">Coba Lagi</button></div>}
 
+    {(Number(summary?.voided_today_count??0)>0||Number(summary?.price_changes_today_count??0)>0)&&<div className="grid gap-2 sm:grid-cols-2">
+      {Number(summary?.voided_today_count??0)>0&&<button type="button" onClick={()=>onNavigate("AUDIT")} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-950 hover:bg-amber-100"><span>{summary!.voided_today_count} transaksi dibatalkan hari ini</span><span aria-hidden="true">›</span></button>}
+      {Number(summary?.price_changes_today_count??0)>0&&<button type="button" onClick={()=>onNavigate("AUDIT")} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left text-sm font-semibold text-blue-950 hover:bg-blue-100"><span>{summary!.price_changes_today_count} perubahan harga produk hari ini</span><span aria-hidden="true">›</span></button>}
+    </div>}
     <article className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#102b5c] to-[#1a3f7a] p-4 text-white shadow-lg shadow-[#102b5c]/15 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2"><h2 className="text-sm font-semibold text-blue-100">Laba Usaha</h2><button type="button" aria-label="Penjelasan perhitungan laba usaha" aria-expanded={methodInfoOpen} onClick={()=>setMethodInfoOpen(value=>!value)} className="grid h-7 w-7 place-items-center rounded-full border border-white/30 text-blue-100"><Info size={14}/></button></div>

@@ -40,7 +40,8 @@ app.use("/api/*", async (c, next) => {
   if (
     (c.req.path === "/api/auth/register-tenant" && c.req.method === "POST") ||
     c.req.path === "/api/superadmin" ||
-    c.req.path.startsWith("/api/superadmin/")
+    c.req.path.startsWith("/api/superadmin/") ||
+    (c.req.method === "GET" && /^\/api\/transactions\/verify\/[0-9a-f-]{36}$/i.test(c.req.path))
   ) {
     return next();
   }

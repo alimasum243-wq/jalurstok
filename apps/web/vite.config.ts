@@ -4,5 +4,5 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  build: { rollupOptions: { external: ["jspdf"] } }
+  build: { rollupOptions: { external: ["jspdf", "qrcode"] } }
 });

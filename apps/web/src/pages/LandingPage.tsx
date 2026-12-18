@@ -20,7 +20,7 @@ const features = [
   },
   {
     icon: Truck,
-    title: "Gudang Pusat, Toko & Tas Sales Terpadu",
+    title: "Gudang Utama, Toko & Tas Sales Terpadu",
     description: "Pantau stok di setiap lokasi dan kelola perpindahan barang antar toko maupun tim Sales.",
     accent: "bg-cyan-50 text-cyan-800",
   },

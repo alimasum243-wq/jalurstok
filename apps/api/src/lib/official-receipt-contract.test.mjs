@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("official receipts omit branch location and editable WhatsApp text", async () => {
+  const [receipt, pos, history, whatsapp] = await Promise.all([
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/TransactionsView.tsx"),
+    read("apps/web/src/lib/whatsapp.ts")
+  ]);
+  for (const source of [receipt, pos, history]) {
+    assert.doesNotMatch(source, /Lokasi \/ Cabang|locationName/);
+    assert.doesNotMatch(source, /Kirim Teks WA/);
+  }
+  assert.doesNotMatch(whatsapp, /openWhatsAppReceipt/);
+  assert.match(whatsapp, /openWhatsAppRenewal/);
+  assert.match(whatsapp, /6285777792792/);
+  assert.match(receipt, /await import\("jspdf"\)/);
+  assert.match(receipt, /await import\("qrcode"\)/);
+  assert.match(receipt, /Pindai untuk cek keaslian nota/);
+  assert.match(pos, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
+  assert.match(history, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
+});
+
+test("public verification returns only the explicitly allowed receipt facts", async () => {
+  const [index, route, migration, page] = await Promise.all([
+    read("apps/api/src/index.ts"),
+    read("apps/api/src/routes/transactions.ts"),
+    read("supabase/migrations/20261219020000_official_receipt_verification_and_warehouse_name.sql"),
+    read("apps/web/src/pages/ReceiptVerificationPage.tsx")
+  ]);
+  assert.ok(index.includes('c.req.method === "GET"'));
+  assert.ok(index.includes('/^\\/api\\/transactions\\/verify\\/[0-9a-f-]{36}$/i.test(c.req.path)'));
+  const verifyRoute = route.slice(route.indexOf('txRoutes.get("/verify/:token"'), route.indexOf('txRoutes.post("/checkout"'));
+  assert.match(verifyRoute, /rpc\("verify_transaction_receipt"/);
+  assert.match(verifyRoute, /Cache-Control/);
+  assert.match(page, /\/api\/transactions\/verify\//);
+  assert.match(page, /Nota Terverifikasi/);
+  const fn = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.verify_transaction_receipt"), migration.indexOf("-- Keep registration"));
+  for (const key of ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]) assert.match(fn,new RegExp("'" + key + "'"));
+  const publicKeys = [...fn.matchAll(/\'([a-z_]+)\'\s*,/g)].map(match => match[1]);
+  assert.deepEqual(publicKeys, ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]);
+  assert.doesNotMatch(fn, /cost_price|customer_name|customer_phone|user_id/);
+  assert.match(fn, /SECURITY DEFINER/);
+  assert.match(fn, /SET search_path = ''/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS verification_token UUID NOT NULL DEFAULT gen_random_uuid\(\)/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS transactions_verification_token_uidx/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.verify_transaction_receipt\(UUID\)[\s\S]*FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.verify_transaction_receipt\(UUID\)[\s\S]*TO service_role/);
+});
+
+test("catalog PDF contains public prices only and trial-only branding", async () => {
+  const [catalog, warehouse, receipt] = await Promise.all([
+    read("apps/web/src/lib/catalog-pdf.ts"),
+    read("apps/web/src/components/WarehouseView.tsx"),
+    read("apps/web/src/lib/receipt.ts")
+  ]);
+  assert.match(catalog, /await import\("jspdf"\)/);
+  assert.match(catalog, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(catalog, /data\.isTrial/);
+  assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
+  assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);
+  assert.match(warehouse, /Cetak Katalog PDF/);
+  assert.match(warehouse, /Bagikan Katalog ke WA/);
+  assert.match(receipt, /data\.isTrial/);
+});
+
+test("shop address and phone are owner-managed and passed to official document headers", async () => {
+  const [auth, types, profile, settings, app, receipt, catalog] = await Promise.all([
+    read("apps/api/src/middleware/auth.ts"),
+    read("apps/api/src/types.ts"),
+    read("apps/api/src/routes/business-profile.ts"),
+    read("apps/web/src/components/BusinessBrandingSettings.tsx"),
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/catalog-pdf.ts")
+  ]);
+  assert.match(auth, /phone, address/);
+  assert.match(types, /phone: string \| null; address: string \| null/);
+  assert.match(profile, /routes\.patch\("\/contact"/);
+  assert.match(profile, /user\.role !== "OWNER"/);
+  assert.match(profile, /writeTenantAuditLog/);
+  assert.match(settings, /Nomor WA \/ Telepon Toko/);
+  assert.match(settings, /Alamat Toko/);
+  assert.match(app, /businessPhone=\{me\.tenant\.phone\}/);
+  assert.match(app, /businessAddress=\{me\.tenant\.address\}/);
+  assert.match(receipt, /data\.businessAddress/);
+  assert.match(receipt, /data\.businessPhone/);
+  assert.match(catalog, /data\.businessAddress/);
+  assert.match(catalog, /data\.businessPhone/);
+});
+
+test("owner security badges are Jakarta-day scoped and navigate to audit", async () => {
+  const [api, ui] = await Promise.all([
+    read("apps/api/src/routes/operations.ts"),
+    read("apps/web/src/components/OwnerDashboard.tsx")
+  ]);
+  assert.match(api, /voided_today_count: voidedToday\.count/);
+  assert.match(api, /price_changes_today_count: priceChangesToday\.count/);
+  assert.match(api, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*?\.not\("voided_at", "is", null\)/);
+  assert.match(api, /\.eq\("action", "PRODUCT_UPDATED"\)/);
+  assert.match(ui, /voided_today_count\?\?0\)>0/);
+  assert.match(ui, /price_changes_today_count\?\?0\)>0/);
+  assert.match(ui, /onNavigate\("AUDIT"\)/);
+});
+
+test("warehouse label migration and landing page use Gudang Utama", async () => {
+  const [migration, landing] = await Promise.all([
+    read("supabase/migrations/20261219020000_official_receipt_verification_and_warehouse_name.sql"),
+    read("apps/web/src/pages/LandingPage.tsx")
+  ]);
+  const registration = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.register_tenant"), migration.indexOf("UPDATE public.locations"));
+  assert.match(registration, /SECURITY DEFINER/);
+  assert.match(registration, /SET search_path = ''/);
+  assert.match(registration, /FROM auth\.users AS u WHERE u\.id = p_auth_user_id/);
+  assert.match(registration, /Identitas akun registrasi tidak valid/);
+  assert.match(registration, /IF EXISTS \(SELECT 1 FROM public\.users AS u WHERE u\.id = p_auth_user_id\)/);
+  assert.match(migration, /'Gudang Utama', 'WAREHOUSE'/);
+  assert.match(migration, /UPDATE public\.locations[\s\S]*SET name = 'Gudang Utama'[\s\S]*WHERE name = 'Gudang Pusat'[\s\S]*AND type = 'WAREHOUSE'/);
+  assert.match(landing, /Gudang Utama/);
+  assert.doesNotMatch(landing, /Gudang Pusat/);
+});

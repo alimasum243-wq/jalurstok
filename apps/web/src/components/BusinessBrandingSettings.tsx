@@ -3,19 +3,25 @@ import { apiFetch } from "../lib/api";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 
-export default function BusinessBrandingSettings({ businessName, logoUrl, onNameSaved, onLogoSaved }: {
+export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved }: {
   businessName: string;
   logoUrl: string | null;
+  phone: string | null;
+  address: string | null;
   onNameSaved: (name: string) => void;
   onLogoSaved: (url: string | null) => void;
+  onContactSaved: (contact: { phone: string | null; address: string | null }) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(businessName);
+  const [shopPhone, setShopPhone] = useState(phone ?? "");
+  const [shopAddress, setShopAddress] = useState(address ?? "");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => setName(businessName), [businessName]);
+  useEffect(() => { setShopPhone(phone ?? ""); setShopAddress(address ?? ""); }, [phone, address]);
   useEffect(() => {
     if (!preview) return;
     return () => URL.revokeObjectURL(preview);
@@ -47,6 +53,28 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, onName
       setMessage("Nama usaha berhasil diperbarui.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Gagal menyimpan nama usaha.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveContact() {
+    if (shopPhone.trim().length > 30 || shopAddress.trim().length > 240) {
+      setMessage("Nomor telepon maksimal 30 karakter dan alamat maksimal 240 karakter.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await apiFetch<ApiResponse<{ phone: string | null; address: string | null }>>("/api/business-profile/contact", {
+        method: "PATCH",
+        body: JSON.stringify({ phone: shopPhone.trim(), address: shopAddress.trim() })
+      });
+      if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan kontak usaha.");
+      onContactSaved(result.data.data);
+      setMessage("Alamat dan nomor telepon toko berhasil disimpan.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Gagal menyimpan kontak usaha.");
     } finally {
       setBusy(false);
     }
@@ -127,6 +155,12 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, onName
             {busy ? "Menyimpan..." : "Simpan nama"}
           </button>
         </div>
+      </section>
+      <section className="space-y-3 border-t border-slate-100 pt-4">
+        <h3 className="text-sm font-semibold text-slate-800">Identitas kontak toko</h3>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Nomor WA / Telepon Toko</span><input type="tel" maxLength={30} autoComplete="tel" value={shopPhone} disabled={busy} onChange={event=>setShopPhone(event.target.value)} placeholder="08xxxxxxxxxx" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"/></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Alamat Toko</span><textarea maxLength={240} rows={2} autoComplete="street-address" value={shopAddress} disabled={busy} onChange={event=>setShopAddress(event.target.value)} placeholder="Alamat lengkap toko" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"/></label>
+        <button type="button" disabled={busy || (shopPhone.trim()===(phone??"") && shopAddress.trim()===(address??""))} onClick={()=>void saveContact()} className="min-h-11 rounded-xl border border-[#102b5c] px-4 py-2.5 text-sm font-semibold text-[#102b5c] disabled:opacity-50">{busy?"Menyimpan...":"Simpan kontak toko"}</button>
       </section>
       <section className="space-y-3 border-t border-slate-100 pt-4">
         <div>
