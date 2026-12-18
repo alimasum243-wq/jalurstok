@@ -80,6 +80,7 @@ routes.get("/owner/summary", async (c) => {
   const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
   const todayStart = jakartaDayStart();
+  const todayEnd = new Date(new Date(todayStart).getTime() + 24 * 60 * 60 * 1000).toISOString();
   const [transactions, expenses, anyTransactions, anyProducts, voidedToday, priceChangesToday] = await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
       .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).range(from, to)),
@@ -87,8 +88,8 @@ routes.get("/owner/summary", async (c) => {
       .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).range(from, to)),
     admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
     admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1),
-    admin.from("transactions").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).not("voided_at", "is", null).gte("voided_at", todayStart),
-    admin.from("tenant_audit_logs").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).eq("action", "PRODUCT_UPDATED").gte("created_at", todayStart)
+    admin.from("transactions").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).not("voided_at", "is", null).gte("voided_at", todayStart).lt("voided_at", todayEnd),
+    admin.from("tenant_audit_logs").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).eq("action", "PRODUCT_UPDATED").gte("created_at", todayStart).lt("created_at", todayEnd)
   ]);
   const previousResults = comparePeriod ? await Promise.all([
     fetchAllPages((from, to) => admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
