@@ -365,7 +365,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
               {columnMapping.min_qty_grosir !== undefined && importGrid.dataRows.some(row => String(row.values[columnMapping.min_qty_grosir!] ?? "").trim() === "1") && <p className="mt-2 text-amber-800">Peringatan: ditemukan min_qty_grosir = 1. Harga grosir akan langsung digunakan di kasir untuk pembelian 1 pcs.</p>}
             </div>
             <button type="button" disabled={loading||columnMapping.nama_produk===undefined} onClick={()=>void confirmColumnMapping()} className={buttonClass+" w-full bg-[#102b5c] text-white disabled:opacity-50"}>{loading?"Memeriksa...":"Konfirmasi Kolom & Preview"}</button>
-          </section>
+          </section>}
           <p className="text-xs leading-5 text-slate-500">Maksimal 10 MB dan 5.000 baris. File bebas didukung; periksa kembali pencocokan kolom sebelum Preview. Kolom stok/qty selalu diabaikan.</p>
         </>}
 
