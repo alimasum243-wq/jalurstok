@@ -83,10 +83,13 @@ txRoutes.post("/checkout", async (c) => {
     const failure = mapCheckoutRpcError(error.message);
     return c.json({ success: false, ...failure }, failure.status);
   }
-  const { data: verification, error: verificationError } = await admin.from("transactions")
-    .select("verification_token").eq("tenant_id", user.tenant_id).eq("invoice_number", invoiceNumber).maybeSingle();
-  if (verificationError) console.error("Receipt verification token lookup failed", { code: verificationError.code });
-  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verification?.verification_token ?? null } }, 201);
+  const transactionId = (data as { transaction_id?: string } | null)?.transaction_id;
+  const verificationResult = transactionId
+    ? await admin.from("transactions").select("verification_token")
+        .eq("tenant_id", user.tenant_id).eq("id", transactionId).maybeSingle()
+    : { data: null, error: null };
+  if (verificationResult.error) console.error("Receipt verification token lookup failed", { code: verificationResult.error.code });
+  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verificationResult.data?.verification_token ?? null } }, 201);
 });
 
 txRoutes.get("/summary", async (c) => {
