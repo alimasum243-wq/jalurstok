@@ -9,7 +9,12 @@ const checkoutSchema = z.object({
   customer_phone: z.string().trim().max(30).optional().nullable(),
   payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]),
   offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
+  is_offline_sync: z.boolean().optional().default(false),
   items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(1_000_000_000_000) })).min(1).max(200)
+}).superRefine((value, context) => {
+  if (value.is_offline_sync && !value.offline_sync_id?.trim()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["offline_sync_id"], message: "ID sinkronisasi offline wajib diisi." });
+  }
 });
 
 txRoutes.post("/checkout", async (c) => {
@@ -44,16 +49,31 @@ txRoutes.post("/checkout", async (c) => {
     if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
     const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
       ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (Number(item.selling_price) !== expected) return c.json({ success: false, message: "Harga jual tidak sesuai daftar harga produk." }, 400);
+    if (!(parsed.data.is_offline_sync && Boolean(parsed.data.offline_sync_id?.trim())) && Number(item.selling_price) !== expected) {
+      return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
+    }
   }
   const invoiceNumber = "INV-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
   const { data, error } = await admin.rpc("process_sale_transaction", {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
-    p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items
+    p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
+    p_is_offline_sync: parsed.data.is_offline_sync
   });
-  if (error) return c.json({ success: false, message: /Stok|Produk|Harga|Lokasi|Pengguna|Usaha/.test(error.message) ? error.message : "Transaksi gagal diproses." }, 400);
+  if (error) {
+    const message = error.message || "Transaksi gagal diproses.";
+    if (/langganan|subscription|paket langganan/i.test(message)) {
+      return c.json({ success: false, code: "SUBSCRIPTION_INACTIVE", message }, 403);
+    }
+    if (/stok tidak mencukupi|sedang dikunci|shift lock|sudah berubah/i.test(message)) {
+      return c.json({ success: false, code: "TRANSACTION_CONFLICT", message }, 409);
+    }
+    if (/data transaksi|jumlah atau harga|harga produk|produk tidak ditemukan|lokasi transaksi|pengguna tidak berhak|usaha tidak ditemukan/i.test(message)) {
+      return c.json({ success: false, code: "TRANSACTION_INVALID", message }, 400);
+    }
+    return c.json({ success: false, code: "TRANSACTION_FAILED", message: "Transaksi gagal diproses." }, 500);
+  }
   return c.json({ success: true, data }, 201);
 });
 
