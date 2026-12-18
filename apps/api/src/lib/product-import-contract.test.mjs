@@ -10,6 +10,8 @@ test("product import migration is tenant-scoped, idempotent, and does not touch 
   const sql = await read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql");
   assert.match(sql, /ALTER TABLE public\.products[\s\S]*?ADD COLUMN IF NOT EXISTS brand TEXT/);
   assert.match(sql, /UNIQUE \(tenant_id, idempotency_key\)/);
+  assert.match(sql, /products_tenant_sku_case_insensitive_uidx/);
+  assert.match(sql, /HAVING pg_catalog\.count\(\*\) > 1[\s\S]*?RAISE EXCEPTION/);
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
   assert.match(sql, /FOR SELECT TO authenticated[\s\S]*?current_user_tenant_id\(\)/);
   assert.match(sql, /GRANT SELECT ON TABLE public\.product_import_batches TO authenticated/);
