@@ -11,7 +11,6 @@ type Summary = { has_any_products: boolean; revenue: number; cogs: number; gross
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
-type Location = { id: string; name: string; type?: string };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
 const dateKey = (date: Date) => {
@@ -38,7 +37,6 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
   const [selectedTrendDay, setSelectedTrendDay] = useState(today);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [expenseDate, setExpenseDate] = useState(today);
@@ -177,7 +175,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
-  const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
+  const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
   const showQuickStart = summary?.has_any_products === false || summary?.has_any_transactions === false;
   const showRenewal = (remainingDays != null && remainingDays <= 3) || !["ACTIVE", "TRIALING"].includes(subscriptionStatus);
@@ -217,7 +215,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {margin != null && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Margin {margin.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</span>}
         <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-blue-100">{summary?.transaction_count ?? 0} transaksi</span>
-        {summary?.previous_operating_profit != null && <span className={"rounded-full px-3 py-1 text-xs font-semibold " + ((profitChange ?? 0) >= 0 ? "bg-emerald-400/20 text-emerald-100" : "bg-rose-400/20 text-rose-100")}>{profitChangePercent == null ? "Periode pembanding tersedia" : `${profitChange! >= 0 ? "Naik" : "Turun"} ${Math.abs(profitChangePercent).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu`}</span>}
+        {summary?.has_any_transactions === true && summary.previous_operating_profit != null && (summary.operating_profit !== 0 || summary.previous_operating_profit !== 0) && <span className={"rounded-full px-3 py-1 text-xs font-semibold " + ((profitChange ?? 0) >= 0 ? "bg-emerald-400/20 text-emerald-100" : "bg-rose-400/20 text-rose-100")}>{profitChangePercent == null ? "Periode pembanding tersedia" : `${profitChange! >= 0 ? "Naik" : "Turun"} ${Math.abs(profitChangePercent).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu`}</span>}
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3">
         {[["Omzet",summary?.revenue],["Modal (HPP)",summary?.cogs],["Pengeluaran",summary?.operating_expenses]].map(([label,value])=><div key={String(label)} className="min-w-0"><p className="text-[11px] text-blue-100">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums sm:text-base">{displayMoney(value as number | null | undefined)}</p></div>)}
@@ -226,7 +224,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
 
     {showRenewal&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4"><div><p className="font-bold text-amber-950">Status langganan: {labelSubscription(subscriptionStatus)}</p><p className="text-sm text-amber-900">{remainingDays==null?"Perpanjang masa aktif usaha Anda.":remainingDays<=0?"Masa aktif sudah berakhir.":"Sisa masa aktif "+remainingDays+" hari · Paket "+labelPlan(subscriptionPlan)}</p></div><button type="button" onClick={()=>openWhatsAppRenewal({businessName,ownerEmail,plan:labelPlan(subscriptionPlan),status:labelSubscription(subscriptionStatus),remainingDays})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></section>}
 
-    {showQuickStart&&<details className="rounded-2xl border border-[#0D9488]/30 bg-white p-3 shadow-sm"><summary className="cursor-pointer list-none text-sm font-bold text-[#102b5c]"><span className="flex items-center justify-between gap-2">Mulai Cepat dalam 3 Langkah <span className="text-xs font-medium text-slate-500">Panduan awal usaha</span></span></summary><p className="mt-2 text-xs text-slate-600">Siapkan katalog dan stok sebelum mulai mencatat penjualan.</p><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">1. Tambah Produk</b><span className="text-xs text-slate-500">Buat nama, SKU, dan harga.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">2. Isi Stok Gudang</b><span className="text-xs text-slate-500">Catat stok awal.</span></button><button type="button" onClick={()=>onNavigate("POS")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">3. Mulai Transaksi</b><span className="text-xs text-slate-500">Catat penjualan pertama.</span></button></div></details>}
+    {showQuickStart&&<details open={showQuickStart} className="rounded-2xl border border-[#0D9488]/30 bg-white p-3 shadow-sm"><summary className="cursor-pointer list-none text-sm font-bold text-[#102b5c]"><span className="flex items-center justify-between gap-2">Mulai Cepat dalam 3 Langkah <span className="text-xs font-medium text-slate-500">Panduan awal usaha</span></span></summary><p className="mt-2 text-xs text-slate-600">Siapkan katalog dan stok sebelum mulai mencatat penjualan.</p><div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold"><span className={summary?.has_any_products?"text-emerald-700":"text-slate-500"}>{summary?.has_any_products?"✓":"○"} Produk terdaftar</span><span className={summary?.has_any_transactions?"text-emerald-700":"text-slate-500"}>{summary?.has_any_transactions?"✓":"○"} Transaksi pertama</span></div><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">1. Tambah Produk</b><span className="text-xs text-slate-500">Buat nama, SKU, dan harga.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">2. Isi Stok Gudang</b><span className="text-xs text-slate-500">Catat stok awal.</span></button><button type="button" onClick={()=>onNavigate("POS")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">3. Mulai Transaksi</b><span className="text-xs text-slate-500">Catat penjualan pertama.</span></button></div></details>}
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk & Kontrol Tim</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{payments.count} transaksi</span></div>
@@ -265,12 +263,12 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#102b5c]"/>Omzet</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#0D9488]"/>Laba kotor</span></div>
-        {lastSevenDays.every(day=>day.grossProfit==null)&&<p className="mt-2 text-[11px] text-slate-500">Laba kotor harian belum tersedia karena data harga modal produk belum lengkap.</p>}
+        
       </section>
-      <button type="button" onClick={()=>onNavigate("WOPS")} className={"flex min-h-36 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm " + (lowStockCount > 0 ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70" : "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50")}>
+      {products.length === 0 ? <button type="button" onClick={()=>onNavigate("WH")} className="flex min-h-36 flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left shadow-sm hover:bg-slate-100"><span className="text-sm font-bold text-slate-800">Belum Ada Produk</span><span><span className="block text-2xl font-extrabold text-slate-800">0 produk</span><span className="text-xs text-slate-600">Tambahkan produk pertama melalui menu Stok.</span></span></button> : <button type="button" onClick={()=>onNavigate("WOPS")} className={"flex min-h-36 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm " + (lowStockCount > 0 ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70" : "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50")}>
         <span className="flex items-center justify-between gap-2"><span className={"text-sm font-bold " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount > 0 ? "Perlu Perhatian" : "Stok Aman"}</span><span className={"rounded-full bg-white px-2.5 py-1 text-xs font-bold " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-800")}>{lowStockCount} produk</span></span>
         <span><span className={"block text-2xl font-extrabold tabular-nums " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount}</span><span className={"text-xs " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-900")}>{lowStockCount > 0 ? "produk dengan stok ≤ 5 · Buka Stok" : "Semua produk berada di atas batas minimal (stok > 5) · Buka Stok"}</span></span>
-      </button>
+      </button>}
     </div>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
