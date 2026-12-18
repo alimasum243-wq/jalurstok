@@ -93,10 +93,13 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
     doc.text(product.wholesalePrice==null?"—":money(product.wholesalePrice)+(product.wholesaleMinQty? " / min "+product.wholesaleMinQty:""),right-3,y+3,{align:"right"});
     y+=rowHeight;doc.setDrawColor("#e2e8f0");doc.line(left,y,right,y);y+=2;
   }
-  y=Math.min(y+6,height-14);
+  if(y+(data.isTrial?28:16)>height-12){doc.addPage();header();}
+  y+=5;
   doc.setDrawColor("#cbd5e1");doc.line(left,y,right,y);
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
+  doc.text(data.businessName,width/2,y+5,{align:"center"});
   if(data.isTrial){
-    y+=7;
+    y+=10;
     if(trialLogoData)doc.addImage(trialLogoData,"PNG",width/2-2,y-3.5,4,4);
     doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor("#64748b");
     doc.text("Dibuat dengan JalurStok · jalurstok.my.id",width/2,y+4,{align:"center"});
