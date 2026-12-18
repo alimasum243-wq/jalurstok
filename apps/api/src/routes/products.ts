@@ -170,6 +170,7 @@ productRoutes.patch("/:id", async (c) => {
   return c.json({ success: true, data });
 });
 
+export default productRoutes;
 
 const importRowSchema = z.object({
   sku: z.string().trim().min(1).max(64),
@@ -424,3 +425,4 @@ productRoutes.post("/import/commit", async (c) => {
 });
 
 export default productRoutes;
+
