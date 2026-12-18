@@ -108,6 +108,8 @@ GRANT EXECUTE ON FUNCTION public.assert_active_subscription(UUID, BOOLEAN)
 -- 3. Sale RPC: stable product lock ordering and offline price tolerance
 -- ---------------------------------------------------------------------------
 
+DROP FUNCTION IF EXISTS public.process_sale_transaction(UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB);
+
 CREATE OR REPLACE FUNCTION public.process_sale_transaction(
   p_tenant_id UUID,
   p_location_id UUID,
