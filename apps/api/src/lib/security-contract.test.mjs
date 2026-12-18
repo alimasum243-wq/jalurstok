@@ -552,6 +552,6 @@ test("product import supports user spreadsheets, editable mappings, and ignores 
     assert.ok(parser.includes('"' + alias + '"'), "missing header alias " + alias);
   }
   assert.match(route, /\.from\("products"\)[\s\S]*?\.eq\("tenant_id", user\.tenant_id\)/);
-  assert.match(route, /PRODUCT_BULK_IMPORT/);
+  assert.match(route, /commit_product_import_batch/);\n  assert.match(migration, /PRODUCT_BULK_IMPORT/);\n  assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
   assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
 });
