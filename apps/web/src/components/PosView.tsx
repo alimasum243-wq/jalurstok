@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { offlineDb, type CachedProduct, type CachedLocation } from "../lib/offlineDb";
 import { openWhatsAppReceipt } from "../lib/whatsapp";
@@ -33,6 +33,8 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
   const [receipt, setReceipt] = useState<ReceiptState|null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
+  const cartRef = useRef<HTMLElement | null>(null);
 
   const products = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("id-ID");
@@ -134,6 +136,8 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
     setCart((current) => existing
       ? current.map((item) => item.id === product.id ? { ...item, qty: nextQty } : item)
       : [...current, { ...product, qty: 1 }]);
+    setRecentlyAdded(product.id);
+    window.setTimeout(() => setRecentlyAdded(current => current === product.id ? null : current), 650);
   };
 
   const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -237,14 +241,14 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
       <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="flex gap-2"><input autoFocus value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Camera size={20}/></button></span></label>
       <div className="max-h-[45vh] min-h-56 divide-y overflow-y-auto sm:max-h-[34rem]">
-        {products.map((p)=><button key={p.id} type="button" onClick={()=>add(p)} disabled={navigator.onLine&&p.stock_qty===0} className="flex min-h-[88px] w-full items-center justify-between gap-3 px-2 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-50">
-          <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-xs text-slate-500">{p.sku} · {p.barcode||"Tanpa barcode"} · {p.base_unit}</div><div className="mt-1 text-xs text-slate-600">{p.wholesale_price!=null&&p.wholesale_min_qty ? `Grosir ≥${p.wholesale_min_qty}: ${money(p.wholesale_price)}` : "Harga ecer"}</div></div>
+        {products.map((p)=><button key={p.id} type="button" onClick={()=>add(p)} disabled={navigator.onLine&&p.stock_qty===0} className={`flex min-h-[88px] w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-50 ${recentlyAdded === p.id ? "bg-emerald-50 ring-1 ring-emerald-300" : ""}` }>
+          <div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-slate-900">{p.name}</span>{(cart.find(item => item.id === p.id)?.qty ?? 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#0D9488] px-1.5 text-[11px] font-bold text-white">{cart.find(item => item.id === p.id)?.qty}</span>}</div><div className="text-xs text-slate-500">{p.sku} · {p.barcode||"Tanpa barcode"} · {p.base_unit}</div><div className="mt-1 text-xs text-slate-600">{p.wholesale_price!=null&&p.wholesale_min_qty ? `Grosir ≥${p.wholesale_min_qty}: ${money(p.wholesale_price)}` : "Harga ecer"}</div></div>
           <div className="shrink-0 text-right tabular-nums"><div className="text-sm font-bold text-slate-900">{money(p.retail_price)}</div><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${p.stock_qty===0?"bg-red-100 text-red-700":p.stock_qty!==null&&p.stock_qty<=5?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-700"}`}>{p.stock_qty===null?"Stok -":p.stock_qty===0?"Habis":p.stock_qty<=5?`Menipis · ${p.stock_qty}`:`Stok · ${p.stock_qty}`}</span></div>
         </button>)}
         {!products.length&&<p className="py-8 text-center text-sm text-slate-500">Produk tidak ditemukan.</p>}
       </div>
     </section>
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:sticky lg:top-24">
+    <section id="pos-cart" ref={cartRef} className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:sticky lg:top-24">
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Keranjang</h2><p className="mt-1 text-xs text-slate-500">Periksa barang dan jumlah sebelum menyimpan.</p></div><span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">{cart.length} produk</span></div>
       {cart.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-sm"><div className="min-w-0"><div className="truncate font-medium">{item.name}</div><div className="text-xs tabular-nums text-slate-500">{money(priceOf(item))} × {item.qty}{item.wholesale_price!=null&&item.wholesale_min_qty!=null&&item.qty>=item.wholesale_min_qty?<span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">Grosir aktif</span>:null}</div></div><div className="flex shrink-0 items-center gap-1"><button type="button" aria-label={`Kurangi ${item.name}`} onClick={()=>updateQty(item,item.qty-1)} className="min-h-10 min-w-10 rounded-lg border text-lg">−</button><span className="min-w-7 text-center font-semibold tabular-nums">{item.qty}</span><button type="button" aria-label={`Tambah ${item.name}`} onClick={()=>updateQty(item,item.qty+1)} className="min-h-10 min-w-10 rounded-lg border text-lg">+</button></div></div>)}\n      {!cart.length&&<div className="rounded-xl border border-dashed bg-slate-50 px-4 py-7 text-center"><p className="font-semibold text-slate-700">Keranjang masih kosong</p><p className="mt-1 text-sm text-slate-500">Pilih produk dari daftar untuk mulai transaksi.</p></div>}
       <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nama pembeli (opsional)</span><input value={customerName} onChange={(e)=>setCustomerName(e.target.value)} className="min-h-11 w-full rounded-lg border px-3 py-3 text-base"/></label>
@@ -264,5 +268,10 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
         <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><p>Didukung oleh JalurStok</p><p>jalurstok.my.id</p></>}</footer>
       </section></div>}
     </section>
+    {cart.length > 0 && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-[0_8px_30px_rgba(15,23,42,.18)] backdrop-blur">
+        <div className="min-w-0"><p className="text-xs font-semibold text-slate-500">{cart.reduce((sum,item)=>sum+item.qty,0)} barang di keranjang</p><p className="truncate text-base font-bold tabular-nums text-[#102b5c]">{money(total)}</p></div>
+        <button type="button" onClick={()=>cartRef.current?.scrollIntoView({behavior:"smooth",block:"start"})} className="min-h-11 shrink-0 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#183c78]">Lihat Keranjang / Bayar</button>
+      </div>
+    </div>}
   </div></div>;
-}
