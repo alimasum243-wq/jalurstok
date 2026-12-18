@@ -165,7 +165,7 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
     y += 2;
   }
 
-  ensureSpace(45);
+  ensureSpace(85);
   y += 4;
   doc.setFillColor("#eff6ff");
   doc.roundedRect(left, y, usable, 20, 2, 2, "F");
