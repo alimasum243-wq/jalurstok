@@ -57,7 +57,7 @@ async function getTenantProducts(admin: ReturnType<typeof createAdminClient>, te
   return result;
 }
 async function ensureProductImportAudit(admin: ReturnType<typeof createAdminClient>, env: Bindings, tenantId: string, actorUserId: string, batchId: string, summary: Record<string, unknown>): Promise<boolean> {
-  const { data, error } = await admin.from("tenant_audit_logs").select("id").eq("tenant_id", tenantId).eq("action", "PRODUCT_BULK_IMPORTED").eq("entity_type", "product_import_batch").eq("entity_id", batchId).maybeSingle();
+  const { data, error } = await admin.from("tenant_audit_logs").select("id").eq("tenant_id", tenantId).eq("action", "PRODUCT_BULK_IMPORTED").eq("entity_type", "product_import_batch").eq("entity_id", batchId).limit(1).maybeSingle();
   if (error) return false;
   if (data) return true;
   const inserted = Number(summary.inserted ?? 0), skipped = Number(summary.skipped ?? 0), failed = Number(summary.failed ?? 0);
