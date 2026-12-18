@@ -232,18 +232,21 @@ test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", as
   }
 });
 
-test("POS online and offline payload flags and offline queue retry policy remain explicit", async () => {
-  const [pos, app] = await Promise.all([
+test("all JalurStok roles require an online connection and POS never queues offline transactions", async () => {
+  const [pos, app, vite, main] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
-    read("apps/web/src/App.tsx")
+    read("apps/web/src/App.tsx"),
+    read("apps/web/vite.config.ts"),
+    read("apps/web/src/main.tsx")
   ]);
-  assert.match(pos, /offline_sync_id: syncId, is_offline_sync: false/);
-  assert.match(pos, /const queuedPayload = \{ \.\.\.payload, is_offline_sync: true \}/);
-  assert.match(pos, /offlineDb\.transaction\("rw", offlineDb\.offlineTxs, offlineDb\.products,[\s\S]*?offlineDb\.offlineTxs\.add\([\s\S]*?tenant_id: tenantId[\s\S]*?status: "PENDING"[\s\S]*?offlineDb\.products\.put/);
-  assert.match(app, /if\(res\.ok\)[\s\S]*?offlineTxs\.delete\(row\.id\)/);
-  assert.match(app, /res\.status>=400 && res\.status<500 && !\[408,429\]\.includes\(res\.status\)/);
-  assert.match(app, /status:"FAILED"[\s\S]*?error_message:/);
-  assert.match(app, /Network errors, timeouts, 408\/429 and 5xx remain PENDING/);
+  assert.match(app, /if\(!isOnline\)return[\s\S]*?Koneksi internet diperlukan/);
+  assert.match(app, /window\.addEventListener\("offline",onOffline\)/);
+  assert.doesNotMatch(app, /offlineDb|offlineTxs|Antrean offline|Sinkronkan Sekarang/);
+  assert.doesNotMatch(pos, /offlineDb|offline_sync_id|is_offline_sync|queueOfflineTransaction|menunggu sinkronisasi/i);
+  assert.match(pos, /Koneksi internet diperlukan\. Transaksi belum disimpan/);
+  assert.match(pos, /Koneksi ke server terputus\. Transaksi belum disimpan/);
+  assert.doesNotMatch(vite, /VitePWA|vite-plugin-pwa/);
+  assert.match(main, /serviceWorker\.getRegistrations/);
 });
 
 test("owner dashboard prioritizes profit and only shows onboarding for new businesses", async () => {
