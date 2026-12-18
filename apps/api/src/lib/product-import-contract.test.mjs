@@ -35,7 +35,8 @@ test("product import commit is idempotent per tenant and records its batch", asy
   assert.match(commit, /\.eq\("tenant_id", user\.tenant_id\)/);
   assert.match(commit, /idempotent_replay: true/);
   assert.match(commit, /product_import_batches/);
-  assert.match(commit, /PRODUCT_BULK_IMPORTED/);
+  assert.match(commit, /ensureProductImportAudit/);
+  assert.match(route, /action: "PRODUCT_BULK_IMPORTED"/);
 });
 
 test("Batch 1 product import never mutates stock tables or invokes stock RPCs", async () => {
