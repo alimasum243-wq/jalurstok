@@ -38,7 +38,7 @@ export default function BugReportButton({ compact = false }: { compact?: boolean
   return <>
     <button type="button" onClick={() => { setOpen(true); setError(""); setSuccess(false); }}
       className={compact
-        ? "inline-flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-semibold text-[#102b5c] hover:bg-slate-50"
+        ? "inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50"
         : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#102b5c] shadow-sm hover:bg-slate-50"}>
       <MessageSquarePlus size={17} /><span>Kirim Masukan & Saran</span>
     </button>
