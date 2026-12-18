@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { mapCheckoutRpcError } from "./checkout-policy.mjs";
+import { shouldValidateCurrentPrice, mapCheckoutRpcError } from "./checkout-policy.mjs";
 
 function sellingPrice(product, qty) {
   return product.wholesale_price != null && product.wholesale_min_qty != null && qty >= product.wholesale_min_qty
@@ -21,14 +21,15 @@ test("kembalian tidak negatif", () => {
   assert.equal(change(25000, 20000), 0);
 });
 
-test("checkout online menolatest("checkout online validates current server price and rejects legacy offline queue replay", async () => {
+test("checkout online validates current server price and rejects legacy offline queue replay", async () => {
   const route = await readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8");
   assert.match(route, /if \(parsed\.data\.is_offline_sync\) return c\.json/);
   assert.match(route, /Number\(item\.selling_price\) !== expected/);
   assert.match(route, /p_offline_sync_id: null/);
   assert.match(route, /p_is_offline_sync: false/);
 });
- dipetakan menjadi HTTP 403", () => {
+
+test("subscription gate RPC dipetakan menjadi HTTP 403", () => {
   const failure = mapCheckoutRpcError("Langganan usaha tidak aktif atau telah berakhir.");
   assert.equal(failure.status, 403);
   assert.equal(failure.code, "SUBSCRIPTION_INACTIVE");
