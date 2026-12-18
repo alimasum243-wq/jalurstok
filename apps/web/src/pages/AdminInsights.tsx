@@ -64,7 +64,7 @@ export default function AdminInsights({ activeTab, onNewCount }: { activeTab: "a
   async function updateReport(report:Report,patch:{status?:string;admin_notes?:string}){
     setSaving(report.id);setError("");setNotice("");
     try{
-      const result=await apiFetch<ApiResponse<{id:string;status:string;admin_notes:string|null}>>("/api/superadmin/reports/"+report.id,{method:"PATCH",body:JSON.stringify(patch)});
+      const result=await apiFetch<ApiResponse<{id:string;status:Report["status"];admin_notes:string|null}>>("/api/superadmin/reports/"+report.id,{method:"PATCH",body:JSON.stringify(patch)});
       if(!result.ok)throw new Error(result.data.message||"Gagal menyimpan perubahan masukan.");
       setReports(rows=>rows.map(row=>row.id===report.id?{...row,...result.data.data}:row));
       if(patch.admin_notes!==undefined)setNotice("Catatan perbaikan berhasil disimpan.");
