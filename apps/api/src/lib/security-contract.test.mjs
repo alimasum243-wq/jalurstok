@@ -531,27 +531,30 @@ test("active navigation survives Android tab discard and respects account role a
 });
 
 test("product import supports user spreadsheets, editable mappings, and ignores stock columns", async () => {
-  const [modal, parser, route] = await Promise.all([
+  const [modal, parser, route, migration] = await Promise.all([
     read("apps/web/src/components/ProductImportModal.tsx"),
     read("apps/web/src/lib/product-import-parser.ts"),
-    read("apps/api/src/routes/products.ts")
+    read("apps/api/src/routes/products.ts"),
+    read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql")
   ]);
   assert.match(modal, /parseWorkbookRecords/);
-  assert.match(modal, /parseCsvRecords\(await file\.text\(\)\)/);
+  assert.match(modal, /parseCsvRecords\\(await file\\.text\\(\\)\\)/);
   assert.match(modal, /Pencocokan Kolom Otomatis/);
   assert.match(modal, /Konfirmasi Kolom & Preview/);
   assert.match(modal, /Buat SKU otomatis/);
-  assert.match(modal, /Diabaikan \(stok dimasukkan lewat menu Stok Masuk\)/);
-  assert.match(modal, /import\("exceljs"\)/);
-  assert.match(parser, /records\.slice\(0, 20\)/);
+  assert.match(modal, /Diabaikan \\(stok dimasukkan lewat menu Stok Masuk\\)/);
+  assert.match(modal, /import\\("exceljs"\\)/);
+  assert.match(parser, /records\\.slice\\(0, 20\\)/);
   assert.match(parser, /summaryPattern/);
   assert.match(parser, /repeatedHeaderMatches >= 4/);
   assert.match(parser, /parseLocalizedNumber/);
-  assert.match(parser, /value\.replace\(thousands, ""\)\.replace\(decimal, "\."\)/);
+  assert.match(parser, /value\\.replace\\(thousands, ""\\)\\.replace\\(decimal, "\\."\\)/);
   for (const alias of ["nama barang", "nama item", "deskripsi", "pabrik", "hpp", "harga beli", "eceran", "harga jual", "wholesale", "partai"]) {
     assert.ok(parser.includes('"' + alias + '"'), "missing header alias " + alias);
   }
-  assert.match(route, /\.from\("products"\)[\s\S]*?\.eq\("tenant_id", user\.tenant_id\)/);
-  assert.match(route, /commit_product_import_batch/);\n  assert.match(migration, /PRODUCT_BULK_IMPORT/);\n  assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
-  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\/api\/inventory/);
+  assert.match(route, /\\.from\\("products"\\)[\\s\\S]*?\\.eq\\("tenant_id", user\\.tenant_id\\)/);
+  assert.match(route, /commit_product_import_batch/);
+  assert.match(migration, /PRODUCT_BULK_IMPORT/);
+  assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
+  assert.doesNotMatch(modal, /location_stocks|stock_ledgers|\\/api\\/inventory/);
 });
