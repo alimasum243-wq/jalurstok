@@ -233,7 +233,7 @@ function normalizeImportInput(value: unknown): unknown {
     harga_ecer: parseImportNumber(row.harga_ecer),
     harga_grosir: parseImportNumber(row.harga_grosir),
     min_qty_grosir: parseImportNumber(row.min_qty_grosir),
-    aktif: active === "TIDAK" || active === "NO" || active === "FALSE" ? "TIDAK" : "YA"
+    aktif: active
   };
 }
 
