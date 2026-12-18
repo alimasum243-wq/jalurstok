@@ -541,11 +541,12 @@ test("product import supports user spreadsheets, editable mappings, and ignores 
   for (const text of ["parseWorkbookRecords", "parseCsvRecords(await file.text())", "Pencocokan Kolom Otomatis", "Konfirmasi Kolom & Preview", "Buat SKU otomatis", "Diabaikan (stok dimasukkan lewat menu Stok Masuk)", 'import("exceljs")']) {
     assert.ok(modal.includes(text), "missing import UI contract: " + text);
   }
-  for (const text of ["Math.min(records.length, 20)", "summaryPattern", "repeatedHeaderMatches >= 4", "parseLocalizedNumber", 'replace(thousands, "").replace(decimal, ".")', '"nama barang"', '"nama item"', '"deskripsi"', '"pabrik"', '"hpp"', '"harga beli"', '"eceran"', '"harga jual"', '"wholesale"', '"partai"']) {
+  for (const text of ["Math.min(records.length, 20)", "summaryPattern", "repeatedHeaderMatches >= 4", "parseLocalizedNumber", '"nama barang"', '"nama item"', '"deskripsi"', '"pabrik"', '"hpp"', '"harga beli"', '"eceran"', '"harga jual"', '"wholesale"', '"partai"']) {
     assert.ok(parser.includes(text), "missing parser contract: " + text);
   }
   assert.ok(route.includes('.from("products")'));
   assert.ok(route.includes('.eq("tenant_id", user.tenant_id)'));
+  assert.ok(modal.includes('from "../lib/product-import-number.mjs"'));
   assert.ok(route.includes("commit_product_import_batch"));
   assert.ok(migration.includes("PRODUCT_BULK_IMPORT"));
   assert.doesNotMatch(migration, /location_stocks|stock_ledgers/);
