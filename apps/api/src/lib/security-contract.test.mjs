@@ -135,7 +135,13 @@ test("all SECURITY DEFINER RPCs are explicitly revoked from public clients and g
     assert.match(migrations, new RegExp("REVOKE ALL(?: PRIVILEGES)? ON FUNCTION public\\." + name + "\\([\\s\\S]*?FROM PUBLIC,\\s*anon,\\s*authenticated", "i"), name + " must revoke public client execution");
     assert.match(migrations, new RegExp("GRANT EXECUTE ON FUNCTION public\\." + name + "\\([\\s\\S]*?TO service_role", "i"), name + " must grant service_role execution");
   }
-  assert.doesNotMatch(migrations, /GRANT EXECUTE ON FUNCTION public\.[\s\S]{0,300}?TO\s+(?:PUBLIC|anon|authenticated)/i);
+  assert.doesNotMatch(migrations, /GRANT EXECUTE ON FUNCTION public\\.[\\s\\S]{0,300}?TO\\s+(?:PUBLIC|anon)/i);
+  const authenticatedFunctionGrants = migrations.match(/GRANT EXECUTE ON FUNCTION public\\.[\\s\\S]{0,300}?TO\\s+authenticated/gi) ?? [];
+  assert.deepEqual(
+    authenticatedFunctionGrants.map((grant) => grant.match(/FUNCTION public\\.([a-z_]+)/i)?.[1]),
+    ["current_user_tenant_id"],
+    "only the tenant identity helper required by SELECT RLS policies may execute as authenticated"
+  );
 });
 
 test("sale void RPC is atomic, tenant-scoped, owner-only, and inaccessible to public roles", async () => {
