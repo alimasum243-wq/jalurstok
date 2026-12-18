@@ -23,9 +23,11 @@ const productFields = {
   is_active: z.boolean().default(true)
 };
 const validateWholesalePair = (value: { wholesale_price?: number | null; wholesale_min_qty?: number | null }, context: z.RefinementCtx) => {
+  const hasPriceField = Object.prototype.hasOwnProperty.call(value, "wholesale_price");
+  const hasMinimumField = Object.prototype.hasOwnProperty.call(value, "wholesale_min_qty");
   const hasPrice = value.wholesale_price != null;
   const hasMinimum = value.wholesale_min_qty != null;
-  if (hasPrice !== hasMinimum) {
+  if (hasPriceField !== hasMinimumField || hasPrice !== hasMinimum) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: hasPrice ? ["wholesale_min_qty"] : ["wholesale_price"],
