@@ -259,11 +259,17 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   useEffect(() => {
     let active = true;
     apiFetch<ApiResult<ImportLocation[]>>("/api/locations").then(response => {
-      if (!active || !response.ok) return;
+      if (!active) return;
+      if (!response.ok) {
+        setError(response.data.message || "Gagal memuat lokasi stok awal.");
+        return;
+      }
       const available = (response.data.data ?? []).filter(location => !location.is_locked);
       setLocations(available);
       setInitialStockLocation(current => current || available[0]?.id || "");
-    }).catch(() => undefined);
+    }).catch(() => {
+      if (active) setError("Koneksi gagal. Lokasi stok awal belum dapat dimuat.");
+    });
     return () => { active = false; };
   }, []);
 
