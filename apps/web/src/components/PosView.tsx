@@ -275,3 +275,4 @@ export default function PosView({ businessName, businessLogoUrl, subscriptionSta
       </div>
     </div>}
   </div></div>;
+}
