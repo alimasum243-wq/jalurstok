@@ -6,7 +6,8 @@ import { openWhatsAppRenewal } from "../lib/whatsapp";
 import { labelPlan, labelSubscription } from "../lib/labels";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
-type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; net_profit: number | null; net_profit_available: boolean };
+type TopProduct = { product_id: string; name: string; qty_sold: number; total_sales: number };
+type Summary = { has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
@@ -51,7 +52,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
       const query = new URLSearchParams({ from, to });
       const [summaryResponse, expenseResponse] = await Promise.all([
-        apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end)),
+        apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end) + "&preset=" + encodeURIComponent(preset)),
         apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString())
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
@@ -60,7 +61,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       setExpenses(expenseResponse.data.data ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
-  }, [from, to]);
+  }, [from, to, preset]);
 
   const loadStable = useCallback(async () => {
     try {
@@ -156,18 +157,25 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
-  const showQuickStart = products.length === 0 || (summary?.transaction_count ?? 0) === 0;
-  const showRenewal = subscriptionStatus === "TRIALING" || (remainingDays != null && remainingDays <= 3);
+  const showQuickStart = summary?.has_any_products === false || summary?.has_any_transactions === false;
+  const showRenewal = (remainingDays != null && remainingDays <= 3) || !["ACTIVE", "TRIALING"].includes(subscriptionStatus);
+  const previousProfit = summary?.previous_operating_profit;
+  const profitChange = previousProfit == null ? null : (summary?.operating_profit ?? 0) - previousProfit;
+  const profitChangePercent = previousProfit == null || previousProfit === 0 ? null : profitChange! / Math.abs(previousProfit) * 100;
+  const allTrendDaysEmpty = lastSevenDays.every(day => day.revenue === 0);
   const recentExpenses = expenses.slice(0, 4);
 
   return <section className="space-y-4 pb-3">
     <div className="flex items-center justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p><button type="button" onClick={()=>exportCsv("jalurstok-laba-rugi-"+from+"-"+to,["Jenis","Periode","Nominal Rp","Keterangan"],[["Omzet",periodLabel,summary?.revenue??0,"Transaksi penjualan aktif"],["HPP",periodLabel,summary?.cogs??0,"Harga pokok penjualan"],["Laba kotor",periodLabel,summary?.gross_profit??0,"Omzet dikurangi HPP"],["Pengeluaran operasional",periodLabel,summary?.operating_expenses??0,"Total beban operasional"],["Laba usaha",periodLabel,summary?.operating_profit??0,"Laba kotor dikurangi pengeluaran"],...expenses.map(expense=>["Pengeluaran",expense.expense_date,expense.amount,categoryLabels[expense.category]+" - "+expense.description])])} className="mt-2 min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Ekspor CSV</button></div>
-      <button type="button" aria-label="Muat ulang dasbor" title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""}/></button>
+      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
+      <div className="flex shrink-0 items-center gap-2">
+        <button type="button" onClick={()=>exportCsv("jalurstok-laba-rugi-"+from+"-"+to,["Jenis","Periode","Nominal Rp","Keterangan"],[["Omzet",periodLabel,summary?.revenue??0,"Transaksi penjualan aktif"],["HPP",periodLabel,summary?.cogs??0,"Harga pokok penjualan"],["Laba kotor",periodLabel,summary?.gross_profit??0,"Omzet dikurangi HPP"],["Pengeluaran operasional",periodLabel,summary?.operating_expenses??0,"Total beban operasional"],["Laba usaha",periodLabel,summary?.operating_profit??0,"Laba kotor dikurangi pengeluaran"],...expenses.map(expense=>["Pengeluaran",expense.expense_date,expense.amount,categoryLabels[expense.category]+" - "+expense.description])])} className="min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Ekspor CSV</button>
+        <button type="button" aria-label="Muat ulang dasbor" title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""}/></button>
+      </div>
     </div>
 
-    {showRenewal&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4"><div><p className="font-bold text-amber-950">Status langganan: {labelSubscription(subscriptionStatus)}</p><p className="text-sm text-amber-900">{remainingDays==null?"Perpanjang masa aktif usaha Anda.":remainingDays<=0?"Masa aktif sudah berakhir.":"Sisa masa aktif "+remainingDays+" hari."} · Paket {labelPlan(subscriptionPlan)}</p></div><button type="button" onClick={()=>openWhatsAppRenewal({businessName,ownerEmail,plan:labelPlan(subscriptionPlan),status:labelSubscription(subscriptionStatus),remainingDays})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></section>}
-    {showQuickStart&&<section className="rounded-2xl border border-[#0D9488]/30 bg-white p-4 shadow-sm"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Panduan awal usaha</p><h2 className="mt-1 text-lg font-bold text-[#102b5c]">Mulai Cepat dalam 3 Langkah</h2><p className="text-sm text-slate-600">Siapkan katalog dan stok sebelum mulai mencatat penjualan.</p></div><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">1. Tambah Produk</b><span className="text-xs text-slate-500">Buat nama, SKU, dan harga produk.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">2. Isi Stok Gudang</b><span className="text-xs text-slate-500">Catat jumlah stok awal melalui Stok Masuk.</span></button><button type="button" onClick={()=>onNavigate("POS")} className="min-h-20 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">3. Mulai Transaksi Kasir</b><span className="text-xs text-slate-500">Pilih barang dan simpan transaksi pertama.</span></button></div></section>}
+
+
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
       {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
     </div>
@@ -187,11 +195,16 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {margin != null && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Margin {margin.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</span>}
         <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-blue-100">{summary?.transaction_count ?? 0} transaksi</span>
+        {summary?.previous_operating_profit != null && <span className={"rounded-full px-3 py-1 text-xs font-semibold " + ((profitChange ?? 0) >= 0 ? "bg-emerald-400/20 text-emerald-100" : "bg-rose-400/20 text-rose-100")}>{profitChangePercent == null ? "Periode pembanding tersedia" : `${profitChange! >= 0 ? "Naik" : "Turun"} ${Math.abs(profitChangePercent).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu`}</span>}
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3">
         {[["Omzet",summary?.revenue],["Modal (HPP)",summary?.cogs],["Pengeluaran",summary?.operating_expenses]].map(([label,value])=><div key={String(label)} className="min-w-0"><p className="text-[11px] text-blue-100">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums sm:text-base">{displayMoney(value as number | null | undefined)}</p></div>)}
       </div>
     </article>
+
+    {showRenewal&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4"><div><p className="font-bold text-amber-950">Status langganan: {labelSubscription(subscriptionStatus)}</p><p className="text-sm text-amber-900">{remainingDays==null?"Perpanjang masa aktif usaha Anda.":remainingDays<=0?"Masa aktif sudah berakhir.":"Sisa masa aktif "+remainingDays+" hari · Paket "+labelPlan(subscriptionPlan)}</p></div><button type="button" onClick={()=>openWhatsAppRenewal({businessName,ownerEmail,plan:labelPlan(subscriptionPlan),status:labelSubscription(subscriptionStatus),remainingDays})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></section>}
+
+    {showQuickStart&&<details className="rounded-2xl border border-[#0D9488]/30 bg-white p-3 shadow-sm"><summary className="cursor-pointer list-none text-sm font-bold text-[#102b5c]"><span className="flex items-center justify-between gap-2">Mulai Cepat dalam 3 Langkah <span className="text-xs font-medium text-slate-500">Panduan awal usaha</span></span></summary><p className="mt-2 text-xs text-slate-600">Siapkan katalog dan stok sebelum mulai mencatat penjualan.</p><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">1. Tambah Produk</b><span className="text-xs text-slate-500">Buat nama, SKU, dan harga.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">2. Isi Stok Gudang</b><span className="text-xs text-slate-500">Catat stok awal.</span></button><button type="button" onClick={()=>onNavigate("POS")} className="min-h-16 rounded-xl border p-3 text-left"><b className="block text-sm text-[#102b5c]">3. Mulai Transaksi</b><span className="text-xs text-slate-500">Catat penjualan pertama.</span></button></div></details>}
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk & Kontrol Tim</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{payments.count} transaksi</span></div>
@@ -215,12 +228,13 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
     <div className="grid gap-3 sm:grid-cols-2">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Tren 7 Hari</h2><p className="text-xs text-slate-500">Omzet dan laba kotor</p></div><TrendingUp size={18} className="text-[#0D9488]"/></div>
-        <div className="mt-4 flex items-end justify-between gap-1 overflow-x-auto" aria-label="Pilih tanggal pada grafik tren tujuh hari">
-          {lastSevenDays.map(day=><button key={day.day} type="button" aria-label={day.label + ", omzet " + money(day.revenue) + ", laba kotor " + money(day.grossProfit)} aria-pressed={selectedTrendDay===day.day} onClick={()=>setSelectedTrendDay(day.day)} className={"flex min-h-11 min-w-[44px] flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pt-1 " + (selectedTrendDay===day.day ? "bg-slate-100 ring-1 ring-[#102b5c]" : "hover:bg-slate-50")}>
-            <svg viewBox="0 0 36 92" className="h-24 w-full max-w-9" aria-hidden="true"><rect x="3" y={88-(day.revenue/chartMax)*82} width="12" height={(day.revenue/chartMax)*82} rx="3" fill="#102b5c"/><rect x="19" y={88-(Math.max(0,day.grossProfit)/chartMax)*82} width="12" height={(Math.max(0,day.grossProfit)/chartMax)*82} rx="3" fill="#0D9488"/></svg>
-            <span className="text-[10px] font-medium text-slate-600">{day.label}</span>
+        <div className="mt-4 flex items-end justify-between gap-1" aria-label="Pilih tanggal pada grafik tren tujuh hari">
+          {lastSevenDays.map(day=><button key={day.day} type="button" aria-label={day.label + ", omzet " + money(day.revenue) + ", laba kotor " + money(day.grossProfit)} aria-pressed={selectedTrendDay===day.day} onClick={()=>setSelectedTrendDay(day.day)} className={"flex min-h-11 min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg px-0.5 pt-1 " + (selectedTrendDay===day.day && !allTrendDaysEmpty && day.revenue > 0 ? "bg-slate-100 ring-1 ring-[#102b5c]" : "hover:bg-slate-50")}>
+            <svg viewBox="0 0 36 92" className="h-24 w-full max-w-9" aria-hidden="true">{allTrendDaysEmpty ? <rect x="3" y="86" width="28" height="4" rx="2" fill="#cbd5e1"/> : <><rect x="3" y={88-(day.revenue/chartMax)*82} width="12" height={(day.revenue/chartMax)*82} rx="3" fill="#102b5c"/><rect x="19" y={88-(Math.max(0,day.grossProfit)/chartMax)*82} width="12" height={(Math.max(0,day.grossProfit)/chartMax)*82} rx="3" fill="#0D9488"/></>}</svg>
+            <span className={"rounded-full px-1.5 py-0.5 text-[10px] font-medium " + (selectedTrendDay===day.day ? "bg-slate-100 text-[#102b5c] font-bold" : "text-slate-600")}>{day.label}</span>
           </button>)}
         </div>
+        {allTrendDaysEmpty && <p className="mt-2 text-[11px] text-slate-500">Grafik akan terisi otomatis setelah transaksi pertama.</p>}
         <div className="mt-3 rounded-xl bg-slate-50 p-3">
           <p className="text-xs font-semibold text-slate-700">{new Date(selectedTrend.day + "T12:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</p>
           <div className="mt-2 grid grid-cols-2 gap-3">
@@ -231,11 +245,16 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
         <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#102b5c]"/>Omzet</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#0D9488]"/>Laba kotor</span></div>
         {lastSevenDays.every(day=>day.grossProfit==null)&&<p className="mt-2 text-[11px] text-slate-500">Laba kotor harian belum tersedia karena data harga modal produk belum lengkap.</p>}
       </section>
-      <button type="button" onClick={()=>onNavigate("WOPS")} className="flex min-h-36 flex-col justify-between rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left shadow-sm hover:bg-amber-100/70">
-        <span className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-amber-950">Perlu Perhatian</span><span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-amber-900">{lowStockCount} produk</span></span>
-        <span><span className="block text-2xl font-extrabold tabular-nums text-amber-950">{lowStockCount}</span><span className="text-xs text-amber-900">produk dengan stok ≤ 5 · Buka Stok</span></span>
+      <button type="button" onClick={()=>onNavigate("WOPS")} className={"flex min-h-36 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm " + (lowStockCount > 0 ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70" : "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50")}>
+        <span className="flex items-center justify-between gap-2"><span className={"text-sm font-bold " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount > 0 ? "Perlu Perhatian" : "Stok Aman"}</span><span className={"rounded-full bg-white px-2.5 py-1 text-xs font-bold " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-800")}>{lowStockCount} produk</span></span>
+        <span><span className={"block text-2xl font-extrabold tabular-nums " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount}</span><span className={"text-xs " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-900")}>{lowStockCount > 0 ? "produk dengan stok ≤ 5 · Buka Stok" : "Semua produk berada di atas batas minimal (stok > 5) · Buka Stok"}</span></span>
       </button>
     </div>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Produk Terlaris</h2><p className="text-xs text-slate-500">3 produk dengan jumlah terjual terbanyak</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{periodLabel}</span></div>
+      {(summary?.top_products ?? []).length ? <div className="mt-3 divide-y divide-slate-100">{summary!.top_products.map((product,index)=><div key={product.product_id} className="flex items-center justify-between gap-3 py-2"><div className="flex min-w-0 items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{index+1}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{product.name}</p><p className="text-xs text-slate-500">{product.qty_sold.toLocaleString("id-ID")} terjual</p></div></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(product.total_sales)}</strong></div>)}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada penjualan pada periode ini. Produk yang terjual akan tampil di sini.</p>}
+    </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold text-slate-900">Catat pengeluaran usaha</h2><p className="text-xs text-slate-500">Total periode ini: <strong className="tabular-nums">{displayMoney(totalExpense)}</strong></p></div><button type="button" onClick={()=>setExpenseOpen(value=>!value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#102b5c] px-3 text-xs font-semibold text-white"><Plus size={15}/> Catat Pengeluaran</button></div>

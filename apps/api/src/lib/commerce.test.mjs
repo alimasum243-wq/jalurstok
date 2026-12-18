@@ -48,3 +48,14 @@ test("subscription gate RPC dipetakan menjadi HTTP 403", () => {
   assert.equal(failure.status, 403);
   assert.equal(failure.code, "SUBSCRIPTION_INACTIVE");
 });
+
+test("owner summary exposes top products, all-time transaction history and preset comparisons", async () => {
+  const route = await readFile(new URL("../routes/operations.ts", import.meta.url), "utf8");
+  assert.match(route, /transaction_items\(product_id,cost_price_snapshot,qty,subtotal,product:products\(name\)\)/);
+  assert.match(route, /const topProducts = \[\.\.\.productTotals\.values\(\)\][\s\S]*?\.slice\(0, 3\)/);
+  assert.match(route, /has_any_transactions: \(anyTransactions\.data \?\? \[\]\)\.length > 0/);
+  assert.match(route, /has_any_products: \(anyProducts\.data \?\? \[\]\)\.length > 0/);
+  assert.match(route, /previous_revenue: previousRevenue/);
+  assert.match(route, /previous_operating_profit: previousOperatingProfit/);
+  assert.match(route, /preset === "today" \|\| preset === "7d" \|\| preset === "month"/);
+});
