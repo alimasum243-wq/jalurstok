@@ -44,6 +44,8 @@ test("public verification returns only the explicitly allowed receipt facts", as
   assert.match(page, /Nota Terverifikasi/);
   const fn = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.verify_transaction_receipt"), migration.indexOf("-- Keep registration"));
   for (const key of ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]) assert.match(fn,new RegExp("'" + key + "'"));
+  const publicKeys = [...fn.matchAll(/\'([a-z_]+)\'\s*,/g)].map(match => match[1]);
+  assert.deepEqual(publicKeys, ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]);
   assert.doesNotMatch(fn, /cost_price|customer_name|customer_phone|user_id/);
   assert.match(fn, /SECURITY DEFINER/);
   assert.match(fn, /SET search_path = ''/);
