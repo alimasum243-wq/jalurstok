@@ -31,7 +31,7 @@ export function detectProductHeader(records: string[][]): ImportGrid {
     const score = Object.keys(mapping).length + (mapping.nama_produk !== undefined ? 3 : 0) + (mapping.harga_modal !== undefined ? 1 : 0) + (mapping.harga_ecer !== undefined ? 1 : 0);
     if (score > bestScore) { bestScore = score; bestIndex = rowIndex; bestMapping = mapping; }
   }
-  if (bestIndex < 0 || !bestMapping.nama_produk || bestScore < 4) throw new Error("Header produk belum terdeteksi. Pastikan ada kolom Nama Produk dan beberapa kolom produk lain.");
+  if (bestIndex < 0 || bestMapping.nama_produk === undefined || bestScore < 4) throw new Error("Header produk belum terdeteksi. Pastikan ada kolom Nama Produk dan beberapa kolom produk lain.");
   const dataRows: ImportGrid["dataRows"] = [];
   for (let index = bestIndex + 1; index < records.length; index++) {
     const values = records[index] ?? [];
