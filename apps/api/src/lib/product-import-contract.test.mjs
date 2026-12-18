@@ -59,7 +59,7 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   assert.match(modal, /addWorksheet\("Panduan"\)/);
   assert.match(modal, /initial_stock: 0/);
   assert.match(modal, /Lokasi Stok Awal untuk produk baru/);
-  assert.match(modal, /Stok awal hanya diproses untuk baris produk baru/);
+  assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/);
   assert.match(modal, /getColumn\(1\)\.numFmt = "@"/);
   assert.match(modal, /getColumn\(2\)\.numFmt = "@"/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
