@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Eye, EyeOff, X, Building2, Users, CalendarDays, ShieldCheck, LogOut } from "lucide-react";
+import { Eye, EyeOff, X, LogOut } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
