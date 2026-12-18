@@ -336,16 +336,14 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
 });
 
 
-test("logout from missing or inactive profile always ends the local Supabase session before cache cleanup", async () => {
+test("logout from missing or inactive profile ends the local Supabase session without local cache dependencies", async () => {
   const source = await read("apps/web/src/App.tsx");
   const logoutStart = source.indexOf("const handleSignOut = useCallback");
   const logoutEnd = source.indexOf("const loadProfile", logoutStart);
   const logout = source.slice(logoutStart, logoutEnd);
   const signOutIndex = logout.indexOf('supabase.auth.signOut({scope:"local"})');
-  const cacheClearIndex = logout.indexOf("offlineDb.products.clear()");
   assert.ok(signOutIndex >= 0, "logout must explicitly clear the local Supabase session");
-  assert.ok(cacheClearIndex > signOutIndex, "cache cleanup must happen after session sign-out");
-  assert.match(logout, /catch\s*\{[\s\S]*?Cache cleanup must never prevent the authenticated session from ending/);
+  assert.doesNotMatch(logout, /offlineDb|IndexedDB/);
   assert.match(logout, /setSignOutError/);
   assert.match(source, /Mengeluarkan\.\.\./);
   assert.match(source, /disabled=\{signOutLoading\}/);
@@ -353,7 +351,7 @@ test("logout from missing or inactive profile always ends the local Supabase ses
 });
 
 
-test("browser session expires after 12 hours idle with a five-minute warning and preserves offline queue", async () => {
+test("browser session expires after 12 hours idle with a five-minute warning", async () => {
   const source = await read("apps/web/src/App.tsx");
   assert.match(source, /const idleLimit=12\*60\*60\*1000/);
   assert.match(source, /const warningLimit=5\*60\*1000/);
