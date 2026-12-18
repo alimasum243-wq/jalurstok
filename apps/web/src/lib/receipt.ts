@@ -130,7 +130,6 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   y += 20;
 
   labelValue("Tanggal & Jam", dateWib(data.createdAt));
-  labelValue("Lokasi / Cabang", data.locationName || "Lokasi usaha");
   if (data.customerName) labelValue("Nama Pembeli", data.customerName);
   y += 3;
 
@@ -151,7 +150,7 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
     const productLines = doc.splitTextToSize(item.name, 86);
     const rowHeight = Math.max(9, productLines.length * 4.2 + 3);
     ensureSpace(rowHeight + 2);
-    if (y === 48) tableHeader();
+    if (y === 54) tableHeader();
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor("#0f172a");
@@ -200,6 +199,15 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
     doc.setFontSize(7);
     doc.setTextColor("#64748b");
     doc.text("Dibuat dengan JalurStok · jalurstok.my.id", pageWidth / 2, y + 5, { align: "center" });
+    y += 8;
+  }
+  if (verificationQr) {
+    y += 5;
+    doc.addImage(verificationQr, "PNG", pageWidth / 2 - 10, y, 20, 20);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor("#64748b");
+    doc.text("Pindai untuk cek keaslian nota", pageWidth / 2, y + 24, { align: "center" });
   }
 
   const safeInvoice = data.invoice.replace(/[^a-zA-Z0-9_-]/g, "-");
