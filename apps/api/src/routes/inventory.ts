@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const inventoryRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const inboundSchema = z.object({ location_id:z.string().uuid(), product_id:z.string().uuid(), qty_input:z.number().int().min(1).max(1_000_000), use_purchase_unit:z.boolean().default(false), notes:z.string().trim().max(200).optional(), supplier_name:z.string().trim().min(2).max(100).optional(), supplier_invoice:z.string().trim().max(60).optional() });
@@ -28,7 +29,7 @@ inventoryRoutes.get("/balances",async c=>{
  const admin=createAdminClient(c.env);const {data,error}=await admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("product_id").limit(5000);
  if(error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
  const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
- const [products,locations]=await Promise.all([pids.length?admin.from("products").select("id,name,sku").eq("tenant_id",user.tenant_id).in("id",pids):Promise.resolve({data:[],error:null}),lids.length?admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",lids):Promise.resolve({data:[],error:null})]);
+ const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);
  if(products.error||locations.error)return c.json({success:false,message:"Gagal melengkapi ringkasan stok."},500);
  const pm=new Map((products.data??[]).map(x=>[x.id,x]));const lm=new Map((locations.data??[]).map(x=>[x.id,x]));
  return c.json({success:true,data:rows.map(x=>({...x,product:pm.get(x.product_id)??null,location:lm.get(x.location_id)??null})).filter(x=>x.product&&x.location)});
@@ -53,7 +54,7 @@ inventoryRoutes.get("/ledgers",async c=>{
  if(loc)q=q.eq("location_id",loc);if(prod)q=q.eq("product_id",prod);
  const {data,error}=await q;if(error)return c.json({success:false,message:"Gagal memuat riwayat stok."},500);
  const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))],lids=[...new Set(rows.map(x=>x.location_id))],uids=[...new Set(rows.map(x=>x.created_by).filter(Boolean))];
- const [ps,ls,us]=await Promise.all([pids.length?admin.from("products").select("id,sku,name").eq("tenant_id",user.tenant_id).in("id",pids):Promise.resolve({data:[],error:null}),lids.length?admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",lids):Promise.resolve({data:[],error:null}),uids.length?admin.from("users").select("id,name").eq("tenant_id",user.tenant_id).in("id",uids):Promise.resolve({data:[],error:null})]);
+ const [ps,ls,us]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,sku,name").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(uids,batch=>admin.from("users").select("id,name").eq("tenant_id",user.tenant_id).in("id",batch))]);
  if(ps.error||ls.error||us.error)return c.json({success:false,message:"Gagal melengkapi informasi mutasi stok."},500);
  const pm=new Map((ps.data??[]).map(x=>[x.id,x])),lm=new Map((ls.data??[]).map(x=>[x.id,x])),um=new Map((us.data??[]).map(x=>[x.id,x]));
  return c.json({success:true,data:rows.map(x=>({...x,product:pm.get(x.product_id)??null,location:lm.get(x.location_id)??null,actor:x.created_by?um.get(x.created_by)??null:null}))});

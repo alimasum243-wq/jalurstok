@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal, LogOut } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
@@ -6,16 +6,25 @@ import { labelRole, labelSubscription, labelPlan } from "./lib/labels";
 import { openWhatsAppRenewal } from "./lib/whatsapp";
 import AuthPage from "./pages/AuthPage";
 import LandingPage from "./pages/LandingPage";
-import AdminPage from "./pages/AdminPage";
+
 import PosView from "./components/PosView";
-import WarehouseView from "./components/WarehouseView";
-import WarehouseOperationsView from "./components/WarehouseOperationsView";
-import TransactionsView from "./components/TransactionsView";
-import TeamLocationsView from "./components/TeamLocationsView";
-import OwnerDashboard from "./components/OwnerDashboard";
-import RoleOperationsView from "./components/RoleOperationsView";
-import AuditLogsView from "./components/AuditLogsView";
+
+
+
+
+
+
+
 import BugReportButton from "./components/BugReportButton";
+
+const AdminPage = lazy(() => import("./pages/AdminPage"));
+const OwnerDashboard = lazy(() => import("./components/OwnerDashboard"));
+const WarehouseView = lazy(() => import("./components/WarehouseView"));
+const WarehouseOperationsView = lazy(() => import("./components/WarehouseOperationsView"));
+const TransactionsView = lazy(() => import("./components/TransactionsView"));
+const TeamLocationsView = lazy(() => import("./components/TeamLocationsView"));
+const RoleOperationsView = lazy(() => import("./components/RoleOperationsView"));
+const AuditLogsView = lazy(() => import("./components/AuditLogsView"));
 
 interface ApiResponse<T> { message?: string; data?: T; }
 interface MeData {
@@ -196,7 +205,7 @@ export default function App() {
   if(authLoading)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div role="status" aria-live="polite" className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="mx-auto h-10 w-auto"/><div className="h-3 animate-pulse rounded bg-slate-100"/><div className="h-3 w-2/3 animate-pulse rounded bg-slate-100"/><p className="text-center text-sm text-slate-500">Memeriksa sesi...</p></div></main>;
   if(supabaseConfigError)return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="mb-2 text-lg font-bold text-slate-900">JalurStok belum siap</h1><p className="text-sm leading-6 text-red-700">{supabaseConfigError}</p></div></main>;
   if(passwordRecovery)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><form onSubmit={handlePasswordRecovery} className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-auto w-full max-w-[260px]"/><div><h1 className="text-xl font-bold text-slate-900">Atur Kata Sandi Baru</h1><p className="mt-1 text-sm text-slate-600">Gunakan kata sandi minimal 6 karakter.</p></div><label className="block space-y-1"><span className="text-sm font-medium">Kata sandi baru</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showNewPassword?"text":"password"} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showNewPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowNewPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showNewPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label><label className="block space-y-1"><span className="text-sm font-medium">Konfirmasi kata sandi</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showConfirmPassword?"Sembunyikan konfirmasi":"Tampilkan konfirmasi"} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showConfirmPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{recoveryMessage&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{recoveryMessage}</p>}<button disabled={recoveryLoading} className="w-full rounded-lg bg-[#102b5c] py-3 text-sm font-semibold text-white disabled:opacity-50">{recoveryLoading?"Menyimpan...":"Simpan Kata Sandi Baru"}</button></form></main>;
-  if(isAdminPath)return <AdminPage/>;
+  if(isAdminPath)return <Suspense fallback={<main className="grid min-h-screen place-items-center p-6 text-sm text-slate-500">Memuat halaman admin...</main>}><AdminPage/></Suspense>;
   if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={()=>setAuthMode("register")}/>;
   if(!session)return <AuthPage initialMode={authMode??"login"} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
   if(profileLoading&&!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="w-full max-w-md animate-pulse space-y-3 rounded-2xl border bg-white p-6"><div className="h-10 w-48 rounded bg-slate-200"/><div className="h-4 w-64 rounded bg-slate-100"/><div className="h-32 rounded-xl bg-slate-100"/></div></main>;
@@ -241,6 +250,7 @@ export default function App() {
     <main className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
       
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
+      <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat halaman...</div>}>
       {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={navigateDashboard} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/ >}
@@ -254,6 +264,7 @@ export default function App() {
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} role={role}/>}
       {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
+      </Suspense>
     </main>
     {menuOpen&&isOwner&&<div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"><div className="mb-2 flex items-center justify-between"><b className="text-sm text-[#102b5c]">Menu Usaha</b><button type="button" aria-label="Tutup menu" onClick={()=>setMenuOpen(false)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border"><X size={18}/></button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>{setWarehouseInitialTab("products");setTab("WH");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Gudang & Produk</button><button type="button" onClick={()=>{setTab("TEAM");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Kelola Tim & Usaha</button><button type="button" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-3 text-left text-sm font-semibold text-white">Perpanjangan WhatsApp</button><BugReportButton compact/><button type="button" onClick={()=>void handleSignOut()} className="min-h-11 rounded-xl border border-slate-200 px-3 text-left text-sm font-semibold text-slate-700">Keluar</button></div></div>}{menuOpen&&isOwner&&<div className="absolute right-4 top-full z-40 hidden w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:block"><div className="space-y-2"><BugReportButton compact/><button type="button" onClick={()=>void handleSignOut()} className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-left text-sm font-semibold text-slate-700">Keluar dari JalurStok</button></div></div>}
 

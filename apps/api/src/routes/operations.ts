@@ -2,8 +2,25 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+async function fetchAllPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown | null }>,
+  pageSize = 1000,
+  maxRows = 50000
+): Promise<{ data: T[]; error: unknown | null }> {
+  const rows: T[] = [];
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const result = await fetchPage(offset, offset + pageSize - 1);
+    if (result.error) return { data: [], error: result.error };
+    const page = result.data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return { data: rows, error: null };
+  }
+  return { data: [], error: new Error("Rentang laporan terlalu besar. Persempit periode laporan.") };
+}
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
@@ -32,7 +49,7 @@ routes.get("/audit-logs", async (c) => {
     .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
   const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
-  const actors = ids.length ? await admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", ids) : { data: [], error: null };
+  const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
   if (actors.error) return c.json({ success: false, message: "Gagal melengkapi pelaku aktivitas." }, 500);
   const byId = new Map((actors.data ?? []).map(actor => [actor.id, actor]));
   return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })) });
@@ -63,18 +80,18 @@ routes.get("/owner/summary", async (c) => {
   const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const admin = createAdminClient(c.env);
   const [transactions, expenses, anyTransactions, anyProducts] = await Promise.all([
-    admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).limit(10000),
-    admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).limit(10000),
+    fetchAllPages((from, to) => admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).range(from, to)),
+    fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
+      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).range(from, to)),
     admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
     admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1)
   ]);
   const previousResults = comparePeriod ? await Promise.all([
-    admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).limit(10000),
-    admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).limit(10000)
+    fetchAllPages((from, to) => admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
+      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).range(from, to)),
+    fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
+      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).range(from, to))
   ]) : null;
   if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || previousResults?.some(result => result.error)) {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);

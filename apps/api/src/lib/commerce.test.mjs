@@ -25,8 +25,24 @@ test("checkout online validates current server price and rejects legacy offline 
   const route = await readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8");
   assert.match(route, /if \(parsed\.data\.is_offline_sync\) return c\.json/);
   assert.match(route, /Number\(item\.selling_price\) !== expected/);
-  assert.match(route, /p_offline_sync_id: null/);
+  assert.match(route, /p_offline_sync_id: parsed\.data\.offline_sync_id \?\? null/);
   assert.match(route, /p_is_offline_sync: false/);
+});
+
+test("checkout key stabil diteruskan ke RPC dan hanya berubah saat keranjang benar-benar berubah", async () => {
+  const [route, pos, migration] = await Promise.all([
+    readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../../../apps/web/src/components/PosView.tsx", import.meta.url), "utf8").catch(() => ""),
+    readFile(new URL("../../../../supabase/migrations/20261218000000_db_hardening_and_indexes.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(route, /offline_sync_id: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(64\)/);
+  assert.match(route, /p_offline_sync_id: parsed\.data\.offline_sync_id \?\? null/);
+  assert.match(migration, /pg_advisory_xact_lock\([\s\S]*?p_tenant_id::TEXT \|\| ':' \|\| p_offline_sync_id/);
+  assert.match(migration, /IF v_tx_id IS NOT NULL THEN[\s\S]*?RETURN pg_catalog\.jsonb_build_object\([\s\S]*?'duplicate', TRUE/);
+  if (pos) {
+    assert.match(pos, /const add = \(product: Product\) => \{[\s\S]*?if \(product\.stock_qty !== null && nextQty > product\.stock_qty\)[\s\S]*?return;[\s\S]*?setCheckoutKey\(crypto\.randomUUID\(\)\)/);
+    assert.match(pos, /if \(qty === item\.qty\) return;[\s\S]*?setCheckoutKey\(crypto\.randomUUID\(\)\)/);
+  }
 });
 
 test("subscription gate RPC dipetakan menjadi HTTP 403", () => {

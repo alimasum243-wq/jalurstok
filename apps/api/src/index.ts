@@ -27,7 +27,8 @@ app.use("/api/*", cors({
   ],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization"],
-  credentials: true
+  credentials: true,
+  maxAge: 86400
 }));
 
 app.get("/", (c) => c.json({ name: "JalurStok API", status: "online", version: "2.0.0" }));
