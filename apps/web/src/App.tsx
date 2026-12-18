@@ -60,6 +60,7 @@ export default function App() {
   },[refreshOfflineRows]);
   const handleSignOut = useCallback(async()=>{
     await Promise.all([offlineDb.products.clear(), offlineDb.locations.clear()]);
+    setOfflineRows([]);
     await supabase.auth.signOut();
   },[]);
   const loadProfile = useCallback(async()=>{
