@@ -3,7 +3,9 @@ export interface ReceiptPdfData {
   businessLogoUrl?: string | null;
   invoice: string;
   createdAt: string;
-  locationName?: string | null;
+  businessPhone?: string | null;
+  businessAddress?: string | null;
+  verificationToken?: string | null;
   customerName?: string | null;
   items: Array<{ name: string; qty: number; price: number }>;
   total: number;
@@ -61,6 +63,13 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   const businessLogoData = businessLogo ? await imageDataUrl(businessLogo) : null;
   const trialLogo = data.isTrial ? await loadLogo("/icon-192.png") : null;
   const trialLogoData = trialLogo ? await imageDataUrl(trialLogo) : null;
+  let verificationQr: string | null = null;
+  if (data.verificationToken) {
+    try {
+      const QRCode = await import("qrcode");
+      verificationQr = await QRCode.toDataURL(`https://jalurstok.my.id/cek-nota/${data.verificationToken}`, { margin: 1, width: 180, errorCorrectionLevel: "M" });
+    } catch { verificationQr = null; }
+  }
   let y = 16;
 
   const header = () => {
@@ -169,7 +178,7 @@ export async function generateReceiptPdf(data: ReceiptPdfData): Promise<File> {
   if (data.payment === "CASH" && data.cashReceived != null) labelValue("Uang Diterima", money(data.cashReceived));
   if (data.payment === "CASH" && data.change != null) labelValue("Kembalian", money(data.change));
 
-  ensureSpace(data.isTrial ? 32 : 22);
+  ensureSpace((data.isTrial ? 32 : 22) + (verificationQr ? 30 : 0));
   y += 4;
   doc.setDrawColor("#cbd5e1");
   doc.line(left, y, right, y);
@@ -235,7 +244,7 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
       <div class="name">${escapeHtml(item.name)}</div>
       <div class="line"><span>${item.qty} × ${money(item.price)}</span><strong>${money(item.qty * item.price)}</strong></div>
     </div>`).join("");
-  const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";
+  const logo = data.businessLogoUrl ? `<img class="logo" src="${escapeHtml(data.businessLogoUrl)}" alt="">` : "";\n  const businessIdentity = [data.businessAddress, data.businessPhone ? "Telp/WA: " + data.businessPhone : ""].filter(Boolean).map(value => `<div class="muted">${escapeHtml(value!)}</div>`).join("");
   const receiptStatus = data.status || "LUNAS";
   const trialFooter = data.isTrial ? '<div class="trial"><img src="/icon-192.png" alt="JalurStok" onerror="this.style.display=\'none\'"><span>Dibuat dengan JalurStok · jalurstok.my.id</span></div>' : "";
   const statusClass = receiptStatus === "DIBATALKAN" ? "cancelled" : "paid";
@@ -248,8 +257,8 @@ export function printReceipt(data: ReceiptPdfData, popupWindow?: Window): void {
     footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}.trial{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:#64748b;font-size:9px}.trial img{width:18px;height:18px;object-fit:contain}
     .paid{display:inline-block;background:#dcfce7;color:#166534;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.cancelled{display:inline-block;background:#fee2e2;color:#991b1b;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}
     @media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}
-  </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1><div>NOTA PENJUALAN</div><span class="${statusClass}">${receiptStatus}</span></header>
-  <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div><div>Cabang: ${escapeHtml(data.locationName||"Lokasi usaha")}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
+  </style></head><body><header>${logo}<h1>${escapeHtml(data.businessName)}</h1>${businessIdentity}<div>NOTA PENJUALAN</div><span class="${statusClass}">${receiptStatus}</span></header>
+  <div class="meta"><div>No. Nota: ${escapeHtml(data.invoice)}</div><div>Tanggal: ${escapeHtml(dateWib(data.createdAt))}</div>${data.customerName?`<div>Pelanggan: ${escapeHtml(data.customerName)}</div>`:""}</div>
   ${rows}<div class="total"><span>TOTAL AKHIR</span><span>${money(data.total)}</span></div><p>Metode: ${escapeHtml(data.payment)}</p>${data.payment==="CASH"&&data.cashReceived!=null?`<p>Uang diterima: ${money(data.cashReceived)}<br>Kembalian: ${money(data.change??0)}</p>`:""}
   <footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh ${escapeHtml(data.businessName)}.${trialFooter}</footer><script>window.addEventListener("load",()=>window.print());</script></body></html>`);
   popup.document.close();
