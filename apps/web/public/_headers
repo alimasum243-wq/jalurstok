@@ -1,0 +1,4 @@
+/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
+  Service-Worker-Allowed: /
