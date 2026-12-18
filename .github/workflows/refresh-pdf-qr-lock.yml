@@ -51,7 +51,7 @@ jobs:
           import { join } from "node:path";
           const dir = "apps/web/dist/assets";
           const files = (await readdir(dir)).filter((file) => file.endsWith(".js"));
-          const bareImport = /\\bimport\\s*\\(\\s*["'](?:jspdf|qrcode)["']\\s*\\)/;
+          const bareImport = /\bimport\s*\(\s*["'](?:jspdf|qrcode)["']\s*\)/;
           const matches = [];
           for (const file of files) {
             const source = await readFile(join(dir, file), "utf8");
