@@ -536,7 +536,7 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
   assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
   assert.ok(source.includes("async function parseCsvFile(file:File)"));
-  assert.match(source, /extension==="csv"\?await parseCsvFile\(file\):await parseWorkbook\(file\)/);
+  assert.ok(source.includes('extension==="csv"?await parseCsvFile(file):await parseWorkbook(file)'));
   assert.match(source, /function downloadCsvTemplate\(\)/);
   assert.match(source, /Download Template CSV/);
   assert.match(source, /Jika pemilih file di HP sering menutup halaman/);
