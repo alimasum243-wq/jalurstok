@@ -10,6 +10,7 @@ const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const productSchema = z.object({
   sku: z.string().trim().min(1).max(64),
   barcode: z.string().trim().max(64).optional().nullable(),
+  brand: z.string().trim().max(100).optional().nullable(),
   name: z.string().trim().min(2).max(160),
   base_unit: z.string().trim().min(1).max(32).default("PCS"),
   purchase_unit: z.string().trim().max(32).optional().nullable(),
@@ -54,6 +55,11 @@ productRoutes.get("/", async (c) => {
     }
   }
 
+  const requestedLimit = Number(c.req.query("limit"));
+  const requestedPage = Number(c.req.query("page"));
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 1000) : 1000;
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+
   const q = (c.req.query("q") ?? "")
     .trim()
     .replace(/[,.()%_*\\'"]/g, " ")
@@ -65,8 +71,13 @@ productRoutes.get("/", async (c) => {
     .select("*")
     .eq("tenant_id", user.tenant_id)
     .eq("is_active", true)
-    .order("name")
-    .limit(500);
+    .order("name");
+
+  if (c.req.query("page") !== undefined) {
+    query = query.range((page - 1) * limit, page * limit - 1);
+  } else {
+    query = query.limit(limit);
+  }
 
   if (q) {
     query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.eq.${q}`);
