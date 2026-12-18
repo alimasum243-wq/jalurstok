@@ -69,3 +69,13 @@ Supabase Auth's Leaked Password Protection remains a dashboard-level setting and
 - The browser no longer posts automatic runtime errors to `/api/support/events`; the Superadmin UI no longer exposes technical Error API logs. The underlying historical `system_error_events` table is retained for compatibility and is not exposed in the Control Panel.
 - Platform omzet analytics exclude voided transactions at the database function level. The Control Panel presents three separated work areas: Ringkasan & Omzet, Daftar Usaha, and Masukan & Saran.
 - The migration is committed to the repository only. It has **not** been applied to Supabase Production; production deployment must apply this migration before categorized feedback submissions can be stored.
+
+## Product Excel import — Batch 1 (2026-12-18)
+
+- `products.brand` is an optional `VARCHAR(80)` field. Existing product rows remain valid.
+- `product_import_batches` has RLS enabled, no privileges for PUBLIC/anon/authenticated, and table privileges only for `service_role`. Its unique key is scoped to `(tenant_id, idempotency_key)`.
+- `POST /api/products/import/preview` and `POST /api/products/import/commit` are restricted server-side to OWNER and WAREHOUSE_ADMIN. Both derive tenant identity only from the authenticated profile; caller-supplied tenant identifiers are not accepted.
+- Preview checks active and inactive products for case-insensitive SKU and barcode collisions, exact normalized name/brand/unit matches, and high-similarity names. Definite duplicates are skipped; possible/similar matches require an explicit per-row decision.
+- Commit stores a batch summary and `PRODUCT_BULK_IMPORTED` tenant audit event. The operation inserts only `products` rows; it must not write `location_stocks` or `stock_ledgers`. New products therefore begin with no recorded stock.
+- The browser parses `.xlsx` files with ExcelJS, limits each batch to 1,000 rows and 10 MB, rejects formula cells, and prefixes formula-like text in generated reports.
+- Product listing supports bounded `limit` and `offset` pagination plus tenant-scoped `q` search. Product records with prior transactions remain subject to the existing deactivation workflow; no hard-delete path is introduced.
