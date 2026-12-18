@@ -45,8 +45,8 @@ test("role-sensitive write routes enforce server-side role checks", async () => 
     read("apps/api/src/routes/transactions.ts"),
     read("apps/api/src/routes/users.ts")
   ]);
-  assert.match(products, /const allowedRoles = \\["OWNER", "WAREHOUSE_ADMIN"\\]/);
-  assert.match(products, /allowedRoles\\.includes\\(user\\.role\\)/);
+  assert.ok(products.includes('const allowedRoles = ["OWNER", "WAREHOUSE_ADMIN"]'));
+  assert.ok(products.includes("allowedRoles.includes(user.role)"));
   assert.match(inventory, /const allowed = \(role:string\) => \["OWNER","WAREHOUSE_ADMIN"\]\.includes\(role\)/);
   assert.match(locations, /user\.role !== "OWNER"/);
   assert.match(operations, /user\.role !== "OWNER"/);
