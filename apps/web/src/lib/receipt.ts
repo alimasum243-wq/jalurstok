@@ -209,7 +209,7 @@ export async function shareReceiptPdf(file: File, onFallback: () => void): Promi
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
     try {
-      await nav.share({ files: [file], title: file.name });
+      await nav.share({ files: [file], title: file.name, text: "Berikut nota penjualan Anda." });
       return;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
