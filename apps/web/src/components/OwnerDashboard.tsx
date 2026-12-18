@@ -191,7 +191,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       <label className="space-y-1 text-xs font-semibold text-slate-600">Dari<input type="date" value={from} max={to} onChange={event=>setFrom(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
       <label className="space-y-1 text-xs font-semibold text-slate-600">Sampai<input type="date" value={to} min={from} onChange={event=>setTo(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
     </div>}
-    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><p className="min-w-0 flex-1">{error}</p><button type="button" onClick={() => { void load(); void loadStable(); }} className="min-h-10 shrink-0 rounded-lg border border-red-200 bg-white px-3 font-semibold text-red-800">Coba Lagi</button></div>}
 
     <article className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#102b5c] to-[#1a3f7a] p-4 text-white shadow-lg shadow-[#102b5c]/15 sm:p-5">
       <div className="flex items-start justify-between gap-3">
