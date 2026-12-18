@@ -1,4 +1,5 @@
 import { useMemo, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { apiFetch } from "../lib/api";
 import { Download, FileSpreadsheet, Upload, X, CheckCircle2, AlertTriangle } from "lucide-react";
 
@@ -67,8 +68,7 @@ interface ExcelJsConstructor { Workbook: new () => ExcelWorkbook; }
 let excelJsPromise: Promise<ExcelJsConstructor> | null = null;
 async function loadExcelJs(): Promise<ExcelJsConstructor> {
   if (!excelJsPromise) {
-    const moduleUrl = "https://esm.sh/exceljs@4.4.0?bundle&target=es2022";
-    excelJsPromise = import(/* @vite-ignore */ moduleUrl).then((loaded: unknown) => {
+    excelJsPromise = import("exceljs").then((loaded: unknown) => {
       const module = loaded as { default?: ExcelJsConstructor; Workbook?: ExcelJsConstructor["Workbook"] };
       const excel = module.default ?? module as ExcelJsConstructor;
       if (!excel.Workbook) throw new Error("Library Excel tidak dapat dimuat.");
@@ -282,7 +282,8 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   }
 
   const buttonClass = "min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold";
-  return <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation">
+  if (typeof document === "undefined") return null;
+  return createPortal(<div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation">
     <section role="dialog" aria-modal="true" aria-labelledby="product-import-title" className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
       <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
         <div className="min-w-0">
@@ -383,5 +384,5 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         {!summary && rows.length > 0 && <button type="button" disabled={loading} onClick={() => void commitImport()} className={buttonClass + " bg-[#102b5c] text-white disabled:opacity-50"}>{loading ? "Memproses..." : "Konfirmasi Import"}</button>}
       </footer>
     </section>
-  </div>;
+  </div>, document.body);
 }

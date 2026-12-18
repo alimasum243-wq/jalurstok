@@ -34,7 +34,7 @@
 | **Sales Canvas** | Mendukung alur kerja penjualan oleh tim sales. |
 | **Akun & akses** | Memisahkan akses pengguna dan administrator platform. |
 | **Multi-tenant** | Menyiapkan isolasi data antar bisnis. |
-| **PWA & offline storage** | Fondasi pengalaman aplikasi web yang dapat dipasang dan penyimpanan lokal. |
+| **Sinkronisasi online** | Kasir, gudang, dan Sales menggunakan data operasional terbaru melalui API terpusat. |
 
 > Ketersediaan fitur dapat berbeda sesuai tahap pengembangan dan konfigurasi akun.
 
@@ -43,7 +43,7 @@
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS.
 - **Backend API:** Hono, TypeScript, Cloudflare Workers.
 - **Database & Auth:** Supabase (PostgreSQL dan Supabase Auth).
-- **Penyimpanan lokal:** Dexie / IndexedDB.
+- **Model operasional:** Online-only; transaksi dan perubahan stok diproses melalui API.
 - **Deployment:** Cloudflare Pages dan Cloudflare Workers.
 - **Quality checks:** TypeScript typecheck dan Node.js test runner.
 

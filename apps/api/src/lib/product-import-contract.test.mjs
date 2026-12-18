@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../../../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
 test("product import migration is tenant-scoped, idempotent, and does not touch stock tables", async () => {
@@ -13,8 +14,8 @@ test("product import migration is tenant-scoped, idempotent, and does not touch 
   assert.match(sql, /products_tenant_sku_case_insensitive_uidx/);
   assert.match(sql, /HAVING pg_catalog\.count\(\*\) > 1[\s\S]*?RAISE EXCEPTION/);
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
-  assert.match(sql, /FOR SELECT TO authenticated[\s\S]*?current_user_tenant_id\(\)/);
-  assert.match(sql, /GRANT SELECT ON TABLE public\.product_import_batches TO authenticated/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.product_import_batches FROM PUBLIC, anon, authenticated/);
+  assert.doesNotMatch(sql, /GRANT [^;]* TO authenticated/);
   assert.match(sql, /REVOKE INSERT, UPDATE, DELETE, TRUNCATE[\s\S]*?FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.product_import_batches TO service_role/);
   assert.match(sql, /pg_advisory_xact_lock/);
@@ -33,7 +34,7 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.match(source, /\.eq\("tenant_id", tenantId\)/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
   assert.match(source, /p_user_id: user\.id/);
-  assert.match(source, /brand: z\.string\(\)\.trim\(\)\.max\(100\)/);
+  assert.match(source, /brand: z\.preprocess/);
   assert.match(source, /is_active/);
   assert.match(source, /const seenSku = new Map<string, number>\(\)/);
   assert.match(source, /const seenBarcode = new Map<string, number>\(\)/);
@@ -48,7 +49,10 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
     read("apps/web/src/components/ProductImportModal.tsx"),
     read("apps/web/src/components/WarehouseView.tsx")
   ]);
-  assert.match(modal, /exceljs@4\.4\.0/);
+  const webPackage = JSON.parse(await read("apps/web/package.json"));
+  assert.equal(webPackage.dependencies.exceljs, "^4.4.0");
+  assert.match(modal, /import\("exceljs"\)/);
+  assert.doesNotMatch(modal, /esm\.sh|vite-ignore/);
   assert.match(modal, /addWorksheet\("Produk"\)/);
   assert.match(modal, /addWorksheet\("Panduan"\)/);
   assert.match(modal, /getColumn\(1\)\.numFmt = "@"/);
@@ -62,7 +66,24 @@ test("product import UI uses a pinned ExcelJS browser module and keeps manual pr
   assert.match(warehouse, /saveProduct/);
   assert.match(warehouse, /ProductImportModal/);
   assert.match(warehouse, /q="\+encodeURIComponent\(productQuery\.trim\(\)\)/);
-  assert.match(warehouse, /window\.setTimeout\(\(\)=>\{void load\(\);\},250\)/);
+  assert.match(warehouse, /searchMountedRef/);
+  assert.match(warehouse, /setTimeout\(\(\)=>\{void load\(\);\},250\)/);
+  assert.doesNotMatch(warehouse, /lg:grid-cols-2/);
+  assert.match(warehouse, /productFormOpen/);
+});
+
+test("product update validates wholesale pairs and handles duplicate SKU conflicts", async () => {
+  const source = await read("apps/api/src/routes/products.ts");
+  assert.match(source, /productPatchSchema = z\.object\(productFields\)\.partial\(\)\.superRefine/);
+  assert.match(source, /hasPriceField !== hasMinimumField/);
+  assert.match(source, /value => typeof value === "string" && value\.trim\(\) === "" \? null : value/);
+  assert.match(source, /error\?\.code === "23505"[\s\S]*?SKU sudah digunakan/);
+  assert.match(source, /\.range\(offset, offset \+ pageSize - 1\)/);
+});
+
+test("superadmin UUID path parameters are validated before database access", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 5);
 });
 
 test("warehouse can edit imported inactive products while stock actions only offer active products", async () => {

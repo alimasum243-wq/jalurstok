@@ -8,20 +8,35 @@ import { buildProductDuplicateIndex, findProductDuplicate, normalizeDuplicateTex
 
 const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
-const productSchema = z.object({
+const productFields = {
   sku: z.string().trim().min(1).max(64),
-  barcode: z.string().trim().max(64).optional().nullable(),
-  brand: z.string().trim().max(100).optional().nullable(),
+  barcode: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(64).nullable().optional()),
+  brand: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(100).nullable().optional()),
   name: z.string().trim().min(2).max(160),
   base_unit: z.string().trim().min(1).max(32).default("PCS"),
-  purchase_unit: z.string().trim().max(32).optional().nullable(),
+  purchase_unit: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(32).nullable().optional()),
   conversion_rate: z.number().int().min(1).max(1_000_000).default(1),
   cost_price: z.number().finite().min(0).max(1_000_000_000_000),
   retail_price: z.number().finite().min(0).max(1_000_000_000_000),
   wholesale_price: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
   wholesale_min_qty: z.number().int().min(1).max(1_000_000).optional().nullable(),
   is_active: z.boolean().default(true)
-});
+};
+const validateWholesalePair = (value: { wholesale_price?: number | null; wholesale_min_qty?: number | null }, context: z.RefinementCtx) => {
+  const hasPriceField = Object.prototype.hasOwnProperty.call(value, "wholesale_price");
+  const hasMinimumField = Object.prototype.hasOwnProperty.call(value, "wholesale_min_qty");
+  const hasPrice = value.wholesale_price != null;
+  const hasMinimum = value.wholesale_min_qty != null;
+  if (hasPriceField !== hasMinimumField || hasPrice !== hasMinimum) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: hasPrice ? ["wholesale_min_qty"] : ["wholesale_price"],
+      message: "Harga grosir dan minimal jumlah grosir harus diisi berpasangan."
+    });
+  }
+};
+const productSchema = z.object(productFields).superRefine(validateWholesalePair);
+const productPatchSchema = z.object(productFields).partial().superRefine(validateWholesalePair);
 
 productRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
@@ -92,17 +107,22 @@ productRoutes.get("/", async (c) => {
 
   const stockMap: Record<string, number> = {};
   if (locationId) {
-    const { data: stocks, error: stockError } = await admin
-      .from("location_stocks")
-      .select("product_id, quantity")
-      .eq("tenant_id", user.tenant_id)
-      .eq("location_id", locationId);
-
-    if (stockError) {
-      return c.json({ success: false, message: "Gagal memuat stok produk." }, 500);
-    }
-    for (const stock of stocks ?? []) {
-      stockMap[stock.product_id] = stock.quantity;
+    const pageSize = 1000;
+    let offset = 0;
+    while (true) {
+      const { data: stocks, error: stockError } = await admin
+        .from("location_stocks")
+        .select("product_id, quantity")
+        .eq("tenant_id", user.tenant_id)
+        .eq("location_id", locationId)
+        .range(offset, offset + pageSize - 1);
+      if (stockError) {
+        return c.json({ success: false, message: "Gagal memuat stok produk." }, 500);
+      }
+      const page = stocks ?? [];
+      for (const stock of page) stockMap[stock.product_id] = stock.quantity;
+      if (page.length < pageSize) break;
+      offset += pageSize;
     }
   }
 
@@ -148,7 +168,7 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "Akses ditolak." }, 403);
   }
 
-  const parsed = productSchema.partial().safeParse(await c.req.json().catch(() => null));
+  const parsed = productPatchSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
     return c.json({ success: false, message: "Data pembaruan tidak valid." }, 400);
   }
@@ -162,6 +182,9 @@ productRoutes.patch("/:id", async (c) => {
     .select("*")
     .single();
 
+  if (error?.code === "23505") {
+    return c.json({ success: false, message: "SKU sudah digunakan." }, 409);
+  }
   if (error || !data) {
     return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
   }

@@ -117,7 +117,9 @@ superRoutes.patch("/tenants/:id/subscription", async (c) => {
 });
 
 superRoutes.get("/tenants/:id/users", async (c) => {
-  const tenantId = c.req.param("id");
+  const parsedTenantId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedTenantId.success) return c.json({ success: false, message: "ID usaha tidak valid." }, 400);
+  const tenantId = parsedTenantId.data;
   const auditFailure = await requireAudit(c, "VIEW_TENANT_USERS_REQUESTED", tenantId);
   if (auditFailure) return auditFailure;
   const { data, error } = await createAdminClient(c.env).from("users")
@@ -170,7 +172,9 @@ superRoutes.get("/reports", async (c) => {
 });
 
 superRoutes.patch("/reports/:id", async (c) => {
-  const reportId = c.req.param("id");
+  const parsedReportId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedReportId.success) return c.json({ success: false, message: "ID laporan tidak valid." }, 400);
+  const reportId = parsedReportId.data;
   const auditFailure = await requireAudit(c, "UPDATE_SUPPORT_REPORT_REQUESTED", undefined, { report_id: reportId });
   if (auditFailure) return auditFailure;
   const body = await c.req.json<{ status?: unknown; admin_notes?: unknown }>().catch(() => null);
@@ -180,7 +184,7 @@ superRoutes.patch("/reports/:id", async (c) => {
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (body.status !== undefined) update.status = body.status;
   if (body.admin_notes !== undefined) update.admin_notes = body.admin_notes;
-  const { data, error } = await createAdminClient(c.env).from("support_reports").update(update).eq("id", c.req.param("id")).select("id, status, admin_notes, category").maybeSingle();
+  const { data, error } = await createAdminClient(c.env).from("support_reports").update(update).eq("id", reportId).select("id, status, admin_notes, category").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui laporan." }, 500);
   if (!data) return c.json({ success: false, message: "Laporan tidak ditemukan." }, 404);
   if (!(await audit(c, "UPDATE_SUPPORT_REPORT_SUCCEEDED", undefined, { report_id: data.id, status: data.status }))) {
@@ -190,7 +194,9 @@ superRoutes.patch("/reports/:id", async (c) => {
 });
 
 superRoutes.post("/tenants/:id/password-reset", async (c) => {
-  const tenantId = c.req.param("id");
+  const parsedTenantId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedTenantId.success) return c.json({ success: false, message: "ID usaha tidak valid." }, 400);
+  const tenantId = parsedTenantId.data;
   const auditFailure = await requireAudit(c, "SEND_OWNER_PASSWORD_RESET_REQUESTED", tenantId);
   if (auditFailure) return auditFailure;
   const { data: owner, error } = await createAdminClient(c.env).from("users")
@@ -207,12 +213,14 @@ superRoutes.post("/tenants/:id/password-reset", async (c) => {
 });
 
 superRoutes.patch("/tenants/:id/suspend", async (c) => {
-  const tenantId = c.req.param("id");
+  const parsedTenantId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedTenantId.success) return c.json({ success: false, message: "ID usaha tidak valid." }, 400);
+  const tenantId = parsedTenantId.data;
   const auditFailure = await requireAudit(c, "UPDATE_TENANT_SUSPENSION_REQUESTED", tenantId);
   if (auditFailure) return auditFailure;
   const body = await c.req.json<{ is_suspended?: unknown }>().catch(() => null);
   if (!body || typeof body.is_suspended !== "boolean") return c.json({ success: false, message: "Nilai is_suspended harus berupa boolean." }, 400);
-  const { data, error } = await createAdminClient(c.env).from("tenants").update({ is_suspended: body.is_suspended }).eq("id", c.req.param("id")).select("id, business_name, is_suspended").maybeSingle();
+  const { data, error } = await createAdminClient(c.env).from("tenants").update({ is_suspended: body.is_suspended }).eq("id", tenantId).select("id, business_name, is_suspended").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui status usaha." }, 500);
   if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
   if (!(await audit(c, body.is_suspended ? "SUSPEND_TENANT_SUCCEEDED" : "REACTIVATE_TENANT_SUCCEEDED", data.id))) {
