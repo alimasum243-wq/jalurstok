@@ -7,7 +7,7 @@ import { labelPlan, labelSubscription } from "../lib/labels";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
 type TopProduct = { product_id: string; name: string; qty_sold: number; total_sales: number };
-type Summary = { revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
+type Summary = { has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null; location_id?: string; location_name?: string };
@@ -157,7 +157,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit ?? 0)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
-  const showQuickStart = products.length === 0 || summary?.has_any_transactions === false;
+  const showQuickStart = summary?.has_any_products === false || summary?.has_any_transactions === false;
   const showRenewal = (remainingDays != null && remainingDays <= 3) || !["ACTIVE", "TRIALING"].includes(subscriptionStatus);
   const previousProfit = summary?.previous_operating_profit;
   const profitChange = previousProfit == null ? null : (summary?.operating_profit ?? 0) - previousProfit;
