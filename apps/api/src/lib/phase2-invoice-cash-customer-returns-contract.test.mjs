@@ -15,6 +15,7 @@ test("short invoice counter is tenant/date scoped, atomic, and supports four-dig
   assert.match(migration, /last_seq = public\.tenant_invoice_counters\.last_seq \+ 1/);
   assert.match(migration, /to_char\(v_date, 'YYMMDD'\)/);
   assert.match(migration, /lpad\(v_seq::TEXT, 3, '0'\)/);
+  assert.match(migration, /CASE WHEN v_seq < 1000 THEN lpad/);
   assert.match(migration, /Asia\/Jakarta/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.next_tenant_invoice_number\(UUID\) TO service_role/);
 });
