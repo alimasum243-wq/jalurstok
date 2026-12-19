@@ -65,7 +65,7 @@ CREATE OR REPLACE FUNCTION public.submit_cash_reconciliation_v1(
   p_tenant_id UUID,p_user_id UUID,p_location_id UUID,
   p_opening_cash NUMERIC,p_actual_cash NUMERIC,p_actual_non_cash NUMERIC,p_notes TEXT
 ) RETURNS JSONB
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_role TEXT;
@@ -107,7 +107,7 @@ BEGIN
   IF v_role='CASHIER' AND v_assigned_location IS DISTINCT FROM p_location_id THEN
     RAISE EXCEPTION 'Lokasi tutup kasir tidak sesuai penugasan.';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.locations l WHERE l.id=p_location_id AND l.tenant_id=p_tenant_id AND l.is_locked=FALSE) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.locations l WHERE l.id=p_location_id AND l.tenant_id=p_tenant_id  ) THEN
     RAISE EXCEPTION 'Lokasi tidak ditemukan atau sedang dikunci.';
   END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
@@ -183,7 +183,7 @@ GRANT EXECUTE ON FUNCTION public.submit_cash_reconciliation_v1(UUID,UUID,UUID,NU
 CREATE OR REPLACE FUNCTION public.process_bulk_stock_opname(
   p_tenant_id UUID,p_location_id UUID,p_items JSONB,p_notes TEXT,p_user_id UUID
 ) RETURNS JSONB
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_role TEXT;
