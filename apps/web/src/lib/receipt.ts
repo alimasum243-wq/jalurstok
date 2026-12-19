@@ -24,7 +24,10 @@ async function imageDataUrl(image: HTMLImageElement): Promise<string | null> {
 }
 async function invoiceBarcode(invoice: string): Promise<string | null> {
   try {
-    const {default: JsBarcode}=await import("jsbarcode"); const canvas=document.createElement("canvas");
+    const barcodeModule=await import("jsbarcode") as unknown as {default?:(element:HTMLCanvasElement,value:string,options:{format:string;displayValue:boolean;font:string;fontSize:number;height:number;width:number;margin:number;textMargin:number})=>void};
+    const JsBarcode=barcodeModule.default;
+    if(!JsBarcode)throw new Error("JsBarcode tidak tersedia");
+    const canvas=document.createElement("canvas");
     JsBarcode(canvas,invoice.slice(0,80),{format:"CODE128",displayValue:true,font:"Arial",fontSize:11,height:38,width:1.25,margin:2,textMargin:3});
     return canvas.toDataURL("image/png");
   } catch { return null; }
