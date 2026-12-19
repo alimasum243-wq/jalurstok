@@ -127,7 +127,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Fitur utama</p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Semua yang dibutuhkan toko, tanpa kerumitan.</h2>
-            <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Alur kerja yang saling terhubung untuk kasir, pengelola gudang, pemilik usaha, dan tim Sales.</p>
+            <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Alur kerja yang saling terhubung untuk kasir, pengelola gudang, Pemilik, dan tim Sales.</p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map(({icon:Icon,title,description,accent})=><article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6"><div className={`flex h-12 w-12 items-center justify-center rounded-xl ${accent}`}><Icon size={23}/></div><h3 className="mt-5 text-base font-extrabold leading-6 text-[#102b5c]">{title}</h3><p className="mt-3 text-sm leading-6 text-slate-600">{description}</p></article>)}
