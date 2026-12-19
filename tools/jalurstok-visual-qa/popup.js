@@ -27,8 +27,9 @@ async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url) throw new Error("Tab aktif tidak dapat diakses.");
   const url = new URL(tab.url);
-  if (!allowedHosts.has(url.hostname) || !["https:", "http:"].includes(url.protocol)) {
-    throw new Error("Buka jalurstok.my.id atau localhost terlebih dahulu.");
+  const isLocalhost = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (!allowedHosts.has(url.hostname) || (isLocalhost ? !["https:", "http:"].includes(url.protocol) : url.protocol !== "https:")) {
+    throw new Error("Buka JalurStok melalui HTTPS atau gunakan localhost untuk pengujian lokal.");
   }
   return { tab, url };
 }
