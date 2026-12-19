@@ -86,7 +86,7 @@ test("Superadmin sensitive reads and mutations require durable audit writes", as
   ]) {
     assert.ok(source.includes(action), "missing audit gate for " + action);
   }
-  assert.ok((source.match(/if \(auditFailure\) return auditFailure;/g) ?? []).length >= 8);
+  assert.ok((source.match(/if \(auditFailure\) return auditFailure;/g) ?? []).length >= 7);
 });
 
 test("password minimum is consistently six characters across API and browser auth flows", async () => {

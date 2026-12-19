@@ -38,15 +38,16 @@ test("POS mobile cart observer and contact picker have safe fallbacks", async ()
 });
 
 test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", async () => {
-  const [receipt, whatsapp, pos, history, app] = await Promise.all([
+  const [receipt, badge, whatsapp, pos, history, app] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/verified-badge.ts"),
     read("apps/web/src/lib/whatsapp.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/App.tsx")
   ]);
   assert.match(receipt, /await import\("jspdf"\)/);
-  assert.match(receipt, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(badge, /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /nav\.share\(\{files:\[file\],title:file\.name,text:/);
   assert.match(whatsapp, /openWhatsAppRenewal/);
