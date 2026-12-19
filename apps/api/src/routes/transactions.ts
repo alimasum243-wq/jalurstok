@@ -10,6 +10,7 @@ const checkoutSchema = z.object({
   location_id: z.string().uuid().optional(), customer_name: z.string().trim().max(120).optional().nullable(),
   customer_phone: z.string().trim().max(30).optional().nullable(),
   payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]),
+  cash_received: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
   offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
   is_offline_sync: z.boolean().optional().default(false),
   items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(1_000_000_000_000) })).min(1).max(200)
@@ -70,7 +71,9 @@ txRoutes.post("/checkout", async (c) => {
       return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
     }
   }
-  const invoiceNumber = "INV-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
+  if (parsed.data.payment_method === "CASH" && parsed.data.cash_received != null && parsed.data.cash_received < parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0)) return c.json({ success: false, message: "Uang diterima tidak boleh kurang dari total transaksi." }, 400);
+  const invoiceResult = await admin.rpc("next_tenant_invoice_number", { p_tenant_id: user.tenant_id });
+  const invoiceNumber = !invoiceResult.error && typeof invoiceResult.data === "string" ? invoiceResult.data : "INV-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
   const { data, error } = await admin.rpc("process_sale_transaction", {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
@@ -84,6 +87,11 @@ txRoutes.post("/checkout", async (c) => {
     return c.json({ success: false, ...failure }, failure.status);
   }
   const transactionId = (data as { transaction_id?: string } | null)?.transaction_id;
+  if (transactionId && parsed.data.payment_method === "CASH" && parsed.data.cash_received != null) {
+    const total = Number((data as { total_amount?: number } | null)?.total_amount ?? parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0));
+    const { error: cashError } = await admin.from("transactions").update({ cash_received: parsed.data.cash_received, change_amount: Math.max(0, parsed.data.cash_received - total) }).eq("tenant_id", user.tenant_id).eq("id", transactionId);
+    if (cashError) console.error("Checkout cash snapshot update failed", { code: cashError.code });
+  }
   const verificationResult = transactionId
     ? await admin.from("transactions").select("verification_token")
         .eq("tenant_id", user.tenant_id).eq("id", transactionId).maybeSingle()
@@ -107,7 +115,58 @@ txRoutes.get("/summary", async (c) => {
   const { data, error } = await query.limit(10000);
   if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
   const rows = data ?? [];
-  return c.json({ success: true, data: { total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0), count: rows.length } });
+  let returnQuery = createAdminClient(c.env).from("customer_returns")
+    .select("customer_return_items(refund_subtotal)")
+    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
+  if (["CASHIER", "SALES"].includes(user.role)) {
+    returnQuery = returnQuery.eq("return_location_id", user.assigned_location_id);
+  }
+  const { data: returnRows, error: returnError } = await returnQuery.limit(10000);
+  if (returnError) return c.json({ success: false, message: "Gagal memuat ringkasan retur." }, 500);
+  const returnedTotal = (returnRows ?? []).reduce((sum, row) =>
+    sum + (row.customer_return_items ?? []).reduce((itemSum: number, item: { refund_subtotal: number | string }) =>
+      itemSum + Number(item.refund_subtotal || 0), 0), 0);
+  return c.json({ success: true, data: {
+    total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0) - returnedTotal,
+    count: rows.length
+  } });
+});
+
+
+const customerReturnSchema = z.object({
+  return_location_id: z.string().uuid(),
+  reason: z.string().trim().min(1).max(500),
+  settlement_type: z.enum(["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]),
+  refund_payment_method: z.enum(["CASH", "NON_CASH"]).optional().nullable(),
+  items: z.array(z.object({ transaction_item_id: z.string().uuid(), qty: z.number().int().positive().max(1_000_000) })).min(1).max(200)
+}).superRefine((value, context) => {
+  const valid = (value.settlement_type === "CASH_REFUND" && value.refund_payment_method === "CASH")
+    || (value.settlement_type === "NON_CASH_REFUND" && value.refund_payment_method === "NON_CASH")
+    || (value.settlement_type === "EXCHANGE" && value.refund_payment_method == null);
+  if (!valid) context.addIssue({ code: z.ZodIssueCode.custom, path: ["refund_payment_method"], message: "Metode pengembalian dana tidak sesuai jenis penyelesaian." });
+});
+
+txRoutes.post("/:id/returns", async (c) => {
+  const { user, location } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN", "CASHIER"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const id = z.string().uuid().safeParse(c.req.param("id"));
+  const parsed = customerReturnSchema.safeParse(await c.req.json().catch(() => null));
+  if (!id.success || !parsed.success) return c.json({ success: false, message: "Data retur tidak valid." }, 400);
+  const assignedLocationId = location?.id ?? user.assigned_location_id;
+  if (user.role !== "OWNER" && (!assignedLocationId || parsed.data.return_location_id !== assignedLocationId)) return c.json({ success: false, message: "Lokasi retur harus sesuai penugasan akun." }, 403);
+  const admin = createAdminClient(c.env);
+  const { data: targetLocation, error: locationError } = await admin.from("locations").select("id,is_locked").eq("tenant_id", user.tenant_id).eq("id", parsed.data.return_location_id).maybeSingle();
+  if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi retur." }, 500);
+  if (!targetLocation) return c.json({ success: false, message: "Lokasi retur tidak ditemukan." }, 404);
+  if (targetLocation.is_locked) return c.json({ success: false, message: "Lokasi retur sedang dikunci." }, 409);
+  const { data, error } = await admin.rpc("process_customer_return", {
+    p_tenant_id: user.tenant_id, p_user_id: user.id, p_transaction_id: id.data,
+    p_return_location_id: parsed.data.return_location_id, p_reason: parsed.data.reason,
+    p_items: parsed.data.items, p_settlement_type: parsed.data.settlement_type,
+    p_refund_payment_method: parsed.data.refund_payment_method ?? null
+  });
+  if (error) return c.json({ success: false, message: error.message || "Retur gagal diproses." }, 400);
+  return c.json({ success: true, data }, 201);
 });
 
 txRoutes.post("/:id/void", async (c) => {
@@ -126,7 +185,7 @@ txRoutes.post("/:id/void", async (c) => {
 txRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
   const admin = createAdminClient(c.env);
-  let query = admin.from("transactions").select("*, transaction_items(*)").eq("tenant_id", user.tenant_id)
+  let query = admin.from("transactions").select("*, transaction_items(*), customer_returns(*, customer_return_items(*))").eq("tenant_id", user.tenant_id)
     .order("created_at", { ascending: false }).limit(100);
   if (["CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: [] });
@@ -148,7 +207,7 @@ txRoutes.get("/", async (c) => {
   const uMap = new Map(users.data.map((v) => [v.id, v]));
   const pMap = new Map(products.data.map((v) => [v.id, v]));
   return c.json({ success: true, data: rows.map((r) => ({
-    ...r, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
+    ...r, assigned_location_id: user.assigned_location_id ?? null, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
     transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
   })) });
 });

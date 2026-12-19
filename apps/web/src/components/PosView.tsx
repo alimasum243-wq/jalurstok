@@ -168,7 +168,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     const syncId = "SALE-" + checkoutKey;
     const payload = {
       offline_sync_id: checkoutKey,
-      location_id: locationId, payment_method: pay, customer_name: customerName.trim() || null,
+      location_id: locationId, payment_method: pay, cash_received: pay === "CASH" ? received : null, customer_name: customerName.trim() || null,
       customer_phone: phone.trim() || null,
       items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
     };

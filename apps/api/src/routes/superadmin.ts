@@ -218,6 +218,7 @@ superRoutes.delete("/tenants/:id", async (c) => {
   // Remove return records before transactions, and user-attributed operational rows before users.
   const childDeletes = [
     ["transaction_returns", "tenant_id"],
+    ["customer_returns", "tenant_id"],
     ["transactions", "tenant_id"],
     ["operating_expenses", "tenant_id"],
     ["sales_deposits", "tenant_id"],
