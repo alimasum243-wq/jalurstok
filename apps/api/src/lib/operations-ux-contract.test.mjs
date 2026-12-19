@@ -20,8 +20,16 @@ test("POS exposes only cash and non-cash while retaining legacy QRIS labels", as
   assert.match(pos, /Pencatatan pembayaran non-tunai \(pembayaran diproses di luar aplikasi\)\./);
   assert.match(labels, /TRANSFER: "Non-Tunai"/);
   assert.match(labels, /QRIS: "Non-Tunai"/);
+  assert.match(labels, /OWNER: "Pemilik"/);
+  assert.match(labels, /SALES: "Sales"/);
+  assert.match(labels, /WAREHOUSE: "Gudang"/);
+  assert.match(labels, /STORE: "Toko"/);
+  assert.match(labels, /SALES_AGENT: "Stok Sales"/);
+  assert.match(labels, /Pencatatan pembayaran non-tunai \\(diproses di luar aplikasi\\)\./);
   assert.match(history, /paymentFilter==="NON_CASH"\?tx\.payment_method==="TRANSFER"\|\|tx\.payment_method==="QRIS"/);
   assert.match(dashboard, /Non-Tunai/);
+  assert.match(dashboard, /Pencatatan pembayaran non-tunai \\(diproses di luar aplikasi\\)\./);
+  assert.doesNotMatch(dashboard, /Transfer Bank, QRIS/);
   assert.doesNotMatch(pos, /setPay\("QRIS"\)/);
 });
 
@@ -63,6 +71,8 @@ test("landing and business menu use consistent branding and payment copy", async
     read("apps/web/src/App.tsx")
   ]);
   assert.match(landing, /Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis/);
+  assert.match(landing, /tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif/);
+  assert.match(landing, /Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri/);
   assert.match(app, /Profil, Logo & Tim/);
   assert.doesNotMatch(app, /Kelola Tim & Usaha/);
 });
