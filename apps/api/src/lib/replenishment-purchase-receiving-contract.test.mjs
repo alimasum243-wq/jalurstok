@@ -46,7 +46,7 @@ test("purchase RPCs are definer-isolated and callable only by service_role", asy
   assert.match(sql, /status = CASE WHEN v_remaining THEN 'PARTIAL' ELSE 'RECEIVED' END/);
   assert.match(sql, /received_at = CASE WHEN v_remaining THEN NULL ELSE pg_catalog\.now\(\) END/);
   assert.match(sql, /tenant_audit_logs/);
-  assert.match(sql, /FUNCTION public\.process_stock_purchase\(/);
+  assert.match(sql, /Preserve process_stock_purchase\(\)/);
 });
 
 test("product API accepts replenishment fields without allowing cost_price updates", async () => {
