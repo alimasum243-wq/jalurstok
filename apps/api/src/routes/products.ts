@@ -181,6 +181,11 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "Data pembaruan tidak valid." }, 400);
   }
 
+  const patch = parsed.data;
+  if (Object.keys(patch).length === 0 && !hasCostPrice) {
+    return c.json({ success: false, message: "Data pembaruan tidak valid." }, 400);
+  }
+
   const admin = createAdminClient(c.env);
   const { data: current, error: currentError } = await admin
     .from("products")
@@ -197,7 +202,6 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "HPP dikelola otomatis melalui Pembelian atau Stok Masuk." }, 403);
   }
 
-  const patch = parsed.data;
   if (Object.keys(patch).length === 0) return c.json({ success: true, data: current });
 
   const { data, error } = await admin
