@@ -58,7 +58,6 @@ locationRoutes.post("/", async (c) => {
   if (user.role !== "OWNER") {
     return c.json({ success: false, message: "Hanya Pemilik yang dapat menambah lokasi." }, 403);
   }
-  if (parsedTypeIsSalesPlaceholder()) return c.json({ success: false, message: "Jenis lokasi tidak valid." }, 400);
 
   const parsed = createLocSchema.safeParse(await c.req.json<Record<string, unknown>>().catch(() => null));
   if (!parsed.success) {
