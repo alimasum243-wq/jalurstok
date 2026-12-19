@@ -17,6 +17,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   businessName:string; businessLogoUrl:string|null; businessPhone:string|null; businessAddress:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
+  const selectableLocations = locations.filter((l) => !l.is_locked);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [locationId, setLocationId] = useState(assignedLocationId ?? "");
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -88,7 +89,12 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
         const rows = response.data.data ?? [];
         if (!active) return;
         setLocations(rows);
-        setLocationId((current) => rows.some((row) => row.id === current) ? current : assignedLocationId || rows.find((row) => !row.is_locked)?.id || "");
+        const availableRows = rows.filter((row) => !row.is_locked);
+        setLocationId((current) => availableRows.some((row) => row.id === current)
+          ? current
+          : availableRows.some((row) => row.id === assignedLocationId)
+            ? assignedLocationId || ""
+            : availableRows[0]?.id || "");
       } catch (error) {
         if (active) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat lokasi usaha."});
       }
@@ -211,11 +217,16 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     if (!receiptPdfFile || !receiptTools) return;
     receiptTools.downloadReceiptPdf(receiptPdfFile);
   }
-  function printThermal() {
+  async function printThermal() {
     if (!receiptPdfData || !receiptTools) return;
     const popup = window.open("", "_blank", "width=420,height=720");
     if (!popup) { setMessage({type:"error",text:"Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota."}); return; }
-    receiptTools.printReceipt(receiptPdfData, popup);
+    try {
+      await receiptTools.printReceipt(receiptPdfData, popup);
+    } catch (error) {
+      popup.close();
+      setMessage({type:"error",text:error instanceof Error ? error.message : "Gagal menyiapkan struk untuk dicetak."});
+    }
   }
 
   function sharePdf() {
@@ -225,7 +236,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      {privileged ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{locations.filter((l)=>!l.is_locked).map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> :
+      {privileged && selectableLocations.length > 1 ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{selectableLocations.map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> : privileged ? null :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
       <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="flex gap-2"><input autoFocus value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Camera size={20}/></button></span></label>
       <div className="max-h-[45vh] min-h-56 divide-y overflow-y-auto sm:max-h-[34rem]">
