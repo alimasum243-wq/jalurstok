@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("tenant registration requires and persists a normalized Indonesian phone number", async () => {
+  const [authPage, authRoute] = await Promise.all([
+    read("apps/web/src/pages/AuthPage.tsx"),
+    read("apps/api/src/routes/auth.ts")
+  ]);
+  assert.match(authPage, /Nomor Telepon \/ WhatsApp/);
+  assert.match(authPage, /required[^>]*placeholder="08xxxxxxxxxx"/);
+  assert.match(authPage, /phone:normalizedPhone/);
+  assert.match(authRoute, /phone: z\.string\(\)/);
+  assert.match(authRoute, /function normalizePhone/);
+  assert.match(authRoute, /update\(\{ phone \}\)\.eq\("id", registration\.tenant_id\)/);
+  assert.match(authRoute, /Tenant registration cleanup incomplete/);
+});
+
+test("owner dashboard guides owners to complete all business profile fields", async () => {
+  const [app, dashboard] = await Promise.all([
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/OwnerDashboard.tsx")
+  ]);
+  for (const field of ["logoUrl={me.tenant.logo_url}", "phone={me.tenant.phone}", "address={me.tenant.address}"]) assert.ok(app.includes(field));
+  assert.match(dashboard, /Lengkapi Profil Usaha/);
+  assert.match(dashboard, /Nomor Telepon \/ WhatsApp/);
+  assert.match(dashboard, /Alamat Usaha/);
+  assert.match(dashboard, /Logo Usaha/);
+  assert.match(dashboard, /sessionStorage\.setItem\("jalurstok:profile-guide-dismissed"/);
+  assert.match(dashboard, /onNavigate\("TEAM"\)/);
+});
+
+test("tenant deletion requires exact confirmation and protects the active platform admin", async () => {
+  const [route, page] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/web/src/pages/AdminPage.tsx")
+  ]);
+  assert.match(route, /superRoutes\.delete\("\/tenants\/:id"/);
+  assert.match(route, /DELETE_TENANT_REQUESTED/);
+  assert.match(route, /DELETE_TENANT_SUCCEEDED/);
+  assert.match(route, /body\.confirm_name\.trim\(\) !== tenant\.business_name\.trim\(\)/);
+  assert.match(route, /userIds\.includes\(platformAdmin\.user_id\)/);
+  for (const table of ["transactions", "operating_expenses", "sales_deposits", "transaction_returns", "product_import_batches"]) assert.ok(route.includes('["' + table + '", "tenant_id"]'));
+  assert.match(route, /failed_auth_user_ids/);
+  assert.match(page, /Zona Bahaya · Hapus Akun Usaha/);
+  assert.match(page, /Hapus Usaha Permanen/);
+  assert.match(page, /confirmDeleteName\.trim\(\) !== selectedTenant\.business_name\.trim\(\)/);
+});
+
+test("platform analytics calculates gross and operating profit and ranks by operating profit", async () => {
+  const [migration, route, insights, page] = await Promise.all([
+    read("supabase/migrations/20261219030000_platform_admin_profit_analytics.sql"),
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/web/src/pages/AdminInsights.tsx"),
+    read("apps/web/src/pages/AdminPage.tsx")
+  ]);
+  for (const field of ["total_omzet", "total_cogs", "total_gross_profit", "total_expenses", "total_operating_profit", "transaction_count", "active_selling_tenants", "tenant_count"]) assert.ok(migration.includes("'" + field + "'"));
+  assert.match(migration, /voided_at IS NULL/);
+  assert.match(migration, /cost_price_snapshot \* ti\.qty/);
+  assert.match(migration, /expense_date >= \(p_from AT TIME ZONE 'Asia\/Jakarta'\)::date/);
+  assert.match(migration, /ORDER BY operating_profit DESC/);
+  assert.match(migration, /SECURITY DEFINER[\s\S]*SET search_path = ''/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION[\s\S]*TO service_role/);
+  assert.match(route, /Laba usaha = Omzet − Modal \(HPP\) − Pengeluaran operasional/);
+  assert.match(insights, /Total Laba Usaha/);
+  assert.match(insights, /Peringkat Laba Usaha/);
+  assert.match(page, /Ringkasan & Laba/);
+});
