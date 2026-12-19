@@ -42,7 +42,7 @@ export default function AdminInsights({ activeTab, onNewCount }: { activeTab: "a
       const result=await apiFetch<ApiResponse<Analytics>>("/api/superadmin/analytics?from="+encodeURIComponent(start)+"&to="+encodeURIComponent(end));
       if(!result.ok)throw new Error(result.data.message||"Gagal memuat ringkasan laba usaha.");
       setAnalytics(result.data.data);
-    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat ringkasan omzet.");}
+    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat ringkasan laba usaha.");}
     finally{setLoading(false);}
   },[from,to]);
 
