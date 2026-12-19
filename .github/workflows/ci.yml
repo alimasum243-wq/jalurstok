@@ -9,6 +9,7 @@ on:
       - feat/product-excel-import-batch-1
       - feat/operations-ux-receipts-stock-initial
       - fix/thermal-receipt-verification-barcode-pos-location
+      - feat/lightweight-purchases-avco
   pull_request:
     branches:
       - main
