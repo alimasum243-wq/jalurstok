@@ -79,3 +79,30 @@ test("tenant deletion removes customer return headers before transactions", asyn
   assert.ok(cleanup.indexOf('"customer_returns"') >= 0);
   assert.ok(cleanup.indexOf('"customer_returns"') < cleanup.indexOf('"transactions"'));
 });
+
+test("non-cash returns use the NON_CASH method and preserve full profit analytics", async () => {
+  const migration = await read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql");
+  const api = await read("apps/api/src/routes/transactions.ts");
+  const returnStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.process_customer_return");
+  const returnEnd = migration.indexOf("$function$;", migration.indexOf("AS $function$", returnStart) + 1);
+  const returnFunction = migration.slice(returnStart, returnEnd);
+  assert.match(returnFunction, /p_settlement_type = 'NON_CASH_REFUND' AND p_refund_payment_method = 'NON_CASH'/);
+  assert.doesNotMatch(returnFunction, /p_refund_payment_method IN \\('TRANSFER', 'QRIS'\\)/);
+
+  const analyticsStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.platform_admin_sales_analytics");
+  const analyticsEnd = migration.indexOf("$function$;", migration.indexOf("AS $function$", analyticsStart) + 1);
+  const analytics = migration.slice(analyticsStart, analyticsEnd);
+  for (const field of ["total_gross_profit", "total_expenses", "total_operating_profit", "operating_expenses"]) {
+    assert.ok(analytics.includes(field), `Missing profit analytics field: ${field}`);
+  }
+  assert.match(analytics, /operating_expenses[\\s\\S]*AT TIME ZONE 'Asia\\/Jakarta'/);
+  assert.match(analytics, /ORDER BY operating_profit DESC/);
+  assert.match(analytics, /cr\\.created_at/);
+
+  const summaryStart = api.indexOf('txRoutes.get("/summary"');
+  const summaryEnd = api.indexOf('txRoutes.post("/:id/returns"', summaryStart);
+  const summary = api.slice(summaryStart, summaryEnd);
+  assert.match(summary, /from\("customer_returns"\)/);
+  assert.match(summary, /return_location_id/);
+  assert.match(summary, /total: rows\.reduce[\\s\\S]*returnedTotal/);
+});
