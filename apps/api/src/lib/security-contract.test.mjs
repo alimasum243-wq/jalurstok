@@ -319,7 +319,8 @@ test("Control Panel has three business-focused tabs and no technical Error API s
   assert.match(page, /Ringkasan & Laba/);
   assert.match(page, /Daftar Usaha/);
   assert.match(page, /Masukan & Saran/);
-  assert.match(page, /<Modal open=\{\!\!selectedTenant\}/);\n  assert.match(ui, /role="dialog" aria-modal="true"/);
+  assert.ok(page.includes('<Modal open={!!selectedTenant}'));
+  assert.match(ui, /role="dialog" aria-modal="true"/);
   assert.match(insights, /Catatan Perbaikan/);
   assert.match(insights, /Simpan Catatan Perbaikan/);
   assert.match(insights, /Saran Fitur/);
@@ -341,7 +342,12 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(pos, /Lihat Keranjang \/ Bayar/);
   assert.match(pos, /scrollIntoView\(\{behavior:"smooth"/);
   assert.match(pos, /recentlyAdded/);
-  for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);\n  assert.match(app, /function BrandedLoading/);\n  assert.match(app, /Memeriksa sesi/);\n  assert.match(app, /Menyiapkan ruang kerja/);\n  assert.match(app, /border-t-\[#0D9488\]/);\n  assert.match(app, /motion-reduce:animate-none/);
+  for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);
+  assert.match(app, /function BrandedLoading/);
+  assert.match(app, /Memeriksa sesi/);
+  assert.match(app, /Menyiapkan ruang kerja/);
+  assert.match(app, /border-t-\[#0D9488\]/);
+  assert.match(app, /motion-reduce:animate-none/);
   assert.match(warehouse, /ProductQuickSearch/);
   assert.match(warehouse, /supplier_name:inSupplier/);
   assert.match(warehouse, /supplier_invoice:inInvoice/);
