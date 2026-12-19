@@ -109,6 +109,15 @@ routes.get("/activities",async c=>{
   return c.json({success:true,data:data??[]});
 });
 
+routes.get("/activity-assignees",async c=>{
+  const {user}=c.get("auth");
+  const {data,error}=await createAdminClient(c.env).from("users")
+    .select("id,name,role").eq("tenant_id",user.tenant_id).eq("is_active",true)
+    .order("name",{ascending:true}).limit(200);
+  if(error)return c.json({success:false,message:"Gagal memuat anggota tim."},500);
+  return c.json({success:true,data:data??[]});
+});
+
 routes.post("/activities",async c=>{
   const {user}=c.get("auth");
   const parsed=activityCreate.safeParse(await c.req.json().catch(()=>null));
