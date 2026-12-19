@@ -7,7 +7,6 @@ export interface ReceiptPdfData {
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
 const dateWib = (value: string) => new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(value)) + " WIB";
-const verifyUrl = (token: string) => "https://jalurstok.my.id/cek-nota/" + encodeURIComponent(token);
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
@@ -31,7 +30,7 @@ async function invoiceBarcode(invoice: string): Promise<string | null> {
   } catch { return null; }
 }
 type PdfDoc = InstanceType<typeof import("jspdf").jsPDF>;
-function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, barcode: string|null): number {
+function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, trialLogo: string|null, barcode: string|null): number {
   const W=80,M=5,C=W-M*2,CENTER=W/2; let y=6;
   const centered=(value:string,size:number,bold=false,color="#111827",gap=3)=>{
     doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(color);
@@ -66,7 +65,11 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
   centered("Nota resmi dari "+data.businessName+".",7,false,"#64748b",2);
-  if(data.isTrial)centered("Dibuat dengan JalurStok · jalurstok.my.id",6.5,true,"#64748b",3);
+  if(data.isTrial){
+    if(trialLogo)doc.addImage(trialLogo,"PNG",CENTER-2, y-1,4,4);
+    y+=4;
+    centered("Dibuat dengan JalurStok · jalurstok.my.id",6.5,true,"#64748b",3);
+  }
   if(barcode){doc.addImage(barcode,"PNG",CENTER-31,y,62,15);y+=17;}
   else centered("BARCODE NOMOR NOTA: "+data.invoice,7,true,"#111827",2);
   centered("BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN",6,true,"#475569",2);
@@ -75,11 +78,14 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
 }
 export async function generateReceiptPdf(data:ReceiptPdfData):Promise<File>{
   const {jsPDF}=await import("jspdf");const image=data.businessLogoUrl?await loadImage(data.businessLogoUrl):null;
-  const logo=image?await imageDataUrl(image):null;const barcode=await invoiceBarcode(data.invoice);
+  const logo=image?await imageDataUrl(image):null;
+  const trialImage=data.isTrial?await loadImage("/icon-192.png"):null;
+  const trialLogo=trialImage?await imageDataUrl(trialImage):null;
+  const barcode=await invoiceBarcode(data.invoice);
   const measure=new jsPDF({orientation:"portrait",unit:"mm",format:[80,1000],compress:true});
-  const height=Math.max(90,Math.ceil(renderThermalPdf(data,measure,logo,barcode)*10)/10);
+  const height=Math.max(90,Math.ceil(renderThermalPdf(data,measure,logo,trialLogo,barcode)*10)/10);
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:[80,height],compress:true});
-  renderThermalPdf(data,doc,logo,barcode);
+  renderThermalPdf(data,doc,logo,trialLogo,barcode);
   const safe=data.invoice.replace(/[^a-zA-Z0-9_-]/g,"-");
   return new File([doc.output("blob")],"Nota-"+safe+".pdf",{type:"application/pdf"});
 }
