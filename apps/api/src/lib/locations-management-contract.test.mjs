@@ -49,5 +49,6 @@ test("profile guide dismissal persists separately for each tenant in localStorag
 
 test("business contact save immediately syncs the parent tenant state", async () => {
   const source = await read("apps/web/src/components/BusinessBrandingSettings.tsx");
-  assert.match(source, /onContactSaved\(\{ phone: result\.data\.data\.phone\?\.trim\(\) \|\| null, address: result\.data\.data\.address\?\.trim\(\) \|\| null \}\)/);
+  assert.ok(source.includes("onContactSaved({ phone: savedPhone, address: savedAddress })"));
+  assert.ok(source.includes("checklist profil usaha tercentang"));
 });
