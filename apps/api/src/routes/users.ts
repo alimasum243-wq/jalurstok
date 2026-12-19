@@ -88,10 +88,12 @@ routes.patch("/:id", async (c) => {
 
   const isSelf = userId === auth.user.id;
   const changesRole = parsed.data.role !== undefined && parsed.data.role !== target.role;
+  const changesStatus = parsed.data.is_active !== undefined && parsed.data.is_active !== target.is_active;
   const deactivating = parsed.data.is_active === false && target.is_active;
+  const changesLocation = parsed.data.assigned_location_id !== undefined && parsed.data.assigned_location_id !== target.assigned_location_id;
   const resettingPassword = typeof parsed.data.password === "string";
   if (target.role === "OWNER" && (
-    (!isSelf && (changesRole || deactivating || resettingPassword)) ||
+    (!isSelf && (changesRole || changesStatus || changesLocation || resettingPassword)) ||
     (isSelf && (changesRole || deactivating))
   )) {
     return c.json({ success: false, message: "Perubahan peran, status, atau kata sandi akun Owner dibatasi untuk melindungi akun utama." }, 403);
