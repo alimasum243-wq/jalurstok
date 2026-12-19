@@ -7,24 +7,22 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
-test("Sales deposits subtract same-day cash and non-cash customer refunds by originating transaction scope", async () => {
+test("Sales deposits use the atomic database RPC with trusted tenant and Sales identity", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const start = source.indexOf('routes.post("/sales-deposits"');
   const end = source.indexOf('routes.patch("/sales-deposits/:id/review"', start);
   const route = source.slice(start, end);
-  assert.match(route, /from\("customer_returns"\)/);
-  assert.match(route, /transaction:transactions!customer_returns_transaction_id_fkey!inner/);
-  for (const scope of ["tenant_id", "location_id", "user_id"]) {
-    assert.match(route, new RegExp('eq\\("transaction\\.' + scope + '", user\\.'));
+  assert.match(route, /user\.role !== "SALES"/);
+  assert.match(route, /!user\.assigned_location_id/);
+  assert.match(route, /rpc\("submit_sales_deposit_v1"/);
+  for (const argument of ["p_tenant_id: user.tenant_id", "p_user_id: user.id", "p_location_id: user.assigned_location_id", "p_deposit_amount: parsed.data.deposit_amount", "p_notes: parsed.data.notes ?? null"]) {
+    assert.ok(route.includes(argument), "missing RPC argument: " + argument);
   }
-  assert.match(route, /is\("transaction\.voided_at", null\)/);
-  assert.match(route, /gte\("created_at", start\)\.lt\("created_at", todayEnd\)/);
-  assert.match(route, /settlement_type === "CASH_REFUND"/);
-  assert.match(route, /settlement_type === "NON_CASH_REFUND"/);
-  assert.match(route, /Math\.max\(0, grossCash - cashRefunds\)/);
-  assert.match(route, /Math\.max\(0, grossNonCash - nonCashRefunds\)/);
-  assert.match(route, /sales_total: cash \+ nonCash/);
-  assert.doesNotMatch(route, /customer_returns[\s\S]{0,500}created_by/);
+  assert.doesNotMatch(route, /from\("(transactions|customer_returns|sales_deposits)"\)/);
+  assert.doesNotMatch(route, /grossCash|grossNonCash|cashRefunds|nonCashRefunds/);
+  assert.match(route, /Setoran hari ini sudah dikirim[\s\S]*?}, 409\)/);
+  assert.match(route, /melebihi penerimaan tunai hari ini[\s\S]*?}, 400\)/);
+  assert.match(route, /return c\.json\(\{ success: true, data \}, 201\)/);
 });
 
 test("owner expense correction routes validate data, scope mutations to tenant, and audit updates/deletions", async () => {
