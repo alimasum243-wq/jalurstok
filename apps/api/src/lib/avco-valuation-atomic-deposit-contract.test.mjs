@@ -26,7 +26,9 @@ test("purchase and inbound stock functions share AVCO without breaking the legac
   assert.match(sql, /p_user_id UUID,\s*p_unit_cost NUMERIC\s*\) RETURNS JSONB/);
   assert.doesNotMatch(sql, /p_unit_cost NUMERIC DEFAULT NULL/);
   assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
+  assert.match(sql, /v_unit_cost_input := v_item\.unit_cost;[\s\S]*?IF v_unit_cost_input IS NOT NULL AND v_unit_cost_input <= 0 THEN[\s\S]*?Detail barang pembelian tidak valid/);
   assert.match(sql, /v_unit_cost_base := CASE WHEN COALESCE\(p_use_purchase_unit, FALSE\) THEN p_unit_cost \/ v_conversion ELSE p_unit_cost END/);
+  assert.match(sql, /INSERT INTO public\.location_stocks[\s\S]*?VALUES \(p_tenant_id, p_location_id, p_product_id, 0,[\s\S]*?ON CONFLICT \(location_id, product_id\) DO NOTHING[\s\S]*?SELECT s\.quantity INTO v_balance[\s\S]*?FOR UPDATE[\s\S]*?v_balance::BIGINT \+ v_qty > 2147483647[\s\S]*?Saldo stok melebihi batas penyimpanan/);
   assert.match(sql, /public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_unit_cost_base\)/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID\) FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID\) TO service_role/);
@@ -36,9 +38,13 @@ test("purchase and inbound stock functions share AVCO without breaking the legac
 
 test("customer returns preserve original HPP snapshot and restore weighted AVCO", async () => {
   const sql = await read("supabase/migrations/20261219160000_avco_valuation_atomic_sales_deposits.sql");
+  assert.match(sql, /SELECT t\.is_suspended INTO v_suspended FROM public\.tenants t WHERE t\.id = p_tenant_id FOR SHARE[\s\S]*?PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
+  assert.match(sql, /FOR v_item IN[\s\S]*?jsonb_array_elements\(p_items\)[\s\S]*?ORDER BY \(e\.value->>'transaction_item_id'\)::UUID/);
   assert.match(sql, /v_ti\.selling_price, v_ti\.cost_price_snapshot/);
   assert.match(sql, /SELECT COALESCE\(pg_catalog\.sum\(s\.quantity\), 0\)::BIGINT INTO v_old_stock/);
-  assert.match(sql, /v_ti\.cost_price_snapshot IS NOT NULL AND v_ti\.cost_price_snapshot >= 0 AND v_old_stock > 0/);
+  assert.match(sql, /WHERE public\.location_stocks\.tenant_id = EXCLUDED\.tenant_id[\s\S]*?RETURNING quantity INTO v_balance;[\s\S]*?IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'/);
+  assert.match(sql, /v_ti\.cost_price_snapshot IS NOT NULL AND v_ti\.cost_price_snapshot >= 0\s+UPDATE public\.products[\s\S]*?recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_ti\.cost_price_snapshot\)/);
+  assert.doesNotMatch(sql, /v_ti\.cost_price_snapshot >= 0 AND v_old_stock > 0/);
   assert.match(sql, /public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_ti\.cost_price_snapshot\)/);
 });
 
@@ -64,10 +70,10 @@ test("Sales deposit RPC locks the tenant-user-Jakarta-day key and commits calcul
   assert.match(sql, /cr\.settlement_type = 'CASH_REFUND'/);
   assert.match(sql, /cr\.settlement_type = 'NON_CASH_REFUND'/);
   assert.match(sql, /JOIN public\.transactions t ON t\.id = cr\.transaction_id AND t\.tenant_id = cr\.tenant_id/);
-  assert.match(sql, /COALESCE\(pg_catalog\.sum\(t\.total_amount\) FILTER \(WHERE t\.payment_method = 'CASH'\), 0\),[\s\S]*?INTO v_cash_sales, v_non_cash_sales, v_cash_received, v_non_cash_received/);
+  assert.match(sql, /COALESCE\(pg_catalog\.sum\(t\.total_amount\) FILTER \(WHERE t\.payment_method = 'CASH'\), 0\),[\s\S]*?INTO v_cash_sales, v_non_cash_sales/);
   assert.doesNotMatch(sql, /COALESCE\(t\.cash_received,\s*t\.total_amount\)/);
   assert.match(sql, /SELECT t\.is_suspended INTO v_suspended FROM public\.tenants t WHERE t\.id = p_tenant_id FOR SHARE/);
-  assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
+  assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, TRUE\)/);
   assert.match(sql, /SELECT u\.role, u\.assigned_location_id INTO v_role, v_assigned_location_id/);
   assert.match(sql, /v_assigned_location_id IS DISTINCT FROM p_location_id/);
   assert.match(sql, /v_cash_received := GREATEST\(0, v_cash_sales - v_cash_refunds\)/);
