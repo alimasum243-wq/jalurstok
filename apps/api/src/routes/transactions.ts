@@ -115,7 +115,21 @@ txRoutes.get("/summary", async (c) => {
   const { data, error } = await query.limit(10000);
   if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
   const rows = data ?? [];
-  return c.json({ success: true, data: { total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0), count: rows.length } });
+  let returnQuery = createAdminClient(c.env).from("customer_returns")
+    .select("customer_return_items(refund_subtotal)")
+    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
+  if (["CASHIER", "SALES"].includes(user.role)) {
+    returnQuery = returnQuery.eq("return_location_id", user.assigned_location_id);
+  }
+  const { data: returnRows, error: returnError } = await returnQuery.limit(10000);
+  if (returnError) return c.json({ success: false, message: "Gagal memuat ringkasan retur." }, 500);
+  const returnedTotal = (returnRows ?? []).reduce((sum, row) =>
+    sum + (row.customer_return_items ?? []).reduce((itemSum: number, item: { refund_subtotal: number | string }) =>
+      itemSum + Number(item.refund_subtotal || 0), 0), 0);
+  return c.json({ success: true, data: {
+    total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0) - returnedTotal,
+    count: rows.length
+  } });
 });
 
 
