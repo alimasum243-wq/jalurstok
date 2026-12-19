@@ -60,7 +60,9 @@ test("warehouse UI exposes purchase entry and per-location inventory valuation",
   assert.match(warehouse, /Pembelian/);
   assert.match(purchase, /Tambah barang/);
   assert.match(purchase, /unit_cost/);
-  assert.match(operations, /Estimasi Nilai Stok/);
-  assert.match(operations, /quantity\)\*Number\(row\.product\.cost_price/);
+  assert.match(operations, /apiFetch<Api<Valuation>>\("\/api\/inventory\/valuation"\)/);
+  assert.match(operations, /valuation\?\.locations/);
+  assert.match(operations, /async function loadValuation\(\)/);
+  assert.match(inventory, /inventory_valuation_summary_v1/);
   assert.match(inventory, /select\("id,name,sku,cost_price"\)/);
 });
