@@ -241,4 +241,104 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
   return c.json({ success: true, data });
 });
 
+
+routes.get("/owner/sales-performance", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
+  if (!validDate(from) || !validDate(to) || (from && to && Date.parse(from) > Date.parse(to))) {
+    return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  }
+  const admin = createAdminClient(c.env);
+  const salesResult = await admin.from("users").select("id,name,assigned_location_id")
+    .eq("tenant_id", user.tenant_id).eq("role", "SALES").eq("is_active", true).order("name");
+  if (salesResult.error) return c.json({ success: false, message: "Gagal memuat akun Sales." }, 500);
+  const salesUsers = salesResult.data ?? [];
+  const salesIds = salesUsers.map(row => row.id);
+  const salesLocations = [...new Set(salesUsers.map(row => row.assigned_location_id).filter(Boolean))] as string[];
+  if (!salesIds.length) return c.json({ success: true, data: { sales: [], damaged_total_qty: 0, damaged_total_loss: 0, damaged_products: [] } });
+  let txQuery = admin.from("transactions").select("id,user_id,total_amount")
+    .eq("tenant_id", user.tenant_id).in("user_id", salesIds).is("voided_at", null);
+  if (from) txQuery = txQuery.gte("created_at", from);
+  if (to) txQuery = txQuery.lte("created_at", to);
+  const depositQuery = async () => {
+    let query = admin.from("sales_deposits").select("sales_user_id,deposit_amount,status")
+      .eq("tenant_id", user.tenant_id).in("sales_user_id", salesIds);
+    if (from) query = query.gte("deposit_date", from.slice(0, 10));
+    if (to) query = query.lte("deposit_date", to.slice(0, 10));
+    return query;
+  };
+  let damageQuery = admin.from("sales_stock_returns")
+    .select("sales_location_id,items:sales_stock_return_items(qty_damaged,product:products(id,name,cost_price))")
+    .eq("tenant_id", user.tenant_id);
+  if (from) damageQuery = damageQuery.gte("created_at", from);
+  if (to) damageQuery = damageQuery.lte("created_at", to);
+  const [txResult, depositResult, damageResult] = await Promise.all([txQuery, depositQuery(), damageQuery]);
+  if (txResult.error || depositResult.error || damageResult.error) {
+    return c.json({ success: false, message: "Gagal menghitung performa Sales dan barang rusak." }, 500);
+  }
+  const transactions = txResult.data ?? [];
+  const transactionIds = transactions.map(row => row.id);
+  const returnsResult = transactionIds.length
+    ? await admin.from("customer_returns").select("transaction_id,total_refund")
+      .eq("tenant_id", user.tenant_id).in("transaction_id", transactionIds)
+    : { data: [], error: null };
+  if (returnsResult.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
+  const netBySales = new Map<string, number>();
+  for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));
+  const transactionOwner = new Map(transactions.map(row => [row.id, row.user_id]));
+  for (const row of returnsResult.data ?? []) {
+    const salesId = transactionOwner.get(row.transaction_id);
+    if (salesId) netBySales.set(salesId, Math.max(0, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0)));
+  }
+  const depositsBySales = new Map<string, { accepted: number; pending: number }>();
+  for (const row of depositResult.data ?? []) {
+    const totals = depositsBySales.get(row.sales_user_id) ?? { accepted: 0, pending: 0 };
+    if (row.status === "ACCEPTED") totals.accepted += Number(row.deposit_amount ?? 0);
+    if (row.status === "PENDING") totals.pending += Number(row.deposit_amount ?? 0);
+    depositsBySales.set(row.sales_user_id, totals);
+  }
+  const salesByLocation = new Map<string, string[]>();
+  for (const row of salesUsers) if (row.assigned_location_id) {
+    const ids = salesByLocation.get(row.assigned_location_id) ?? [];
+    ids.push(row.id);
+    salesByLocation.set(row.assigned_location_id, ids);
+  }
+  const damagedBySales = new Map<string, { qty: number; loss: number }>();
+  const damagedProducts = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
+  for (const record of damageResult.data ?? []) {
+    const owners = salesByLocation.get(record.sales_location_id) ?? [];
+    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number } | null }>) {
+      const qty = Number(item.qty_damaged ?? 0);
+      const unitCost = Number(item.product?.cost_price ?? 0);
+      if (qty <= 0) continue;
+      const productId = item.product?.id ?? "unknown";
+      const product = damagedProducts.get(productId) ?? { product_id: productId, name: item.product?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+      product.qty_damaged += qty;
+      product.loss += qty * unitCost;
+      damagedProducts.set(productId, product);
+      for (const salesId of owners) {
+        const totals = damagedBySales.get(salesId) ?? { qty: 0, loss: 0 };
+        totals.qty += qty;
+        totals.loss += qty * unitCost;
+        damagedBySales.set(salesId, totals);
+      }
+    }
+  }
+  const sales = salesUsers.map(row => {
+    const deposits = depositsBySales.get(row.id) ?? { accepted: 0, pending: 0 };
+    const damaged = damagedBySales.get(row.id) ?? { qty: 0, loss: 0 };
+    return { user_id: row.id, name: row.name, net_revenue: netBySales.get(row.id) ?? 0, deposit_accepted: deposits.accepted, deposit_pending: deposits.pending, damaged_qty: damaged.qty, damaged_loss: damaged.loss };
+  });
+  const products = [...damagedProducts.values()].sort((a, b) => b.loss - a.loss);
+  return c.json({ success: true, data: {
+    sales,
+    damaged_total_qty: products.reduce((sum, row) => sum + row.qty_damaged, 0),
+    damaged_total_loss: products.reduce((sum, row) => sum + row.loss, 0),
+    damaged_products: products
+  } });
+});
+
 export default routes;
