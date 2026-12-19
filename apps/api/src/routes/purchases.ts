@@ -1,0 +1,122 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { createAdminClient } from "../lib/supabase";
+import type { Bindings, Variables } from "../types";
+
+const purchaseRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+const supplierSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  phone: z.string().trim().max(30).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable()
+});
+const purchaseSchema = z.object({
+  location_id: z.string().uuid(),
+  supplier_id: z.string().uuid().optional().nullable(),
+  supplier_invoice: z.string().trim().max(80).optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  items: z.array(z.object({
+    product_id: z.string().uuid(),
+    qty_input: z.number().int().min(1).max(1_000_000),
+    use_purchase_unit: z.boolean().default(false),
+    unit_cost: z.number().finite().positive().max(999_999_999_999.99).optional().nullable()
+  })).min(1).max(200)
+});
+const allowed = (role: string) => ["OWNER", "WAREHOUSE_ADMIN"].includes(role);
+
+purchaseRoutes.get("/suppliers", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { data, error } = await createAdminClient(c.env).from("suppliers")
+    .select("id,name,phone,notes,is_active,created_at")
+    .eq("tenant_id", user.tenant_id).order("name").limit(500);
+  if (error) return c.json({ success: false, message: "Gagal memuat daftar pemasok." }, 500);
+  return c.json({ success: true, data: data ?? [] });
+});
+
+purchaseRoutes.post("/suppliers", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = supplierSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data pemasok tidak valid." }, 400);
+  const { data, error } = await createAdminClient(c.env).from("suppliers")
+    .insert({ tenant_id: user.tenant_id, name: parsed.data.name, phone: parsed.data.phone ?? null, notes: parsed.data.notes ?? null })
+    .select("id,name,phone,notes,is_active,created_at").single();
+  if (error) return c.json({ success: false, message: "Gagal menyimpan pemasok." }, 400);
+  return c.json({ success: true, data }, 201);
+});
+
+purchaseRoutes.patch("/suppliers/:id", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = supplierSchema.partial().extend({ is_active: z.boolean().optional() })
+    .refine(value => Object.keys(value).length > 0)
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data pemasok tidak valid." }, 400);
+  const { data, error } = await createAdminClient(c.env).from("suppliers")
+    .update(parsed.data).eq("tenant_id", user.tenant_id).eq("id", c.req.param("id"))
+    .select("id,name,phone,notes,is_active,created_at").maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal memperbarui pemasok." }, 400);
+  if (!data) return c.json({ success: false, message: "Pemasok tidak ditemukan." }, 404);
+  return c.json({ success: true, data });
+});
+
+purchaseRoutes.get("/", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const admin = createAdminClient(c.env);
+  const { data: purchases, error } = await admin.from("stock_purchases")
+    .select("id,location_id,supplier_id,supplier_invoice,notes,total_cost,created_by,created_at")
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+  if (error) return c.json({ success: false, message: "Gagal memuat riwayat pembelian." }, 500);
+  const rows = purchases ?? [];
+  const purchaseIds = rows.map(row => row.id);
+  const supplierIds = [...new Set(rows.map(row => row.supplier_id).filter((id): id is string => Boolean(id)))];
+  const locationIds = [...new Set(rows.map(row => row.location_id))];
+  const [items, suppliers, locations] = await Promise.all([
+    purchaseIds.length ? admin.from("stock_purchase_items").select("id,purchase_id,product_id,qty_input,use_purchase_unit,qty_base,unit_cost_base,subtotal").in("purchase_id", purchaseIds) : Promise.resolve({ data: [], error: null }),
+    supplierIds.length ? admin.from("suppliers").select("id,name").eq("tenant_id", user.tenant_id).in("id", supplierIds) : Promise.resolve({ data: [], error: null }),
+    locationIds.length ? admin.from("locations").select("id,name").eq("tenant_id", user.tenant_id).in("id", locationIds) : Promise.resolve({ data: [], error: null })
+  ]);
+  if (items.error || suppliers.error || locations.error) return c.json({ success: false, message: "Gagal melengkapi riwayat pembelian." }, 500);
+  const productIds = [...new Set((items.data ?? []).map(item => item.product_id))];
+  const products = productIds.length
+    ? await admin.from("products").select("id,name,sku,base_unit").eq("tenant_id", user.tenant_id).in("id", productIds)
+    : { data: [], error: null };
+  if (products.error) return c.json({ success: false, message: "Gagal memuat detail produk pembelian." }, 500);
+  const supplierMap = new Map((suppliers.data ?? []).map(row => [row.id, row]));
+  const locationMap = new Map((locations.data ?? []).map(row => [row.id, row]));
+  const productMap = new Map((products.data ?? []).map(row => [row.id, row]));
+  const itemMap = new Map<string, unknown[]>();
+  for (const item of items.data ?? []) {
+    const list = itemMap.get(item.purchase_id) ?? [];
+    list.push({ ...item, product: productMap.get(item.product_id) ?? null });
+    itemMap.set(item.purchase_id, list);
+  }
+  return c.json({ success: true, data: rows.map(row => ({
+    ...row, supplier: row.supplier_id ? supplierMap.get(row.supplier_id) ?? null : null,
+    location: locationMap.get(row.location_id) ?? null, items: itemMap.get(row.id) ?? []
+  })) });
+});
+
+purchaseRoutes.post("/", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = purchaseSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data pembelian tidak valid." }, 400);
+  const { data, error } = await createAdminClient(c.env).rpc("process_stock_purchase", {
+    p_tenant_id: user.tenant_id,
+    p_location_id: parsed.data.location_id,
+    p_supplier_id: parsed.data.supplier_id ?? null,
+    p_supplier_invoice: parsed.data.supplier_invoice ?? null,
+    p_notes: parsed.data.notes ?? null,
+    p_items: parsed.data.items,
+    p_user_id: user.id
+  });
+  if (error) {
+    const known = /Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|stok|pembelian|konversi/i.test(error.message);
+    return c.json({ success: false, message: known ? error.message : "Pembelian gagal diproses." }, 400);
+  }
+  return c.json({ success: true, data }, 201);
+});
+
+export default purchaseRoutes;
