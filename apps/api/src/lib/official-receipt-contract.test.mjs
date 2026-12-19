@@ -107,14 +107,16 @@ test("shop address and phone are owner-managed and passed to official document h
 });
 
 test("owner security badges are Jakarta-day scoped and navigate to audit", async () => {
-  const [api, ui] = await Promise.all([
+  const [api, migration, ui] = await Promise.all([
     read("apps/api/src/routes/operations.ts"),
+    read("supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql"),
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
-  assert.match(api, /voided_today_count: voidedToday\.count/);
-  assert.match(api, /price_changes_today_count: priceChangesToday\.count/);
-  assert.match(api, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*?\.not\("voided_at", "is", null\)/);
-  assert.match(api, /\.eq\("action", "PRODUCT_UPDATED"\)/);
+  assert.match(api, /rpc\("owner_dashboard_summary_v1"/);
+  assert.match(migration, /'voided_today_count'/);
+  assert.match(migration, /'price_changes_today_count'/);
+  assert.match(migration, /tx\.voided_at >= p_today_start AND tx\.voided_at < p_today_end/);
+  assert.match(migration, /al\.action = 'PRODUCT_UPDATED'/);
   assert.match(ui, /voided_today_count\?\?0\)>0/);
   assert.match(ui, /price_changes_today_count\?\?0\)>0/);
   assert.match(ui, /onNavigate\("AUDIT"\)/);

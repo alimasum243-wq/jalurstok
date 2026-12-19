@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { consumeRateLimit, resetRateLimitForTests } from "./rate-limit.mjs";
+import { consumeRateLimit, resetRateLimitForTests } from "../middleware/rate-limit.mjs";
 
 test("rate limiter allows requests up to the configured threshold", () => {
   resetRateLimitForTests();

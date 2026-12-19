@@ -22,11 +22,17 @@ test("kembalian tidak negatif", () => {
 });
 
 test("checkout online validates current server price and rejects legacy offline queue replay", async () => {
-  const route = await readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8");
+  const [route, migration] = await Promise.all([
+    readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../../../supabase/migrations/20261218000000_db_hardening_and_indexes.sql", import.meta.url), "utf8")
+  ]);
   assert.match(route, /if \(parsed\.data\.is_offline_sync\) return c\.json/);
-  assert.match(route, /Number\(item\.selling_price\) !== expected/);
+  assert.match(route, /rpc\("process_sale_checkout_v2"/);
+  assert.doesNotMatch(route, /Number\(item\.selling_price\) !== expected/);
   assert.match(route, /p_offline_sync_id: parsed\.data\.offline_sync_id \?\? null/);
   assert.match(route, /p_is_offline_sync: false/);
+  assert.match(migration, /v_item\.selling_price <> v_expected/);
+  assert.match(migration, /v_role IN \('CASHIER', 'SALES'\) AND v_assigned_location IS DISTINCT FROM p_location_id/);
 });
 
 test("checkout key stabil diteruskan ke RPC dan hanya berubah saat keranjang benar-benar berubah", async () => {
@@ -52,12 +58,16 @@ test("subscription gate RPC dipetakan menjadi HTTP 403", () => {
 });
 
 test("owner summary exposes top products, all-time transaction history and preset comparisons", async () => {
-  const route = await readFile(new URL("../routes/operations.ts", import.meta.url), "utf8");
-  assert.match(route, /transaction_items\(product_id,cost_price_snapshot,qty,subtotal,product:products\(name\)\)/);
-  assert.match(route, /const topProducts = \[\.\.\.productTotals\.values\(\)\][\s\S]*?\.slice\(0, 3\)/);
-  assert.match(route, /has_any_transactions: \(anyTransactions\.data \?\? \[\]\)\.length > 0/);
-  assert.match(route, /has_any_products: \(anyProducts\.data \?\? \[\]\)\.length > 0/);
-  assert.match(route, /previous_revenue: previousRevenue/);
-  assert.match(route, /previous_operating_profit: previousOperatingProfit/);
+  const [route, migration] = await Promise.all([
+    readFile(new URL("../routes/operations.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../../../supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql", import.meta.url), "utf8")
+  ]);
+  assert.match(route, /rpc\("owner_dashboard_summary_v1"/);
+  assert.doesNotMatch(route, /fetchAllPages/);
+  assert.match(migration, /'top_products'/);
+  assert.match(migration, /'has_any_transactions'/);
+  assert.match(migration, /'has_any_products'/);
+  assert.match(migration, /'previous_revenue'/);
+  assert.match(migration, /'previous_operating_profit'/);
   assert.match(route, /preset === "today" \|\| preset === "7d" \|\| preset === "month"/);
 });
