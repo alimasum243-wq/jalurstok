@@ -39,7 +39,7 @@ test("purchase and inbound stock functions share AVCO without breaking the legac
 test("customer returns preserve original HPP snapshot and restore weighted AVCO", async () => {
   const sql = await read("supabase/migrations/20261219160000_avco_valuation_atomic_sales_deposits.sql");
   assert.match(sql, /SELECT t\.is_suspended INTO v_suspended FROM public\.tenants t WHERE t\.id = p_tenant_id FOR SHARE[\s\S]*?PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
-  assert.match(sql, /FOR v_item IN[\s\S]*?jsonb_array_elements\(p_items\)[\s\S]*?ORDER BY \(e\.value->>'transaction_item_id'\)::UUID/);
+  assert.match(sql, /FOR v_item IN[\s\S]*?jsonb_array_elements\(p_items\)[\s\S]*?ORDER BY e\.value->>'transaction_item_id'/);
   assert.match(sql, /v_ti\.selling_price, v_ti\.cost_price_snapshot/);
   assert.match(sql, /SELECT COALESCE\(pg_catalog\.sum\(s\.quantity\), 0\)::BIGINT INTO v_old_stock/);
   assert.match(sql, /WHERE public\.location_stocks\.tenant_id = EXCLUDED\.tenant_id[\s\S]*?RETURNING quantity INTO v_balance;[\s\S]*?IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'/);
