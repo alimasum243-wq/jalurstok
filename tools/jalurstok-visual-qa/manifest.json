@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "JalurStok Visual QA",
+  "description": "Ambil screenshot dan catatan pemeriksaan tampilan JalurStok secara lokal.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "downloads", "storage"],
+  "action": {
+    "default_title": "JalurStok Visual QA",
+    "default_popup": "popup.html"
+  }
+}
