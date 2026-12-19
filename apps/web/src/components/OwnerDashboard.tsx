@@ -30,7 +30,7 @@ const shiftDate = (date: string, days: number) => {
 };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
-export default function OwnerDashboard({ onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
+export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
   const today = dateKey(new Date());
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
@@ -71,17 +71,17 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
       const [summaryResponse, expenseResponse, salesPerformanceResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end) + "&preset=" + encodeURIComponent(preset)),
         apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString()),
-        apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end))
+        showSalesFeatures ? apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end)) : Promise.resolve(null)
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
       if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
-      if (!salesPerformanceResponse.ok) throw new Error(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
+      if (showSalesFeatures && salesPerformanceResponse && !salesPerformanceResponse.ok) throw new Error(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
       setSummary(summaryResponse.data.data);
       setExpenses(expenseResponse.data.data ?? []);
-      setSalesPerformance(salesPerformanceResponse.data.data);
+      setSalesPerformance(salesPerformanceResponse?.data.data ?? null);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
-  }, [from, to, preset]);
+  }, [from, to, preset, showSalesFeatures]);
 
   const loadStable = useCallback(async () => {
     try {
@@ -89,12 +89,12 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
-        apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits"),
+        showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits") : Promise.resolve(null),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd)),
         apiFetch<{ data: Product[] }>("/api/products?limit=1000"),
         apiFetch<{ data: Array<{ product_id: string; quantity: number; location: { type: string } | null }> }>("/api/inventory/balances")
       ]);
-      if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
+      if (depositResponse?.ok) setDeposits(depositResponse.data.data ?? []); else if (!showSalesFeatures) setDeposits([]);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
       if (productResponse.ok && balanceResponse.ok) {
         const stockTotals = new Map<string, number>();
@@ -111,7 +111,7 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
         setProducts([]);
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dasbor."); }
-  }, [today]);
+  }, [today, showSalesFeatures]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadStable(); }, [loadStable]);
@@ -275,7 +275,7 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="text-[11px] text-slate-500">Pencatatan pembayaran non-tunai (diproses di luar aplikasi).</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
       </div>
-      <div id="sales-deposit-review" className="mt-3 scroll-mt-24 border-t border-slate-100 pt-3">
+      {showSalesFeatures && <div id="sales-deposit-review" className="mt-3 scroll-mt-24 border-t border-slate-100 pt-3">
         {pendingDeposits.length === 0 && correctionDeposits.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={17}/> Semua setoran Sales sudah diverifikasi</p> :
           <div className="space-y-3"><p className="text-sm font-semibold text-amber-800">{pendingDeposits.length} setoran menunggu · {correctionDeposits.length} perlu perbaikan</p>
             {outstandingDeposits.slice(0,3).map(deposit=><article key={deposit.id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
