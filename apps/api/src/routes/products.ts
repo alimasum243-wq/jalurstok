@@ -36,7 +36,9 @@ const validateWholesalePair = (value: { wholesale_price?: number | null; wholesa
   }
 };
 const productSchema = z.object(productFields).superRefine(validateWholesalePair);
-const productPatchSchema = z.object(productFields).partial().superRefine(validateWholesalePair);
+const productPatchFields = Object.fromEntries(Object.entries(productFields).filter(([key]) => key !== "cost_price")) as Omit<typeof productFields, "cost_price">;
+const productPatchSchema = z.object(productPatchFields).partial().superRefine(validateWholesalePair);
+const costPriceSchema = z.number().finite().min(0).max(1_000_000_000_000);
 
 productRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
@@ -168,15 +170,39 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "Akses ditolak." }, 403);
   }
 
-  const parsed = productPatchSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+  const requestBody = await c.req.json().catch(() => null);
+  const requestData = requestBody && typeof requestBody === "object" && !Array.isArray(requestBody)
+    ? requestBody as Record<string, unknown>
+    : null;
+  const parsed = productPatchSchema.safeParse(requestBody);
+  const hasCostPrice = Boolean(requestData && Object.prototype.hasOwnProperty.call(requestData, "cost_price"));
+  const parsedCostPrice = hasCostPrice ? costPriceSchema.safeParse(requestData?.cost_price) : null;
+  if (!parsed.success || (hasCostPrice && !parsedCostPrice?.success)) {
     return c.json({ success: false, message: "Data pembaruan tidak valid." }, 400);
   }
 
   const admin = createAdminClient(c.env);
+  const { data: current, error: currentError } = await admin
+    .from("products")
+    .select("*")
+    .eq("id", c.req.param("id"))
+    .eq("tenant_id", user.tenant_id)
+    .maybeSingle();
+
+  if (currentError) return c.json({ success: false, message: "Gagal memeriksa HPP produk." }, 500);
+  if (!current) return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
+
+  const requestedCostPrice = parsedCostPrice?.success ? parsedCostPrice.data : null;
+  if (hasCostPrice && requestedCostPrice !== Number(current.cost_price)) {
+    return c.json({ success: false, message: "HPP dikelola otomatis melalui Pembelian atau Stok Masuk." }, 403);
+  }
+
+  const patch = parsed.data;
+  if (Object.keys(patch).length === 0) return c.json({ success: true, data: current });
+
   const { data, error } = await admin
     .from("products")
-    .update(parsed.data)
+    .update(patch)
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
     .select("*")
@@ -188,7 +214,7 @@ productRoutes.patch("/:id", async (c) => {
   if (error || !data) {
     return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
   }
-  const changed = Object.keys(parsed.data);
+  const changed = Object.keys(patch);
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_UPDATED", entityType: "product", entityId: data.id, summary: "Produk diperbarui: " + data.name, metadata: { changed_fields: changed, cost_price: data.cost_price, retail_price: data.retail_price, wholesale_price: data.wholesale_price, is_active: data.is_active } }))) return c.json({ success: false, message: "Produk diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });

@@ -64,8 +64,9 @@ test("inventory movement labels and tones cover purchases, customer returns, and
 
 test("warehouse operations displays a combined inventory valuation for all visible locations", async () => {
   const source = await read("apps/web/src/components/WarehouseOperationsView.tsx");
-  assert.match(source, /const totalInventoryValue=balances\.reduce/);
   assert.match(source, /Total Nilai Persediaan/);
-  assert.match(source, /totalInventoryValue\.toLocaleString/);
-  assert.match(source, /Gabungan seluruh lokasi yang ditampilkan/);
+  assert.match(source, /valuation\?\.locations/);
+  assert.match(source, /valuation\.total_value/);
+  assert.match(source, /valuationError/);
+  assert.doesNotMatch(source, /balances\.reduce\(\(sum,row\)=>sum\+Number\(row\.quantity\)\*Number\(row\.product\.cost_price/);
 });
