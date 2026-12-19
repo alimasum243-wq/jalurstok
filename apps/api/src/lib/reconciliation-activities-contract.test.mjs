@@ -54,7 +54,7 @@ test("bulk opname RPC locks products in stable order and records atomic discrepa
  assert.match(fn,/TO service_role/);
  assert.doesNotMatch(fn,/\\\\d/);
  const legacy=await read("supabase/migrations/20261217000000_warehouse_stock_control.sql");
- assert.match(legacy,/FUNCTION public\\.process_stock_opname\\(/);
+ assert.match(legacy,/FUNCTION public\.process_stock_opname\(/);
 });
 
 test("reconciliation, activities and bulk opname endpoints are tenant and role scoped",async()=>{
