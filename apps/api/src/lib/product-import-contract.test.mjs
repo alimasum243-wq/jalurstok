@@ -88,7 +88,7 @@ test("product update validates wholesale pairs and handles duplicate SKU conflic
 
 test("superadmin UUID path parameters are validated before database access", async () => {
   const source = await read("apps/api/src/routes/superadmin.ts");
-  assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 4);
+  assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 5);
 });
 
 test("warehouse can edit imported inactive products while stock actions only offer active products", async () => {
