@@ -22,8 +22,11 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /openWhatsAppRenewal/);
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
-  assert.match(receipt, /await import\("qrcode"\)/);
-  assert.match(receipt, /Pindai untuk cek keaslian nota/);
+  assert.match(receipt, /import\("jsbarcode"\)/);
+  assert.match(receipt, /CODE128/);
+  assert.match(receipt, /Cek keaslian nota/);
+  assert.match(receipt, /BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN/);
+  assert.doesNotMatch(receipt, /Pindai untuk cek keaslian nota|SCAN CEK NOTA/);
   assert.match(pos, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
   assert.match(history, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
 });
