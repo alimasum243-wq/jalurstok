@@ -296,20 +296,20 @@ routes.get("/owner/sales-performance", async (c) => {
     return c.json({ success: false, message: "Gagal menghitung performa Sales dan barang rusak." }, 500);
   }
   const transactions = txResult.data ?? [];
-  const transactionIds = transactions.map(row => row.id);
-  let returnsQuery = admin.from("customer_returns").select("transaction_id,total_refund")
-    .eq("tenant_id", user.tenant_id);
+  let returnsQuery = admin.from("customer_returns")
+    .select("total_refund,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,user_id,voided_at)")
+    .eq("tenant_id", user.tenant_id)
+    .eq("transaction.tenant_id", user.tenant_id)
+    .in("transaction.user_id", salesIds)
+    .is("transaction.voided_at", null);
   if (from) returnsQuery = returnsQuery.gte("created_at", from);
   if (to) returnsQuery = returnsQuery.lte("created_at", to);
-  const returnsResult = transactionIds.length
-    ? await returnsQuery.in("transaction_id", transactionIds)
-    : { data: [], error: null };
+  const returnsResult = await returnsQuery;
   if (returnsResult.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
   const netBySales = new Map<string, number>();
   for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));
-  const transactionOwner = new Map(transactions.map(row => [row.id, row.user_id]));
   for (const row of returnsResult.data ?? []) {
-    const salesId = transactionOwner.get(row.transaction_id);
+    const salesId = row.transaction?.user_id;
     if (salesId) netBySales.set(salesId, Math.max(0, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0)));
   }
   const depositsBySales = new Map<string, { accepted: number; pending: number }>();
