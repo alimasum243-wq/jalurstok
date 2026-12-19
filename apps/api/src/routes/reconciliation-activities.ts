@@ -54,7 +54,7 @@ routes.post("/reconciliations", async c => {
   const {user}=c.get("auth");
   if(!["OWNER","CASHIER"].includes(user.role))return c.json({success:false,message:"Akses ditolak."},403);
   const parsed=reconciliationInput.safeParse(await c.req.json().catch(()=>null));
-  if(!parsed.success||!validDate(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Jakarta"})))return c.json({success:false,message:"Data tutup kasir tidak valid."},400);
+  if(!parsed.success)return c.json({success:false,message:"Data tutup kasir tidak valid."},400);
   const {data,error}=await createAdminClient(c.env).rpc("submit_cash_reconciliation_v1",{
     p_tenant_id:user.tenant_id,p_user_id:user.id,p_location_id:parsed.data.location_id,
     p_opening_cash:parsed.data.opening_cash,p_actual_cash:parsed.data.actual_cash,
