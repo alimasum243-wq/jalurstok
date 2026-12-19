@@ -33,7 +33,7 @@ interface MeData {
   user: { id: string; name: string; email?: string; role: string; assigned_location_id?: string | null };
   location: { id?: string; name: string } | null;
   access: { read_only: boolean };
-  subscription?: { current_period_end?: string; status?: string; plan_id?: string };
+  subscription?: { current_period_end?: string; status?: string; plan_id?: string; plan?: { id: string; allow_stock_transfer: boolean } | null };
 }
 type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT";
 const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
@@ -55,10 +55,10 @@ function BrandedLoading({ label }: { label: string }) { return <main className="
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
-function allowedTabsForRole(role: string): Tab[] {
+function allowedTabsForRole(role: string, salesFeaturesEnabled = true): Tab[] {
   if (role === "OWNER") return validTabs;
   if (role === "CASHIER") return ["POS", "TX"];
-  if (role === "SALES") return ["POS", "OPS", "TX"];
+  if (role === "SALES") return salesFeaturesEnabled ? ["POS", "OPS", "TX"] : ["POS", "TX"];
   if (role === "WAREHOUSE_ADMIN") return ["WH", "WOPS", "TX"];
   return [];
 }
@@ -121,7 +121,7 @@ export default function App() {
       if (!result.data.data) throw new Error("Data profil usaha tidak tersedia.");
       setMe(result.data.data);
       if (!initialTabAppliedRef.current) {
-        const allowedTabs = allowedTabsForRole(result.data.data.user.role);
+        const salesFeaturesEnabled = result.data.data.subscription?.plan_id === "SALES_PRO" || result.data.data.subscription?.plan?.allow_stock_transfer === true;\n        const allowedTabs = allowedTabsForRole(result.data.data.user.role, salesFeaturesEnabled);
         const savedTab = readSavedTab(allowedTabs);
         const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
         setTab(savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
@@ -296,7 +296,7 @@ export default function App() {
 
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
-  const isOwner=role==="OWNER";
+  const isOwner=role==="OWNER";\n  const salesFeaturesEnabled=me.subscription?.plan_id==="SALES_PRO"||me.subscription?.plan?.allow_stock_transfer===true;\n  if(role==="SALES"&&!salesFeaturesEnabled&&tab==="OPS")setTab("POS");
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
     const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
     ...(isOwner?[
@@ -310,7 +310,7 @@ export default function App() {
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
       {id:"TX" as const,label:"Riwayat",icon:History}
     ]:[]),
-    ...(!isOwner&&role==="SALES"?[
+    ...(!isOwner&&role==="SALES"&&salesFeaturesEnabled?[
       {id:"POS" as const,label:"Penjualan",icon:ShoppingCart},
       {id:"OPS" as const,label:"Setoran",icon:ClipboardList},
       {id:"TX" as const,label:"Riwayat",icon:History}
@@ -334,7 +334,7 @@ export default function App() {
       
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
       <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat halaman...</div>}>
-      {tab==="HOME"&&isOwner&&<OwnerDashboard onNavigate={navigateDashboard} tenantId={String(me.tenant.id)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address}/> }
+      {tab==="HOME"&&isOwner&&<OwnerDashboard showSalesFeatures={salesFeaturesEnabled} onNavigate={navigateDashboard} tenantId={String(me.tenant.id)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/ >}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
@@ -342,7 +342,7 @@ export default function App() {
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
           <button type="button" onClick={()=>setTab("WOPS")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WOPS"?"bg-[#102b5c] text-white":"text-slate-600")}>Semua Lokasi</button>
         </div>}
-        {tab==="WH"?<WarehouseView readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""}/>:<WarehouseOperationsView readOnly={me.access.read_only}/>}
+        {tab==="WH"?<WarehouseView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""}/>:<WarehouseOperationsView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only}/>}
       </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} role={role}/>}
       {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
