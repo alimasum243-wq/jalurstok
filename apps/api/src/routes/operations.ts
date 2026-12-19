@@ -6,21 +6,6 @@ import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
-async function fetchAllPages<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown | null }>,
-  pageSize = 1000,
-  maxRows = 50000
-): Promise<{ data: T[]; error: unknown | null }> {
-  const rows: T[] = [];
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const result = await fetchPage(offset, offset + pageSize - 1);
-    if (result.error) return { data: [], error: result.error };
-    const page = result.data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) return { data: rows, error: null };
-  }
-  return { data: [], error: new Error("Rentang laporan terlalu besar. Persempit periode laporan.") };
-}
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
@@ -68,139 +53,27 @@ routes.get("/owner/summary", async (c) => {
   }
   const start = startDate.toISOString();
   const end = endDate.toISOString();
-  const dateFrom = new Date(startDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const dateTo = new Date(endDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const comparePeriod = preset === "today" || preset === "7d" || preset === "month";
   const previousDuration = endDate.getTime() - startDate.getTime() + 1;
-  const previousStartDate = new Date(startDate.getTime() - previousDuration);
-  const previousEndDate = new Date(startDate.getTime() - 1);
-  const previousStart = previousStartDate.toISOString();
-  const previousEnd = previousEndDate.toISOString();
-  const previousDateFrom = new Date(previousStartDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const previousDateTo = new Date(previousEndDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const admin = createAdminClient(c.env);
+  const previousStart = new Date(startDate.getTime() - previousDuration).toISOString();
+  const previousEnd = new Date(startDate.getTime() - 1).toISOString();
   const todayStart = jakartaDayStart();
   const todayEnd = new Date(new Date(todayStart).getTime() + 24 * 60 * 60 * 1000).toISOString();
-  const [transactions, expenses, anyTransactions, anyProducts, voidedToday, priceChangesToday, customerReturns] = await Promise.all([
-    fetchAllPages((from, to) => admin.from("transactions").select("total_amount,payment_method,created_at,transaction_items(product_id,cost_price_snapshot,qty,subtotal,product:products(name))")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start).lte("created_at", end).range(from, to)),
-    fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", dateFrom).lte("expense_date", dateTo).range(from, to)),
-    admin.from("transactions").select("id").eq("tenant_id", user.tenant_id).limit(1),
-    admin.from("products").select("id").eq("tenant_id", user.tenant_id).limit(1),
-    admin.from("transactions").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).not("voided_at", "is", null).gte("voided_at", todayStart).lt("voided_at", todayEnd),
-    admin.from("tenant_audit_logs").select("id", { count: "exact", head: true }).eq("tenant_id", user.tenant_id).eq("action", "PRODUCT_UPDATED").gte("created_at", todayStart).lt("created_at", todayEnd),
-    fetchAllPages((from, to) => admin.from("customer_returns").select("created_at,customer_return_items(refund_subtotal,cost_price_snapshot,qty)")
-      .eq("tenant_id", user.tenant_id).gte("created_at", start).lte("created_at", end).range(from, to))
-  ]);
-  const previousResults = comparePeriod ? await Promise.all([
-    fetchAllPages((from, to) => admin.from("transactions").select("total_amount,transaction_items(cost_price_snapshot,qty)")
-      .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", previousStart).lte("created_at", previousEnd).range(from, to)),
-    fetchAllPages((from, to) => admin.from("operating_expenses").select("amount")
-      .eq("tenant_id", user.tenant_id).gte("expense_date", previousDateFrom).lte("expense_date", previousDateTo).range(from, to)),
-    fetchAllPages((from, to) => admin.from("customer_returns").select("created_at,customer_return_items(refund_subtotal,cost_price_snapshot,qty)")
-      .eq("tenant_id", user.tenant_id).gte("created_at", previousStart).lte("created_at", previousEnd).range(from, to))
-  ]) : null;
-  if (transactions.error || expenses.error || anyTransactions.error || anyProducts.error || voidedToday.error || priceChangesToday.error || customerReturns.error || previousResults?.some(result => result.error)) {
+  const { data, error } = await createAdminClient(c.env).rpc("owner_dashboard_summary_v1", {
+    p_tenant_id: user.tenant_id,
+    p_start: start,
+    p_end: end,
+    p_previous_start: previousStart,
+    p_previous_end: previousEnd,
+    p_today_start: todayStart,
+    p_today_end: todayEnd,
+    p_compare_period: comparePeriod
+  });
+  if (error || !data) {
+    console.error("Owner dashboard summary RPC failed", { code: error?.code ?? "empty_result" });
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
-  const rows = transactions.data ?? [];
-  const returnRows = customerReturns.data ?? [];
-  const returnedRevenue = returnRows.reduce((sum, row) => sum + (row.customer_return_items ?? []).reduce((n: number, item: { refund_subtotal: number }) => n + Number(item.refund_subtotal || 0), 0), 0);
-  const returnedCogs = returnRows.reduce((sum, row) => sum + (row.customer_return_items ?? []).reduce((n: number, item: { cost_price_snapshot: number; qty: number }) => n + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0), 0);
-  const revenue = rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0) - returnedRevenue;
-  const cogs = rows.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
-    (subtotal: number, item: { cost_price_snapshot: number; qty: number }) =>
-      subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
-  ), 0) - returnedCogs;
-  const expenseRows = expenses.data ?? [];
-  const operatingExpenses = expenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const paymentCash = rows.filter(row => row.payment_method === "CASH")
-    .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
-  const paymentNonCash = rows.filter(row => row.payment_method === "TRANSFER" || row.payment_method === "QRIS")
-    .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
-  const dailyTotals = new Map<string, { revenue: number; cogs: number }>();
-  const productTotals = new Map<string, { product_id: string; name: string; qty_sold: number; total_sales: number }>();
-  for (const row of rows) {
-    const day = new Date(new Date(row.created_at).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const current = dailyTotals.get(day) ?? { revenue: 0, cogs: 0 };
-    current.revenue += Number(row.total_amount || 0);
-    current.cogs += (row.transaction_items ?? []).reduce(
-      (sum: number, item: { cost_price_snapshot: number; qty: number }) =>
-        sum + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
-    );
-    dailyTotals.set(day, current);
-    for (const item of row.transaction_items ?? []) {
-      const productId = item.product_id;
-      if (!productId) continue;
-      const relatedProduct = item.product as { name?: string } | { name?: string }[] | null;
-      const productName = Array.isArray(relatedProduct) ? relatedProduct[0]?.name : relatedProduct?.name;
-      const currentProduct = productTotals.get(productId) ?? {
-        product_id: productId, name: productName ?? "Produk", qty_sold: 0, total_sales: 0
-      };
-      currentProduct.qty_sold += Number(item.qty || 0);
-      currentProduct.total_sales += Number(item.subtotal || 0);
-      if (productName) currentProduct.name = productName;
-      productTotals.set(productId, currentProduct);
-    }
-  }
-  for (const row of returnRows) {
-    const day = new Date(new Date(row.created_at).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const current = dailyTotals.get(day) ?? { revenue: 0, cogs: 0 };
-    for (const item of row.customer_return_items ?? []) {
-      current.revenue -= Number(item.refund_subtotal || 0);
-      current.cogs -= Number(item.cost_price_snapshot || 0) * Number(item.qty || 0);
-    }
-    dailyTotals.set(day, current);
-  }
-  const dailyTrend = Array.from(dailyTotals, ([date, totals]) => ({
-    date, revenue: totals.revenue, gross_profit: totals.revenue - totals.cogs
-  })).sort((a, b) => a.date.localeCompare(b.date));
-  const topProducts = [...productTotals.values()]
-    .sort((a, b) => b.qty_sold - a.qty_sold || b.total_sales - a.total_sales)
-    .slice(0, 3);
-  let previousRevenue: number | null = null;
-  let previousOperatingProfit: number | null = null;
-  if (previousResults) {
-    const previousTransactions = previousResults[0].data ?? [];
-    const previousExpenses = previousResults[1].data ?? [];
-    const previousReturnRows = previousResults[2].data ?? [];
-    const previousReturnedRevenue = previousReturnRows.reduce((sum, row) => sum + (row.customer_return_items ?? []).reduce((n: number, item: { refund_subtotal: number }) => n + Number(item.refund_subtotal || 0), 0), 0);
-    const previousReturnedCogs = previousReturnRows.reduce((sum, row) => sum + (row.customer_return_items ?? []).reduce((n: number, item: { cost_price_snapshot: number; qty: number }) => n + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0), 0);
-    const previousCogs = previousTransactions.reduce((sum, row) => sum + (row.transaction_items ?? []).reduce(
-      (subtotal: number, item: { cost_price_snapshot: number; qty: number }) =>
-        subtotal + Number(item.cost_price_snapshot || 0) * Number(item.qty || 0), 0
-    ), 0) - previousReturnedCogs;
-    previousRevenue = previousTransactions.reduce((sum, row) => sum + Number(row.total_amount || 0), 0) - previousReturnedRevenue;
-    const previousOperatingExpenses = previousExpenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-    previousOperatingProfit = previousRevenue - previousCogs - previousOperatingExpenses;
-  }
-  return c.json({
-    success: true,
-    data: {
-      revenue,
-      cogs,
-      gross_profit: revenue - cogs,
-      operating_expenses: operatingExpenses,
-      operating_profit: revenue - cogs - operatingExpenses,
-      operating_expense_count: expenseRows.length,
-      transaction_count: rows.length,
-      has_any_transactions: (anyTransactions.data ?? []).length > 0,
-      has_any_products: (anyProducts.data ?? []).length > 0,
-      voided_today_count: voidedToday.count ?? 0,
-      price_changes_today_count: priceChangesToday.count ?? 0,
-      payment_cash: paymentCash,
-      payment_non_cash: paymentNonCash,
-      daily_trend: dailyTrend,
-      top_products: topProducts,
-      previous_revenue: previousRevenue,
-      previous_operating_profit: previousOperatingProfit,
-      net_profit: null,
-      net_profit_available: false,
-      period_start: start,
-      period_end: end
-    }
-  });
+  return c.json({ success: true, data: data as Record<string, unknown> });
 });
 
 routes.get("/owner/expenses", async (c) => {
