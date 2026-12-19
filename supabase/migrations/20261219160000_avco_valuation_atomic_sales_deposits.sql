@@ -195,6 +195,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_tx public.transactions%ROWTYPE; v_user public.users%ROWTYPE; v_return_id UUID;
+  v_suspended BOOLEAN;
   v_item JSONB; v_ti public.transaction_items%ROWTYPE; v_qty INTEGER; v_already_returned INTEGER;
   v_balance INTEGER; v_old_stock BIGINT; v_old_cost NUMERIC(14,2);
   v_refund NUMERIC(14,2) := 0; v_count INTEGER := 0;
@@ -228,7 +229,7 @@ BEGIN
   FOR v_item IN
     SELECT e.value
     FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
-    ORDER BY (e.value->>'transaction_item_id')::UUID
+    ORDER BY e.value->>'transaction_item_id'
   LOOP
     IF pg_catalog.jsonb_typeof(v_item) <> 'object' OR COALESCE(v_item->>'transaction_item_id', '') = ''
       OR COALESCE(v_item->>'qty', '') !~ '^[0-9]+$' THEN RAISE EXCEPTION 'Item retur tidak valid.'; END IF;
