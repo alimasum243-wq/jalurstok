@@ -62,7 +62,7 @@ inventoryRoutes.post("/sales-return",async c=>{
 inventoryRoutes.get("/ledgers",async c=>{
  const {user}=c.get("auth");
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
- const datePattern=/^\\d{4}-\\d{2}-\\d{2}$/;
+ const datePattern=/^\d{4}-\d{2}-\d{2}$/;
  const from=c.req.query("from"),to=c.req.query("to"),loc=c.req.query("location_id"),prod=c.req.query("product_id");
  if((from&&(!datePattern.test(from)||Number.isNaN(Date.parse(from+"T00:00:00+07:00"))))||(to&&(!datePattern.test(to)||Number.isNaN(Date.parse(to+"T00:00:00+07:00"))))||(from&&to&&from>to))return c.json({success:false,message:"Rentang tanggal mutasi tidak valid."},400);
  if(loc&&!z.string().uuid().safeParse(loc).success)return c.json({success:false,message:"Filter lokasi tidak valid."},400);
