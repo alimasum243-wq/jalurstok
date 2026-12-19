@@ -16,6 +16,7 @@ test("staging concurrency script is valid Node.js and requires explicit staging 
     assert.ok(source.includes(key), "missing explicit environment guard: " + key);
   }
   assert.match(source, /host === "jalurstok\.my\.id" \|\| host\.endsWith\("\.jalurstok\.my\.id"\)/);
+  assert.match(source, /redirect: "error"/);
   assert.match(source, /Promise\.all\(\[send\("request-1"\), send\("request-2"\)\]\)/);
   assert.match(source, /created\.length !== 1 \|\| conflicted\.length !== 1/);
   assert.doesNotMatch(source, /service_role|SUPABASE_SERVICE_ROLE_KEY/i);
