@@ -37,7 +37,8 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
   const [to, setTo] = useState(today);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [deposits, setDeposits] = useState<Deposit[]>([]);\n  const [salesPerformance, setSalesPerformance] = useState<SalesPerformance | null>(null);
+  const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [salesPerformance, setSalesPerformance] = useState<SalesPerformance | null>(null);
   const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedTrendDay, setSelectedTrendDay] = useState(today);
@@ -69,12 +70,15 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
       const query = new URLSearchParams({ from, to });
       const [summaryResponse, expenseResponse, salesPerformanceResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end) + "&preset=" + encodeURIComponent(preset)),
-        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString())
+        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString()),
+        apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end))
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
       if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
+      if (!salesPerformanceResponse.ok) throw new Error(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
       setSummary(summaryResponse.data.data);
       setExpenses(expenseResponse.data.data ?? []);
+      setSalesPerformance(salesPerformanceResponse.data.data);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
   }, [from, to, preset]);
