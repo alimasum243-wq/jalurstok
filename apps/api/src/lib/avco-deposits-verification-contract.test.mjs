@@ -15,7 +15,9 @@ test("staging concurrency script is valid Node.js and requires explicit staging 
   for (const key of ["STAGING_API_URL", "STAGING_SALES_TOKEN", "STAGING_DEPOSIT_AMOUNT", "STAGING_ALLOW_MUTATIONS"]) {
     assert.ok(source.includes(key), "missing explicit environment guard: " + key);
   }
-  assert.match(source, /host === "jalurstok\.my\.id" \|\| host\.endsWith\("\.jalurstok\.my\.id"\)/);
+  assert.match(source, /host !== "jalurstok-api-staging\\.jalurstok\\.workers\\.dev"/);
+  assert.match(source, /amount <= 0/);
+  assert.match(source, /base\\.protocol !== "https:"/);
   assert.match(source, /redirect: "error"/);
   assert.match(source, /Promise\.all\(\[send\("request-1"\), send\("request-2"\)\]\)/);
   assert.match(source, /created\.length !== 1 \|\| conflicted\.length !== 1/);
