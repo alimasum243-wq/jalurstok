@@ -136,10 +136,12 @@ routes.post("/activities",async c=>{
 
 routes.patch("/activities/:id",async c=>{
   const {user}=c.get("auth");
+  const id=z.string().uuid().safeParse(c.req.param("id"));
+  if(!id.success)return c.json({success:false,message:"ID tindak lanjut tidak valid."},400);
   const parsed=activityPatch.safeParse(await c.req.json().catch(()=>null));
   if(!parsed.success)return c.json({success:false,message:"Perubahan tindak lanjut tidak valid."},400);
   const admin=createAdminClient(c.env);
-  let existingQuery=admin.from("team_activities").select("id,title,assigned_to,created_by,status").eq("id",c.req.param("id")).eq("tenant_id",user.tenant_id);
+  let existingQuery=admin.from("team_activities").select("id,title,assigned_to,created_by,status").eq("id",id.data).eq("tenant_id",user.tenant_id);
   const {data:existing}=await existingQuery.maybeSingle();
   if(!existing)return c.json({success:false,message:"Tindak lanjut tidak ditemukan."},404);
   if(user.role!=="OWNER"&&existing.assigned_to!==user.id&&existing.created_by!==user.id)return c.json({success:false,message:"Akses ditolak."},403);
