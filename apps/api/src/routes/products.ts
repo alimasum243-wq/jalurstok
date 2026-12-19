@@ -20,6 +20,8 @@ const productFields = {
   retail_price: z.number().finite().min(0).max(1_000_000_000_000),
   wholesale_price: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
   wholesale_min_qty: z.number().int().min(1).max(1_000_000).optional().nullable(),
+  min_stock: z.number().int().min(0).max(2147483647).default(0),
+  reorder_qty: z.number().int().min(1).max(2147483647).optional().nullable(),
   is_active: z.boolean().default(true)
 };
 const validateWholesalePair = (value: { wholesale_price?: number | null; wholesale_min_qty?: number | null }, context: z.RefinementCtx) => {
