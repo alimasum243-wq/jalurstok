@@ -41,8 +41,8 @@ test("owner dashboard summary subtracts cash and non-cash refunds and nets retur
   assert.match(migration, /LANGUAGE SQL\s+SECURITY DEFINER\s+SET search_path = ''/);
   assert.match(migration, /FILTER \(WHERE cr\.settlement_type = 'CASH_REFUND'\)/);
   assert.match(migration, /FILTER \(WHERE cr\.settlement_type = 'NON_CASH_REFUND'\)/);
-  assert.match(migration, /GREATEST\(0,[\s\S]*?payment_cash_refund\)/);
-  assert.match(migration, /GREATEST\(0,[\s\S]*?payment_non_cash_refund\)/);
+  assert.match(migration, /GREATEST\(0,[\s\S]*?SELECT payment_cash_refund FROM returns_current/);
+  assert.match(migration, /GREATEST\(0,[\s\S]*?SELECT payment_non_cash_refund FROM returns_current/);
   assert.match(migration, /cri\.transaction_item_id = ti\.id/);
   assert.match(migration, /ti\.qty - COALESCE\(returned\.qty_returned, 0\)/);
   assert.match(migration, /ti\.subtotal - COALESCE\(returned\.refund_subtotal, 0\)/);
