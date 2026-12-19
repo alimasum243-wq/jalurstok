@@ -23,11 +23,7 @@ const activityCreate = z.object({
 });
 const activityPatch = z.object({
   status: z.enum(["OPEN","DONE","CANCELLED"]).optional(),
-  notes: z.string().trim().max(4000).optional().nullable(),
-  title: z.string().trim().min(1).max(160).optional(),
-  priority: z.enum(["LOW","NORMAL","HIGH"]).optional(),
-  due_date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).optional().nullable(),
-  assigned_to: z.string().uuid().optional().nullable()
+  notes: z.string().trim().max(4000).optional().nullable()
 }).refine(value => Object.keys(value).length > 0);
 const validDate = (value: string) => {
   const date = new Date(value + "T00:00:00.000Z");
@@ -123,10 +119,6 @@ routes.post("/activities",async c=>{
   const parsed=activityCreate.safeParse(await c.req.json().catch(()=>null));
   if(!parsed.success||(parsed.data.due_date&&!validDate(parsed.data.due_date)))return c.json({success:false,message:"Data tindak lanjut tidak valid."},400);
   const admin=createAdminClient(c.env);
-  if(parsed.data.assigned_to){
-    const {data:assignee}=await admin.from("users").select("id").eq("id",parsed.data.assigned_to).eq("tenant_id",user.tenant_id).eq("is_active",true).maybeSingle();
-    if(!assignee)return c.json({success:false,message:"Penerima tugas tidak aktif atau bukan anggota usaha ini."},400);
-  }
   const {data,error}=await admin.from("team_activities").insert({
     tenant_id:user.tenant_id,...parsed.data,created_by:user.id,status:"OPEN"
   }).select("id,entity_type,entity_id,title,notes,priority,due_date,assigned_to,status,created_by,created_at,updated_at").single();
