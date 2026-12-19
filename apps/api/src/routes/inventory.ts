@@ -64,7 +64,7 @@ inventoryRoutes.get("/replenishment",async c=>{
  const data=(products.data??[]).map(product=>{
   const rows=stockRows.filter(row=>row.product_id===product.id&&visibleIds.has(row.location_id));
   const totalStock=rows.reduce((sum,row)=>sum+Number(row.quantity??0),0);
-  const suggestedQty=Math.max(1,product.reorder_qty??(Number(product.min_stock)*2-totalStock)||1);
+  const suggestedQty=Math.max(1,product.reorder_qty??(Number(product.min_stock)*2-totalStock));
   return {...product,total_stock:totalStock,suggested_qty:suggestedQty,locations:rows.map(row=>({...row,location:locationMap.get(row.location_id)}))};
  }).filter(product=>product.total_stock<=product.min_stock);
  return c.json({success:true,data});
