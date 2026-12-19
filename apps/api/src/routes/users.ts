@@ -32,7 +32,8 @@ routes.get("/", async (c) => {
   const locations = await admin.from("locations").select("id, name, type").eq("tenant_id", auth.user.tenant_id);
   if (locations.error) return c.json({ success: false, message: "Gagal memuat lokasi." }, 500);
   const byId = new Map((locations.data ?? []).map((l) => [l.id, l]));
-  return c.json({ success: true, data: (data ?? []).map((u) => ({ ...u, location: u.assigned_location_id ? byId.get(u.assigned_location_id) ?? null : null })) });
+  const visibleUsers = auth.subscription.plan?.allow_stock_transfer === true ? (data ?? []) : (data ?? []).filter(employee => employee.role !== "SALES");
+  return c.json({ success: true, data: visibleUsers.map((u) => ({ ...u, location: u.assigned_location_id ? byId.get(u.assigned_location_id) ?? null : null })) });
 });
 
 routes.post("/", async (c) => {
