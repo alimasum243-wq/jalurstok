@@ -287,9 +287,12 @@ routes.get("/owner/sales-performance", async (c) => {
   }
   const transactions = txResult.data ?? [];
   const transactionIds = transactions.map(row => row.id);
+  let returnsQuery = admin.from("customer_returns").select("transaction_id,total_refund")
+    .eq("tenant_id", user.tenant_id);
+  if (from) returnsQuery = returnsQuery.gte("created_at", from);
+  if (to) returnsQuery = returnsQuery.lte("created_at", to);
   const returnsResult = transactionIds.length
-    ? await admin.from("customer_returns").select("transaction_id,total_refund")
-      .eq("tenant_id", user.tenant_id).in("transaction_id", transactionIds)
+    ? await returnsQuery.in("transaction_id", transactionIds)
     : { data: [], error: null };
   if (returnsResult.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
   const netBySales = new Map<string, number>();
