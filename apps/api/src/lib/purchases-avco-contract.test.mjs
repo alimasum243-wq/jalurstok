@@ -64,5 +64,4 @@ test("warehouse UI exposes purchase entry and per-location inventory valuation",
   assert.match(operations, /valuation\?\.locations/);
   assert.match(operations, /async function loadValuation\(\)/);
   assert.match(inventory, /inventory_valuation_summary_v1/);
-  assert.match(inventory, /inventory_valuation_summary_v1/);
 });
