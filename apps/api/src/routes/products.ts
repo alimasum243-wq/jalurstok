@@ -192,7 +192,8 @@ productRoutes.patch("/:id", async (c) => {
   if (currentError) return c.json({ success: false, message: "Gagal memeriksa HPP produk." }, 500);
   if (!current) return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
 
-  if (hasCostPrice && Number(parsedCostPrice!.data) !== Number(current.cost_price)) {
+  const requestedCostPrice = parsedCostPrice?.success ? parsedCostPrice.data : null;
+  if (hasCostPrice && requestedCostPrice !== Number(current.cost_price)) {
     return c.json({ success: false, message: "HPP dikelola otomatis melalui Pembelian atau Stok Masuk." }, 403);
   }
 
