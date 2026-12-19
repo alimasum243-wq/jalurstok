@@ -29,7 +29,7 @@ inventoryRoutes.get("/balances",async c=>{
  const admin=createAdminClient(c.env);const {data,error}=await admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("product_id").limit(5000);
  if(error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
  const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
- const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);
+ const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku,cost_price").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);
  if(products.error||locations.error)return c.json({success:false,message:"Gagal melengkapi ringkasan stok."},500);
  const pm=new Map((products.data??[]).map(x=>[x.id,x]));const lm=new Map((locations.data??[]).map(x=>[x.id,x]));
  return c.json({success:true,data:rows.map(x=>({...x,product:pm.get(x.product_id)??null,location:lm.get(x.location_id)??null})).filter(x=>x.product&&x.location)});
