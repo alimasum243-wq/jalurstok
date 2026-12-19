@@ -1,1 +1,21 @@
 @import "tailwindcss";
+
+@theme {
+  --color-js-navy: #102b5c;
+  --color-js-navy-deep: #0b1f44;
+  --color-js-teal: #0D9488;
+  --color-js-emerald: #10B981;
+  --color-js-canvas: #f3f6fa;
+}
+
+:root { color-scheme: light; background: var(--color-js-canvas); }
+
+.js-flow-surface {
+  background-color: #f8fbfd;
+  background-image: radial-gradient(ellipse at 92% 0%, rgb(13 148 136 / 8%), transparent 34%), repeating-linear-gradient(135deg, transparent 0 27px, rgb(16 43 92 / 3%) 28px 29px, transparent 30px 56px);
+}
+.js-success-enter { animation: js-success-in 200ms cubic-bezier(.2,.75,.25,1) both; }
+.js-check-pop { animation: js-check-pop 220ms cubic-bezier(.2,.8,.2,1.15) both; }
+@keyframes js-success-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes js-check-pop { 0% { opacity: .65; transform: scale(.78); } 70% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .js-success-enter, .js-check-pop { animation: none !important; } }
