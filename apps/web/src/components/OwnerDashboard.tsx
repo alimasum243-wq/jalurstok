@@ -228,7 +228,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk & Kontrol Tim</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{payments.count} transaksi</span></div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
-        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="text-[11px] text-slate-500">Transfer Bank, QRIS, dll.</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="text-[11px] text-slate-500">Pencatatan pembayaran non-tunai (diproses di luar aplikasi).</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
       </div>
       <div className="mt-3 border-t border-slate-100 pt-3">
         {pendingDeposits.length === 0 && correctionDeposits.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={17}/> Semua setoran Sales sudah diverifikasi</p> :
