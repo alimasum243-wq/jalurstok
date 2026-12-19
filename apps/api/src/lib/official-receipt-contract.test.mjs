@@ -26,6 +26,7 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
   assert.match(badge, /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
+  assert.match(receipt, /const status=data\.status\|\|"LUNAS",trial=data\.isTrial\?VERIFIED_BADGE_THERMAL_SVG:"";/);
   assert.match(receipt, /Cek keaslian nota/);
   assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
   assert.doesNotMatch(receipt, /Pindai untuk cek keaslian nota|SCAN CEK NOTA/);
