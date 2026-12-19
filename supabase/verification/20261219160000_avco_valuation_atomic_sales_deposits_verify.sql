@@ -81,7 +81,9 @@ WITH expected(signature) AS (
          ) AS other_execute_grantees
   FROM resolved r
   LEFT JOIN LATERAL pg_catalog.aclexplode(
-    COALESCE(r.proacl, pg_catalog.acldefault('f', r.proowner))
+    CASE WHEN r.oid IS NULL THEN NULL::pg_catalog.aclitem[]
+      ELSE COALESCE(r.proacl, pg_catalog.acldefault('f', r.proowner))
+    END
   ) a ON TRUE
   LEFT JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = a.grantee
   GROUP BY r.signature, r.oid, r.proowner
