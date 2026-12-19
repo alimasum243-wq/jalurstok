@@ -55,3 +55,13 @@ test("owner dashboard exposes edit and confirmed delete actions for recent expen
   assert.match(source, /<Modal open=\{Boolean\(expenseDeleteTarget\)\}/);
   assert.match(source, /variant="danger"/);
 });
+
+
+test("Sales deposit form makes full Rupiah units explicit and previews the exact submitted amount", async () => {
+  const source = await read("apps/web/src/components/RoleOperationsView.tsx");
+  assert.match(source, /Jumlah uang tunai disetorkan \(Rupiah\)/);
+  assert.match(source, /placeholder="Contoh: 163000"/);
+  assert.match(source, /Rp163\\.000 diisi 163000, bukan 163/);
+  assert.match(source, /Nominal yang akan dikirim:/);
+  assert.match(source, /deposit_amount:Number\(depositAmount\)/);
+});
