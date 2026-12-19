@@ -12,6 +12,7 @@ type Summary = { voided_today_count?: number; price_changes_today_count?: number
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
+type SalesPerformance = { sales: Array<{ user_id: string; name: string; net_revenue: number; deposit_accepted: number; deposit_pending: number; damaged_qty: number; damaged_loss: number }>; damaged_total_qty: number; damaged_total_loss: number; damaged_products: Array<{ product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }> };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
 const compactMoney = (value: number) => value >= 1_000_000 ? (value / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt" : value >= 1_000 ? (value / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 0 }) + "rb" : Math.round(value).toLocaleString("id-ID");
@@ -29,7 +30,7 @@ const shiftDate = (date: string, days: number) => {
 };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
-export default function OwnerDashboard({ onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
+export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
   const today = dateKey(new Date());
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
@@ -37,6 +38,7 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
   const [summary, setSummary] = useState<Summary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [salesPerformance, setSalesPerformance] = useState<SalesPerformance | null>(null);
   const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedTrendDay, setSelectedTrendDay] = useState(today);
@@ -66,17 +68,20 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
       const start = new Date(from + "T00:00:00+07:00").toISOString();
       const end = new Date(to + "T23:59:59.999+07:00").toISOString();
       const query = new URLSearchParams({ from, to });
-      const [summaryResponse, expenseResponse] = await Promise.all([
+      const [summaryResponse, expenseResponse, salesPerformanceResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end) + "&preset=" + encodeURIComponent(preset)),
-        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString())
+        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString()),
+        showSalesFeatures ? apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end)) : Promise.resolve(null)
       ]);
       if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
       if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
+      if (showSalesFeatures && salesPerformanceResponse && !salesPerformanceResponse.ok) throw new Error(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
       setSummary(summaryResponse.data.data);
       setExpenses(expenseResponse.data.data ?? []);
+      setSalesPerformance(salesPerformanceResponse?.data.data ?? null);
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
-  }, [from, to, preset]);
+  }, [from, to, preset, showSalesFeatures]);
 
   const loadStable = useCallback(async () => {
     try {
@@ -84,12 +89,12 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
-        apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits"),
+        showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits") : Promise.resolve(null),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd)),
         apiFetch<{ data: Product[] }>("/api/products?limit=1000"),
         apiFetch<{ data: Array<{ product_id: string; quantity: number; location: { type: string } | null }> }>("/api/inventory/balances")
       ]);
-      if (depositResponse.ok) setDeposits(depositResponse.data.data ?? []);
+      if (depositResponse?.ok) setDeposits(depositResponse.data.data ?? []); else if (!showSalesFeatures) setDeposits([]);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
       if (productResponse.ok && balanceResponse.ok) {
         const stockTotals = new Map<string, number>();
@@ -106,7 +111,7 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
         setProducts([]);
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dasbor."); }
-  }, [today]);
+  }, [today, showSalesFeatures]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadStable(); }, [loadStable]);
@@ -129,6 +134,8 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
     <div className="h-9 w-56 rounded-xl bg-slate-200"/>
     <div className="h-11 rounded-xl bg-slate-100"/>
     <div className="h-40 rounded-2xl bg-slate-200"/>
+
+
     <div className="grid gap-3 lg:grid-cols-3"><div className="h-28 rounded-2xl bg-slate-100"/><div className="h-28 rounded-2xl bg-slate-100"/></div>
     <div className="h-48 rounded-2xl bg-slate-100"/>
   </section>;
@@ -253,7 +260,7 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="text-[11px] text-slate-500">Pencatatan pembayaran non-tunai (diproses di luar aplikasi).</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
       </div>
-      <div id="sales-deposit-review" className="mt-3 scroll-mt-24 border-t border-slate-100 pt-3">
+      {showSalesFeatures && <div id="sales-deposit-review" className="mt-3 scroll-mt-24 border-t border-slate-100 pt-3">
         {pendingDeposits.length === 0 && correctionDeposits.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={17}/> Semua setoran Sales sudah diverifikasi</p> :
           <div className="space-y-3"><p className="text-sm font-semibold text-amber-800">{pendingDeposits.length} setoran menunggu · {correctionDeposits.length} perlu perbaikan</p>
             {outstandingDeposits.slice(0,3).map(deposit=><article key={deposit.id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
@@ -263,8 +270,25 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
               <div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"ACCEPTED")} className="min-h-11 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-50">Terima</button><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"NEEDS_CORRECTION")} className="min-h-11 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-800 disabled:opacity-50">Minta Perbaikan</button></div>
             </article>)}
           </div>}
-      </div>
+      </div>}
     </section>
+
+    {showSalesFeatures && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Performa Tim Sales</h2><p className="text-xs text-slate-500">Omzet bersih, setoran, dan barang rusak · {periodLabel}</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{salesPerformance?.sales.length ?? 0} akun</span></div>
+      {(salesPerformance?.sales ?? []).length ? <div className="mt-3 space-y-3">{salesPerformance!.sales.map(sales => <article key={sales.user_id} className="rounded-xl border border-slate-200 p-3">
+        <h3 className="font-semibold text-slate-900">{sales.name}</h3>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-500">Omzet bersih</p><p className="text-sm font-bold tabular-nums">{displayMoney(sales.net_revenue)}</p></div>
+          <div className="rounded-lg bg-emerald-50 p-2"><p className="text-[11px] text-emerald-800">Setoran diterima</p><p className="text-sm font-bold tabular-nums">{displayMoney(sales.deposit_accepted)}</p></div>
+          <div className="rounded-lg bg-amber-50 p-2"><p className="text-[11px] text-amber-900">Setoran menunggu</p><p className="text-sm font-bold tabular-nums">{displayMoney(sales.deposit_pending)}</p></div>
+          <div className="rounded-lg bg-rose-50 p-2"><p className="text-[11px] text-rose-800">Barang rusak</p><p className="text-sm font-bold tabular-nums">{sales.damaged_qty.toLocaleString("id-ID")} unit</p></div>
+          <div className="rounded-lg bg-rose-50 p-2"><p className="text-[11px] text-rose-800">Estimasi kerugian</p><p className="text-sm font-bold tabular-nums">{displayMoney(sales.damaged_loss)}</p></div>
+        </div>
+      </article>)}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada akun Sales aktif pada usaha ini.</p>}
+      <div className="mt-4 border-t border-slate-100 pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-slate-900">Kerugian Barang Rusak</h3><p className="text-xs text-slate-500">Qty rusak × HPP produk saat ini</p></div><div className="text-right"><p className="text-xs text-slate-500">{(salesPerformance?.damaged_total_qty ?? 0).toLocaleString("id-ID")} unit</p><p className="font-bold tabular-nums text-rose-700">{displayMoney(salesPerformance?.damaged_total_loss ?? 0)}</p></div></div>
+        {(salesPerformance?.damaged_products ?? []).length ? <div className="mt-2 divide-y divide-slate-100">{salesPerformance!.damaged_products.map(product => <div key={product.product_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div className="min-w-0"><p className="font-semibold text-slate-800">{product.name}</p><p className="text-xs text-slate-500">{product.qty_damaged} unit × {displayMoney(product.unit_cost)}</p></div><strong className="tabular-nums text-rose-700">{displayMoney(product.loss)}</strong></div>)}</div> : <p className="mt-2 text-sm text-slate-500">Belum ada barang rusak pada periode ini.</p>}
+      </div>
+    </section>}
 
     <div className="grid gap-3 lg:grid-cols-3">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">

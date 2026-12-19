@@ -6,6 +6,17 @@ import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
+function resolveDamagedProduct(value: unknown): { id: string; name: string; cost_price: number } | null {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!candidate || typeof candidate !== "object") return null;
+  const product = candidate as Record<string, unknown>;
+  return {
+    id: String(product.id ?? ""),
+    name: String(product.name ?? "Produk"),
+    cost_price: Number(product.cost_price ?? 0),
+  };
+}
+
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
@@ -77,8 +88,9 @@ routes.get("/owner/summary", async (c) => {
 });
 
 routes.get("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
@@ -161,7 +173,8 @@ routes.delete("/owner/expenses/:id", async (c) => {
 });
 
 routes.get("/sales-stock", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("location_stocks").select("quantity,product:products(id,sku,name,base_unit,retail_price,wholesale_price,wholesale_min_qty)")
@@ -173,7 +186,8 @@ routes.get("/sales-stock", async (c) => {
 });
 
 routes.get("/sales-deposits", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (!["OWNER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   let query = admin.from("sales_deposits").select("*,sales_user:users!sales_deposits_sales_user_id_fkey(id,name),location:locations!sales_deposits_sales_location_id_fkey(id,name)")
@@ -185,7 +199,8 @@ routes.get("/sales-deposits", async (c) => {
 });
 
 routes.post("/sales-deposits", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = depositSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
@@ -227,7 +242,8 @@ routes.post("/sales-deposits", async (c) => {
 });
 
 routes.patch("/sales-deposits/:id/review", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
@@ -239,6 +255,144 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
   const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "SALES_DEPOSIT_REVIEWED", entityType: "sales_deposit", entityId: data.id, summary: "Setoran Sales diperiksa: " + data.status, metadata: { status: data.status, review_note: data.review_note } });
   if (!audited) return c.json({ success: false, message: "Setoran diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
   return c.json({ success: true, data });
+});
+
+
+routes.get("/owner/sales-performance", async (c) => {
+  const { user, subscription } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
+  if (!validDate(from) || !validDate(to) || (from && to && Date.parse(from) > Date.parse(to))) {
+    return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  }
+  const admin = createAdminClient(c.env);
+  const salesResult = await admin.from("users").select("id,name,assigned_location_id")
+    .eq("tenant_id", user.tenant_id).eq("role", "SALES").eq("is_active", true).order("name");
+  if (salesResult.error) return c.json({ success: false, message: "Gagal memuat akun Sales." }, 500);
+  const salesUsers = salesResult.data ?? [];
+  const salesIds = salesUsers.map(row => row.id);
+  if (!salesIds.length) return c.json({ success: true, data: { sales: [], damaged_total_qty: 0, damaged_total_loss: 0, damaged_products: [] } });
+  let txQuery = admin.from("transactions").select("id,user_id,total_amount")
+    .eq("tenant_id", user.tenant_id).in("user_id", salesIds).is("voided_at", null);
+  if (from) txQuery = txQuery.gte("created_at", from);
+  if (to) txQuery = txQuery.lte("created_at", to);
+  const depositQuery = async () => {
+    let query = admin.from("sales_deposits").select("sales_user_id,deposit_amount,status")
+      .eq("tenant_id", user.tenant_id).in("sales_user_id", salesIds);
+    if (from) query = query.gte("deposit_date", new Date(Date.parse(from) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    if (to) query = query.lte("deposit_date", new Date(Date.parse(to) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    return query;
+  };
+  let damageQuery = admin.from("sales_stock_returns")
+    .select("sales_location_id,items:sales_stock_return_items(qty_damaged,product:products(id,name,cost_price))")
+    .eq("tenant_id", user.tenant_id);
+  if (from) damageQuery = damageQuery.gte("created_at", from);
+  if (to) damageQuery = damageQuery.lte("created_at", to);
+  const [txResult, depositResult, damageResult] = await Promise.all([txQuery, depositQuery(), damageQuery]);
+  if (txResult.error || depositResult.error || damageResult.error) {
+    return c.json({ success: false, message: "Gagal menghitung performa Sales dan barang rusak." }, 500);
+  }
+  const transactions = txResult.data ?? [];
+  const transactionIds = transactions.map(row => row.id);
+  let returnsQuery = admin.from("customer_returns").select("transaction_id,total_refund")
+    .eq("tenant_id", user.tenant_id);
+  if (from) returnsQuery = returnsQuery.gte("created_at", from);
+  if (to) returnsQuery = returnsQuery.lte("created_at", to);
+  const returnsResult = transactionIds.length
+    ? await returnsQuery.in("transaction_id", transactionIds)
+    : { data: [], error: null };
+  if (returnsResult.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
+  const netBySales = new Map<string, number>();
+  for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));
+  const transactionOwner = new Map(transactions.map(row => [row.id, row.user_id]));
+  for (const row of returnsResult.data ?? []) {
+    const salesId = transactionOwner.get(row.transaction_id);
+    if (salesId) netBySales.set(salesId, Math.max(0, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0)));
+  }
+  const depositsBySales = new Map<string, { accepted: number; pending: number }>();
+  for (const row of depositResult.data ?? []) {
+    const totals = depositsBySales.get(row.sales_user_id) ?? { accepted: 0, pending: 0 };
+    if (row.status === "ACCEPTED") totals.accepted += Number(row.deposit_amount ?? 0);
+    if (row.status === "PENDING") totals.pending += Number(row.deposit_amount ?? 0);
+    depositsBySales.set(row.sales_user_id, totals);
+  }
+  const salesByLocation = new Map<string, string[]>();
+  for (const row of salesUsers) if (row.assigned_location_id) {
+    const ids = salesByLocation.get(row.assigned_location_id) ?? [];
+    ids.push(row.id);
+    salesByLocation.set(row.assigned_location_id, ids);
+  }
+  const damagedBySales = new Map<string, { qty: number; loss: number }>();
+  const damagedProducts = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
+  for (const record of damageResult.data ?? []) {
+    const owners = salesByLocation.get(record.sales_location_id) ?? [];
+    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: unknown }>) {
+      const qty = Number(item.qty_damaged ?? 0);
+      const linkedProduct = resolveDamagedProduct(item.product);
+      const unitCost = Number(linkedProduct?.cost_price ?? 0);
+      if (qty <= 0) continue;
+      const productId = linkedProduct?.id ?? "unknown";
+      const product = damagedProducts.get(productId) ?? { product_id: productId, name: linkedProduct?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+      product.qty_damaged += qty;
+      product.loss += qty * unitCost;
+      damagedProducts.set(productId, product);
+      for (const salesId of owners) {
+        const totals = damagedBySales.get(salesId) ?? { qty: 0, loss: 0 };
+        totals.qty += qty;
+        totals.loss += qty * unitCost;
+        damagedBySales.set(salesId, totals);
+      }
+    }
+  }
+  const sales = salesUsers.map(row => {
+    const deposits = depositsBySales.get(row.id) ?? { accepted: 0, pending: 0 };
+    const damaged = damagedBySales.get(row.id) ?? { qty: 0, loss: 0 };
+    return { user_id: row.id, name: row.name, net_revenue: netBySales.get(row.id) ?? 0, deposit_accepted: deposits.accepted, deposit_pending: deposits.pending, damaged_qty: damaged.qty, damaged_loss: damaged.loss };
+  });
+  const products = [...damagedProducts.values()].sort((a, b) => b.loss - a.loss);
+  return c.json({ success: true, data: {
+    sales,
+    damaged_total_qty: products.reduce((sum, row) => sum + row.qty_damaged, 0),
+    damaged_total_loss: products.reduce((sum, row) => sum + row.loss, 0),
+    damaged_products: products
+  } });
+});
+
+
+routes.get("/damaged-goods", async (c) => {
+  const { user, subscription } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
+  if (!validDate(from) || !validDate(to) || (from && to && Date.parse(from) > Date.parse(to))) {
+    return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  }
+  let query = createAdminClient(c.env).from("sales_stock_returns")
+    .select("id,created_at,items:sales_stock_return_items(qty_damaged,product:products(id,name,cost_price))")
+    .eq("tenant_id", user.tenant_id);
+  if (from) query = query.gte("created_at", from);
+  if (to) query = query.lte("created_at", to);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
+  if (error) return c.json({ success: false, message: "Gagal memuat laporan barang rusak." }, 500);
+  const products = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
+  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: unknown }>) {
+    const qty = Number(item.qty_damaged ?? 0);
+    const linkedProduct = Array.isArray(item.product) ? item.product[0] : item.product;
+    const unitCost = Number(linkedProduct?.cost_price ?? 0);
+    if (qty <= 0) continue;
+    const id = linkedProduct?.id ?? "unknown";
+    const row = products.get(id) ?? { product_id: id, name: linkedProduct?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+    row.qty_damaged += qty;
+    row.loss += qty * unitCost;
+    products.set(id, row);
+  }
+  const items = [...products.values()].sort((a, b) => b.loss - a.loss);
+  return c.json({ success: true, data: { total_qty: items.reduce((sum, row) => sum + row.qty_damaged, 0), total_loss: items.reduce((sum, row) => sum + row.loss, 0), items } });
 });
 
 export default routes;

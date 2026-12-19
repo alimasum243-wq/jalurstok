@@ -281,10 +281,12 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
 
 test("warehouse mobile tabs and optional product pricing fields stay compact", async () => {
   const source = await read("apps/web/src/components/WarehouseView.tsx");
-  assert.match(source, /grid grid-cols-4 gap-1/);
-  assert.match(source, /sm:hidden">Masuk/);
-  assert.match(source, /sm:hidden">Transfer/);
-  assert.match(source, /sm:hidden">Mutasi/);
+  assert.match(source, /SegmentedTabs/);
+  assert.match(source, /grid-cols-4/);
+  assert.match(source, /mobileLabel:/);
+  assert.match(source, /"Masuk"/);
+  assert.match(source, /"Transfer"/);
+  assert.match(source, /"Mutasi"/);
   assert.match(source, /cost_price:"",retail_price:""/);
   assert.match(source, /placeholder=\{\["cost_price","retail_price"\]\.includes\(k\)\?"0":undefined\}/);
   assert.match(source, /Opsi Grosir & Satuan Beli \(Opsional\)/);

@@ -41,7 +41,8 @@ inventoryRoutes.post("/opname",async c=>{
  if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|opname/i.test(error.message)?error.message:"Gagal menyimpan hasil stock opname."},400);return c.json({success:true,data},201);
 });
 inventoryRoutes.post("/sales-return",async c=>{
- const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const {user,subscription}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ if(subscription.plan?.allow_stock_transfer!==true)return c.json({success:false,message:"Paket langganan belum mengaktifkan modul Sales."},403);
  const p=returnSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data setoran sisa Sales tidak valid."},400);
  const {data,error}=await createAdminClient(c.env).rpc("process_sales_stock_return",{p_tenant_id:user.tenant_id,p_sales_location_id:p.data.sales_location_id,p_warehouse_location_id:p.data.warehouse_location_id,p_items:p.data.items,p_notes:p.data.notes??null,p_user_id:user.id});
  if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|Sales|sama/i.test(error.message)?error.message:"Gagal menerima setoran sisa Sales."},400);return c.json({success:true,data},201);

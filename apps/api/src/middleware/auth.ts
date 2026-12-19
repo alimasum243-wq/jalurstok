@@ -86,6 +86,9 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
   if (planError) {
     return c.json({ success: false, message: "Gagal memeriksa paket langganan." }, 500);
   }
+  if (profile.role === "SALES" && plan?.allow_stock_transfer !== true) {
+    return c.json({ success: false, message: "Paket langganan usaha belum mengaktifkan fitur tim Sales." }, 403);
+  }
 
   const readOnly =
     !["ACTIVE", "TRIALING"].includes(subscription.status) ||
