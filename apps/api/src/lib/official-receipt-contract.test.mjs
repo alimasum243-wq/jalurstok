@@ -27,8 +27,10 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(badge, /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /const status=data\.status\|\|"LUNAS",trial=data\.isTrial\?VERIFIED_BADGE_THERMAL_SVG:"";/);
-  assert.match(receipt, /Cek keaslian nota/);
-  assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
+  assert.doesNotMatch(receipt, /cek-nota|diterbitkan secara resmi|Nota resmi dari/);
+  assert.match(receipt, /Terima kasih atas kepercayaan Anda\./);
+  assert.match(receipt, /VERIFIED_BADGE_THERMAL_SVG/);
+  assert.match(receipt, /trial-badge svg\{display:block;width:42mm;height:auto;margin:0 auto\}/);
   assert.doesNotMatch(receipt, /Pindai untuk cek keaslian nota|SCAN CEK NOTA/);
   assert.match(pos, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
   assert.match(history, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
