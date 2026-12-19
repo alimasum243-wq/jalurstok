@@ -1,15 +1,15 @@
 export const ROLE_LABELS: Record<string, string> = {
-  OWNER: "Pemilik Usaha",
+  OWNER: "Pemilik",
   WAREHOUSE_ADMIN: "Admin Gudang",
   CASHIER: "Kasir",
-  SALES: "Sales Lapangan"
+  SALES: "Sales"
 };
 export const LOCATION_TYPE_LABELS: Record<string, string> = {
   WAREHOUSE: "Gudang",
   STORE: "Toko",
   SALES_AGENT: "Stok Sales"
 };
-export const PAYMENT_DESCRIPTION = "Transfer Bank, QRIS, E-Wallet, atau Kartu";
+export const PAYMENT_DESCRIPTION = "Pencatatan pembayaran non-tunai (diproses di luar aplikasi).";
 export const PAYMENT_LABELS: Record<string, string> = {
   CASH: "Tunai",
   TRANSFER: "Non-Tunai",
