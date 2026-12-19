@@ -9,10 +9,7 @@ const read = (path) => readFile(join(root, path), "utf8");
 
 test("camera scanner is bundled statically and mounted in POS and warehouse flows", async () => {
   const scanner = await read("apps/web/src/components/BarcodeScanner.tsx");
-  for (const library of ["jspdf", "jsbarcode", "qrcode", "@zxing/"]) {
-    assert.equal(scanner.includes('import("' + library), false);
-    assert.equal(scanner.includes("import('" + library), false);
-  }
+  assert.doesNotMatch(scanner, /import\s*\(/);
   assert.ok(scanner.includes("decodeFallback"));
   assert.ok(scanner.includes("BarcodeDetector"));
   assert.ok(scanner.includes("navigator.vibrate?.(40)"));
@@ -30,7 +27,7 @@ test("camera scanner is bundled statically and mounted in POS and warehouse flow
   const purchase = await read("apps/web/src/components/PurchaseView.tsx");
   const operations = await read("apps/web/src/components/WarehouseOperationsView.tsx");
   assert.ok(warehouse.includes('scannerPurpose==="inbound"'));
-  assert.ok(warehouse.includes('scannerPurpose==="transfer"'));
+  assert.ok(warehouse.includes('setScannerPurpose("transfer")'));
   assert.ok(purchase.includes("Scan Kamera HP"));
   assert.ok(operations.includes("Scan Kamera HP"));
 });
