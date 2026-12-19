@@ -144,15 +144,26 @@ BEGIN
   v_cash_diff := p_actual_cash-v_expected_cash;
   v_non_cash_diff := p_actual_non_cash-v_expected_non_cash;
   v_status := CASE WHEN v_cash_diff<>0 OR v_non_cash_diff<>0 THEN 'DISCREPANCY' ELSE 'BALANCED' END;
-  INSERT INTO public.cash_reconciliations (
-    tenant_id,location_id,reconciliation_date,opening_cash,cash_sales,cash_refunds,expected_cash,
-    actual_cash,cash_difference,non_cash_sales,non_cash_refunds,expected_non_cash,actual_non_cash,
-    non_cash_difference,status,notes,created_by
-  ) VALUES (
-    p_tenant_id,p_location_id,v_date,p_opening_cash,v_cash_sales,v_cash_refunds,v_expected_cash,
-    p_actual_cash,v_cash_diff,v_non_cash_sales,v_non_cash_refunds,v_expected_non_cash,p_actual_non_cash,
-    v_non_cash_diff,v_status,NULLIF(pg_catalog.btrim(p_notes),''),p_user_id
-  ) RETURNING id INTO v_id;
+  IF v_existing_status = 'REVIEWED' THEN
+    UPDATE public.cash_reconciliations SET
+      opening_cash=p_opening_cash,cash_sales=v_cash_sales,cash_refunds=v_cash_refunds,expected_cash=v_expected_cash,
+      actual_cash=p_actual_cash,cash_difference=v_cash_diff,non_cash_sales=v_non_cash_sales,
+      non_cash_refunds=v_non_cash_refunds,expected_non_cash=v_expected_non_cash,actual_non_cash=p_actual_non_cash,
+      non_cash_difference=v_non_cash_diff,status=v_status,notes=NULLIF(pg_catalog.btrim(p_notes),''),
+      created_by=p_user_id,reviewed_by=NULL,reviewed_at=NULL,review_note=NULL,updated_at=pg_catalog.now()
+    WHERE tenant_id=p_tenant_id AND location_id=p_location_id AND reconciliation_date=v_date
+    RETURNING id INTO v_id;
+  ELSE
+    INSERT INTO public.cash_reconciliations (
+      tenant_id,location_id,reconciliation_date,opening_cash,cash_sales,cash_refunds,expected_cash,
+      actual_cash,cash_difference,non_cash_sales,non_cash_refunds,expected_non_cash,actual_non_cash,
+      non_cash_difference,status,notes,created_by
+    ) VALUES (
+      p_tenant_id,p_location_id,v_date,p_opening_cash,v_cash_sales,v_cash_refunds,v_expected_cash,
+      p_actual_cash,v_cash_diff,v_non_cash_sales,v_non_cash_refunds,v_expected_non_cash,p_actual_non_cash,
+      v_non_cash_diff,v_status,NULLIF(pg_catalog.btrim(p_notes),''),p_user_id
+    ) RETURNING id INTO v_id;
+  END IF;
   IF v_status='DISCREPANCY' THEN
     v_activity_title := 'Selisih tutup kasir: kas ' || pg_catalog.to_char(v_cash_diff,'FM999,999,999,990.00')
       || ' · non-tunai ' || pg_catalog.to_char(v_non_cash_diff,'FM999,999,999,990.00');
