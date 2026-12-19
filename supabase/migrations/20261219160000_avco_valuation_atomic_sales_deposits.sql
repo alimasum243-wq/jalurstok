@@ -344,8 +344,8 @@ BEGIN
   WHERE cr.tenant_id = p_tenant_id AND t.location_id = p_location_id AND t.user_id = p_user_id
     AND t.voided_at IS NULL AND cr.created_at >= v_start AND cr.created_at < v_end
     AND cr.settlement_type IN ('CASH_REFUND', 'NON_CASH_REFUND');
-  v_cash_received := GREATEST(0, v_cash_received - v_cash_refunds);
-  v_non_cash_received := GREATEST(0, v_non_cash_received - v_non_cash_refunds);
+  v_cash_received := GREATEST(0, v_cash_sales - v_cash_refunds);
+  v_non_cash_received := GREATEST(0, v_non_cash_sales - v_non_cash_refunds);
   IF p_deposit_amount > v_cash_received THEN RAISE EXCEPTION 'Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini.'; END IF;
   SELECT * INTO v_existing FROM public.sales_deposits d
     WHERE d.tenant_id = p_tenant_id AND d.sales_user_id = p_user_id AND d.deposit_date = v_today FOR UPDATE;
