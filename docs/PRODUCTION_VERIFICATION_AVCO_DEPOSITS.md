@@ -127,7 +127,7 @@ STAGING_ALLOW_MUTATIONS="YES" \
 node scripts/verify-staging-concurrency.mjs
 ```
 
-- URL harus host staging; host `jalurstok.my.id` dan seluruh subdomainnya ditolak oleh skrip.
+- URL wajib persis `https://jalurstok-api-staging.jalurstok.workers.dev` (tanpa port/path); semua host lain ditolak oleh skrip, termasuk domain Production dan host staging yang tidak dikenal.
 - Gunakan token Sales staging berumur pendek. Jangan tempel token ke PR, issue, chat, atau log.
 - Nilai setoran harus <= penerimaan tunai bersih Sales untuk hari Jakarta saat skrip dijalankan.
 - Skrip mengharapkan satu 201 dan satu 409. Jika keduanya sukses, endpoint belum atomik atau guard konkurensinya tidak bekerja.
