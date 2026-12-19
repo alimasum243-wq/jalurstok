@@ -22,7 +22,8 @@ test("employee PATCH scopes the target to the authenticated tenant and protects 
   const source = await read("apps/api/src/routes/users.ts");
   assert.match(source, /\.eq\("id", userId\)\.eq\("tenant_id", auth\.user\.tenant_id\)\.maybeSingle\(\)/);
   assert.match(source, /target\.role === "OWNER"/);
-  assert.match(source, /changesRole \|\| deactivating \|\| resettingPassword/);
+  assert.match(source, /changesRole \|\| changesStatus \|\| changesLocation \|\| resettingPassword/);
+  assert.match(source, /changesRole \|\| deactivating/);
   assert.match(source, /Owner tidak dapat mengubah peran atau menonaktifkan akunnya sendiri/);
   assert.match(source, /if \(passwordError\) return c\.json/);
 });
