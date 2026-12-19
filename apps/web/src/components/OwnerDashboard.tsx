@@ -13,6 +13,7 @@ type Deposit = { id: string; deposit_date: string; sales_total: number; cash_rec
 type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
+const compactMoney = (value: number) => value >= 1_000_000 ? (value / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "jt" : value >= 1_000 ? (value / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 0 }) + "rb" : Math.round(value).toLocaleString("id-ID");
 const dateKey = (date: Date) => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
@@ -192,7 +193,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
       {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
     </div>
-    {preset === "custom" && <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3">
+    {preset === "custom" && <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-100/75 p-3">
       <label className="space-y-1 text-xs font-semibold text-slate-600">Dari<input type="date" value={from} max={to} onChange={event=>setFrom(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
       <label className="space-y-1 text-xs font-semibold text-slate-600">Sampai<input type="date" value={to} min={from} onChange={event=>setTo(event.target.value)} className="min-h-11 w-full rounded-lg border px-2 text-sm text-slate-900"/></label>
     </div>}
@@ -248,7 +249,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
         <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500"><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#102b5c]"/>Omzet</span><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#0D9488]"/>Laba kotor</span></div>
         {allTrendDaysEmpty ? <div className="js-flow-surface mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center"><TrendingUp size={24} className="mx-auto text-slate-400"/><p className="mt-2 text-sm font-semibold text-slate-700">Belum ada transaksi dalam 7 hari terakhir</p><p className="mt-1 text-xs text-slate-500">Grafik akan muncul setelah penjualan pertama dicatat.</p></div> : <>
           <div className="mt-3 overflow-hidden rounded-xl bg-slate-50/70"><svg viewBox="0 0 700 190" role="img" aria-label="Grafik batang omzet dan laba kotor selama tujuh hari" className="block h-auto w-full">
-            {[0,1,2,3].map(step=>{const y=148-step*43;return <g key={step}><line x1="48" x2="690" y1={y} y2={y} stroke="#dbe4ed" strokeWidth="1"/><text x="42" y={y+4} textAnchor="end" fontSize="11" fill="#64748b">{money(chartMax*step/3).replace("Rp","")}</text></g>;})}
+            {[0,1,2,3].map(step=>{const y=148-step*43;return <g key={step}><line x1="48" x2="690" y1={y} y2={y} stroke="#dbe4ed" strokeWidth="1"/><text x="42" y={y+4} textAnchor="end" fontSize="11" fill="#64748b">{compactMoney(chartMax*step/3)}</text></g>;})}
             {lastSevenDays.map((day,index)=>{const x=75+index*88;const revenueHeight=Math.max(2,day.revenue/chartMax*128);const profitHeight=Math.max(2,Math.max(0,day.grossProfit)/chartMax*128);return <g key={day.day}><rect x={x-30} y="8" width="76" height="150" rx="9" fill={selectedTrendDay===day.day?"#dce8f4":"transparent"}/><rect x={x-17} y={148-revenueHeight} width="25" height={revenueHeight} rx="5" fill="#102b5c"/><rect x={x+12} y={148-profitHeight} width="25" height={profitHeight} rx="5" fill="#0D9488"/><text x={x+5} y="176" textAnchor="middle" fontSize="11" fontWeight={selectedTrendDay===day.day?700:500} fill="#475569">{day.label}</text></g>;})}
           </svg></div>
           <div className="mt-2 flex flex-wrap gap-2" aria-label="Pilih hari pada grafik">{lastSevenDays.map(day=><button key={day.day} type="button" aria-label={day.label+", omzet "+money(day.revenue)+", laba kotor "+money(day.grossProfit)} aria-pressed={selectedTrendDay===day.day} onClick={()=>setSelectedTrendDay(day.day)} className={"min-h-10 flex-1 rounded-lg px-2 text-xs font-semibold "+(selectedTrendDay===day.day?"bg-[#102b5c] text-white":"bg-slate-100 text-slate-600")}>{day.label}</button>)}</div>
