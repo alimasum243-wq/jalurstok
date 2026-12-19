@@ -263,7 +263,6 @@ routes.get("/owner/sales-performance", async (c) => {
   if (salesResult.error) return c.json({ success: false, message: "Gagal memuat akun Sales." }, 500);
   const salesUsers = salesResult.data ?? [];
   const salesIds = salesUsers.map(row => row.id);
-  const salesLocations = [...new Set(salesUsers.map(row => row.assigned_location_id).filter(Boolean))] as string[];
   if (!salesIds.length) return c.json({ success: true, data: { sales: [], damaged_total_qty: 0, damaged_total_loss: 0, damaged_products: [] } });
   let txQuery = admin.from("transactions").select("id,user_id,total_amount")
     .eq("tenant_id", user.tenant_id).in("user_id", salesIds).is("voided_at", null);
