@@ -50,8 +50,8 @@ test("tenant deletion requires exact confirmation and protects the active platfo
   assert.match(page, /Zona Bahaya · Hapus Akun Usaha/);
   assert.match(page, /Hapus Usaha Permanen/);
   assert.ok(page.includes("confirmDeleteName.trim()!==selectedTenant.business_name.trim()"));
-  assert.match(page, /result\\.data\\?\\.failed_auth_user_ids\\?\\.length/);
-  assert.doesNotMatch(page, /result\\.data\\.data\\.failed_auth_user_ids/);
+  assert.ok(page.includes("result.data?.failed_auth_user_ids?.length"));
+  assert.ok(!page.includes("result.data.data.failed_auth_user_ids"));
 });
 
 test("platform analytics calculates gross and operating profit and ranks by operating profit", async () => {
