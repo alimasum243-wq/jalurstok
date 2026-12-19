@@ -94,7 +94,7 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   const rows=data.items.map(item=>'<div class="item"><div class="name">'+escapeHtml(item.name)+'</div><div class="line"><span>'+item.qty+' × '+money(item.price)+'</span><strong>'+money(item.qty*item.price)+'</strong></div></div>').join("");
   const logo=data.businessLogoUrl?'<img class="logo" src="'+escapeHtml(data.businessLogoUrl)+'" alt="">':"";
   const identity=[data.businessAddress,data.businessPhone?"Telp/WA: "+data.businessPhone:""].filter((v):v is string=>Boolean(v)).map(v=>'<div class="muted">'+escapeHtml(v)+'</div>').join("");
-  const status=data.status||"LUNAS",trial=data.isTrial?VERIFIED_BADGE_SVG:"";
+  const status=data.status||"LUNAS",trial=data.isTrial?VERIFIED_BADGE_THERMAL_SVG:"";
   const verification=data.verificationToken?'<div class="verification"><strong>Cek keaslian nota</strong><span>jalurstok.my.id/cek-nota/'+escapeHtml(data.verificationToken)+'</span></div>':"";
   popup.document.open();
   popup.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota '+escapeHtml(data.invoice)+'</title><style>'+
