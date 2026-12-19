@@ -133,7 +133,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   return <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-slate-900">
       Profil & identitas usaha
-      <span className="ml-2 text-xs font-normal text-slate-500">Khusus pemilik usaha</span>
+      <span className="ml-2 text-xs font-normal text-slate-500">Khusus Pemilik</span>
     </summary>
     <div className="space-y-4 border-t border-slate-100 p-4">
       <section className="space-y-2">

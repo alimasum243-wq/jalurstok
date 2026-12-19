@@ -51,15 +51,10 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
-  const authenticatedLocation = assignedOnly && location?.id === locationId ? location : null;
-  let targetLocation = authenticatedLocation;
-  if (!targetLocation) {
-    const { data, error: locationError } = await admin.from("locations")
-      .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
-    if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
-    if (!data) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
-    targetLocation = data;
-  }
+  const { data: targetLocation, error: locationError } = await admin.from("locations")
+    .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
+  if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
+  if (!targetLocation) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
   if (targetLocation.is_locked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci (Shift Lock)." }, 409);
   const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
   const productsResult = await queryInBatches(ids, batch => admin.from("products")
@@ -92,21 +87,17 @@ txRoutes.post("/checkout", async (c) => {
     return c.json({ success: false, ...failure }, failure.status);
   }
   const transactionId = (data as { transaction_id?: string } | null)?.transaction_id;
-  let verificationToken: string | null = null;
   if (transactionId && parsed.data.payment_method === "CASH" && parsed.data.cash_received != null) {
     const total = Number((data as { total_amount?: number } | null)?.total_amount ?? parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0));
-    const { data: cashSnapshot, error: cashError } = await admin.from("transactions")
-      .update({ cash_received: parsed.data.cash_received, change_amount: Math.max(0, parsed.data.cash_received - total) })
-      .eq("tenant_id", user.tenant_id).eq("id", transactionId).select("verification_token").single();
+    const { error: cashError } = await admin.from("transactions").update({ cash_received: parsed.data.cash_received, change_amount: Math.max(0, parsed.data.cash_received - total) }).eq("tenant_id", user.tenant_id).eq("id", transactionId);
     if (cashError) console.error("Checkout cash snapshot update failed", { code: cashError.code });
-    verificationToken = cashSnapshot?.verification_token ?? null;
-  } else if (transactionId) {
-    const { data: verification, error: verificationError } = await admin.from("transactions").select("verification_token")
-      .eq("tenant_id", user.tenant_id).eq("id", transactionId).maybeSingle();
-    if (verificationError) console.error("Receipt verification token lookup failed", { code: verificationError.code });
-    verificationToken = verification?.verification_token ?? null;
   }
-  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verificationToken } }, 201);
+  const verificationResult = transactionId
+    ? await admin.from("transactions").select("verification_token")
+        .eq("tenant_id", user.tenant_id).eq("id", transactionId).maybeSingle()
+    : { data: null, error: null };
+  if (verificationResult.error) console.error("Receipt verification token lookup failed", { code: verificationResult.error.code });
+  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verificationResult.data?.verification_token ?? null } }, 201);
 });
 
 txRoutes.get("/summary", async (c) => {
@@ -180,7 +171,7 @@ txRoutes.post("/:id/returns", async (c) => {
 
 txRoutes.post("/:id/void", async (c) => {
   const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya Pemilik yang dapat membatalkan transaksi." }, 403);
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya Owner yang dapat membatalkan transaksi." }, 403);
   const id = z.string().uuid().safeParse(c.req.param("id"));
   const body = z.object({ reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
   if (!id.success || !body.success) return c.json({ success: false, message: "ID transaksi dan alasan pembatalan wajib valid." }, 400);
