@@ -46,7 +46,7 @@ test("partial customer returns enforce settlement consistency and atomic stock/a
   ]);
   for (const type of ["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]) assert.ok(migration.includes(type));
   assert.match(migration, /refund_payment_method = 'CASH'/);
-  assert.match(migration, /refund_payment_method IN \('TRANSFER', 'QRIS'\)/);
+  assert.match(migration, /refund_payment_method = 'NON_CASH'/);
   assert.match(migration, /settlement_type = 'EXCHANGE' AND refund_payment_method IS NULL/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.process_customer_return/);
   assert.match(migration, /FOR UPDATE/);
@@ -61,6 +61,7 @@ test("partial customer returns enforce settlement consistency and atomic stock/a
   assert.match(migration, /EXISTS \([\s\S]*FROM public\.customer_returns cr[\s\S]*cr\.transaction_id = p_transaction_id/);
   assert.match(api, /process_customer_return/);
   assert.match(api, /p_settlement_type: parsed\.data\.settlement_type/);
+  assert.match(api, /z\.enum\(\["CASH", "NON_CASH"\]\)/);
   assert.match(history, /CASH_REFUND/);
   assert.match(history, /NON_CASH_REFUND/);
   assert.match(history, /EXCHANGE/);
