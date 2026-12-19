@@ -38,7 +38,8 @@ export default function AdminPage(){
   const [tenantUsers,setTenantUsers]=useState<AdminTenantUser[]>([]);
   const [usersLoading,setUsersLoading]=useState(false);
   const [draft,setDraft]=useState<SubscriptionDraft>({plan_id:"STARTER",status:"TRIALING",billing_cycle:"MONTHLY",end_date:""});
-  const [newFeedbackCount,setNewFeedbackCount]=useState(0);\n  const [confirmDeleteName,setConfirmDeleteName]=useState("");
+  const [newFeedbackCount,setNewFeedbackCount]=useState(0);
+  const [confirmDeleteName,setConfirmDeleteName]=useState("");
 
   const loadTenants=useCallback(async()=>{
     const result=await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
