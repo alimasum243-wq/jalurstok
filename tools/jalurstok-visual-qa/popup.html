@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JalurStok Visual QA</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">QUALITY CHECK</p>
+      <h1>JalurStok Visual QA</h1>
+      <p class="intro">Catat tampilan halaman yang sedang terbuka.</p>
+    </header>
+
+    <section class="capture-card" aria-labelledby="capture-title">
+      <h2 id="capture-title">Ambil bukti layar</h2>
+      <label for="page-label">Nama halaman</label>
+      <input id="page-label" maxlength="60" placeholder="Contoh: Kasir - checkout">
+      <label for="finding">Catatan pemeriksaan</label>
+      <textarea id="finding" rows="3" maxlength="500" placeholder="Contoh: Tombol simpan terlalu dekat dengan tepi layar."></textarea>
+      <p id="target" class="target">Periksa tab JalurStok yang aktif.</p>
+      <button id="capture" type="button">Ambil Screenshot</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <img id="preview" alt="Pratinjau screenshot yang baru diambil" hidden>
+    </section>
+
+    <section class="history" aria-labelledby="history-title">
+      <div class="history-heading">
+        <h2 id="history-title">Catatan terakhir</h2>
+        <button id="clear" class="text-button" type="button">Hapus catatan</button>
+      </div>
+      <ul id="records" aria-live="polite"></ul>
+      <p id="empty" class="empty">Belum ada catatan pemeriksaan.</p>
+    </section>
+    <footer>Screenshot diunduh ke perangkat. Catatan disimpan lokal di Chrome.</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
