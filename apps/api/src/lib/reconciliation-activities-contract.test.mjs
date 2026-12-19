@@ -36,7 +36,7 @@ test("reconciliation RPC uses Jakarta date, transaction totals, refunds and secu
  assert.match(fn,/FROM PUBLIC,anon,authenticated/);
  assert.match(fn,/GRANT EXECUTE ON FUNCTION public\.submit_cash_reconciliation_v1/);
  assert.match(fn,/TO service_role/);
- assert.doesNotMatch(fn,/\\\\d/);
+ assert.doesNotMatch(fn,/\\\\d/);\n assert.doesNotMatch(fn,/(?<!pg_catalog\\.)\\b(?:round|sum)\\s*\\(/i);
 });
 
 test("bulk opname RPC locks products in stable order and records atomic discrepancies",async()=>{
