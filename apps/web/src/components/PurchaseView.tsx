@@ -29,7 +29,11 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [success,setSuccess]=useState("");
- const [scannerOpen,setScannerOpen]=useState(false);\n const [mode,setMode]=useState<"direct"|"po">("direct");\n const [expectedDate,setExpectedDate]=useState("");\n const [receivingPurchaseId,setReceivingPurchaseId]=useState<string|null>(null);\n const [receiveAmounts,setReceiveAmounts]=useState<Record<string,string>>({});
+ const [scannerOpen,setScannerOpen]=useState(false);
+ const [mode,setMode]=useState<"direct"|"po">("direct");
+ const [expectedDate,setExpectedDate]=useState("");
+ const [receivingPurchaseId,setReceivingPurchaseId]=useState<string|null>(null);
+ const [receiveAmounts,setReceiveAmounts]=useState<Record<string,string>>({});
 
  function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");setSuccess("Produk ditemukan: "+product.name);}
  async function load(){
@@ -45,7 +49,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
   setSuppliers(s.data.data??[]);setHistory(h.data.data??[]);
   setLocationId(current=>current||activeLocations[0]?.id||"");
  }
- useEffect(()=>{if(open){setError("");void load().catch(e=>setError(e instanceof Error?e.message:"Gagal memuat pembelian."));}},[open]);\n useEffect(()=>{if(open&&prefill){setMode("po");setItems([{product_id:prefill.product_id,qty_input:String(prefill.qty),use_purchase_unit:false,unit_cost:""}]);}},[open,prefill?.product_id,prefill?.qty]);
+ useEffect(()=>{if(open){setError("");void load().catch(e=>setError(e instanceof Error?e.message:"Gagal memuat pembelian."));}},[open]);
+ useEffect(()=>{if(open&&prefill){setMode("po");setItems([{product_id:prefill.product_id,qty_input:String(prefill.qty),use_purchase_unit:false,unit_cost:""}]);}},[open,prefill?.product_id,prefill?.qty]);
  const estimated=useMemo(()=>items.reduce((sum,item)=>sum+(item.unit_cost.trim()?Number(item.qty_input)*Number(item.unit_cost):0),0),[items]);
  function update(index:number,patch:Partial<PurchaseItem>){setItems(current=>current.map((item,i)=>i===index?{...item,...patch}:item));}
  async function addSupplier(){
@@ -102,7 +107,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
      <Input aria-label="Nomor telepon pemasok" placeholder="No. HP (opsional)" value={supplierPhone} onChange={e=>setSupplierPhone(e.target.value)}/>
      <Button type="button" disabled={busy||newSupplier.trim().length<2} onClick={()=>void addSupplier()}>Simpan</Button>
     </div>}
-    {mode==="po"&&<Field label="Perkiraan tanggal tiba (opsional)"><Input type="date" value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></Field>}\n    <Field label="Nomor faktur (opsional)"><Input maxLength={80} value={invoice} onChange={e=>setInvoice(e.target.value)} placeholder="Nomor faktur pemasok"/></Field>
+    {mode==="po"&&<Field label="Perkiraan tanggal tiba (opsional)"><Input type="date" value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></Field>}
+    <Field label="Nomor faktur (opsional)"><Input maxLength={80} value={invoice} onChange={e=>setInvoice(e.target.value)} placeholder="Nomor faktur pemasok"/></Field>
     <div className="space-y-3">
      {items.map((item,index)=>{
       const product=products.find(x=>x.id===item.product_id);
