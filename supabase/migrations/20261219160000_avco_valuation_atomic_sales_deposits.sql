@@ -132,18 +132,20 @@ $function$;
 CREATE OR REPLACE FUNCTION public.process_stock_inbound(
   p_tenant_id UUID, p_location_id UUID, p_product_id UUID,
   p_qty_input INTEGER, p_use_purchase_unit BOOLEAN, p_notes TEXT, p_user_id UUID,
-  p_unit_cost NUMERIC DEFAULT NULL
+  p_unit_cost NUMERIC
 ) RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_role TEXT; v_suspended BOOLEAN; v_locked BOOLEAN; v_conversion INTEGER; v_active BOOLEAN;
   v_old_cost NUMERIC(14,2); v_old_stock BIGINT; v_qty BIGINT; v_balance INTEGER;
+  v_unit_cost_base NUMERIC(18,6);
 BEGIN
   IF p_qty_input IS NULL OR p_qty_input < 1 OR p_qty_input > 1000000 THEN RAISE EXCEPTION 'Jumlah stok tidak valid.'; END IF;
   IF p_unit_cost IS NOT NULL AND (p_unit_cost <= 0 OR p_unit_cost > 999999999999.99) THEN RAISE EXCEPTION 'HPP stok masuk tidak valid.'; END IF;
   SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id = p_tenant_id FOR SHARE;
   IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
+  PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
   SELECT u.role INTO v_role FROM public.users u WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE FOR SHARE;
   IF v_role IS NULL OR v_role NOT IN ('OWNER', 'WAREHOUSE_ADMIN') THEN RAISE EXCEPTION 'Pengguna tidak berhak menambah stok.'; END IF;
   SELECT l.is_locked INTO v_locked FROM public.locations l WHERE l.id = p_location_id AND l.tenant_id = p_tenant_id FOR UPDATE;
@@ -167,7 +169,8 @@ BEGIN
     VALUES (p_tenant_id, p_location_id, p_product_id, 'INBOUND', v_qty::INTEGER, v_balance,
       COALESCE(NULLIF(pg_catalog.btrim(p_notes), ''), 'Stok masuk'), p_user_id);
   IF p_unit_cost > 0 THEN
-    UPDATE public.products p SET cost_price = public.recalculate_weighted_avco(v_old_stock, v_old_cost, v_qty, p_unit_cost)
+    v_unit_cost_base := CASE WHEN COALESCE(p_use_purchase_unit, FALSE) THEN p_unit_cost / v_conversion ELSE p_unit_cost END;
+    UPDATE public.products p SET cost_price = public.recalculate_weighted_avco(v_old_stock, v_old_cost, v_qty, v_unit_cost_base)
       WHERE p.id = p_product_id AND p.tenant_id = p_tenant_id;
   END IF;
   RETURN pg_catalog.jsonb_build_object('added_base_qty', v_qty, 'balance_after', v_balance);
@@ -296,7 +299,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_today DATE := (pg_catalog.now() AT TIME ZONE 'Asia/Jakarta')::DATE;
-  v_start TIMESTAMPTZ; v_end TIMESTAMPTZ; v_role TEXT; v_existing public.sales_deposits%ROWTYPE;
+  v_start TIMESTAMPTZ; v_end TIMESTAMPTZ; v_role TEXT; v_assigned_location_id UUID;
+  v_suspended BOOLEAN; v_existing public.sales_deposits%ROWTYPE;
   v_cash_sales NUMERIC(14,2) := 0; v_non_cash_sales NUMERIC(14,2) := 0;
   v_cash_refunds NUMERIC(14,2) := 0; v_non_cash_refunds NUMERIC(14,2) := 0;
   v_cash_received NUMERIC(14,2) := 0; v_non_cash_received NUMERIC(14,2) := 0;
@@ -307,12 +311,16 @@ BEGIN
     OR (p_notes IS NOT NULL AND pg_catalog.length(p_notes) > 2000) THEN
     RAISE EXCEPTION 'Jumlah setoran tidak valid.';
   END IF;
+  SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id = p_tenant_id FOR SHARE;
+  IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
+  PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     p_tenant_id::TEXT || ':' || p_user_id::TEXT || ':' || v_today::TEXT, 0
   ));
-  SELECT u.role INTO v_role FROM public.users u
+  SELECT u.role, u.assigned_location_id INTO v_role, v_assigned_location_id FROM public.users u
     WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE FOR SHARE;
   IF v_role IS DISTINCT FROM 'SALES' THEN RAISE EXCEPTION 'Hanya Sales aktif yang dapat mengirim setoran.'; END IF;
+  IF v_assigned_location_id IS DISTINCT FROM p_location_id THEN RAISE EXCEPTION 'Lokasi setoran tidak sesuai penugasan Sales.'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.locations l WHERE l.id = p_location_id AND l.tenant_id = p_tenant_id AND l.type = 'SALES_AGENT') THEN
     RAISE EXCEPTION 'Lokasi Sales tidak valid.';
   END IF;
@@ -321,7 +329,7 @@ BEGIN
   SELECT
     COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method = 'CASH'), 0),
     COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method <> 'CASH'), 0),
-    COALESCE(pg_catalog.sum(CASE WHEN t.payment_method = 'CASH' THEN COALESCE(t.cash_received, t.total_amount) ELSE 0 END), 0),
+    COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method = 'CASH'), 0),
     COALESCE(pg_catalog.sum(CASE WHEN t.payment_method <> 'CASH' THEN t.total_amount ELSE 0 END), 0)
     INTO v_cash_sales, v_non_cash_sales, v_cash_received, v_non_cash_received
   FROM public.transactions t
