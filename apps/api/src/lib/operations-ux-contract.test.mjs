@@ -80,6 +80,7 @@ test("landing and business menu use consistent branding and payment copy", async
   assert.doesNotMatch(app, /Kelola Tim & Usaha/);
   assert.match(teamLocations, /Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales/);
   assert.match(warehouse, /Stok Sales adalah persediaan yang dibawa tim Sales di lapangan/);
+  assert.match(warehouse, /rincian stok Gudang, Toko, serta Stok Sales/);
   assert.match(warehouse, /<span className="text-xs font-semibold">Stok Sales<\/span>/);
   assert.match(salesView, /Belum ada Stok Sales yang ditugaskan/);
   assert.doesNotMatch(salesView, /lokasi Sales/);
