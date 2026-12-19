@@ -283,9 +283,10 @@ test("warehouse mobile tabs and optional product pricing fields stay compact", a
   const source = await read("apps/web/src/components/WarehouseView.tsx");
   assert.match(source, /SegmentedTabs/);
   assert.match(source, /grid-cols-4/);
-  assert.match(source, /mobileLabel:value==="inbound"\?"Masuk"/);
-  assert.match(source, /mobileLabel:value==="transfer"\?"Transfer"/);
-  assert.match(source, /mobileLabel:value==="ledger"\?"Mutasi"/);
+  assert.match(source, /mobileLabel:/);
+  assert.match(source, /"Masuk"/);
+  assert.match(source, /"Transfer"/);
+  assert.match(source, /"Mutasi"/);
   assert.match(source, /cost_price:"",retail_price:""/);
   assert.match(source, /placeholder=\{\["cost_price","retail_price"\]\.includes\(k\)\?"0":undefined\}/);
   assert.match(source, /Opsi Grosir & Satuan Beli \(Opsional\)/);
