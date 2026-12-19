@@ -18,7 +18,7 @@ test("owner sales performance attributes a return today to its original seller e
   assert.match(route, /\.in\("transaction\.user_id", salesIds\)/);
   assert.match(route, /\.gte\("created_at", from\)/);
   assert.match(route, /\.lte\("created_at", to\)/);
-  assert.match(route, /const salesId = row\.transaction\?\.user_id/);
+  assert.match(route, /const salesId = row\.transaction\?\.\[0\]\?\.user_id/);
   assert.match(route, /netBySales\.set\(salesId, \(netBySales\.get\(salesId\) \?\? 0\) - Number\(row\.total_refund \?\? 0\)\)/);
   assert.doesNotMatch(route, /transactionIds\.length|\.in\("transaction_id", transactionIds\)/);
   assert.doesNotMatch(route, /\.gte\("transaction\.created_at"/);
