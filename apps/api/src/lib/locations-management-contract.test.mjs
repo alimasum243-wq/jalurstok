@@ -41,10 +41,10 @@ test("location UI uses safe edit/delete dialogs and avoids shift terminology", a
 test("profile guide dismissal persists separately for each tenant in localStorage", async () => {
   const dashboard = await read("apps/web/src/components/OwnerDashboard.tsx");
   const app = await read("apps/web/src/App.tsx");
-  assert.match(dashboard, /jalurstok:profile-guide-dismissed:" \+ tenantId/);
-  assert.match(dashboard, /localStorage\.getItem\(profileGuideStorageKey\)/);
-  assert.match(dashboard, /localStorage\.setItem\(profileGuideStorageKey, "1"\)/);
-  assert.match(app, /tenantId=\{String\(me\.tenant\.id\)\}/);
+  assert.ok(dashboard.includes('"jalurstok:profile-guide-dismissed:" + tenantId'));
+  assert.ok(dashboard.includes("localStorage.getItem(profileGuideStorageKey)"));
+  assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey, "1")'));
+  assert.ok(app.includes("tenantId={String(me.tenant.id)}"));
 });
 
 test("business contact save immediately syncs the parent tenant state", async () => {
