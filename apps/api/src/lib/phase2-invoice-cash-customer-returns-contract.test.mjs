@@ -97,7 +97,7 @@ test("non-cash returns use the NON_CASH method and preserve full profit analytic
   }
   assert.ok(analytics.includes("oe.expense_date >= (p_from AT TIME ZONE 'Asia/Jakarta')::date"));
   assert.match(analytics, /ORDER BY operating_profit DESC/);
-  assert.match(analytics, /cr\\.created_at/);
+  assert.ok(analytics.includes("cr.created_at"));
 
   const summaryStart = api.indexOf('txRoutes.get("/summary"');
   const summaryEnd = api.indexOf('txRoutes.post("/:id/returns"', summaryStart);
