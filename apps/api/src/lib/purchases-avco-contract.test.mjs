@@ -43,7 +43,8 @@ test("purchase API scopes supplier and purchase operations to authenticated tena
   assert.match(route, /const allowed = \(role: string\) => \["OWNER", "WAREHOUSE_ADMIN"\]/);
   assert.match(route, /\.eq\("tenant_id", user\.tenant_id\)/);
   assert.match(route, /rpc\("process_stock_purchase"/);
-  assert.match(route, /purchaseRoutes\.patch\("\/suppliers"/);\n  assert.match(route, /purchaseRoutes\.patch\("\/suppliers\/:id"/);
+  assert.match(route, /purchaseRoutes\.patch\("\/suppliers"/);
+  assert.match(route, /purchaseRoutes\.patch\("\/suppliers\/:id"/);
   assert.match(index, /app\.route\("\/api\/purchases", purchaseRoutes\)/);
 });
 
