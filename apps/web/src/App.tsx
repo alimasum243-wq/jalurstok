@@ -310,21 +310,27 @@ export default function App() {
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
       {id:"WH" as const,label:"Stok",icon:Package,active:["WH","WOPS"] as Tab[]},
       {id:"TX" as const,label:"Laporan",icon:Receipt},
-      {id:"TEAM" as const,label:"Tim",icon:Users},\n      {id:"RECON" as const,label:"Tutup Kasir",icon:Receipt},\n      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
+      {id:"TEAM" as const,label:"Tim",icon:Users},
+      {id:"RECON" as const,label:"Tutup Kasir",icon:Receipt},
+      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[]),
     ...(!isOwner&&role==="CASHIER"?[
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
-      {id:"TX" as const,label:"Riwayat",icon:History}
+      {id:"TX" as const,label:"Riwayat",icon:History},
+      {id:"RECON" as const,label:"Tutup Kasir",icon:Receipt},
+      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[]),
     ...(!isOwner&&role==="SALES"&&salesFeaturesEnabled?[
       {id:"POS" as const,label:"Penjualan",icon:ShoppingCart},
       {id:"OPS" as const,label:"Setoran",icon:ClipboardList},
-      {id:"TX" as const,label:"Riwayat",icon:History}
+      {id:"TX" as const,label:"Riwayat",icon:History},
+      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[]),
     ...(!isOwner&&role==="WAREHOUSE_ADMIN"?[
       {id:"WH" as const,label:"Gudang",icon:Warehouse},
       {id:"WOPS" as const,label:"Operasional",icon:Package},
-      {id:"TX" as const,label:"Riwayat",icon:History}
+      {id:"TX" as const,label:"Riwayat",icon:History},
+      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[])
   ];
   return <div className="min-h-screen bg-[var(--color-js-canvas)] pb-24 md:pb-6">
@@ -351,7 +357,9 @@ export default function App() {
         {tab==="WH"?<WarehouseView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""}/>:<WarehouseOperationsView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only}/>}
       </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} role={role}/>}
-      {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}\n      {tab==="RECON"&&["OWNER","CASHIER"].includes(role)&&<ReconciliationView role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} readOnly={me.access.read_only}/> }\n      {tab==="ACT"&&<ActivitiesView userId={me.user.id} role={role} readOnly={me.access.read_only}/> }
+      {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
+      {tab==="RECON"&&["OWNER","CASHIER"].includes(role)&&<ReconciliationView role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} readOnly={me.access.read_only}/> }
+      {tab==="ACT"&&<ActivitiesView userId={me.user.id} role={role} readOnly={me.access.read_only}/> }
       {tab==="TEAM"&&isOwner&&<TeamLocationsView readOnly={me.access.read_only} businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address} onContactSaved={(contact)=>setMe(current=>current?{...current,tenant:{...current.tenant,...contact}}:current)} onNameSaved={(businessName)=>setMe(current=>current?{...current,tenant:{...current.tenant,business_name:businessName}}:current)} onLogoSaved={(logoUrl)=>setMe(current=>current?{...current,tenant:{...current.tenant,logo_url:logoUrl}}:current)}/>}
       </Suspense>
     </main>
