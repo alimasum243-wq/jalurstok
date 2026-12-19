@@ -200,14 +200,15 @@ DECLARE
   v_balance INTEGER; v_old_stock BIGINT; v_old_cost NUMERIC(14,2);
   v_refund NUMERIC(14,2) := 0; v_count INTEGER := 0;
 BEGIN
+  IF p_tenant_id IS NULL OR p_user_id IS NULL OR p_transaction_id IS NULL OR p_return_location_id IS NULL
+    OR p_reason IS NULL OR pg_catalog.length(pg_catalog.btrim(p_reason)) NOT BETWEEN 1 AND 500
+    OR p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array'
+    OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Data retur tidak valid.';
+  END IF;
   SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id = p_tenant_id FOR SHARE;
   IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
   PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
-  IF p_tenant_id IS NULL OR p_user_id IS NULL OR p_transaction_id IS NULL OR p_return_location_id IS NULL
-    OR p_reason IS NULL OR pg_catalog.length(pg_catalog.btrim(p_reason)) NOT BETWEEN 1 AND 500
-    OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
-    RAISE EXCEPTION 'Data retur tidak valid.';
-  END IF;
   SELECT * INTO v_user FROM public.users u WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE;
   IF NOT FOUND OR v_user.role NOT IN ('OWNER', 'WAREHOUSE_ADMIN', 'CASHIER') THEN RAISE EXCEPTION 'Pengguna tidak berwenang membuat retur.'; END IF;
   IF v_user.role <> 'OWNER' AND v_user.assigned_location_id IS DISTINCT FROM p_return_location_id THEN RAISE EXCEPTION 'Lokasi retur tidak sesuai penugasan pengguna.'; END IF;
