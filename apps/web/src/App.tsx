@@ -320,9 +320,9 @@ export default function App() {
       {id:"RECON" as const,label:"Tutup Kasir",icon:Receipt},
       {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[]),
-    ...(!isOwner&&role==="SALES"&&salesFeaturesEnabled?[
+    ...(!isOwner&&role==="SALES"?[
       {id:"POS" as const,label:"Penjualan",icon:ShoppingCart},
-      {id:"OPS" as const,label:"Setoran",icon:ClipboardList},
+      ...(salesFeaturesEnabled?[{id:"OPS" as const,label:"Setoran",icon:ClipboardList}]:[]),
       {id:"TX" as const,label:"Riwayat",icon:History},
       {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[]),
