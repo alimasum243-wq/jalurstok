@@ -147,6 +147,7 @@ export default function App() {
     return()=>{document.removeEventListener("pointerdown",onPointerDown);document.removeEventListener("keydown",onKeyDown);};
   },[menuOpen]);
   const sessionUserId = (session as { user?: { id?: string } } | null)?.user?.id ?? null;
+  useEffect(()=>{if(me?.user.role==="SALES"&&me.subscription?.plan_id!=="SALES_PRO"&&me.subscription?.plan?.allow_stock_transfer!==true&&tab==="OPS")setTab("POS");},[me,tab]);
   useEffect(()=>{setMenuOpen(false);},[tab]);
   useEffect(()=>{
     if(!me || !sessionUserId || isAdminPath)return;
@@ -296,7 +297,7 @@ export default function App() {
 
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
-  const isOwner=role==="OWNER";\n  const salesFeaturesEnabled=me.subscription?.plan_id==="SALES_PRO"||me.subscription?.plan?.allow_stock_transfer===true;\n  if(role==="SALES"&&!salesFeaturesEnabled&&tab==="OPS")setTab("POS");
+  const isOwner=role==="OWNER";\n  const salesFeaturesEnabled=me.subscription?.plan_id==="SALES_PRO"||me.subscription?.plan?.allow_stock_transfer===true;\n
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
     const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
     ...(isOwner?[
