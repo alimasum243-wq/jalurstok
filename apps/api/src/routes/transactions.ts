@@ -85,10 +85,11 @@ txRoutes.get("/summary", async (c) => {
   if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
   const rows = data ?? [];
   let returnQuery = createAdminClient(c.env).from("customer_returns")
-    .select("customer_return_items(refund_subtotal)")
-    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString());
+    .select("customer_return_items(refund_subtotal),transaction:transactions!customer_returns_transaction_id_fkey!inner(location_id,voided_at)")
+    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString())
+    .is("transaction.voided_at", null);
   if (["CASHIER", "SALES"].includes(user.role)) {
-    returnQuery = returnQuery.eq("return_location_id", user.assigned_location_id);
+    returnQuery = returnQuery.eq("transaction.location_id", user.assigned_location_id);
   }
   const { data: returnRows, error: returnError } = await returnQuery.limit(10000);
   if (returnError) return c.json({ success: false, message: "Gagal memuat ringkasan retur." }, 500);
