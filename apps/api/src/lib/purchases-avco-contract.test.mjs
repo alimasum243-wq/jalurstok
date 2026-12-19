@@ -15,7 +15,7 @@ test("purchase schema is additive, tenant-scoped, and does not rewrite historica
     assert.match(sql, new RegExp("public\\." + table + "[\\s\\S]*?FROM PUBLIC, anon, authenticated"));
   }
   assert.match(sql, /FOREIGN KEY \(tenant_id, supplier_id\)/);
-  assert.match(sql, /public\.current_user_tenant_id\(\)/);
+  assert.match(sql, /public\.current_user_tenant_id\(\)/);\n  assert.match(sql, /GRANT ALL PRIVILEGES ON TABLE public\.suppliers, public\.stock_purchases, public\.stock_purchase_items[\\s\\S]*TO service_role/);
   assert.doesNotMatch(sql, /UPDATE public\.transaction_items|cost_price_snapshot\s*=/i);
 });
 
