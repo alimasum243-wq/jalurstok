@@ -82,6 +82,9 @@ BEGIN
     v_qty_base := v_item.qty_input::BIGINT * CASE WHEN v_item.use_purchase_unit THEN v_conversion::BIGINT ELSE 1::BIGINT END;
     IF v_qty_base < 1 OR v_qty_base > 2147483647 THEN RAISE EXCEPTION 'Jumlah hasil konversi melebihi batas penyimpanan.'; END IF;
     v_unit_cost_input := v_item.unit_cost;
+    IF v_unit_cost_input IS NOT NULL AND v_unit_cost_input <= 0 THEN
+      RAISE EXCEPTION 'Detail barang pembelian tidak valid.';
+    END IF;
     v_unit_cost_base := CASE WHEN v_unit_cost_input IS NULL THEN NULL
       WHEN v_item.use_purchase_unit THEN v_unit_cost_input / v_conversion ELSE v_unit_cost_input END;
     v_subtotal := CASE WHEN v_unit_cost_base IS NULL THEN NULL ELSE (v_qty_base * v_unit_cost_base)::NUMERIC(14,2) END;
@@ -159,12 +162,15 @@ BEGIN
   SELECT COALESCE(pg_catalog.sum(s.quantity), 0)::BIGINT INTO v_old_stock
     FROM public.location_stocks s WHERE s.tenant_id = p_tenant_id AND s.product_id = p_product_id;
   INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity, updated_at)
-    VALUES (p_tenant_id, p_location_id, p_product_id, v_qty::INTEGER, pg_catalog.now())
-    ON CONFLICT (location_id, product_id)
-    DO UPDATE SET quantity = public.location_stocks.quantity + EXCLUDED.quantity, updated_at = pg_catalog.now()
-    WHERE public.location_stocks.tenant_id = EXCLUDED.tenant_id
-    RETURNING quantity INTO v_balance;
+    VALUES (p_tenant_id, p_location_id, p_product_id, 0, pg_catalog.now())
+    ON CONFLICT (location_id, product_id) DO NOTHING;
+  SELECT s.quantity INTO v_balance FROM public.location_stocks s
+    WHERE s.tenant_id = p_tenant_id AND s.location_id = p_location_id AND s.product_id = p_product_id FOR UPDATE;
   IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'; END IF;
+  IF v_balance::BIGINT + v_qty > 2147483647 THEN RAISE EXCEPTION 'Saldo stok melebihi batas penyimpanan.'; END IF;
+  UPDATE public.location_stocks s SET quantity = s.quantity + v_qty::INTEGER, updated_at = pg_catalog.now()
+    WHERE s.tenant_id = p_tenant_id AND s.location_id = p_location_id AND s.product_id = p_product_id
+    RETURNING s.quantity INTO v_balance;
   INSERT INTO public.stock_ledgers (tenant_id, location_id, product_id, reference_type, qty_change, balance_after, notes, created_by)
     VALUES (p_tenant_id, p_location_id, p_product_id, 'INBOUND', v_qty::INTEGER, v_balance,
       COALESCE(NULLIF(pg_catalog.btrim(p_notes), ''), 'Stok masuk'), p_user_id);
@@ -193,6 +199,9 @@ DECLARE
   v_balance INTEGER; v_old_stock BIGINT; v_old_cost NUMERIC(14,2);
   v_refund NUMERIC(14,2) := 0; v_count INTEGER := 0;
 BEGIN
+  SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id = p_tenant_id FOR SHARE;
+  IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
+  PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
   IF p_tenant_id IS NULL OR p_user_id IS NULL OR p_transaction_id IS NULL OR p_return_location_id IS NULL
     OR p_reason IS NULL OR pg_catalog.length(pg_catalog.btrim(p_reason)) NOT BETWEEN 1 AND 500
     OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
@@ -216,7 +225,10 @@ BEGIN
   INSERT INTO public.customer_returns (tenant_id, transaction_id, return_location_id, reason, settlement_type, refund_payment_method, created_by)
     VALUES (p_tenant_id, p_transaction_id, p_return_location_id, pg_catalog.btrim(p_reason), p_settlement_type, p_refund_payment_method, p_user_id)
     RETURNING id INTO v_return_id;
-  FOR v_item IN SELECT value FROM pg_catalog.jsonb_array_elements(p_items)
+  FOR v_item IN
+    SELECT e.value
+    FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
+    ORDER BY (e.value->>'transaction_item_id')::UUID
   LOOP
     IF pg_catalog.jsonb_typeof(v_item) <> 'object' OR COALESCE(v_item->>'transaction_item_id', '') = ''
       OR COALESCE(v_item->>'qty', '') !~ '^[0-9]+$' THEN RAISE EXCEPTION 'Item retur tidak valid.'; END IF;
@@ -238,8 +250,10 @@ BEGIN
       VALUES (p_tenant_id, p_return_location_id, v_ti.product_id, v_qty)
       ON CONFLICT (location_id, product_id)
       DO UPDATE SET quantity = public.location_stocks.quantity + EXCLUDED.quantity, updated_at = pg_catalog.now()
+      WHERE public.location_stocks.tenant_id = EXCLUDED.tenant_id
       RETURNING quantity INTO v_balance;
-    IF v_ti.cost_price_snapshot IS NOT NULL AND v_ti.cost_price_snapshot >= 0 AND v_old_stock > 0 THEN
+    IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'; END IF;
+    IF v_ti.cost_price_snapshot IS NOT NULL AND v_ti.cost_price_snapshot >= 0 THEN
       UPDATE public.products p SET cost_price = public.recalculate_weighted_avco(v_old_stock, v_old_cost, v_qty, v_ti.cost_price_snapshot)
         WHERE p.id = v_ti.product_id AND p.tenant_id = p_tenant_id;
     END IF;
@@ -313,7 +327,7 @@ BEGIN
   END IF;
   SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id = p_tenant_id FOR SHARE;
   IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
-  PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
+  PERFORM public.assert_active_subscription(p_tenant_id, TRUE);
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     p_tenant_id::TEXT || ':' || p_user_id::TEXT || ':' || v_today::TEXT, 0
   ));
@@ -328,10 +342,8 @@ BEGIN
   v_end := (v_today + 1)::TIMESTAMP AT TIME ZONE 'Asia/Jakarta';
   SELECT
     COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method = 'CASH'), 0),
-    COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method <> 'CASH'), 0),
-    COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method = 'CASH'), 0),
-    COALESCE(pg_catalog.sum(CASE WHEN t.payment_method <> 'CASH' THEN t.total_amount ELSE 0 END), 0)
-    INTO v_cash_sales, v_non_cash_sales, v_cash_received, v_non_cash_received
+    COALESCE(pg_catalog.sum(t.total_amount) FILTER (WHERE t.payment_method <> 'CASH'), 0)
+    INTO v_cash_sales, v_non_cash_sales
   FROM public.transactions t
   WHERE t.tenant_id = p_tenant_id AND t.location_id = p_location_id AND t.user_id = p_user_id
     AND t.voided_at IS NULL AND t.created_at >= v_start AND t.created_at < v_end;
