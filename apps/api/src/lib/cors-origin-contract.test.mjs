@@ -23,7 +23,7 @@ test("Pages Preview origins are accepted only by the staging CORS branch", async
 
   assert.match(source, /origin:\s*\(origin,\s*c\)\s*=>\s*\{/);
   assert.match(source, /c\.env\.APP_ENV\s*===\s*"staging"\s*&&\s*stagingPagesPreviewOrigin\.test\(origin\)/);
-  assert.match(source, /const stagingPagesPreviewOrigin = \/\^https:\\\/\\\/[a-z0-9-\]\+\\\.jalurstok-web\\\.pages\\\.dev\$\//);
+  assert.ok(source.includes("const stagingPagesPreviewOrigin = /^https:\\/\\/[a-z0-9-]+\\.jalurstok-web\\.pages\\.dev$/;"));
 
   const previewOrigin = /^https:\/\/[a-z0-9-]+\.jalurstok-web\.pages\.dev$/;
   for (const valid of [
