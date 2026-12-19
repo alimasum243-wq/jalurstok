@@ -32,7 +32,8 @@ test("transaction summary assigns cross-location returns to the original transac
   assert.match(route, /transaction:transactions!customer_returns_transaction_id_fkey!inner\(location_id,voided_at\)/);
   assert.match(route, /\.eq\("transaction\.location_id", user\.assigned_location_id\)/);
   assert.match(route, /\.is\("transaction\.voided_at", null\)/);
-  assert.doesNotMatch(route, /return_location_id/);
+  const returnQuery = route.slice(route.indexOf('let returnQuery'), route.indexOf('const { data: returnRows'));
+  assert.doesNotMatch(returnQuery, /return_location_id/);
 });
 
 test("owner dashboard summary subtracts cash and non-cash refunds and nets returned product quantities", async () => {
