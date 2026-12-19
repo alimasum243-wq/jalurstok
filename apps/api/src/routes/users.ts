@@ -139,7 +139,13 @@ routes.patch("/:id", async (c) => {
       }
       return c.json({ success: false, message: changesEmail ? "Profil gagal diperbarui. Email autentikasi dikembalikan ke alamat sebelumnya." : password ? "Kata sandi telah diubah, tetapi profil gagal diperbarui. Muat ulang data sebelum mencoba kembali." : "Gagal memperbarui akun." }, 500);
     }
-    if (!updated) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
+    if (!updated) {
+      if (changesEmail && email) {
+        const { error: rollbackError } = await admin.auth.admin.updateUserById(userId, { email: target.email, email_confirm: true });
+        if (rollbackError) console.error("Failed to roll back employee auth email after missing profile update");
+      }
+      return c.json({ success: false, message: "Akun tidak ditemukan. Email autentikasi dikembalikan ke alamat sebelumnya jika sudah berubah." }, 404);
+    }
     data = updated;
   }
 
