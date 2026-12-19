@@ -215,10 +215,10 @@ superRoutes.delete("/tenants/:id", async (c) => {
 
   // Remove rows with restrictive user foreign keys before tenant/user cleanup.
   const childDeletes = [
+    ["transaction_returns", "tenant_id"],
     ["transactions", "tenant_id"],
     ["operating_expenses", "tenant_id"],
     ["sales_deposits", "tenant_id"],
-    ["transaction_returns", "tenant_id"],
     ["product_import_batches", "tenant_id"]
   ] as const;
   for (const [table, column] of childDeletes) {
