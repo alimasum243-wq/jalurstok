@@ -8,6 +8,7 @@ on:
       - fix/performance-stability-import-products-batch-1
       - feat/product-excel-import-batch-1
       - feat/operations-ux-receipts-stock-initial
+      - fix/thermal-receipt-verification-barcode-pos-location
   pull_request:
     branches:
       - main
@@ -37,3 +38,22 @@ jobs:
         run: npm run typecheck:web
       - name: Build web
         run: npm run build:web
+      - name: Verify browser bundles contain no bare dynamic imports for PDF/barcode libraries
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdir, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+          const directory = "apps/web/dist/assets";
+          const files = (await readdir(directory)).filter((file) => file.endsWith(".js"));
+          const bareImport = /import\s*\(\s*["'](?:jspdf|jsbarcode|qrcode)["']\s*\)/;
+          const failures = [];
+          for (const file of files) {
+            const source = await readFile(join(directory, file), "utf8");
+            if (bareImport.test(source)) failures.push(file);
+          }
+          if (failures.length) {
+            console.error("Bare dynamic imports remain in:", failures.join(", "));
+            process.exit(1);
+          }
+          console.log("Verified", files.length, "browser bundles: no bare jspdf/jsbarcode/qrcode imports.");
+          NODE
