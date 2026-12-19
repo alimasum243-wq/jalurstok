@@ -95,7 +95,7 @@ test("non-cash returns use the NON_CASH method and preserve full profit analytic
   for (const field of ["total_gross_profit", "total_expenses", "total_operating_profit", "operating_expenses"]) {
     assert.ok(analytics.includes(field), `Missing profit analytics field: ${field}`);
   }
-  assert.match(analytics, /operating_expenses[\\s\\S]*AT TIME ZONE 'Asia\\/Jakarta'/);
+  assert.ok(analytics.includes("oe.expense_date >= (p_from AT TIME ZONE 'Asia/Jakarta')::date"));
   assert.match(analytics, /ORDER BY operating_profit DESC/);
   assert.match(analytics, /cr\\.created_at/);
 
