@@ -6,6 +6,17 @@ import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
+function resolveDamagedProduct(value: unknown): { id: string; name: string; cost_price: number } | null {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!candidate || typeof candidate !== "object") return null;
+  const product = candidate as Record<string, unknown>;
+  return {
+    id: String(product.id ?? ""),
+    name: String(product.name ?? "Produk"),
+    cost_price: Number(product.cost_price ?? 0),
+  };
+}
+
 const depositSchema = z.object({ deposit_amount: z.number().finite().min(0).max(1_000_000_000_000), notes: z.string().trim().max(500).optional().nullable() });
 const reviewSchema = z.object({ status: z.enum(["ACCEPTED", "NEEDS_CORRECTION"]), review_note: z.string().trim().max(500).optional().nullable() });
 const expenseCategories = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "PACKAGING", "MARKETING", "MAINTENANCE", "OTHER"] as const;
@@ -318,9 +329,9 @@ routes.get("/owner/sales-performance", async (c) => {
   const damagedProducts = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
   for (const record of damageResult.data ?? []) {
     const owners = salesByLocation.get(record.sales_location_id) ?? [];
-    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number }[] | { id: string; name: string; cost_price: number } | null }>) {
+    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: unknown }>) {
       const qty = Number(item.qty_damaged ?? 0);
-      const linkedProduct = Array.isArray(item.product) ? item.product[0] : item.product;
+      const linkedProduct = resolveDamagedProduct(item.product);
       const unitCost = Number(linkedProduct?.cost_price ?? 0);
       if (qty <= 0) continue;
       const productId = linkedProduct?.id ?? "unknown";
@@ -369,7 +380,7 @@ routes.get("/damaged-goods", async (c) => {
   const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
   if (error) return c.json({ success: false, message: "Gagal memuat laporan barang rusak." }, 500);
   const products = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
-  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number }[] | { id: string; name: string; cost_price: number } | null }>) {
+  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: unknown }>) {
     const qty = Number(item.qty_damaged ?? 0);
     const linkedProduct = Array.isArray(item.product) ? item.product[0] : item.product;
     const unitCost = Number(linkedProduct?.cost_price ?? 0);
