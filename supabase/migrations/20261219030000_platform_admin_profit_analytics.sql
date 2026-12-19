@@ -24,7 +24,7 @@ AS $$
       LEFT JOIN LATERAL (
         SELECT COALESCE(SUM(ti.cost_price_snapshot * ti.qty), 0) AS cogs
         FROM public.transaction_items AS ti
-        WHERE ti.transaction_id = active_tx.id AND ti.tenant_id = active_tx.tenant_id
+        WHERE ti.transaction_id = active_tx.id
       ) AS items ON TRUE
       WHERE active_tx.tenant_id = t.id
         AND active_tx.voided_at IS NULL
