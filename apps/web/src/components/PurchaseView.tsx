@@ -9,11 +9,11 @@ type Product = { id:string; name:string; sku:string; base_unit:string; purchase_
 type Location = { id:string; name:string; is_locked:boolean };
 type Supplier = { id:string; name:string; phone:string|null; is_active:boolean };
 type PurchaseItem = { product_id:string; qty_input:string; use_purchase_unit:boolean; unit_cost:string };
-type Purchase = { id:string; supplier_invoice:string|null; total_cost:number; created_at:string; supplier?:{name:string}|null; location?:{name:string}|null; items:Array<{qty_base:number;unit_cost_base:number|null;product?:{name:string;sku:string}|null}> };
+type Purchase = { id:string; supplier_invoice:string|null; total_cost:number; created_at:string; status:string; expected_date:string|null; received_at:string|null; supplier?:{name:string}|null; location?:{name:string}|null; items:Array<{id:string;product_id:string;qty_base:number;qty_received_base:number;unit_cost_base:number|null;product?:{name:string;sku:string}|null}> };
 type Api<T> = { data?:T; message?:string };
 const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
 
-export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClose:()=>void;onSaved:()=>void}){
+export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null}){
  const [locations,setLocations]=useState<Location[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);
@@ -30,6 +30,10 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
  const [error,setError]=useState("");
  const [success,setSuccess]=useState("");
  const [scannerOpen,setScannerOpen]=useState(false);
+ const [mode,setMode]=useState<"direct"|"po">("direct");
+ const [expectedDate,setExpectedDate]=useState("");
+ const [receivingPurchaseId,setReceivingPurchaseId]=useState<string|null>(null);
+ const [receiveAmounts,setReceiveAmounts]=useState<Record<string,string>>({});
 
  function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");setSuccess("Produk ditemukan: "+product.name);}
  async function load(){
@@ -46,6 +50,7 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
   setLocationId(current=>current||activeLocations[0]?.id||"");
  }
  useEffect(()=>{if(open){setError("");void load().catch(e=>setError(e instanceof Error?e.message:"Gagal memuat pembelian."));}},[open]);
+ useEffect(()=>{if(open&&prefill){setMode("po");setItems([{product_id:prefill.product_id,qty_input:String(prefill.qty),use_purchase_unit:false,unit_cost:""}]);}},[open,prefill?.product_id,prefill?.qty]);
  const estimated=useMemo(()=>items.reduce((sum,item)=>sum+(item.unit_cost.trim()?Number(item.qty_input)*Number(item.unit_cost):0),0),[items]);
  function update(index:number,patch:Partial<PurchaseItem>){setItems(current=>current.map((item,i)=>i===index?{...item,...patch}:item));}
  async function addSupplier(){
@@ -60,15 +65,34 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
   setBusy(true);setError("");setSuccess("");
   try{
    const payload={location_id:locationId,supplier_id:supplierId||null,supplier_invoice:invoice||null,notes:notes||null,items:items.map(x=>({product_id:x.product_id,qty_input:Number(x.qty_input),use_purchase_unit:x.use_purchase_unit,unit_cost:x.unit_cost.trim()?Number(x.unit_cost):null}))};
-   const r=await apiFetch<Api<{purchase_id:string}>>("/api/purchases",{method:"POST",body:JSON.stringify(payload)});
+   const r=await apiFetch<Api<{purchase_id:string}>>(mode==="po"?"/api/purchases/orders":"/api/purchases",{method:"POST",body:JSON.stringify(mode==="po"?{...payload,status:"ORDERED",expected_date:expectedDate||null}:payload)});
    if(!r.ok)throw new Error(r.data.message||"Pembelian gagal disimpan.");
-   setSuccess("Pembelian berhasil dicatat dan stok diperbarui.");
-   setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");
+   setSuccess(mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.");
+   setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");setExpectedDate("");
    await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
  }
+ async function receivePurchase(row:Purchase){
+  setBusy(true);setError("");setSuccess("");
+  try{
+   const receiveItems=row.items.map(item=>({product_id:item.product_id,qty_receive_base:Number(receiveAmounts[item.id]??(item.qty_base-item.qty_received_base))})).filter(item=>item.qty_receive_base>0);
+   if(!receiveItems.length)throw new Error("Masukkan jumlah barang yang diterima.");
+   const r=await apiFetch<Api<unknown>>("/api/purchases/"+row.id+"/receive",{method:"POST",body:JSON.stringify({items:receiveItems,notes:"Penerimaan barang dari PO"})});
+   if(!r.ok)throw new Error(r.data.message||"Penerimaan barang gagal.");
+   setSuccess("Penerimaan barang berhasil dicatat.");setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
+  }catch(e){setError(e instanceof Error?e.message:"Penerimaan barang gagal.");}finally{setBusy(false);}
+ }
+ async function cancelPurchase(id:string){
+  setBusy(true);setError("");setSuccess("");
+  try{const r=await apiFetch<Api<unknown>>("/api/purchases/"+id+"/cancel",{method:"PATCH"});if(!r.ok)throw new Error(r.data.message||"Pesanan gagal dibatalkan.");setSuccess("Pesanan berhasil dibatalkan.");await load();onSaved();}
+  catch(e){setError(e instanceof Error?e.message:"Pesanan gagal dibatalkan.");}finally{setBusy(false);}
+ }
  return <><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handlePurchaseScan}/><Modal open={open} onClose={onClose} title="Pembelian Stok" className="max-w-3xl">
   <div className="space-y-5">
+   <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+    <button type="button" onClick={()=>setMode("direct")} className={"min-h-10 rounded-lg text-sm font-semibold "+(mode==="direct"?"bg-white text-[#102b5c] shadow":"text-slate-600")}>Terima Langsung</button>
+    <button type="button" onClick={()=>setMode("po")} className={"min-h-10 rounded-lg text-sm font-semibold "+(mode==="po"?"bg-white text-[#102b5c] shadow":"text-slate-600")}>Buat Pesanan (PO)</button>
+   </div>
    <form onSubmit={submit} className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
      <Field label="Lokasi penerima"><Select required value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="">Pilih lokasi</option>{locations.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
@@ -83,6 +107,7 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
      <Input aria-label="Nomor telepon pemasok" placeholder="No. HP (opsional)" value={supplierPhone} onChange={e=>setSupplierPhone(e.target.value)}/>
      <Button type="button" disabled={busy||newSupplier.trim().length<2} onClick={()=>void addSupplier()}>Simpan</Button>
     </div>}
+    {mode==="po"&&<Field label="Perkiraan tanggal tiba (opsional)"><Input type="date" value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></Field>}
     <Field label="Nomor faktur (opsional)"><Input maxLength={80} value={invoice} onChange={e=>setInvoice(e.target.value)} placeholder="Nomor faktur pemasok"/></Field>
     <div className="space-y-3">
      {items.map((item,index)=>{
@@ -104,13 +129,16 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
     <div className="flex items-center justify-between rounded-xl bg-blue-50 p-3"><span className="text-sm font-semibold text-blue-950">Perkiraan total dari harga yang diisi</span><b className="text-blue-950">{money(estimated)}</b></div>
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {success&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-    <Button type="submit" className="w-full" disabled={busy||!locationId||items.some(x=>!x.product_id)}>{busy?"Memproses...":"Simpan Pembelian & Tambah Stok"}</Button>
+    <Button type="submit" className="w-full" disabled={busy||!locationId||items.some(x=>!x.product_id)}>{busy?"Memproses...":mode==="po"?"Buat PO — Stok Belum Bertambah":"Terima Langsung & Tambah Stok"}</Button>
    </form>
    <section className="border-t border-slate-200 pt-4">
     <h3 className="mb-3 font-bold text-slate-900">Riwayat pembelian terakhir</h3>
     {history.length===0?<p className="text-sm text-slate-500">Belum ada pembelian.</p>:<div className="max-h-64 space-y-2 overflow-y-auto">{history.map(row=><article key={row.id} className="rounded-xl border border-slate-200 p-3">
      <div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-sm">{row.supplier?.name??"Tanpa pemasok"}</b><p className="text-xs text-slate-500">{row.location?.name??"Lokasi"} · {new Date(row.created_at).toLocaleString("id-ID")}</p>{row.supplier_invoice&&<p className="text-xs text-slate-500">Faktur: {row.supplier_invoice}</p>}</div><b className="text-sm tabular-nums">{money(Number(row.total_cost))}</b></div>
-     <ul className="mt-2 space-y-1 text-xs text-slate-600">{row.items.map((it,i)=><li key={i}>{it.product?.name??"Produk"} · {it.qty_base} unit dasar · {it.unit_cost_base==null?"harga tidak dicatat":money(Number(it.unit_cost_base))+"/unit"}</li>)}</ul>
+     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span className={"rounded-full px-2 py-1 font-semibold "+(row.status==="RECEIVED"?"bg-emerald-100 text-emerald-800":row.status==="PARTIAL"?"bg-amber-100 text-amber-800":row.status==="CANCELLED"?"bg-slate-100 text-slate-600":"bg-blue-100 text-blue-800")}>{row.status==="ORDERED"?"Dipesan":row.status==="PARTIAL"?"Diterima Sebagian":row.status==="RECEIVED"?"Selesai":row.status==="CANCELLED"?"Dibatalkan":"Draft"}</span>{row.expected_date&&<span className="text-slate-500">Perkiraan tiba {row.expected_date}</span>}</div>
+     <ul className="mt-2 space-y-2 text-xs text-slate-600">{row.items.map((it,i)=><li key={it.id??i}><div>{it.product?.name??"Produk"} · {it.qty_received_base}/{it.qty_base} unit dasar diterima · {it.unit_cost_base==null?"harga tidak dicatat":money(Number(it.unit_cost_base))+"/unit"}</div>{receivingPurchaseId===row.id&&row.status!=="RECEIVED"&&row.status!=="CANCELLED"&&<label className="mt-1 flex items-center gap-2">Terima sekarang <Input type="number" min="0" max={it.qty_base-it.qty_received_base} value={receiveAmounts[it.id]??String(it.qty_base-it.qty_received_base)} onChange={e=>setReceiveAmounts(current=>({...current,[it.id]:e.target.value}))}/></label>}</li>)}</ul>
+     {(row.status==="ORDERED"||row.status==="PARTIAL")&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" onClick={()=>{if(receivingPurchaseId===row.id){void receivePurchase(row);}else{setReceivingPurchaseId(row.id);setReceiveAmounts(Object.fromEntries(row.items.map(it=>[it.id,String(it.qty_base-it.qty_received_base)])));}}}>{receivingPurchaseId===row.id?"Konfirmasi Penerimaan":"Terima Barang"}</Button></div>}
+     {(row.status==="DRAFT"||row.status==="ORDERED")&&row.items.every(it=>it.qty_received_base===0)&&<Button type="button" variant="danger" onClick={()=>void cancelPurchase(row.id)}>Batalkan</Button>}
     </article>)}</div>}
    </section>
   </div>

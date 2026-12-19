@@ -46,6 +46,29 @@ inventoryRoutes.get("/balances",async c=>{
  const pm=new Map((products.data??[]).map(x=>[x.id,x]));const lm=new Map((locations.data??[]).map(x=>[x.id,x]));
  return c.json({success:true,data:rows.map(x=>({...x,product:pm.get(x.product_id)??null,location:lm.get(x.location_id)??null})).filter(x=>x.product&&x.location)});
 });
+inventoryRoutes.get("/replenishment",async c=>{
+ const {user,subscription}=c.get("auth");
+ if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const admin=createAdminClient(c.env);
+ const [products,stocks,locations]=await Promise.all([
+  admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("name").limit(1000),
+  admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).limit(10000),
+  admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).limit(500)
+ ]);
+ if(products.error||stocks.error||locations.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
+ const salesEnabled=subscription.plan?.allow_stock_transfer===true;
+ const visibleLocations=(locations.data??[]).filter(location=>salesEnabled||location.type!=="SALES_AGENT");
+ const visibleIds=new Set(visibleLocations.map(location=>location.id));
+ const locationMap=new Map(visibleLocations.map(location=>[location.id,location]));
+ const stockRows=stocks.data??[];
+ const data=(products.data??[]).map(product=>{
+  const rows=stockRows.filter(row=>row.product_id===product.id&&visibleIds.has(row.location_id));
+  const totalStock=rows.reduce((sum,row)=>sum+Number(row.quantity??0),0);
+  const suggestedQty=Math.max(1,product.reorder_qty??(Number(product.min_stock)*2-totalStock));
+  return {...product,total_stock:totalStock,suggested_qty:suggestedQty,locations:rows.map(row=>({...row,location:locationMap.get(row.location_id)}))};
+ }).filter(product=>product.total_stock<=product.min_stock);
+ return c.json({success:true,data});
+});
 inventoryRoutes.post("/opname",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const p=opnameSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data stock opname tidak valid."},400);

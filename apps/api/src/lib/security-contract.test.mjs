@@ -290,7 +290,7 @@ test("warehouse mobile tabs and optional product pricing fields stay compact", a
   assert.match(source, /cost_price:"",retail_price:""/);
   assert.match(source, /placeholder=\{\["cost_price","retail_price"\]\.includes\(k\)\?"0":undefined\}/);
   assert.match(source, /Opsi Grosir & Satuan Beli \(Opsional\)/);
-  assert.match(source, /setAdvancedOptionsOpen\(p\.wholesale_price!=null\|\|conversionRate>1\)/);
+  assert.match(source, /setAdvancedOptionsOpen\(p\.wholesale_price!=null\|\|conversionRate>1\|\|/);
 });
 
 
