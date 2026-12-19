@@ -45,7 +45,7 @@ const plans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Untuk usaha dengan tim Sales dan beberapa titik penjualan.",
+    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Termasuk akses trial 14 hari.",
     points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
     featured: true,
   },
