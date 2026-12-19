@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
 import ProductQuickSearch from "./ProductQuickSearch";
@@ -50,7 +50,7 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
   try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);setSuccess("Pemasok berhasil ditambahkan.");}
   catch(e){setError(e instanceof Error?e.message:"Gagal menambah pemasok.");}finally{setBusy(false);}
  }
- async function submit(event:React.FormEvent){
+ async function submit(event:FormEvent){
   event.preventDefault();if(busy)return;
   if(!locationId||items.some(x=>!x.product_id||!Number.isInteger(Number(x.qty_input))||Number(x.qty_input)<1)){setError("Lengkapi lokasi, produk, dan jumlah barang.");return;}
   setBusy(true);setError("");setSuccess("");
@@ -95,12 +95,12 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
       </section>;
      })}
     </div>
-    <Button type="button" variant="secondary" block onClick={()=>setItems(current=>[...current,{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}])}>+ Tambah barang</Button>
+    <Button type="button" variant="secondary" className="w-full" onClick={()=>setItems(current=>[...current,{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}])}>+ Tambah barang</Button>
     <Field label="Catatan (opsional)"><Textarea maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)} rows={2}/></Field>
     <div className="flex items-center justify-between rounded-xl bg-blue-50 p-3"><span className="text-sm font-semibold text-blue-950">Perkiraan total dari harga yang diisi</span><b className="text-blue-950">{money(estimated)}</b></div>
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {success&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-    <Button type="submit" block disabled={busy||!locationId||items.some(x=>!x.product_id)}>{busy?"Memproses...":"Simpan Pembelian & Tambah Stok"}</Button>
+    <Button type="submit" className="w-full" disabled={busy||!locationId||items.some(x=>!x.product_id)}>{busy?"Memproses...":"Simpan Pembelian & Tambah Stok"}</Button>
    </form>
    <section className="border-t border-slate-200 pt-4">
     <h3 className="mb-3 font-bold text-slate-900">Riwayat pembelian terakhir</h3>
