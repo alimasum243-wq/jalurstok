@@ -17,11 +17,19 @@ test("POS exposes only cash and non-cash while retaining legacy QRIS labels", as
   assert.match(pos, /useState<"CASH" \| "TRANSFER">\("CASH"\)/);
   assert.match(pos, /grid grid-cols-2 gap-2/);
   assert.match(pos, /payment_method: pay/);
-  assert.match(pos, /Non-Tunai mencakup Transfer Bank, QRIS, E-Wallet, atau Kartu/);
+  assert.match(pos, /Pencatatan pembayaran non-tunai \(pembayaran diproses di luar aplikasi\)\./);
   assert.match(labels, /TRANSFER: "Non-Tunai"/);
   assert.match(labels, /QRIS: "Non-Tunai"/);
+  assert.match(labels, /OWNER: "Pemilik"/);
+  assert.match(labels, /SALES: "Sales"/);
+  assert.match(labels, /WAREHOUSE: "Gudang"/);
+  assert.match(labels, /STORE: "Toko"/);
+  assert.match(labels, /SALES_AGENT: "Stok Sales"/);
+  assert.match(labels, /Pencatatan pembayaran non-tunai \(diproses di luar aplikasi\)\./);
   assert.match(history, /paymentFilter==="NON_CASH"\?tx\.payment_method==="TRANSFER"\|\|tx\.payment_method==="QRIS"/);
   assert.match(dashboard, /Non-Tunai/);
+  assert.match(dashboard, /Pencatatan pembayaran non-tunai \(diproses di luar aplikasi\)\./);
+  assert.doesNotMatch(dashboard, /Transfer Bank, QRIS/);
   assert.doesNotMatch(pos, /setPay\("QRIS"\)/);
 });
 
@@ -58,11 +66,22 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
 });
 
 test("landing and business menu use consistent branding and payment copy", async () => {
-  const [landing, app] = await Promise.all([
+  const [landing, app, teamLocations, warehouse, salesView] = await Promise.all([
     read("apps/web/src/pages/LandingPage.tsx"),
-    read("apps/web/src/App.tsx")
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/TeamLocationsView.tsx"),
+    read("apps/web/src/components/WarehouseOperationsView.tsx"),
+    read("apps/web/src/components/RoleOperationsView.tsx")
   ]);
-  assert.match(landing, /tunai dan non-tunai \(Transfer Bank, QRIS, dll\.\)/);
+  assert.match(landing, /Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis/);
+  assert.match(landing, /tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif/);
+  assert.match(landing, /Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri/);
   assert.match(app, /Profil, Logo & Tim/);
   assert.doesNotMatch(app, /Kelola Tim & Usaha/);
+  assert.match(teamLocations, /Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales/);
+  assert.match(warehouse, /Stok Sales adalah persediaan yang dibawa tim Sales di lapangan/);
+  assert.match(warehouse, /rincian stok Gudang, Toko, serta Stok Sales/);
+  assert.match(warehouse, /<span className="text-xs font-semibold">Stok Sales<\/span>/);
+  assert.match(salesView, /Belum ada Stok Sales yang ditugaskan/);
+  assert.doesNotMatch(salesView, /lokasi Sales/);
 });
