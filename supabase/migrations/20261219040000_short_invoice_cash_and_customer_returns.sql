@@ -319,6 +319,14 @@ AS $function$
   WITH tenant_sales AS (
     SELECT t.id AS tenant_id, t.business_name,
       COALESCE(SUM(tx.total_amount), 0)::NUMERIC(14,2) AS gross_omzet,
+      COALESCE((
+        SELECT SUM(ti.cost_price_snapshot * ti.qty)
+        FROM public.transactions tx_cost
+        JOIN public.transaction_items ti ON ti.transaction_id = tx_cost.id
+        WHERE tx_cost.tenant_id = t.id AND tx_cost.voided_at IS NULL
+          AND (p_from IS NULL OR tx_cost.created_at >= p_from)
+          AND (p_to IS NULL OR tx_cost.created_at <= p_to)
+      ), 0)::NUMERIC(14,2) AS gross_cogs,
       COUNT(tx.id)::BIGINT AS transaction_count
     FROM public.tenants AS t
     LEFT JOIN public.transactions AS tx
@@ -328,7 +336,9 @@ AS $function$
     GROUP BY t.id, t.business_name
   ),
   tenant_returns AS (
-    SELECT cr.tenant_id, COALESCE(SUM(cri.refund_subtotal), 0)::NUMERIC(14,2) AS returned_omzet
+    SELECT cr.tenant_id,
+      COALESCE(SUM(cri.refund_subtotal), 0)::NUMERIC(14,2) AS returned_omzet,
+      COALESCE(SUM(cri.cost_price_snapshot * cri.qty), 0)::NUMERIC(14,2) AS returned_cogs
     FROM public.customer_returns cr
     JOIN public.customer_return_items cri ON cri.return_id = cr.id
     WHERE (p_from IS NULL OR cr.created_at >= p_from)
@@ -338,20 +348,21 @@ AS $function$
   net_sales AS (
     SELECT ts.tenant_id, ts.business_name,
       (ts.gross_omzet - COALESCE(tr.returned_omzet, 0))::NUMERIC(14,2) AS omzet,
+      (ts.gross_cogs - COALESCE(tr.returned_cogs, 0))::NUMERIC(14,2) AS cogs,
       ts.transaction_count
     FROM tenant_sales ts LEFT JOIN tenant_returns tr ON tr.tenant_id = ts.tenant_id
   )
   SELECT jsonb_build_object(
     'total_omzet', COALESCE(SUM(omzet), 0),
+    'total_cogs', COALESCE(SUM(cogs), 0),
     'transaction_count', COALESCE(SUM(transaction_count), 0),
     'active_selling_tenants', COUNT(*) FILTER (WHERE transaction_count > 0),
     'tenant_count', COUNT(*),
     'by_tenant', COALESCE(jsonb_agg(jsonb_build_object(
       'tenant_id', tenant_id, 'business_name', business_name,
-      'omzet', omzet, 'transaction_count', transaction_count
+      'omzet', omzet, 'cogs', cogs, 'transaction_count', transaction_count
     ) ORDER BY omzet DESC), '[]'::jsonb)
   )
-  FROM net_sales;
 $function$;
 REVOKE ALL ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) TO service_role;
