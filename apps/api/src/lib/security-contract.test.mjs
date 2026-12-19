@@ -82,6 +82,7 @@ test("Superadmin sensitive reads and mutations require durable audit writes", as
     "VIEW_CROSS_TENANT_ANALYTICS_REQUESTED",
     "VIEW_SUPPORT_REPORTS_REQUESTED",
     "UPDATE_SUPPORT_REPORT_REQUESTED",
+    "SEND_OWNER_PASSWORD_RESET_REQUESTED",
     "UPDATE_TENANT_SUSPENSION_REQUESTED"
   ]) {
     assert.ok(source.includes(action), "missing audit gate for " + action);
@@ -544,34 +545,35 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
 });
 
-test("jsPDF remains bundled by Vite and obsolete QR/barcode packages are removed", async () => {
+test("PDF and barcode dependencies are bundled by Vite instead of externalized", async () => {
   const manifest = JSON.parse(await read("apps/web/package.json"));
   assert.ok(manifest.dependencies?.jspdf, "jspdf must be a runtime dependency of @jalurstok/web");
-  assert.equal(manifest.dependencies?.qrcode, undefined);
-  assert.equal(manifest.dependencies?.jsbarcode, undefined);
-  assert.equal(manifest.devDependencies?.["@types/qrcode"], undefined);
+  assert.ok(manifest.dependencies?.qrcode, "qrcode must remain a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.dependencies?.jsbarcode, "jsbarcode must be a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.devDependencies?.["@types/qrcode"], "@types/qrcode must provide the official TypeScript declarations");
   const viteConfig = await read("apps/web/vite.config.ts");
-  assert.doesNotMatch(viteConfig, /external\s*:[\s\S]{0,240}["']jspdf["']/, "Vite must not externalize PDF or barcode libraries");
+  assert.doesNotMatch(viteConfig, /external\s*:[\s\S]{0,240}["'](?:jspdf|qrcode|jsbarcode)["']/, "Vite must not externalize PDF or barcode libraries");
 });
 
-test("receipts use content-sized 80mm PDF and trial verification seal", async () => {
+test("receipts use content-sized 80mm PDF and print invoice barcode plus verification URL", async () => {
   const [receipt, pos, transactions] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx")
   ]);
   assert.match(receipt, /import\("jspdf"\)/);
-  assert.doesNotMatch(receipt, /jsbarcode/);
+  assert.match(receipt, /import\("jsbarcode"\)/);
   assert.match(receipt, /format:\s*\[80,\s*height\]/);
   assert.match(receipt, /format:\s*\[80,\s*1000\]/);
-  assert.match(receipt, /Verified by JalurStok/);
-  assert.match(receipt, /data\.isTrial/);
+  assert.match(receipt, /format:\s*"CODE128"/);
+  assert.match(receipt, /BARCODE NOMOR NOTA/);
   assert.match(receipt, /Cek keaslian nota/);
   assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
   assert.match(receipt, /export async function printReceipt/);
   assert.match(receipt, /await waitForImages\(popup\.document\)[\s\S]*?popup\.print\(\)/);
   assert.match(pos, /await receiptTools\.printReceipt/);
   assert.match(transactions, /await printReceipt\(/);
+  assert.match(receipt, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
   assert.match(receipt, /SALINAN UJI COBA · TRIAL/);
 });
 

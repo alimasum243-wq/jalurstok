@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../lib/supabase";
 import { platformAdminMiddleware } from "../middleware/platform-admin";
 import { z } from "zod";
@@ -190,6 +191,25 @@ superRoutes.patch("/reports/:id", async (c) => {
     return c.json({ success: false, message: "Perubahan tersimpan, tetapi pencatatan hasil audit gagal. Periksa log keamanan." }, 503);
   }
   return c.json({ success: true, data });
+});
+
+superRoutes.post("/tenants/:id/password-reset", async (c) => {
+  const parsedTenantId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedTenantId.success) return c.json({ success: false, message: "ID usaha tidak valid." }, 400);
+  const tenantId = parsedTenantId.data;
+  const auditFailure = await requireAudit(c, "SEND_OWNER_PASSWORD_RESET_REQUESTED", tenantId);
+  if (auditFailure) return auditFailure;
+  const { data: owner, error } = await createAdminClient(c.env).from("users")
+    .select("email").eq("tenant_id", tenantId).eq("role", "OWNER").eq("is_active", true).limit(1).maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal mencari email pemilik usaha." }, 500);
+  if (!owner?.email) return c.json({ success: false, message: "Email pemilik usaha tidak ditemukan." }, 404);
+  const publicClient = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+  const { error: resetError } = await publicClient.auth.resetPasswordForEmail(owner.email, { redirectTo: "https://jalurstok.my.id/" });
+  if (resetError) return c.json({ success: false, message: "Gagal mengirim tautan reset kata sandi." }, 502);
+  if (!(await audit(c, "SEND_OWNER_PASSWORD_RESET_SUCCEEDED", tenantId))) {
+    return c.json({ success: false, message: "Permintaan reset telah dikirim, tetapi pencatatan hasil audit gagal." }, 503);
+  }
+  return c.json({ success: true, message: "Jika email terdaftar, tautan reset telah diminta untuk dikirim." });
 });
 
 superRoutes.patch("/tenants/:id/suspend", async (c) => {

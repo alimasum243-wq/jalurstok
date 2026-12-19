@@ -16,7 +16,6 @@ export interface CatalogPdfData {
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
 const dateWib = () => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date()) + " WIB";
-import { createVerifiedBadgePng } from "./verified-badge";
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   try {
     const image = new Image();
@@ -46,7 +45,8 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
   const right = width - 12;
   const logo = data.businessLogoUrl ? await loadImage(data.businessLogoUrl) : null;
   const logoData = logo ? await toDataUrl(logo) : null;
-  const trialBadge = data.isTrial ? await createVerifiedBadgePng(3) : null;
+  const trialLogo = data.isTrial ? await loadImage("/icon-192.png") : null;
+  const trialLogoData = trialLogo ? await toDataUrl(trialLogo) : null;
   const rows = data.products.filter(product => product && product.name.trim()).sort((a,b)=>a.name.localeCompare(b.name,"id"));
   let y = 16;
   const header = () => {
@@ -93,12 +93,17 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
     doc.text(product.wholesalePrice==null?"—":money(product.wholesalePrice)+(product.wholesaleMinQty? " / min "+product.wholesaleMinQty:""),right-3,y+3,{align:"right"});
     y+=rowHeight;doc.setDrawColor("#e2e8f0");doc.line(left,y,right,y);y+=2;
   }
-  if(y+(data.isTrial?24:16)>height-12){doc.addPage();header();}
+  if(y+(data.isTrial?28:16)>height-12){doc.addPage();header();}
   y+=5;
   doc.setDrawColor("#cbd5e1");doc.line(left,y,right,y);
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
   doc.text(data.businessName,width/2,y+5,{align:"center"});
-  if(data.isTrial && trialBadge){y+=5;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*104/360);}
+  if(data.isTrial){
+    y+=10;
+    if(trialLogoData)doc.addImage(trialLogoData,"PNG",width/2-2,y-3.5,4,4);
+    doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor("#64748b");
+    doc.text("Dibuat dengan JalurStok · jalurstok.my.id",width/2,y+4,{align:"center"});
+  }
   return new File([doc.output("blob")],"Katalog-Harga-"+new Date().toISOString().slice(0,10)+".pdf",{type:"application/pdf"});
 }
 export function downloadCatalogPdf(file: File): void {
