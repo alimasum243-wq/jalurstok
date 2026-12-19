@@ -38,7 +38,7 @@ export const VERIFIED_BADGE_THERMAL_SVG = `<svg xmlns="http://www.w3.org/2000/sv
   <text x="228" y="98" text-anchor="middle" fill="#000000" font-family="Arial,Helvetica,sans-serif" font-size="12.5" font-weight="700">jalurstok.my.id</text>
 </svg>`;
 
-export async function createVerifiedBadgePng(svg = VERIFIED_BADGE_SVG, scale = 2): Promise<string> {
+export async function createVerifiedBadgePng(scale = 2, svg = VERIFIED_BADGE_SVG): Promise<string> {
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await new Promise<void>((resolve, reject) => {
