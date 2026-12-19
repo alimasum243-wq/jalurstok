@@ -3,7 +3,7 @@ import { apiFetch } from "../lib/api";
 import { labelPayment } from "../lib/labels";
 import { exportCsv } from "../lib/csv";
 import ActionFeedback from "./ActionFeedback";
-import { Modal, Input, Select, Textarea } from "./ui";
+import { Modal, Input, Textarea } from "./ui";
 
 
 interface TxItem { id: string; product_id: string; qty: number; selling_price: number; subtotal: number; product?: { name: string; sku: string } | null; }
