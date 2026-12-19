@@ -98,7 +98,7 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
   doc.setDrawColor("#cbd5e1");doc.line(left,y,right,y);
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
   doc.text(data.businessName,width/2,y+5,{align:"center"});
-  if(data.isTrial && trialBadge){y+=5;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*104/360);}
+  if(data.isTrial && trialBadge){y+=5;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*120/360);}
   return new File([doc.output("blob")],"Katalog-Harga-"+new Date().toISOString().slice(0,10)+".pdf",{type:"application/pdf"});
 }
 export function downloadCatalogPdf(file: File): void {
