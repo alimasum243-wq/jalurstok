@@ -214,6 +214,8 @@ superRoutes.delete("/tenants/:id", async (c) => {
   if (userIds.includes(platformAdmin.user_id)) return c.json({ success: false, message: "Usaha ini terhubung dengan akun Superadmin yang sedang digunakan. Penghapusan ditolak." }, 400);
 
   // Remove rows with restrictive user foreign keys before tenant/user cleanup.
+  // These tables contain NO ACTION / RESTRICT references to tenant users or transactions.
+  // Remove return records before transactions, and user-attributed operational rows before users.
   const childDeletes = [
     ["transaction_returns", "tenant_id"],
     ["transactions", "tenant_id"],
