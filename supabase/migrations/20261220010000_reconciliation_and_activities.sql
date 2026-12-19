@@ -133,7 +133,7 @@ BEGIN
   FROM public.customer_returns cr
   JOIN public.transactions tx ON tx.id=cr.transaction_id AND tx.tenant_id=cr.tenant_id
   WHERE cr.tenant_id=p_tenant_id AND tx.location_id=p_location_id
-    AND cr.created_at>=v_start AND cr.created_at<v_end;
+    AND tx.voided_at IS NULL AND cr.created_at>=v_start AND cr.created_at<v_end;
   v_expected_cash:=p_opening_cash+GREATEST(0,v_cash_sales-v_cash_refunds);
   v_expected_non_cash:=GREATEST(0,v_non_cash_sales-v_non_cash_refunds);
   v_cash_diff:=p_actual_cash-v_expected_cash;
@@ -254,6 +254,7 @@ BEGIN
     ON CONFLICT (location_id,product_id) DO NOTHING;
     SELECT s.quantity INTO v_old_qty FROM public.location_stocks s
       WHERE s.tenant_id=p_tenant_id AND s.location_id=p_location_id AND s.product_id=v_item.product_id FOR UPDATE;
+    IF v_old_qty IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'; END IF;
     SELECT p.cost_price INTO v_cost FROM public.products p WHERE p.id=v_item.product_id AND p.tenant_id=p_tenant_id;
     v_diff:=v_item.counted_qty-v_old_qty;
     INSERT INTO public.stock_opnames (tenant_id,location_id,product_id,system_qty,counted_qty,difference_qty,notes,created_by)
