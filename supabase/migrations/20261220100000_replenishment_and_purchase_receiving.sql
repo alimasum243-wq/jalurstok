@@ -144,6 +144,11 @@ BEGIN
     SELECT 1 FROM public.suppliers AS s
     WHERE s.id = p_supplier_id AND s.tenant_id = p_tenant_id AND s.is_active = TRUE
   ) THEN RAISE EXCEPTION 'Pemasok tidak ditemukan atau tidak aktif.'; END IF;
+  IF EXISTS (
+    SELECT x.product_id
+    FROM pg_catalog.jsonb_to_recordset(p_items) AS x(product_id UUID, qty_input INTEGER, use_purchase_unit BOOLEAN, unit_cost NUMERIC)
+    GROUP BY x.product_id HAVING pg_catalog.count(*) > 1
+  ) THEN RAISE EXCEPTION 'Produk pesanan tidak boleh duplikat.'; END IF;
 
   INSERT INTO public.stock_purchases (
     tenant_id, location_id, supplier_id, supplier_invoice, notes,
@@ -411,6 +416,13 @@ DECLARE
   v_role TEXT;
   v_purchase public.stock_purchases%ROWTYPE;
 BEGIN
+  IF p_tenant_id IS NULL OR p_purchase_id IS NULL OR p_user_id IS NULL THEN
+    RAISE EXCEPTION 'Data pembatalan pesanan tidak valid.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tenants AS t WHERE t.id = p_tenant_id AND t.is_suspended = FALSE
+  ) THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
+  PERFORM public.assert_active_subscription(p_tenant_id, FALSE);
   SELECT u.role INTO v_role FROM public.users AS u
   WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE FOR SHARE;
   IF v_role IS NULL OR v_role NOT IN ('OWNER', 'WAREHOUSE_ADMIN') THEN
