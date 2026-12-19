@@ -566,8 +566,10 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
   assert.match(receipt, /format:\s*\[80,\s*1000\]/);
   assert.match(await read("apps/web/src/lib/verified-badge.ts"), /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
-  assert.match(receipt, /Cek keaslian nota/);
-  assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
+  assert.doesNotMatch(receipt, /cek-nota|diterbitkan secara resmi|Nota resmi dari/);
+  assert.match(receipt, /Terima kasih atas kepercayaan Anda\./);
+  assert.match(receipt, /VERIFIED_BADGE_THERMAL_SVG/);
+  assert.match(receipt, /trial-badge svg\{display:block;width:42mm;height:auto;margin:0 auto\}/);
   assert.match(receipt, /export async function printReceipt/);
   assert.match(receipt, /await waitForImages\(popup\.document\)[\s\S]*?popup\.print\(\)/);
   assert.match(pos, /await receiptTools\.printReceipt/);
