@@ -360,7 +360,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   }
 
   const buttonClass = "min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold";
-  return <Modal open={true} onClose={onClose} title="Import Produk" className="max-w-5xl !p-0"><div className="flex max-h-[92dvh] flex-col overflow-hidden"><div className="border-b border-slate-200 px-4 pb-4 sm:px-5"><p className="text-sm text-slate-600">Masukkan banyak produk sekaligus menggunakan template resmi JalurStok.</p></div><div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
+  return <Modal open={true} onClose={onClose} title="Import Produk" className="max-w-5xl"><div className="flex max-h-[92dvh] flex-col overflow-hidden"><div className="border-b border-slate-200 px-4 pb-4 sm:px-5"><p className="text-sm text-slate-600">Masukkan banyak produk sekaligus menggunakan template resmi JalurStok.</p></div><div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
           <strong>Produk baru langsung Aktif.</strong> Import tidak menambah atau mengubah stok untuk baris Duplikat, Perbarui, atau Lewati. Stok awal opsional hanya diproses untuk baris produk baru melalui RPC Stok Masuk resmi dan tercatat pada kartu mutasi.
         </div>
