@@ -203,7 +203,7 @@ DECLARE
   v_opname_id UUID;
   v_item_count INTEGER := 0;
   v_discrepancy_count INTEGER := 0;
-  v_total_value NUMERIC(14,2) := 0;
+  v_total_value NUMERIC(20,2) := 0;
   v_details JSONB := '[]'::JSONB;
   v_cost NUMERIC(14,2);
 BEGIN
