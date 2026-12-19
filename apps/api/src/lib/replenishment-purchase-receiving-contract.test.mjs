@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
-const migrationPath = "supabase/migrations/20261220100000_replenishment_and_purchase_receiving.sql";
+const migrationPath = "supabase/migrations/20261219211219_replenishment_and_purchase_receiving.sql";
 
 test("replenishment and purchase receiving migration is additive and preserves legacy purchases", async () => {
   const sql = await read(migrationPath);
