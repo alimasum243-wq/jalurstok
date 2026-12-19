@@ -25,10 +25,10 @@ test("POS exposes only cash and non-cash while retaining legacy QRIS labels", as
   assert.match(labels, /WAREHOUSE: "Gudang"/);
   assert.match(labels, /STORE: "Toko"/);
   assert.match(labels, /SALES_AGENT: "Stok Sales"/);
-  assert.match(labels, /Pencatatan pembayaran non-tunai \\(diproses di luar aplikasi\\)\./);
+  assert.match(labels, /Pencatatan pembayaran non-tunai \(diproses di luar aplikasi\)\./);
   assert.match(history, /paymentFilter==="NON_CASH"\?tx\.payment_method==="TRANSFER"\|\|tx\.payment_method==="QRIS"/);
   assert.match(dashboard, /Non-Tunai/);
-  assert.match(dashboard, /Pencatatan pembayaran non-tunai \\(diproses di luar aplikasi\\)\./);
+  assert.match(dashboard, /Pencatatan pembayaran non-tunai \(diproses di luar aplikasi\)\./);
   assert.doesNotMatch(dashboard, /Transfer Bank, QRIS/);
   assert.doesNotMatch(pos, /setPay\("QRIS"\)/);
 });
