@@ -104,5 +104,5 @@ test("non-cash returns use the NON_CASH method and preserve full profit analytic
   const summary = api.slice(summaryStart, summaryEnd);
   assert.match(summary, /from\("customer_returns"\)/);
   assert.match(summary, /return_location_id/);
-  assert.match(summary, /total: rows\.reduce[\\s\\S]*returnedTotal/);
+  assert.ok(summary.includes("total: rows.reduce") && summary.includes("- returnedTotal"));
 });
