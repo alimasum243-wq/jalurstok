@@ -15,7 +15,7 @@ interface AdminTenant {
 }
 interface AdminTenantUser { id:string; name:string; email:string; role:string; is_active:boolean; }
 interface AdminFeedbackCount { status:string; }
-interface ApiResponse<T> { success:boolean; data:T; message?:string; error?:string; }
+interface ApiResponse<T> { success:boolean; data:T; message?:string; error?:string; failed_auth_user_ids?:string[]; }
 type AdminTab="analytics"|"tenants"|"feedback";
 type SubscriptionDraft={plan_id:string;status:string;billing_cycle:string;end_date:string};
 const statusStyle:Record<string,string>={ACTIVE:"bg-emerald-50 text-emerald-700",TRIALING:"bg-sky-50 text-sky-700",PAST_DUE:"bg-amber-50 text-amber-800",CANCELED:"bg-slate-100 text-slate-600"};
@@ -118,7 +118,7 @@ export default function AdminPage(){
     try{
       const result=await apiFetch<ApiResponse<{tenant_id:string;deleted_user_count:number;failed_auth_user_ids?:string[]}>>("/api/superadmin/tenants/"+selectedTenant.id,{method:"DELETE",body:JSON.stringify({confirm_name:confirmDeleteName.trim()})});
       if(!result.ok){
-        if(result.data.data.failed_auth_user_ids?.length){setManageTenantId(null);await loadTenants();setNotice("Data usaha telah dihapus, tetapi "+result.data.data.failed_auth_user_ids.length+" akun autentikasi gagal dibersihkan. Perlu tindak lanjut manual.");}
+        if(result.data?.failed_auth_user_ids?.length){setManageTenantId(null);await loadTenants();setNotice("Data usaha telah dihapus, tetapi "+result.data.failed_auth_user_ids.length+" akun autentikasi gagal dibersihkan. Perlu tindak lanjut manual.");}
         throw new Error(result.data.message||"Gagal menghapus usaha.");
       }
       const deletedName=selectedTenant.business_name;
