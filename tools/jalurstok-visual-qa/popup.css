@@ -1,0 +1,31 @@
+:root{font-family:Arial,Helvetica,sans-serif;color:#172033;background:#f5f7fb;font-synthesis:none}
+*{box-sizing:border-box}
+body{width:360px;min-height:520px;margin:0}
+main{padding:18px}
+header{margin-bottom:16px}
+.eyebrow{margin:0 0 5px;color:#0d9488;font-size:10px;font-weight:800;letter-spacing:.14em}
+h1{margin:0;color:#102b5c;font-size:20px}
+.intro{margin:6px 0 0;color:#64748b;font-size:12px}
+.capture-card,.history{padding:14px;border:1px solid #dce3ed;border-radius:14px;background:#fff}
+h2{margin:0 0 12px;font-size:14px}
+label{display:block;margin:10px 0 5px;font-size:11px;font-weight:700;color:#334155}
+input,textarea{display:block;width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172033;font:12px Arial,sans-serif}
+textarea{resize:vertical;min-height:66px}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid #0d9488;outline-offset:2px}
+.target{margin:10px 0;color:#64748b;font-size:10px;overflow-wrap:anywhere}
+#capture{width:100%;min-height:40px;border:0;border-radius:9px;background:#102b5c;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+#capture:disabled{opacity:.55;cursor:wait}
+.status{min-height:16px;margin:8px 0 0;color:#166534;font-size:11px}
+.status.error{color:#b91c1c}
+#preview{display:block;width:100%;max-height:220px;margin-top:10px;object-fit:contain;border:1px solid #dce3ed;border-radius:8px;background:#eef2f7}
+.history{margin-top:12px}
+.history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.history-heading h2{margin:0}
+.text-button{padding:4px 0;border:0;background:none;color:#475569;font-size:10px;text-decoration:underline;cursor:pointer}
+#records{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.record{padding:8px;border-radius:8px;background:#f8fafc}
+.record strong{display:block;font-size:11px}
+.record time{display:block;margin-top:3px;color:#64748b;font-size:9px}
+.record p{margin:5px 0 0;color:#475569;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{margin:12px 0 0;color:#94a3b8;font-size:11px}
+footer{padding:12px 2px 0;color:#64748b;font-size:10px;line-height:1.5}
