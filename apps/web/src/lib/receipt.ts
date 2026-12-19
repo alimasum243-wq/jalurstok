@@ -7,7 +7,7 @@ export interface ReceiptPdfData {
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
 const dateWib = (value: string) => new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(value)) + " WIB";
-import { createVerifiedBadgePng, VERIFIED_BADGE_SVG } from "./verified-badge";
+import { createVerifiedBadgePng, VERIFIED_BADGE_SVG, VERIFIED_BADGE_THERMAL_SVG } from "./verified-badge";
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
@@ -59,7 +59,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
   centered("Nota resmi dari "+data.businessName+".",7,false,"#64748b",2);
-  if(data.isTrial && badge){const bw=42,bh=bw*104/360;doc.addImage(badge,"PNG",CENTER-bw/2,y,bw,bh);y+=bh+4;}
+  if(data.isTrial && badge){const bw=42,bh=bw*120/360;doc.addImage(badge,"PNG",CENTER-bw/2,y,bw,bh);y+=bh+4;}
   if(data.verificationToken){centered("Cek keaslian nota:",7,true,"#102b5c",1);centered("jalurstok.my.id/cek-nota/"+data.verificationToken,6.5,false,"#334155",4);}
   return y+5;
 }
