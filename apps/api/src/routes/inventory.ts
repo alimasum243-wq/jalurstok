@@ -5,7 +5,7 @@ import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
 
 const inventoryRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
-const inboundSchema = z.object({ location_id:z.string().uuid(), product_id:z.string().uuid(), qty_input:z.number().int().min(1).max(1_000_000), use_purchase_unit:z.boolean().default(false), notes:z.string().trim().max(200).optional(), supplier_name:z.string().trim().min(2).max(100).optional(), supplier_invoice:z.string().trim().max(60).optional() });
+const inboundSchema = z.object({ location_id:z.string().uuid(), product_id:z.string().uuid(), qty_input:z.number().int().min(1).max(1_000_000), use_purchase_unit:z.boolean().default(false), unit_cost:z.number().finite().positive().max(999_999_999_999.99).refine(value=>Number(value.toFixed(2))===value,"Maksimal 2 angka desimal.").optional().nullable(), notes:z.string().trim().max(200).optional(), supplier_name:z.string().trim().min(2).max(100).optional(), supplier_invoice:z.string().trim().max(60).optional() });
 const transferSchema = z.object({ from_location_id:z.string().uuid(), to_location_id:z.string().uuid(), notes:z.string().trim().max(200).optional(), items:z.array(z.object({product_id:z.string().uuid(),qty:z.number().int().min(1).max(1_000_000)})).min(1).max(200) });
 const opnameSchema = z.object({location_id:z.string().uuid(),product_id:z.string().uuid(),counted_qty:z.number().int().min(0).max(2_147_483_647),notes:z.string().trim().max(500).optional()});
 const returnSchema = z.object({sales_location_id:z.string().uuid(),warehouse_location_id:z.string().uuid(),notes:z.string().trim().max(500).optional(),items:z.array(z.object({product_id:z.string().uuid(),qty_returned:z.number().int().min(0).max(1_000_000),qty_damaged:z.number().int().min(0).max(1_000_000)}).refine(x=>x.qty_returned+x.qty_damaged>0)).min(1).max(200)});
@@ -14,8 +14,8 @@ const allowed = (role:string) => ["OWNER","WAREHOUSE_ADMIN"].includes(role);
 inventoryRoutes.post("/inbound",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const p=inboundSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data stok masuk tidak valid."},400);
- const {data,error}=await createAdminClient(c.env).rpc("process_stock_inbound",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_qty_input:p.data.qty_input,p_use_purchase_unit:p.data.use_purchase_unit,p_notes:[p.data.supplier_name?`Supplier: ${p.data.supplier_name}`:null,p.data.supplier_invoice?`Faktur: ${p.data.supplier_invoice}`:null,p.data.notes].filter(Boolean).join(" | ").slice(0,200)||null,p_user_id:user.id});
- if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha/.test(error.message)?error.message:"Gagal memproses stok masuk."},400);return c.json({success:true,data},201);
+ const {data,error}=await createAdminClient(c.env).rpc("process_stock_inbound",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_qty_input:p.data.qty_input,p_use_purchase_unit:p.data.use_purchase_unit,p_notes:[p.data.supplier_name?`Supplier: ${p.data.supplier_name}`:null,p.data.supplier_invoice?`Faktur: ${p.data.supplier_invoice}`:null,p.data.notes].filter(Boolean).join(" | ").slice(0,200)||null,p_user_id:user.id,p_unit_cost:p.data.unit_cost??null});
+ if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|HPP stok masuk tidak valid|Saldo stok melebihi batas penyimpanan/.test(error.message)?error.message:"Gagal memproses stok masuk."},400);return c.json({success:true,data},201);
 });
 inventoryRoutes.post("/transfer",async c=>{
  const {user,subscription}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
@@ -23,6 +23,18 @@ inventoryRoutes.post("/transfer",async c=>{
  const p=transferSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data transfer tidak valid."},400);
  const {data,error}=await createAdminClient(c.env).rpc("process_stock_transfer",{p_tenant_id:user.tenant_id,p_from_location_id:p.data.from_location_id,p_to_location_id:p.data.to_location_id,p_notes:p.data.notes??null,p_items:p.data.items,p_user_id:user.id});
  if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|sama/.test(error.message)?error.message:"Gagal memproses transfer stok."},400);return c.json({success:true,data},201);
+});
+inventoryRoutes.get("/valuation",async c=>{
+ const {user,subscription}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const {data,error}=await createAdminClient(c.env).rpc("inventory_valuation_summary_v1",{p_tenant_id:user.tenant_id});
+ if(error||!data||typeof data!=="object")return c.json({success:false,message:"Gagal memuat valuasi persediaan."},500);
+ const valuation=data as {total_value?:number;sales_value?:number;non_sales_value?:number;locations?:Array<{location_id:string;location_name:string;location_type:string;quantity:number;inventory_value:number}>};
+ if(subscription.plan?.allow_stock_transfer!==true){
+  valuation.locations=(valuation.locations??[]).filter(location=>location.location_type!=="SALES_AGENT");
+  valuation.sales_value=0;
+  valuation.total_value=Number(valuation.non_sales_value??0);
+ }
+ return c.json({success:true,data:valuation});
 });
 inventoryRoutes.get("/balances",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
