@@ -7,6 +7,7 @@ export interface ReceiptPdfData {
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
 const dateWib = (value: string) => new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(value)) + " WIB";
+import { createVerifiedBadgePng, VERIFIED_BADGE_SVG } from "./verified-badge";
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
@@ -22,18 +23,8 @@ async function imageDataUrl(image: HTMLImageElement): Promise<string | null> {
     const context=canvas.getContext("2d"); if(!context)return null; context.drawImage(image,0,0); return canvas.toDataURL("image/png");
   } catch { return null; }
 }
-async function invoiceBarcode(invoice: string): Promise<string | null> {
-  try {
-    const barcodeModule=await import("jsbarcode") as unknown as {default?:(element:HTMLCanvasElement,value:string,options:{format:string;displayValue:boolean;font:string;fontSize:number;height:number;width:number;margin:number;textMargin:number})=>void};
-    const JsBarcode=barcodeModule.default;
-    if(!JsBarcode)throw new Error("JsBarcode tidak tersedia");
-    const canvas=document.createElement("canvas");
-    JsBarcode(canvas,invoice.slice(0,80),{format:"CODE128",displayValue:true,font:"Arial",fontSize:11,height:38,width:1.25,margin:2,textMargin:3});
-    return canvas.toDataURL("image/png");
-  } catch { return null; }
-}
 type PdfDoc = InstanceType<typeof import("jspdf").jsPDF>;
-function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, trialLogo: string|null, barcode: string|null): number {
+function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, badge: string|null): number {
   const W=80,M=5,C=W-M*2,CENTER=W/2; let y=6;
   const centered=(value:string,size:number,bold=false,color="#111827",gap=3)=>{
     doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(color);
@@ -68,27 +59,18 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
   centered("Nota resmi dari "+data.businessName+".",7,false,"#64748b",2);
-  if(data.isTrial){
-    if(trialLogo)doc.addImage(trialLogo,"PNG",CENTER-2, y-1,4,4);
-    y+=4;
-    centered("Dibuat dengan JalurStok · jalurstok.my.id",6.5,true,"#64748b",3);
-  }
-  if(barcode){doc.addImage(barcode,"PNG",CENTER-31,y,62,15);y+=17;}
-  else centered("BARCODE NOMOR NOTA: "+data.invoice,7,true,"#111827",2);
-  centered("BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN",6,true,"#475569",2);
+  if(data.isTrial && badge){const bw=42,bh=bw*104/360;doc.addImage(badge,"PNG",CENTER-bw/2,y,bw,bh);y+=bh+4;}
   if(data.verificationToken){centered("Cek keaslian nota:",7,true,"#102b5c",1);centered("jalurstok.my.id/cek-nota/"+data.verificationToken,6.5,false,"#334155",4);}
   return y+5;
 }
 export async function generateReceiptPdf(data:ReceiptPdfData):Promise<File>{
   const {jsPDF}=await import("jspdf");const image=data.businessLogoUrl?await loadImage(data.businessLogoUrl):null;
   const logo=image?await imageDataUrl(image):null;
-  const trialImage=data.isTrial?await loadImage("/icon-192.png"):null;
-  const trialLogo=trialImage?await imageDataUrl(trialImage):null;
-  const barcode=await invoiceBarcode(data.invoice);
+  const badge=data.isTrial?await createVerifiedBadgePng(3):null;
   const measure=new jsPDF({orientation:"portrait",unit:"mm",format:[80,1000],compress:true});
-  const height=Math.max(90,Math.ceil(renderThermalPdf(data,measure,logo,trialLogo,barcode)*10)/10);
+  const height=Math.max(90,Math.ceil(renderThermalPdf(data,measure,logo,badge)*10)/10);
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:[80,height],compress:true});
-  renderThermalPdf(data,doc,logo,trialLogo,barcode);
+  renderThermalPdf(data,doc,logo,badge);
   const safe=data.invoice.replace(/[^a-zA-Z0-9_-]/g,"-");
   return new File([doc.output("blob")],"Nota-"+safe+".pdf",{type:"application/pdf"});
 }
@@ -109,12 +91,10 @@ async function waitForImages(doc:Document):Promise<void>{
 export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Promise<void>{
   const popup=popupWindow??window.open("","_blank","width=420,height=720");
   if(!popup)throw new Error("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota.");
-  const barcode=await invoiceBarcode(data.invoice);
   const rows=data.items.map(item=>'<div class="item"><div class="name">'+escapeHtml(item.name)+'</div><div class="line"><span>'+item.qty+' × '+money(item.price)+'</span><strong>'+money(item.qty*item.price)+'</strong></div></div>').join("");
   const logo=data.businessLogoUrl?'<img class="logo" src="'+escapeHtml(data.businessLogoUrl)+'" alt="">':"";
   const identity=[data.businessAddress,data.businessPhone?"Telp/WA: "+data.businessPhone:""].filter((v):v is string=>Boolean(v)).map(v=>'<div class="muted">'+escapeHtml(v)+'</div>').join("");
-  const status=data.status||"LUNAS",trial=data.isTrial?'<div class="trial"><img src="/icon-192.png" alt="JalurStok"><span>Dibuat dengan JalurStok · jalurstok.my.id</span></div>':"";
-  const barcodeHtml=barcode?'<img class="barcode" src="'+barcode+'" alt="Barcode nomor nota '+escapeHtml(data.invoice)+'">':'<div class="barcode-fallback">BARCODE NOMOR NOTA: '+escapeHtml(data.invoice)+'</div>';
+  const status=data.status||"LUNAS",trial=data.isTrial?VERIFIED_BADGE_SVG:"";
   const verification=data.verificationToken?'<div class="verification"><strong>Cek keaslian nota</strong><span>jalurstok.my.id/cek-nota/'+escapeHtml(data.verificationToken)+'</span></div>':"";
   popup.document.open();
   popup.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota '+escapeHtml(data.invoice)+'</title><style>'+
@@ -124,12 +104,11 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   '.item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}'+
   '.total{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}'+
   '.trial{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:#64748b;font-size:9px}.trial img{width:18px;height:18px;object-fit:contain}.paid,.cancelled{display:inline-block;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.paid{background:#dcfce7;color:#166534}.cancelled{background:#fee2e2;color:#991b1b}'+
-  '.barcode-wrap{text-align:center;margin:12px 0 4px;max-width:100%;overflow:hidden}.barcode{display:block;width:100%;max-width:66mm;height:auto}.barcode-fallback{font-size:9px;font-weight:bold;overflow-wrap:anywhere}.barcode-label{font-size:8px;font-weight:bold;color:#475569}.verification{display:grid;gap:3px;text-align:center;font-size:9px;overflow-wrap:anywhere;margin-top:7px}.verification span{font-size:8px}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}'+
+  '.verification{display:grid;gap:3px;text-align:center;font-size:9px;overflow-wrap:anywhere;margin-top:7px}.verification span{font-size:8px}.trial-badge{display:block;width:42mm;height:auto;margin:8px auto 0}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}'+
   '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":"paid")+'">'+status+'</span></header>'+
   '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+(data.isTrial?'<div class="muted"><strong>SALINAN UJI COBA · TRIAL</strong></div>':"")+'</div>'+
   rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(data.payment==="CASH"?"Tunai":"Non-Tunai")+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
-  '<footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh '+escapeHtml(data.businessName)+'.'+trial+'</footer>'+
-  '<div class="barcode-wrap">'+barcodeHtml+'<div class="barcode-label">BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN</div>'+verification+'</div></body></html>');
+  '<footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh '+escapeHtml(data.businessName)+'.'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer>'+verification+'</body></html>');
   popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,50));popup.focus();popup.print();
 }
