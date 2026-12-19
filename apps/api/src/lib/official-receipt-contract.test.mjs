@@ -10,7 +10,6 @@ const read = path => readFile(join(root, path), "utf8");
 test("official receipts omit branch location and editable WhatsApp text", async () => {
   const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
-    read("apps/web/src/lib/verified-badge.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/lib/whatsapp.ts"),
@@ -65,7 +64,8 @@ test("catalog PDF contains public prices only and trial-only branding", async ()
   const [catalog, warehouse, receipt, badge] = await Promise.all([
     read("apps/web/src/lib/catalog-pdf.ts"),
     read("apps/web/src/components/WarehouseView.tsx"),
-    read("apps/web/src/lib/receipt.ts")
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/verified-badge.ts")
   ]);
   assert.match(catalog, /await import\("jspdf"\)/);
   assert.match(catalog, /format:\s*"a4"/, "catalog PDF must remain A4");
