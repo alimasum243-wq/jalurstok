@@ -7,7 +7,7 @@ interface LandingPageProps {
 
 const features = [
   {
-    icon: ShoppingCart,
+    icon: FileText,
     title: "Nota PDF & Struk 80mm",
     description: "Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis.",
     accent: "bg-blue-50 text-[#1a3f7a]",
