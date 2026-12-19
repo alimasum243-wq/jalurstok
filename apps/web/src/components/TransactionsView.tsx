@@ -5,8 +5,10 @@ import { exportCsv } from "../lib/csv";
 
 
 interface TxItem { id: string; product_id: string; qty: number; selling_price: number; subtotal: number; product?: { name: string; sku: string } | null; }
+interface ReturnItem { transaction_item_id: string; qty: number; refund_subtotal: number; }
+interface CustomerReturn { id: string; reason: string; settlement_type: "CASH_REFUND" | "NON_CASH_REFUND" | "EXCHANGE"; total_refund: number; created_at: string; customer_return_items: ReturnItem[]; }
 interface TxLocation { id:string; name:string; }
-interface Tx { id: string; verification_token?: string | null; invoice_number: string; total_amount: number; payment_method: string; customer_name?: string | null; customer_phone?: string | null; created_at: string; voided_at?: string | null; void_reason?: string | null; voided_by?: string | null; location?: { id?: string; name: string } | null; cashier?: { name: string } | null; transaction_items: TxItem[]; }
+interface Tx { id: string; verification_token?: string | null; invoice_number: string; total_amount: number; cash_received?: number | null; change_amount?: number | null; payment_method: string; customer_name?: string | null; customer_phone?: string | null; created_at: string; voided_at?: string | null; void_reason?: string | null; voided_by?: string | null; location?: { id?: string; name: string } | null; cashier?: { name: string } | null; transaction_items: TxItem[]; customer_returns?: CustomerReturn[]; }
 const money = (v: number) => "Rp" + Number(v || 0).toLocaleString("id-ID");
 export default function TransactionsView({ businessName, businessLogoUrl = null, businessPhone = null, businessAddress = null, subscriptionStatus = "", role = "CASHIER" }: { businessName: string; businessLogoUrl?: string | null; businessPhone?: string | null; businessAddress?: string | null; subscriptionStatus?: string; role?: string }) {
   const [rows, setRows] = useState<Tx[]>([]);
@@ -22,8 +24,15 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
   const [voidReason,setVoidReason]=useState("");
   const [voidBusy,setVoidBusy]=useState(false);
   const [actionMessage,setActionMessage]=useState("");
+  const [returningId,setReturningId]=useState<string|null>(null);
+  const [returnReason,setReturnReason]=useState("");
+  const [returnLocationId,setReturnLocationId]=useState("");
+  const [returnSettlement,setReturnSettlement]=useState<"CASH_REFUND"|"NON_CASH_REFUND"|"EXCHANGE">("CASH_REFUND");
+  const [refundMethod,setRefundMethod]=useState<"TRANSFER"|"QRIS">("TRANSFER");
+  const [returnQty,setReturnQty]=useState<Record<string,number>>({});
+  const [returnBusy,setReturnBusy]=useState(false);
   const load = async () => { setLoading(true); try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } finally { setLoading(false); } };
-  useEffect(() => { void load(); if(role==="OWNER"||role==="WAREHOUSE_ADMIN") apiFetch<{data:TxLocation[]}>("/api/locations").then(r=>{if(r.ok)setLocations(r.data.data??[]);}).catch(()=>undefined); }, [role]);
+  useEffect(() => { void load(); apiFetch<{data:TxLocation[]}>("/api/locations").then(r=>{if(r.ok)setLocations(r.data.data??[]);}).catch(()=>undefined); }, [role]);
   async function voidTransaction(id:string) {
     if (!voidReason.trim() || voidBusy) return;
     setVoidBusy(true); setActionMessage("");
