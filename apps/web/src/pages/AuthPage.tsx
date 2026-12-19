@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { fieldClass as field } from "../components/ui";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { API_URL } from "../lib/api";
 import { normalizeIndonesiaWhatsApp } from "../lib/whatsapp";
 
 interface RegisterResponse { success?: boolean; message?: string; }
-const field="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100";
 
 interface AuthPageProps { initialMode?: "login" | "register"; onBack?: () => void; }
 

@@ -310,15 +310,17 @@ test("user feedback is categorized, tenant-scoped, and no longer emits automatic
 });
 
 test("Control Panel has three business-focused tabs and no technical Error API surface", async () => {
-  const [page, insights] = await Promise.all([
+  const [page, insights, ui] = await Promise.all([
     read("apps/web/src/pages/AdminPage.tsx"),
-    read("apps/web/src/pages/AdminInsights.tsx")
+    read("apps/web/src/pages/AdminInsights.tsx"),
+    read("apps/web/src/components/ui.tsx")
   ]);
   const source = page + "\n" + insights;
   assert.match(page, /Ringkasan & Laba/);
   assert.match(page, /Daftar Usaha/);
   assert.match(page, /Masukan & Saran/);
-  assert.match(page, /role="dialog"/);
+  assert.ok(page.includes('<Modal open={!!selectedTenant}'));
+  assert.match(ui, /role="dialog" aria-modal="true"/);
   assert.match(insights, /Catatan Perbaikan/);
   assert.match(insights, /Simpan Catatan Perbaikan/);
   assert.match(insights, /Saran Fitur/);
@@ -340,7 +342,12 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(pos, /Lihat Keranjang \/ Bayar/);
   assert.match(pos, /scrollIntoView\(\{behavior:"smooth"/);
   assert.match(pos, /recentlyAdded/);
-  for (const source of [owner, transactions, audit, app]) assert.match(source, /animate-pulse/);
+  for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);
+  assert.match(app, /function BrandedLoading/);
+  assert.match(app, /Memeriksa sesi/);
+  assert.match(app, /Menyiapkan ruang kerja/);
+  assert.match(app, /border-t-\[#0D9488\]/);
+  assert.match(app, /motion-reduce:animate-none/);
   assert.match(warehouse, /ProductQuickSearch/);
   assert.match(warehouse, /supplier_name:inSupplier/);
   assert.match(warehouse, /supplier_invoice:inInvoice/);

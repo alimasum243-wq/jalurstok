@@ -72,8 +72,13 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
         body: JSON.stringify({ phone: shopPhone.trim(), address: shopAddress.trim() })
       });
       if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan kontak usaha.");
-      onContactSaved(result.data.data);
-      setMessage("Alamat dan nomor telepon toko berhasil disimpan.");
+      const savedPhone = result.data.data.phone?.trim() || null;
+      const savedAddress = result.data.data.address?.trim() || null;
+      onContactSaved({ phone: savedPhone, address: savedAddress });
+      const missingContact = [!savedPhone ? "nomor telepon" : "", !savedAddress ? "alamat usaha" : ""].filter(Boolean);
+      setMessage(missingContact.length
+        ? "Data kontak disimpan, tetapi " + missingContact.join(" dan ") + " masih kosong. Isi data tersebut agar checklist profil usaha tercentang."
+        : "Alamat dan nomor telepon toko berhasil disimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Gagal menyimpan kontak usaha.");
     } finally {
@@ -133,7 +138,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   return <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-slate-900">
       Profil & identitas usaha
-      <span className="ml-2 text-xs font-normal text-slate-500">Khusus pemilik usaha</span>
+      <span className="ml-2 text-xs font-normal text-slate-500">Khusus Pemilik</span>
     </summary>
     <div className="space-y-4 border-t border-slate-100 p-4">
       <section className="space-y-2">

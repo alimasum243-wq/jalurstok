@@ -85,3 +85,21 @@ test("landing and business menu use consistent branding and payment copy", async
   assert.match(salesView, /Belum ada Stok Sales yang ditugaskan/);
   assert.doesNotMatch(salesView, /lokasi Sales/);
 });
+
+
+test("desktop owner menu stays inside the header ref and exposes safe sign out", async () => {
+ const app = await read("apps/web/src/App.tsx");
+ const headerStart = app.indexOf('<header ref={menuContainerRef}'); const headerEnd = app.indexOf("</header>", headerStart); const menuStart = app.indexOf('role="menu"', headerStart);
+ assert.ok(headerStart >= 0 && headerEnd > headerStart && menuStart > headerStart && menuStart < headerEnd);
+ assert.ok(app.slice(menuStart, headerEnd).includes("absolute right-0 top-full z-40 mt-2"));
+ assert.ok(app.slice(menuStart, headerEnd).includes("Keluar dari JalurStok"));
+ assert.ok(app.includes('event.key==="Escape"'));
+ assert.ok(app.includes("menuContainerRef.current?.contains(event.target)"));
+});
+
+test("checkout success is independent from catalog refresh and timeout warns against duplicates", async () => {
+ const pos = await read("apps/web/src/components/PosView.tsx"); const tx = await read("apps/api/src/routes/transactions.ts");
+ assert.ok(pos.includes("Transaksi berhasil disimpan.")); assert.ok(pos.includes("Transaksi tersimpan, tetapi daftar stok belum diperbarui."));
+ assert.ok(pos.includes("Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang")); assert.ok(pos.includes("void loadProducts(false)"));
+ assert.ok(tx.includes("location?.id === locationId")); assert.ok(tx.includes('select("verification_token").single()'));
+});

@@ -248,7 +248,7 @@ routes.get("/sales-stock", async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("location_stocks").select("quantity,product:products(id,sku,name,base_unit,retail_price,wholesale_price,wholesale_min_qty)")
     .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).order("updated_at", { ascending: false }).limit(1000);
-  if (error) return c.json({ success: false, message: "Gagal memuat stok bawaan." }, 500);
+  if (error) return c.json({ success: false, message: "Gagal memuat Stok Sales." }, 500);
   const { data: ledgers } = await admin.from("stock_ledgers").select("id,product_id,reference_type,qty_change,balance_after,notes,created_at")
     .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).order("created_at", { ascending: false }).limit(100);
   return c.json({ success: true, data: { balances: data ?? [], movements: ledgers ?? [] } });

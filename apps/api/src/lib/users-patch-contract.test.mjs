@@ -14,7 +14,7 @@ test("employee PATCH supports profile, role and password updates without exposin
   assert.match(source, /password: z\.string\(\)\.min\(6\)\.max\(72\)\.optional\(\)/);
   assert.match(source, /updateUserById\(userId, \{ password \}\)/);
   assert.match(source, /password_reset: true/);
-  assert.match(source, /const \{ password, \.\.\.profileUpdates \} = parsed\.data/);
+  assert.match(source, /const \{ password, email, \.\.\.otherProfileUpdates \} = parsed\.data/);
   assert.doesNotMatch(source, /metadata:\s*parsed\.data/);
 });
 
@@ -35,4 +35,23 @@ test("employee edit form exposes all requested fields and optional password visi
   }
   assert.match(source, /beginEditUser/);
   assert.match(source, /showEditPassword\?/);
+});
+
+
+test("employee PATCH validates email, updates Auth before public profile, and rolls back on profile failure", async () => {
+  const source = await read("apps/api/src/routes/users.ts");
+  assert.ok(source.includes("email: z.string().trim().email().max(254).optional()"));
+  assert.ok(source.includes("email_confirm: true"));
+  assert.ok(source.includes("email_changed: true"));
+  assert.ok(source.includes('target.role === "OWNER" && changesEmail'));
+  assert.ok(source.includes("Failed to roll back employee auth email"));
+  assert.ok(source.includes("Email sudah digunakan akun lain"));
+  assert.ok(source.indexOf("admin.auth.admin.updateUserById(userId, { email, email_confirm: true })") < source.indexOf('admin.from("users").update(profileUpdates)'));
+});
+
+test("employee edit form includes optional email change and sends only changed email", async () => {
+  const source = await read("apps/web/src/components/TeamLocationsView.tsx");
+  assert.ok(source.includes("email: string"));
+  assert.ok(source.includes("value={editingUser.email}"));
+  assert.ok(source.includes("email.trim()!==originalEmail"));
 });

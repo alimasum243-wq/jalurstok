@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Camera, X } from "lucide-react";
+import { Camera } from "lucide-react";
+import { Modal } from "./ui";
 type BarcodeResult = { rawValue: string };
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<BarcodeResult[]> };
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
@@ -35,6 +35,5 @@ export default function BarcodeScanner({ open, onClose, onDetected }: { open:boo
     void start();
     return()=>{active=false;if(timer!==undefined)window.clearInterval(timer);stopCamera();};
   },[open]);
-  if(!open)return null;
-  return typeof document === "undefined" ? null : createPortal(<div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/70 p-3" role="dialog" aria-modal="true" aria-label="Pemindai barcode"><section className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><Camera className="text-[#0D9488]"/><h2 className="font-bold text-[#102b5c]">Pindai Barcode</h2></div><button type="button" onClick={onClose} aria-label="Tutup pemindai" className="grid min-h-11 min-w-11 place-items-center rounded-xl border"><X size={18}/></button></div><video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-xl bg-slate-950 object-cover"/><p role="status" aria-live="polite" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{message}</p><button type="button" onClick={onClose} className="min-h-11 w-full rounded-xl border border-slate-300 font-semibold text-slate-700">Tutup</button></section></div>, document.body);
+  return <Modal open={open} onClose={onClose} title="Pemindai barcode"><div className="space-y-3"><video ref={videoRef} playsInline muted className="aspect-[4/3] w-full rounded-xl bg-slate-950 object-cover"/><p role="status" aria-live="polite" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{message}</p></div></Modal>;
 }

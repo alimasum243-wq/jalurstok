@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
+import { Modal } from "./ui";
 import { apiFetch } from "../lib/api";
-import { Download, FileSpreadsheet, Upload, X, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Download, FileSpreadsheet, Upload, CheckCircle2, AlertTriangle } from "lucide-react";
 
 type DuplicateMode = "SKIP" | "UPDATE";
 type ImportAction = "INSERT" | "UPDATE" | "SKIP" | "INVALID";
@@ -360,18 +360,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   }
 
   const buttonClass = "min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold";
-  if (typeof document === "undefined") return null;
-  return createPortal(<div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation">
-    <section role="dialog" aria-modal="true" aria-labelledby="product-import-title" className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-      <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
-        <div className="min-w-0">
-          <h2 id="product-import-title" className="text-lg font-bold text-slate-950">Import Produk</h2>
-          <p className="mt-1 text-sm text-slate-600">Masukkan banyak produk sekaligus menggunakan template resmi JalurStok.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Tutup import produk" className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600"><X size={18}/></button>
-      </header>
-
-      <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
+  return <Modal open={true} onClose={onClose} title="Import Produk" className="max-w-5xl"><div className="flex max-h-[92dvh] flex-col overflow-hidden"><div className="border-b border-slate-200 px-4 pb-4 sm:px-5"><p className="text-sm text-slate-600">Masukkan banyak produk sekaligus menggunakan template resmi JalurStok.</p></div><div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
           <strong>Produk baru langsung Aktif.</strong> Import tidak menambah atau mengubah stok untuk baris Duplikat, Perbarui, atau Lewati. Stok awal opsional hanya diproses untuk baris produk baru melalui RPC Stok Masuk resmi dan tercatat pada kartu mutasi.
         </div>
@@ -467,6 +456,6 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         <button type="button" onClick={onClose} className={buttonClass + " border border-slate-300 text-slate-700"}>{summary ? "Tutup" : "Batal"}</button>
         {!summary && rows.length > 0 && <button type="button" disabled={loading || (rows.some(row=>row.status==="NEW"&&row.action==="INSERT"&&row.initial_stock>0)&&!initialStockLocation)} onClick={() => void commitImport()} className={buttonClass + " bg-[#102b5c] text-white disabled:opacity-50"}>{loading ? "Memproses..." : "Konfirmasi Import"}</button>}
       </footer>
-    </section>
-  </div>, document.body);
+    </div>
+  </Modal>;
 }
