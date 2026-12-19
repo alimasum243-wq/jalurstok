@@ -64,13 +64,13 @@ inventoryRoutes.get("/ledgers",async c=>{
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const datePattern=/^\\d{4}-\\d{2}-\\d{2}$/;
  const from=c.req.query("from"),to=c.req.query("to"),loc=c.req.query("location_id"),prod=c.req.query("product_id");
- if((from&&!datePattern.test(from))||(to&&!datePattern.test(to))||(from&&to&&from>to))return c.json({success:false,message:"Rentang tanggal mutasi tidak valid."},400);
+ if((from&&(!datePattern.test(from)||Number.isNaN(Date.parse(from+"T00:00:00+07:00"))))||(to&&(!datePattern.test(to)||Number.isNaN(Date.parse(to+"T00:00:00+07:00"))))||(from&&to&&from>to))return c.json({success:false,message:"Rentang tanggal mutasi tidak valid."},400);
  if(loc&&!z.string().uuid().safeParse(loc).success)return c.json({success:false,message:"Filter lokasi tidak valid."},400);
  if(prod&&!z.string().uuid().safeParse(prod).success)return c.json({success:false,message:"Filter produk tidak valid."},400);
  const admin=createAdminClient(c.env);
  let q=admin.from("stock_ledgers").select("id,tenant_id,location_id,product_id,reference_type,reference_id,qty_change,balance_after,notes,created_at,created_by").eq("tenant_id",user.tenant_id).order("created_at",{ascending:false}).limit(500);
  if(loc)q=q.eq("location_id",loc);if(prod)q=q.eq("product_id",prod);
- if(from)q=q.gte("created_at",from+"T00:00:00.000Z");if(to)q=q.lt("created_at",new Date(Date.parse(to+"T00:00:00.000Z")+86400000).toISOString());
+ if(from)q=q.gte("created_at",new Date(Date.parse(from+"T00:00:00+07:00")).toISOString());if(to)q=q.lt("created_at",new Date(Date.parse(to+"T00:00:00+07:00")+86400000).toISOString());
  const {data,error}=await q;if(error)return c.json({success:false,message:"Gagal memuat riwayat stok."},500);
  const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))],lids=[...new Set(rows.map(x=>x.location_id))],uids=[...new Set(rows.map(x=>x.created_by).filter(Boolean))];
  const [ps,ls,us]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,sku,name").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(uids,batch=>admin.from("users").select("id,name").eq("tenant_id",user.tenant_id).in("id",batch))]);
