@@ -201,14 +201,16 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setReceiptTools(null);
       return () => { active = false; };
     }
-    void import("../lib/receipt").then(async tools => {
-      const file = await tools.generateReceiptPdf(receiptPdfData);
-      if (active) {
-        setReceiptTools(tools);
-        setReceiptPdfFile(file);
-      }
+    void import("../lib/receipt").then(tools => {
+      if (!active) return;
+      setReceiptTools(tools);
+      void tools.generateReceiptPdf(receiptPdfData).then(file => {
+        if (active) setReceiptPdfFile(file);
+      }).catch(() => {
+        if (active) setMessage({ type: "error", text: "Transaksi tersimpan, tetapi PDF nota gagal disiapkan. Silakan coba kembali dari Riwayat Penjualan." });
+      });
     }).catch(() => {
-      if (active) setMessage({ type: "error", text: "Transaksi tersimpan, tetapi PDF nota gagal disiapkan. Silakan coba kembali dari Riwayat Penjualan." });
+      if (active) setMessage({ type: "error", text: "Fitur nota gagal dimuat. Silakan coba kembali dari Riwayat Penjualan." });
     });
     return () => { active = false; };
   }, [receiptPdfData]);
@@ -218,14 +220,19 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     receiptTools.downloadReceiptPdf(receiptPdfFile);
   }
   async function printThermal() {
-    if (!receiptPdfData || !receiptTools) return;
+    if (!receiptPdfData) return;
     const popup = window.open("", "_blank", "width=420,height=720");
-    if (!popup) { setMessage({type:"error",text:"Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota."}); return; }
+    if (!popup) {
+      setMessage({type:"error",text:"Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota atau gunakan Unduh PDF."});
+      return;
+    }
     try {
-      await receiptTools.printReceipt(receiptPdfData, popup);
+      const tools = receiptTools ?? await import("../lib/receipt");
+      if (!receiptTools) setReceiptTools(tools);
+      await tools.printReceipt(receiptPdfData, popup);
     } catch (error) {
       popup.close();
-      setMessage({type:"error",text:error instanceof Error ? error.message : "Gagal menyiapkan struk untuk dicetak."});
+      setMessage({type:"error",text:error instanceof Error ? error.message : "Gagal menyiapkan struk. Izinkan pop-up atau gunakan Unduh PDF."});
     }
   }
 

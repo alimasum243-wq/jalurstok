@@ -58,9 +58,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
   if(data.payment==="CASH"&&data.cashReceived!=null)pair("Uang diterima",money(data.cashReceived));
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
-  centered("Nota resmi dari "+data.businessName+".",7,false,"#64748b",2);
   if(data.isTrial && badge){const bw=42,bh=bw*120/360;doc.addImage(badge,"PNG",CENTER-bw/2,y,bw,bh);y+=bh+4;}
-  if(data.verificationToken){centered("Cek keaslian nota:",7,true,"#102b5c",1);centered("jalurstok.my.id/cek-nota/"+data.verificationToken,6.5,false,"#334155",4);}
   return y+5;
 }
 export async function generateReceiptPdf(data:ReceiptPdfData):Promise<File>{
@@ -95,7 +93,6 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   const logo=data.businessLogoUrl?'<img class="logo" src="'+escapeHtml(data.businessLogoUrl)+'" alt="">':"";
   const identity=[data.businessAddress,data.businessPhone?"Telp/WA: "+data.businessPhone:""].filter((v):v is string=>Boolean(v)).map(v=>'<div class="muted">'+escapeHtml(v)+'</div>').join("");
   const status=data.status||"LUNAS",trial=data.isTrial?VERIFIED_BADGE_THERMAL_SVG:"";
-  const verification=data.verificationToken?'<div class="verification"><strong>Cek keaslian nota</strong><span>jalurstok.my.id/cek-nota/'+escapeHtml(data.verificationToken)+'</span></div>':"";
   popup.document.open();
   popup.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota '+escapeHtml(data.invoice)+'</title><style>'+
   '@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}'+
@@ -104,11 +101,11 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   '.item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}'+
   '.total{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}'+
   '.trial{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:#64748b;font-size:9px}.trial img{width:18px;height:18px;object-fit:contain}.paid,.cancelled{display:inline-block;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.paid{background:#dcfce7;color:#166534}.cancelled{background:#fee2e2;color:#991b1b}'+
-  '.verification{display:grid;gap:3px;text-align:center;font-size:9px;overflow-wrap:anywhere;margin-top:7px}.verification span{font-size:8px}.trial-badge{display:block;margin:8px auto 0}.trial-badge svg{display:block;width:42mm;height:auto}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}'+
+  '.trial-badge{display:block;margin:8px auto 0}.trial-badge svg{display:block;width:42mm;height:auto;margin:0 auto}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}@media print{html,body{width:80mm;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
   '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":"paid")+'">'+status+'</span></header>'+
   '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+(data.isTrial?'<div class="muted"><strong>SALINAN UJI COBA · TRIAL</strong></div>':"")+'</div>'+
   rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(data.payment==="CASH"?"Tunai":"Non-Tunai")+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
-  '<footer>Terima kasih atas kepercayaan Anda.<br>Nota ini diterbitkan secara resmi oleh '+escapeHtml(data.businessName)+'.'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer>'+verification+'</body></html>');
-  popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,50));popup.focus();popup.print();
+  '<footer>Terima kasih atas kepercayaan Anda.'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
+  popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,150));popup.focus();popup.print();
 }
