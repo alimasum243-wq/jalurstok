@@ -210,7 +210,8 @@ BEGIN
     SELECT 1 FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
     WHERE pg_catalog.jsonb_typeof(e.value)<>'object'
       OR pg_catalog.jsonb_typeof(e.value->'product_id')<>'string'
-      OR COALESCE(e.value->>'product_id','') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}      OR pg_catalog.jsonb_typeof(e.value->'counted_qty')<>'number'
+      OR COALESCE(e.value->>'product_id','') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      OR pg_catalog.jsonb_typeof(e.value->'counted_qty')<>'number'
       OR COALESCE(e.value->>'counted_qty','') !~ '^[0-9]+$'
       OR CASE WHEN COALESCE(e.value->>'counted_qty','') ~ '^[0-9]+$'
         THEN (e.value->>'counted_qty')::NUMERIC>2147483647 ELSE TRUE END
