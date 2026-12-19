@@ -7,4 +7,10 @@ compatibility_flags = ["nodejs_compat"]
 mode = "smart"
 
 [vars]
-APP_ENV = "development"
+APP_ENV = "production"
+
+[env.staging]
+name = "jalurstok-api-staging"
+
+[env.staging.vars]
+APP_ENV = "staging"

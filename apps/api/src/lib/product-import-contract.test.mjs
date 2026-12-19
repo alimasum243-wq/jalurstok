@@ -118,3 +118,17 @@ test("opening stock import is atomic, tenant-scoped, and protected by batch idem
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.commit_product_import_batch\(UUID, UUID, TEXT, TEXT, JSONB, UUID\)/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.commit_product_import_batch\(UUID, UUID, TEXT, TEXT, JSONB, UUID\)[\s\S]*?TO service_role/);
 });
+
+test("empty product PATCH payload is rejected before database access", async () => {
+  const source = await read("apps/api/src/routes/products.ts");
+  assert.match(source, /Object\.keys\(patch\)\.length === 0 && !hasCostPrice/);
+  assert.match(source, /if \(Object\.keys\(patch\)\.length === 0 && !hasCostPrice\) \{[\s\S]*?Data pembaruan tidak valid\.[\s\S]*?\}, 400\)/);
+  assert.ok(source.indexOf("Object.keys(patch).length === 0 && !hasCostPrice") < source.indexOf("const admin = createAdminClient(c.env)", source.indexOf('productRoutes.patch("/:id"')));
+});
+
+test("warehouse valuation shows non-sales and gated sales totals alongside location details", async () => {
+  const source = await read("apps/web/src/components/WarehouseOperationsView.tsx");
+  assert.match(source, /valuation\.non_sales_value/);
+  assert.match(source, /salesFeaturesEnabled&&<article[\s\S]*?valuation\.sales_value/);
+  assert.match(source, /valuation\?\.locations/);
+});

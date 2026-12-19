@@ -22,12 +22,12 @@ try {
   process.exit(2);
 }
 const host = base.hostname.toLowerCase();
-if (host === "jalurstok.my.id" || host.endsWith(".jalurstok.my.id")) {
-  console.error("Refusing to contact the production jalurstok.my.id domain.");
+if (host !== "jalurstok-api-staging.jalurstok.workers.dev") {
+  console.error("Refusing to contact any host other than the dedicated JalurStok Staging Worker.");
   process.exit(2);
 }
-if (base.protocol !== "https:" && host !== "localhost" && host !== "127.0.0.1") {
-  console.error("STAGING_API_URL must use HTTPS (except localhost).");
+if (base.protocol !== "https:" || base.port || (base.pathname !== "/" && base.pathname !== "")) {
+  console.error("STAGING_API_URL must be the HTTPS origin of the dedicated staging Worker, without a path or port.");
   process.exit(2);
 }
 if (base.username || base.password || base.search || base.hash) {
@@ -36,8 +36,8 @@ if (base.username || base.password || base.search || base.hash) {
 }
 
 const amount = Number(process.env.STAGING_DEPOSIT_AMOUNT);
-if (!Number.isFinite(amount) || amount < 0 || amount > 999_999_999_999.99) {
-  console.error("STAGING_DEPOSIT_AMOUNT must be a valid non-negative amount.");
+if (!Number.isFinite(amount) || amount <= 0 || amount > 999_999_999_999.99) {
+  console.error("STAGING_DEPOSIT_AMOUNT must be a valid positive amount.");
   process.exit(2);
 }
 const path = process.env.STAGING_SALES_DEPOSIT_PATH || "/api/operations/sales-deposits";
