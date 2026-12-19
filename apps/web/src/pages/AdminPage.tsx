@@ -118,7 +118,7 @@ export default function AdminPage(){
     try{
       const result=await apiFetch<ApiResponse<{tenant_id:string;deleted_user_count:number;failed_auth_user_ids?:string[]}>>("/api/superadmin/tenants/"+selectedTenant.id,{method:"DELETE",body:JSON.stringify({confirm_name:confirmDeleteName.trim()})});
       if(!result.ok){
-        if(result.data.failed_auth_user_ids?.length){setManageTenantId(null);await loadTenants();setNotice("Data usaha telah dihapus, tetapi "+result.data.failed_auth_user_ids.length+" akun autentikasi gagal dibersihkan. Perlu tindak lanjut manual.");}
+        if(result.data.data.failed_auth_user_ids?.length){setManageTenantId(null);await loadTenants();setNotice("Data usaha telah dihapus, tetapi "+result.data.data.failed_auth_user_ids.length+" akun autentikasi gagal dibersihkan. Perlu tindak lanjut manual.");}
         throw new Error(result.data.message||"Gagal menghapus usaha.");
       }
       const deletedName=selectedTenant.business_name;
