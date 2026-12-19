@@ -318,12 +318,13 @@ routes.get("/owner/sales-performance", async (c) => {
   const damagedProducts = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
   for (const record of damageResult.data ?? []) {
     const owners = salesByLocation.get(record.sales_location_id) ?? [];
-    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number } | null }>) {
+    for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number }[] | { id: string; name: string; cost_price: number } | null }>) {
       const qty = Number(item.qty_damaged ?? 0);
-      const unitCost = Number(item.product?.cost_price ?? 0);
+      const linkedProduct = Array.isArray(item.product) ? item.product[0] : item.product;
+      const unitCost = Number(linkedProduct?.cost_price ?? 0);
       if (qty <= 0) continue;
-      const productId = item.product?.id ?? "unknown";
-      const product = damagedProducts.get(productId) ?? { product_id: productId, name: item.product?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+      const productId = linkedProduct?.id ?? "unknown";
+      const product = damagedProducts.get(productId) ?? { product_id: productId, name: linkedProduct?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
       product.qty_damaged += qty;
       product.loss += qty * unitCost;
       damagedProducts.set(productId, product);
@@ -368,12 +369,13 @@ routes.get("/damaged-goods", async (c) => {
   const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
   if (error) return c.json({ success: false, message: "Gagal memuat laporan barang rusak." }, 500);
   const products = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
-  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number } | null }>) {
+  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number }[] | { id: string; name: string; cost_price: number } | null }>) {
     const qty = Number(item.qty_damaged ?? 0);
-    const unitCost = Number(item.product?.cost_price ?? 0);
+    const linkedProduct = Array.isArray(item.product) ? item.product[0] : item.product;
+    const unitCost = Number(linkedProduct?.cost_price ?? 0);
     if (qty <= 0) continue;
-    const id = item.product?.id ?? "unknown";
-    const row = products.get(id) ?? { product_id: id, name: item.product?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+    const id = linkedProduct?.id ?? "unknown";
+    const row = products.get(id) ?? { product_id: id, name: linkedProduct?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
     row.qty_damaged += qty;
     row.loss += qty * unitCost;
     products.set(id, row);
