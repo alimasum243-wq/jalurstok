@@ -21,7 +21,7 @@ test("shared AVCO helper is immutable, search-path isolated, and handles all bou
 test("purchase and inbound stock functions share AVCO without breaking the legacy inbound signature", async () => {
   const sql = await read("supabase/migrations/20261219160000_avco_valuation_atomic_sales_deposits.sql");
   assert.match(sql, /FUNCTION public\.process_stock_purchase\([\s\S]*?public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty_base, v_unit_cost_base\)/);
-  assert.match(sql, /FUNCTION public\.process_stock_inbound\([\s\S]*?p_user_id UUID\) RETURNS JSONB/);
+  assert.match(sql, /FUNCTION public\.process_stock_inbound\([\s\S]*?p_user_id UUID\s*\)\s*RETURNS JSONB/);
   assert.match(sql, /p_qty_input, p_use_purchase_unit, p_notes, p_user_id, NULL::NUMERIC/);
   assert.match(sql, /p_user_id UUID,\s*p_unit_cost NUMERIC\s*\) RETURNS JSONB/);
   assert.doesNotMatch(sql, /p_unit_cost NUMERIC DEFAULT NULL/);
@@ -57,7 +57,7 @@ test("inventory valuation is complete, location-granular, and separates Sales fr
 
 test("Sales deposit RPC locks the tenant-user-Jakarta-day key and commits calculations and upsert atomically", async () => {
   const sql = await read("supabase/migrations/20261219160000_avco_valuation_atomic_sales_deposits.sql");
-  assert.match(sql, /FUNCTION public\.submit_sales_deposit_v1\(p_tenant_id UUID, p_user_id UUID, p_location_id UUID, p_deposit_amount NUMERIC, p_notes TEXT\)[\s\S]*?RETURNS JSONB[\s\S]*?SECURITY DEFINER SET search_path = ''/);
+  assert.match(sql, /FUNCTION public\.submit_sales_deposit_v1\(\s*p_tenant_id UUID, p_user_id UUID, p_location_id UUID, p_deposit_amount NUMERIC, p_notes TEXT\s*\)\s*RETURNS JSONB[\s\S]*?SECURITY DEFINER SET search_path = ''/);
   assert.match(sql, /pg_advisory_xact_lock\(pg_catalog\.hashtextextended\([\s\S]*?p_tenant_id::TEXT \|\| ':' \|\| p_user_id::TEXT \|\| ':' \|\| v_today::TEXT/);
   assert.match(sql, /AT TIME ZONE 'Asia\/Jakarta'/);
   assert.match(sql, /t\.voided_at IS NULL/);
