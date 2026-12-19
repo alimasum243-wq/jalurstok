@@ -11,7 +11,7 @@ const reconciliationInput = z.object({
   actual_cash: z.number().finite().min(0).max(999999999999.99),
   actual_non_cash: z.number().finite().min(0).max(999999999999.99),
   notes: z.string().trim().max(2000).optional().nullable()
-}).refine(value => [value.opening_cash,value.actual_cash,value.actual_non_cash].every(amount => Number.isInteger(amount * 100)), "Nominal maksimal 2 angka desimal.");
+}).refine(value => [value.opening_cash,value.actual_cash,value.actual_non_cash].every(amount => Number(amount.toFixed(2)) === amount), "Nominal maksimal 2 angka desimal.");
 const activityCreate = z.object({
   entity_type: z.enum(["PRODUCT","PURCHASE","SALES_DEPOSIT","RETURN","RECONCILIATION","OPNAME","GENERAL"]).optional().nullable(),
   entity_id: z.string().uuid().optional().nullable(),
@@ -73,13 +73,14 @@ routes.post("/reconciliations", async c => {
 routes.patch("/reconciliations/:id/review",async c=>{
   const {user}=c.get("auth");
   if(user.role!=="OWNER")return c.json({success:false,message:"Akses ditolak."},403);
+  const id=z.string().uuid().safeParse(c.req.param("id"));
   const parsed=z.object({review_note:z.string().trim().max(1000).optional().nullable()}).safeParse(await c.req.json().catch(()=>null));
-  if(!parsed.success)return c.json({success:false,message:"Catatan pemeriksaan tidak valid."},400);
+  if(!id.success||!parsed.success)return c.json({success:false,message:"Data pemeriksaan tidak valid."},400);
   const admin=createAdminClient(c.env);
   const {data,error}=await admin.from("cash_reconciliations").update({
     status:"REVIEWED",review_note:parsed.data.review_note??null,reviewed_by:user.id,
     reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()
-  }).eq("id",c.req.param("id")).eq("tenant_id",user.tenant_id).neq("status","REVIEWED")
+  }).eq("id",id.data).eq("tenant_id",user.tenant_id).neq("status","REVIEWED")
     .select("id,status,review_note,reviewed_by,reviewed_at").maybeSingle();
   if(error||!data)return c.json({success:false,message:"Rekonsiliasi tidak ditemukan atau sudah diperiksa."},404);
   const audited=await writeTenantAuditLog(c.env,{tenantId:user.tenant_id,actorUserId:user.id,
