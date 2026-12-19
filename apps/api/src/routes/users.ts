@@ -13,6 +13,9 @@ const createSchema = z.object({
   assigned_location_id: z.string().uuid().nullable().optional()
 });
 const patchSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  role: z.enum(["WAREHOUSE_ADMIN", "CASHIER", "SALES"]).optional(),
+  password: z.string().min(6).max(72).optional(),
   is_active: z.boolean().optional(),
   assigned_location_id: z.string().uuid().nullable().optional()
 }).refine((v) => Object.keys(v).length > 0);
@@ -75,22 +78,53 @@ routes.patch("/:id", async (c) => {
   const userId = id.data;
   const parsed = patchSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data perubahan akun tidak valid." }, 400);
-  if (userId === auth.user.id && parsed.data.is_active === false) {
-    return c.json({ success: false, message: "Owner tidak dapat menonaktifkan akunnya sendiri." }, 400);
-  }
+
   const admin = createAdminClient(c.env);
-  if (parsed.data.assigned_location_id) {
+  const { data: target, error: targetError } = await admin.from("users")
+    .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at")
+    .eq("id", userId).eq("tenant_id", auth.user.tenant_id).maybeSingle();
+  if (targetError) return c.json({ success: false, message: "Gagal memeriksa akun karyawan." }, 500);
+  if (!target) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
+
+  const isSelf = userId === auth.user.id;
+  const changesRole = parsed.data.role !== undefined && parsed.data.role !== target.role;
+  const deactivating = parsed.data.is_active === false && target.is_active;
+  const resettingPassword = typeof parsed.data.password === "string";
+  if (target.role === "OWNER" && (
+    (!isSelf && (changesRole || deactivating || resettingPassword)) ||
+    (isSelf && (changesRole || deactivating))
+  )) {
+    return c.json({ success: false, message: "Perubahan peran, status, atau kata sandi akun Owner dibatasi untuk melindungi akun utama." }, 403);
+  }
+  if (isSelf && (changesRole || deactivating)) {
+    return c.json({ success: false, message: "Owner tidak dapat mengubah peran atau menonaktifkan akunnya sendiri." }, 400);
+  }
+
+  const { password, ...profileUpdates } = parsed.data;
+  if (profileUpdates.assigned_location_id) {
     const { data: location, error } = await admin.from("locations").select("id")
-      .eq("id", parsed.data.assigned_location_id).eq("tenant_id", auth.user.tenant_id).maybeSingle();
+      .eq("id", profileUpdates.assigned_location_id).eq("tenant_id", auth.user.tenant_id).maybeSingle();
     if (error) return c.json({ success: false, message: "Gagal memeriksa lokasi." }, 500);
     if (!location) return c.json({ success: false, message: "Lokasi bukan milik usaha ini." }, 400);
   }
-  const { data, error } = await admin.from("users").update(parsed.data)
-    .eq("id", userId).eq("tenant_id", auth.user.tenant_id)
-    .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").maybeSingle();
-  if (error) return c.json({ success: false, message: "Gagal memperbarui akun." }, 500);
-  if (!data) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
-  if (!(await writeTenantAuditLog(c.env, { tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_UPDATED", entityType: "user", entityId: data.id, summary: "Data karyawan diperbarui: " + data.name, metadata: parsed.data }))) return c.json({ success: false, message: "Akun diperbarui, tetapi audit gagal dicatat." }, 503);
+
+  if (password) {
+    const { error: passwordError } = await admin.auth.admin.updateUserById(userId, { password });
+    if (passwordError) return c.json({ success: false, message: "Gagal mengubah kata sandi akun. Tidak ada perubahan profil yang disimpan." }, 500);
+  }
+
+  let data = target;
+  if (Object.keys(profileUpdates).length > 0) {
+    const { data: updated, error } = await admin.from("users").update(profileUpdates)
+      .eq("id", userId).eq("tenant_id", auth.user.tenant_id)
+      .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").maybeSingle();
+    if (error) return c.json({ success: false, message: password ? "Kata sandi telah diubah, tetapi profil gagal diperbarui. Muat ulang data sebelum mencoba kembali." : "Gagal memperbarui akun." }, 500);
+    if (!updated) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
+    data = updated;
+  }
+
+  const metadata = { ...profileUpdates, ...(password ? { password_reset: true } : {}) };
+  if (!(await writeTenantAuditLog(c.env, { tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_UPDATED", entityType: "user", entityId: data.id, summary: "Data karyawan diperbarui: " + data.name, metadata }))) return c.json({ success: false, message: "Akun diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
 });
 
