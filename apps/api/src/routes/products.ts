@@ -311,7 +311,7 @@ async function loadTenantProducts(admin: ReturnType<typeof createAdminClient>, t
 productRoutes.post("/import/preview", async (c) => {
   const { user } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
-    return c.json({ success: false, message: "Hanya Pemilik dan Admin Gudang yang dapat mengimpor produk." }, 403);
+    return c.json({ success: false, message: "Hanya Owner dan Admin Gudang yang dapat mengimpor produk." }, 403);
   }
 
   const body = z.object({ rows: z.array(z.unknown()).min(1).max(5000) })
@@ -406,7 +406,7 @@ const importCommitSchema = z.object({
 productRoutes.post("/import/commit", async (c) => {
   const { user } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
-    return c.json({ success: false, message: "Hanya Pemilik dan Admin Gudang yang dapat mengimpor produk." }, 403);
+    return c.json({ success: false, message: "Hanya Owner dan Admin Gudang yang dapat mengimpor produk." }, 403);
   }
 
   const parsed = importCommitSchema.safeParse(await c.req.json().catch(() => null));

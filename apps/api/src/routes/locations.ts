@@ -51,7 +51,7 @@ locationRoutes.get("/", async (c) => {
 locationRoutes.post("/", async (c) => {
   const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") {
-    return c.json({ success: false, message: "Hanya Pemilik yang dapat menambah lokasi." }, 403);
+    return c.json({ success: false, message: "Hanya Owner yang dapat menambah lokasi." }, 403);
   }
 
   const parsed = createLocSchema.safeParse(await c.req.json<Record<string, unknown>>().catch(() => null));
