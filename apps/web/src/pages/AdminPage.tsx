@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
 import AdminInsights from "./AdminInsights";
+import { Modal } from "../components/ui";
 
 interface AdminProfile { id:string; name:string; email:string; role:"PLATFORM_ADMIN"; }
 interface TenantSubscription { id:string; plan_id:string; status:string; current_period_end:string; billing_cycle?:string; created_at?:string; }
