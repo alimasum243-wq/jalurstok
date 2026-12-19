@@ -19,6 +19,7 @@ test("JalurStok visual QA extension uses MV3 and narrowly scoped user-triggered 
 test("visual QA captures only allowlisted tabs and stores no screenshot or session data remotely", async () => {
   const source = await read("tools/jalurstok-visual-qa/popup.js");
   assert.match(source, /allowedHosts/);
+  assert.match(source, /url\\.protocol !== "https:"/);
   assert.match(source, /chrome\.tabs\.captureVisibleTab/);
   assert.match(source, /chrome\.downloads\.download/);
   assert.match(source, /chrome\.storage\.local\.set/);
