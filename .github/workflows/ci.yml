@@ -36,6 +36,8 @@ jobs:
         run: npm run typecheck:api
       - name: Typecheck web
         run: npm run typecheck:web
+      - name: Build API (Wrangler dry run)
+        run: npm run deploy --workspace=@jalurstok/api -- --dry-run
       - name: Build web
         run: npm run build:web
       - name: Verify browser bundles contain no bare dynamic imports for PDF/barcode libraries
