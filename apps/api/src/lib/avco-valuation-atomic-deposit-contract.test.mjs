@@ -43,7 +43,7 @@ test("customer returns preserve original HPP snapshot and restore weighted AVCO"
   assert.match(sql, /v_ti\.selling_price, v_ti\.cost_price_snapshot/);
   assert.match(sql, /SELECT COALESCE\(pg_catalog\.sum\(s\.quantity\), 0\)::BIGINT INTO v_old_stock/);
   assert.match(sql, /WHERE public\.location_stocks\.tenant_id = EXCLUDED\.tenant_id[\s\S]*?RETURNING quantity INTO v_balance;[\s\S]*?IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'/);
-  assert.match(sql, /v_ti\.cost_price_snapshot IS NOT NULL AND v_ti\.cost_price_snapshot >= 0\s+UPDATE public\.products[\s\S]*?recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_ti\.cost_price_snapshot\)/);
+  assert.match(sql, /v_ti\.cost_price_snapshot IS NOT NULL AND v_ti\.cost_price_snapshot >= 0 THEN\s+UPDATE public\.products[\s\S]*?recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_ti\.cost_price_snapshot\)/);
   assert.doesNotMatch(sql, /v_ti\.cost_price_snapshot >= 0 AND v_old_stock > 0/);
   assert.match(sql, /public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_ti\.cost_price_snapshot\)/);
 });
