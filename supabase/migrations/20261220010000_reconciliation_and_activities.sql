@@ -221,8 +221,8 @@ BEGIN
         THEN (e.value->>'counted_qty')::NUMERIC>2147483647 ELSE TRUE END
   ) THEN RAISE EXCEPTION 'Jumlah fisik harus bilangan bulat 0 sampai 2147483647 dan ID produk valid.'; END IF;
   IF EXISTS (
-    SELECT e.value->>'product_id' FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
-    GROUP BY e.value->>'product_id' HAVING pg_catalog.count(*)>1
+    SELECT (e.value->>'product_id')::UUID FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
+    GROUP BY (e.value->>'product_id')::UUID HAVING pg_catalog.count(*)>1
   ) THEN RAISE EXCEPTION 'Produk opname tidak boleh duplikat.'; END IF;
   SELECT t.is_suspended INTO v_suspended FROM public.tenants t WHERE t.id=p_tenant_id FOR SHARE;
   IF v_suspended IS DISTINCT FROM FALSE THEN RAISE EXCEPTION 'Usaha tidak ditemukan atau sedang ditangguhkan.'; END IF;
