@@ -204,42 +204,36 @@ routes.post("/sales-deposits", async (c) => {
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = depositSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
-  const admin = createAdminClient(c.env);
-  const start = jakartaDayStart();
-  const { data: txs, error: txError } = await admin.from("transactions").select("total_amount,payment_method")
-    .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).is("voided_at", null).gte("created_at", start).limit(10000);
-  if (txError) return c.json({ success: false, message: "Gagal menghitung penjualan hari ini." }, 500);
-  const rows = txs ?? [];
-  const todayEnd = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString();
-  const { data: returns, error: returnError } = await admin.from("customer_returns")
-    .select("total_refund,settlement_type,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,location_id,user_id,voided_at)")
-    .eq("tenant_id", user.tenant_id)
-    .eq("transaction.tenant_id", user.tenant_id)
-    .eq("transaction.location_id", user.assigned_location_id)
-    .eq("transaction.user_id", user.id)
-    .is("transaction.voided_at", null)
-    .gte("created_at", start).lt("created_at", todayEnd).limit(10000);
-  if (returnError) return c.json({ success: false, message: "Gagal menghitung retur pembeli hari ini." }, 500);
-  const returnRows = returns ?? [];
-  const cashRefunds = returnRows.filter(row => row.settlement_type === "CASH_REFUND")
-    .reduce((sum, row) => sum + Number(row.total_refund || 0), 0);
-  const nonCashRefunds = returnRows.filter(row => row.settlement_type === "NON_CASH_REFUND")
-    .reduce((sum, row) => sum + Number(row.total_refund || 0), 0);
-  const grossCash = rows.filter(x => x.payment_method === "CASH").reduce((sum, x) => sum + Number(x.total_amount || 0), 0);
-  const grossNonCash = rows.filter(x => x.payment_method !== "CASH").reduce((sum, x) => sum + Number(x.total_amount || 0), 0);
-  const cash = Math.max(0, grossCash - cashRefunds);
-  const nonCash = Math.max(0, grossNonCash - nonCashRefunds);
-  if (parsed.data.deposit_amount > cash) return c.json({ success: false, message: "Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini." }, 400);
-  const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id", user.tenant_id).eq("sales_user_id", user.id).eq("deposit_date", today).maybeSingle();
-  if (existing && existing.status !== "NEEDS_CORRECTION") return c.json({ success: false, message: "Setoran hari ini sudah dikirim dan sedang menunggu pemeriksaan." }, 409);
-  const values = { tenant_id: user.tenant_id, sales_user_id: user.id, sales_location_id: user.assigned_location_id, deposit_date: today, sales_total: cash + nonCash, cash_received: cash, non_cash_received: nonCash, deposit_amount: parsed.data.deposit_amount, notes: parsed.data.notes ?? null, status: "PENDING", reviewed_by: null, reviewed_at: null, review_note: null };
-  const result = existing
-    ? await admin.from("sales_deposits").update(values).eq("id", existing.id).eq("tenant_id", user.tenant_id).select("*").single()
-    : await admin.from("sales_deposits").insert(values).select("*").single();
-  if (result.error) return c.json({ success: false, message: result.error.code === "23505" ? "Setoran hari ini sudah dikirim. Muat ulang status setoran sebelum mencoba kembali." : "Gagal mengirim setoran Sales." }, result.error.code === "23505" ? 409 : 500);
-  return c.json({ success: true, data: result.data }, 201);
+
+  const { data, error } = await createAdminClient(c.env).rpc("submit_sales_deposit_v1", {
+    p_tenant_id: user.tenant_id,
+    p_user_id: user.id,
+    p_location_id: user.assigned_location_id,
+    p_deposit_amount: parsed.data.deposit_amount,
+    p_notes: parsed.data.notes ?? null
+  });
+
+  if (error || !data) {
+    const message = error?.message ?? "";
+    console.error("Sales deposit RPC failed", { code: error?.code ?? "empty_result" });
+    if (message.includes("Setoran hari ini sudah dikirim")) {
+      return c.json({ success: false, message: "Setoran hari ini sudah dikirim dan sedang menunggu pemeriksaan." }, 409);
+    }
+    if (message.includes("Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini")) {
+      return c.json({ success: false, message: "Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini." }, 400);
+    }
+    if (message.includes("Jumlah setoran tidak valid")) {
+      return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
+    }
+    if (message.includes("Paket langganan")) {
+      return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+    }
+    return c.json({ success: false, message: "Gagal mengirim setoran Sales." }, 500);
+  }
+
+  return c.json({ success: true, data }, 201);
 });
+
 
 routes.patch("/sales-deposits/:id/review", async (c) => {
   const { user, subscription } = c.get("auth");
