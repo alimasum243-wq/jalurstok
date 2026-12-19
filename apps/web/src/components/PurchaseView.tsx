@@ -1,0 +1,114 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { apiFetch } from "../lib/api";
+import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
+import ProductQuickSearch from "./ProductQuickSearch";
+
+type Product = { id:string; name:string; sku:string; base_unit:string; purchase_unit?:string|null; conversion_rate?:number; is_active?:boolean };
+type Location = { id:string; name:string; is_locked:boolean };
+type Supplier = { id:string; name:string; phone:string|null; is_active:boolean };
+type PurchaseItem = { product_id:string; qty_input:string; use_purchase_unit:boolean; unit_cost:string };
+type Purchase = { id:string; supplier_invoice:string|null; total_cost:number; created_at:string; supplier?:{name:string}|null; location?:{name:string}|null; items:Array<{qty_base:number;unit_cost_base:number|null;product?:{name:string;sku:string}|null}> };
+type Api<T> = { data?:T; message?:string };
+const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
+
+export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClose:()=>void;onSaved:()=>void}){
+ const [locations,setLocations]=useState<Location[]>([]);
+ const [products,setProducts]=useState<Product[]>([]);
+ const [suppliers,setSuppliers]=useState<Supplier[]>([]);
+ const [history,setHistory]=useState<Purchase[]>([]);
+ const [locationId,setLocationId]=useState("");
+ const [supplierId,setSupplierId]=useState("");
+ const [invoice,setInvoice]=useState("");
+ const [notes,setNotes]=useState("");
+ const [items,setItems]=useState<PurchaseItem[]>([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);
+ const [newSupplier,setNewSupplier]=useState("");
+ const [supplierPhone,setSupplierPhone]=useState("");
+ const [showSupplier,setShowSupplier]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [success,setSuccess]=useState("");
+
+ async function load(){
+  const [l,p,s,h]=await Promise.all([
+   apiFetch<Api<Location[]>>("/api/locations"),
+   apiFetch<Api<Product[]>>("/api/products"),
+   apiFetch<Api<Supplier[]>>("/api/purchases/suppliers"),
+   apiFetch<Api<Purchase[]>>("/api/purchases")
+  ]);
+  if(!l.ok||!p.ok||!s.ok||!h.ok)throw new Error(l.data.message||p.data.message||s.data.message||h.data.message||"Gagal memuat data pembelian.");
+  const activeLocations=(l.data.data??[]).filter(x=>!x.is_locked);
+  setLocations(activeLocations);setProducts((p.data.data??[]).filter(x=>x.is_active!==false));
+  setSuppliers(s.data.data??[]);setHistory(h.data.data??[]);
+  setLocationId(current=>current||activeLocations[0]?.id||"");
+ }
+ useEffect(()=>{if(open){setError("");void load().catch(e=>setError(e instanceof Error?e.message:"Gagal memuat pembelian."));}},[open]);
+ const estimated=useMemo(()=>items.reduce((sum,item)=>sum+(item.unit_cost.trim()?Number(item.qty_input)*Number(item.unit_cost):0),0),[items]);
+ function update(index:number,patch:Partial<PurchaseItem>){setItems(current=>current.map((item,i)=>i===index?{...item,...patch}:item));}
+ async function addSupplier(){
+  if(!newSupplier.trim())return;
+  setBusy(true);setError("");
+  try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);setSuccess("Pemasok berhasil ditambahkan.");}
+  catch(e){setError(e instanceof Error?e.message:"Gagal menambah pemasok.");}finally{setBusy(false);}
+ }
+ async function submit(event:FormEvent){
+  event.preventDefault();if(busy)return;
+  if(!locationId||items.some(x=>!x.product_id||!Number.isInteger(Number(x.qty_input))||Number(x.qty_input)<1)){setError("Lengkapi lokasi, produk, dan jumlah barang.");return;}
+  setBusy(true);setError("");setSuccess("");
+  try{
+   const payload={location_id:locationId,supplier_id:supplierId||null,supplier_invoice:invoice||null,notes:notes||null,items:items.map(x=>({product_id:x.product_id,qty_input:Number(x.qty_input),use_purchase_unit:x.use_purchase_unit,unit_cost:x.unit_cost.trim()?Number(x.unit_cost):null}))};
+   const r=await apiFetch<Api<{purchase_id:string}>>("/api/purchases",{method:"POST",body:JSON.stringify(payload)});
+   if(!r.ok)throw new Error(r.data.message||"Pembelian gagal disimpan.");
+   setSuccess("Pembelian berhasil dicatat dan stok diperbarui.");
+   setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");
+   await load();onSaved();
+  }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
+ }
+ return <Modal open={open} onClose={onClose} title="Pembelian Stok" className="max-w-3xl">
+  <div className="space-y-5">
+   <form onSubmit={submit} className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2">
+     <Field label="Lokasi penerima"><Select required value={locationId} onChange={e=>setLocationId(e.target.value)}><option value="">Pilih lokasi</option>{locations.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
+     <Field label="Pemasok (opsional)"><Select value={supplierId} onChange={e=>setSupplierId(e.target.value)}><option value="">Tanpa pemasok</option>{suppliers.filter(x=>x.is_active).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+     <span className="text-sm font-semibold text-slate-700">Daftar barang</span>
+     <Button type="button" variant="secondary" onClick={()=>setShowSupplier(v=>!v)}>+ Pemasok baru</Button>
+    </div>
+    {showSupplier&&<div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto]">
+     <Input aria-label="Nama pemasok baru" placeholder="Nama pemasok" value={newSupplier} onChange={e=>setNewSupplier(e.target.value)}/>
+     <Input aria-label="Nomor telepon pemasok" placeholder="No. HP (opsional)" value={supplierPhone} onChange={e=>setSupplierPhone(e.target.value)}/>
+     <Button type="button" disabled={busy||newSupplier.trim().length<2} onClick={()=>void addSupplier()}>Simpan</Button>
+    </div>}
+    <Field label="Nomor faktur (opsional)"><Input maxLength={80} value={invoice} onChange={e=>setInvoice(e.target.value)} placeholder="Nomor faktur pemasok"/></Field>
+    <div className="space-y-3">
+     {items.map((item,index)=>{
+      const product=products.find(x=>x.id===item.product_id);
+      return <section key={index} className="space-y-2 rounded-xl border border-slate-200 p-3">
+       <div className="flex items-center justify-between gap-2"><b className="text-sm">Barang {index+1}</b><Button type="button" variant="ghost" className="min-h-9 px-2 text-rose-700" disabled={items.length===1} onClick={()=>setItems(current=>current.filter((_,i)=>i!==index))}>Hapus</Button></div>
+       <Field label="Produk"><ProductQuickSearch products={products as never[]} value={item.product_id} onChange={id=>update(index,{product_id:id,use_purchase_unit:false})}/></Field>
+       <div className="grid grid-cols-2 gap-2">
+        <Field label={item.use_purchase_unit&&product?.purchase_unit?"Jumlah ("+product.purchase_unit+")":"Jumlah"}><Input type="number" min="1" step="1" inputMode="numeric" value={item.qty_input} onChange={e=>update(index,{qty_input:e.target.value})}/></Field>
+        <Field label="Harga beli per satuan (opsional)"><Input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="Kosongkan jika belum tahu" value={item.unit_cost} onChange={e=>update(index,{unit_cost:e.target.value})}/></Field>
+       </div>
+       {product?.purchase_unit&&Number(product.conversion_rate??1)>1&&<label className="flex min-h-10 items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={item.use_purchase_unit} onChange={e=>update(index,{use_purchase_unit:e.target.checked})}/>Gunakan satuan beli ({product.purchase_unit}, isi {product.conversion_rate} {product.base_unit})</label>}
+       <p className="text-xs text-slate-500">Jumlah dasar: {Number(item.qty_input||0)*(item.use_purchase_unit?Number(product?.conversion_rate??1):1)} {product?.base_unit??""}</p>
+      </section>;
+     })}
+    </div>
+    <Button type="button" variant="secondary" className="w-full" onClick={()=>setItems(current=>[...current,{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}])}>+ Tambah barang</Button>
+    <Field label="Catatan (opsional)"><Textarea maxLength={2000} value={notes} onChange={e=>setNotes(e.target.value)} rows={2}/></Field>
+    <div className="flex items-center justify-between rounded-xl bg-blue-50 p-3"><span className="text-sm font-semibold text-blue-950">Perkiraan total dari harga yang diisi</span><b className="text-blue-950">{money(estimated)}</b></div>
+    {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {success&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
+    <Button type="submit" className="w-full" disabled={busy||!locationId||items.some(x=>!x.product_id)}>{busy?"Memproses...":"Simpan Pembelian & Tambah Stok"}</Button>
+   </form>
+   <section className="border-t border-slate-200 pt-4">
+    <h3 className="mb-3 font-bold text-slate-900">Riwayat pembelian terakhir</h3>
+    {history.length===0?<p className="text-sm text-slate-500">Belum ada pembelian.</p>:<div className="max-h-64 space-y-2 overflow-y-auto">{history.map(row=><article key={row.id} className="rounded-xl border border-slate-200 p-3">
+     <div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-sm">{row.supplier?.name??"Tanpa pemasok"}</b><p className="text-xs text-slate-500">{row.location?.name??"Lokasi"} · {new Date(row.created_at).toLocaleString("id-ID")}</p>{row.supplier_invoice&&<p className="text-xs text-slate-500">Faktur: {row.supplier_invoice}</p>}</div><b className="text-sm tabular-nums">{money(Number(row.total_cost))}</b></div>
+     <ul className="mt-2 space-y-1 text-xs text-slate-600">{row.items.map((it,i)=><li key={i}>{it.product?.name??"Produk"} · {it.qty_base} unit dasar · {it.unit_cost_base==null?"harga tidak dicatat":money(Number(it.unit_cost_base))+"/unit"}</li>)}</ul>
+    </article>)}</div>}
+   </section>
+  </div>
+ </Modal>;
+}
