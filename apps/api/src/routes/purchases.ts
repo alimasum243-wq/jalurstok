@@ -45,6 +45,22 @@ purchaseRoutes.post("/suppliers", async c => {
   return c.json({ success: true, data }, 201);
 });
 
+purchaseRoutes.patch("/suppliers", async c => {
+  const { user } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = supplierSchema.partial().extend({ id: z.string().uuid(), is_active: z.boolean().optional() })
+    .refine(value => Object.keys(value).some(key => key !== "id"))
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data pemasok tidak valid." }, 400);
+  const { id, ...changes } = parsed.data;
+  const { data, error } = await createAdminClient(c.env).from("suppliers")
+    .update(changes).eq("tenant_id", user.tenant_id).eq("id", id)
+    .select("id,name,phone,notes,is_active,created_at").maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal memperbarui pemasok." }, 400);
+  if (!data) return c.json({ success: false, message: "Pemasok tidak ditemukan." }, 404);
+  return c.json({ success: true, data });
+});
+
 purchaseRoutes.patch("/suppliers/:id", async c => {
   const { user } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
