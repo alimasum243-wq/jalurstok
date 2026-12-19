@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import reconciliationActivityRoutes from "./reconciliation-activities";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -389,5 +390,7 @@ routes.get("/damaged-goods", async (c) => {
   const items = [...products.values()].sort((a, b) => b.loss - a.loss);
   return c.json({ success: true, data: { total_qty: items.reduce((sum, row) => sum + row.qty_damaged, 0), total_loss: items.reduce((sum, row) => sum + row.loss, 0), items } });
 });
+
+routes.route("/", reconciliationActivityRoutes);
 
 export default routes;
