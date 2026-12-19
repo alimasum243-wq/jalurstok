@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { apiFetch } from "../lib/api";
 
 import { labelPayment } from "../lib/labels";
@@ -141,7 +141,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     window.setTimeout(() => setRecentlyAdded(current => current === product.id ? null : current), 650);
   };
 
-  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     const term = query.trim().toLocaleLowerCase("id-ID");
     if (!term) return;
