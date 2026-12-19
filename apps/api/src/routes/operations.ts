@@ -77,8 +77,9 @@ routes.get("/owner/summary", async (c) => {
 });
 
 routes.get("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
@@ -161,7 +162,8 @@ routes.delete("/owner/expenses/:id", async (c) => {
 });
 
 routes.get("/sales-stock", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("location_stocks").select("quantity,product:products(id,sku,name,base_unit,retail_price,wholesale_price,wholesale_min_qty)")
@@ -173,7 +175,8 @@ routes.get("/sales-stock", async (c) => {
 });
 
 routes.get("/sales-deposits", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (!["OWNER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   let query = admin.from("sales_deposits").select("*,sales_user:users!sales_deposits_sales_user_id_fkey(id,name),location:locations!sales_deposits_sales_location_id_fkey(id,name)")
@@ -185,7 +188,8 @@ routes.get("/sales-deposits", async (c) => {
 });
 
 routes.post("/sales-deposits", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = depositSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
@@ -227,7 +231,8 @@ routes.post("/sales-deposits", async (c) => {
 });
 
 routes.patch("/sales-deposits/:id/review", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
@@ -266,8 +271,8 @@ routes.get("/owner/sales-performance", async (c) => {
   const depositQuery = async () => {
     let query = admin.from("sales_deposits").select("sales_user_id,deposit_amount,status")
       .eq("tenant_id", user.tenant_id).in("sales_user_id", salesIds);
-    if (from) query = query.gte("deposit_date", from.slice(0, 10));
-    if (to) query = query.lte("deposit_date", to.slice(0, 10));
+    if (from) query = query.gte("deposit_date", new Date(Date.parse(from) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    if (to) query = query.lte("deposit_date", new Date(Date.parse(to) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
     return query;
   };
   let damageQuery = admin.from("sales_stock_returns")
