@@ -31,6 +31,10 @@ BEGIN
 END;
 $constraints$;
 
+UPDATE public.stock_purchases
+SET received_at = created_at
+WHERE status = 'RECEIVED' AND received_at IS NULL;
+
 ALTER TABLE public.stock_purchase_items
   ADD COLUMN IF NOT EXISTS qty_received_base INTEGER NOT NULL DEFAULT 0;
 
@@ -69,6 +73,9 @@ BEGIN
   WHERE p.id = NEW.purchase_id;
   IF v_status = 'RECEIVED' AND NEW.qty_received_base = 0 THEN
     NEW.qty_received_base := NEW.qty_base;
+    UPDATE public.stock_purchases AS p
+    SET received_at = COALESCE(p.received_at, pg_catalog.now()), updated_at = pg_catalog.now()
+    WHERE p.id = NEW.purchase_id AND p.status = 'RECEIVED';
   END IF;
   RETURN NEW;
 END;
