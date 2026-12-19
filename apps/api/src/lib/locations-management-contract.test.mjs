@@ -43,7 +43,7 @@ test("profile guide dismissal persists separately for each tenant in localStorag
   const app = await read("apps/web/src/App.tsx");
   assert.ok(dashboard.includes('"jalurstok:profile-guide-dismissed:" + tenantId'));
   assert.ok(dashboard.includes("localStorage.getItem(profileGuideStorageKey)"));
-  assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey, "1")'));
+  assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey,"1")'));
   assert.ok(app.includes("tenantId={String(me.tenant.id)}"));
 });
 
