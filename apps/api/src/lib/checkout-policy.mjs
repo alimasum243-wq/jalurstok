@@ -13,7 +13,7 @@ export function mapCheckoutRpcError(message) {
   if (/stok tidak mencukupi|sedang dikunci|shift lock|sudah berubah/i.test(detail)) {
     return { status: 409, code: "TRANSACTION_CONFLICT", message: detail };
   }
-  if (/data transaksi|jumlah atau harga|harga produk|produk tidak ditemukan|lokasi transaksi|pengguna tidak berhak|usaha tidak ditemukan/i.test(detail)) {
+  if (/data transaksi|jumlah atau harga|harga produk|produk tidak ditemukan|lokasi transaksi|pengguna tidak berhak|usaha tidak ditemukan|uang diterima/i.test(detail)) {
     return { status: 400, code: "TRANSACTION_INVALID", message: detail };
   }
   return { status: 500, code: "TRANSACTION_FAILED", message: "Transaksi gagal diproses." };

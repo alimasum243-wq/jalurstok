@@ -11,10 +11,10 @@ const checkoutSchema = z.object({
   location_id: z.string().uuid().optional(), customer_name: z.string().trim().max(120).optional().nullable(),
   customer_phone: z.string().trim().max(30).optional().nullable(),
   payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]),
-  cash_received: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
+  cash_received: z.number().finite().min(0).max(999_999_999_999.99).optional().nullable(),
   offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
   is_offline_sync: z.boolean().optional().default(false),
-  items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(1_000_000_000_000) })).min(1).max(200)
+  items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(999_999_999_999.99) })).min(1).max(200)
 }).superRefine((value, context) => {
   if (value.is_offline_sync && !value.offline_sync_id?.trim()) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["offline_sync_id"], message: "ID sinkronisasi offline wajib diisi." });

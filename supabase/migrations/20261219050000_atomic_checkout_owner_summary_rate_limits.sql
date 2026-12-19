@@ -74,7 +74,7 @@ BEGIN
   SET cash_received = CASE WHEN p_payment_method = 'CASH' THEN p_cash_received ELSE NULL END,
       change_amount = CASE
         WHEN p_payment_method = 'CASH' AND p_cash_received IS NOT NULL
-          THEN pg_catalog.greatest(0, p_cash_received - v_total)
+          THEN GREATEST(0, p_cash_received - v_total)
         ELSE NULL
       END
   WHERE t.id = v_transaction_id AND t.tenant_id = p_tenant_id
@@ -102,14 +102,8 @@ GRANT EXECUTE ON FUNCTION public.process_sale_checkout_v2(UUID, UUID, UUID, TEXT
 -- Composite/partial indexes used by the aggregate RPC and its seven-day trend.
 CREATE INDEX IF NOT EXISTS transactions_tenant_active_created_idx
   ON public.transactions (tenant_id, created_at DESC) WHERE voided_at IS NULL;
-CREATE INDEX IF NOT EXISTS customer_returns_tenant_created_rollup_idx
-  ON public.customer_returns (tenant_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS operating_expenses_tenant_expense_date_rollup_idx
-  ON public.operating_expenses (tenant_id, expense_date DESC);
 CREATE INDEX IF NOT EXISTS transaction_items_transaction_product_rollup_idx
   ON public.transaction_items (transaction_id, product_id);
-CREATE INDEX IF NOT EXISTS customer_return_items_return_rollup_idx
-  ON public.customer_return_items (return_id);
 
 CREATE OR REPLACE FUNCTION public.owner_dashboard_summary_v1(
   p_tenant_id UUID,
