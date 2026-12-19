@@ -28,7 +28,6 @@ test("purchase and inbound stock functions share AVCO without breaking the legac
   assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
   assert.match(sql, /v_unit_cost_base := CASE WHEN COALESCE\(p_use_purchase_unit, FALSE\) THEN p_unit_cost \/ v_conversion ELSE p_unit_cost END/);
   assert.match(sql, /public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_unit_cost_base\)/);
-  assert.match(sql, /REVOKE ALL ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID, NUMERIC\)[\s\S]*?FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID\) FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID\) TO service_role/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID, NUMERIC\) FROM PUBLIC, anon, authenticated/);
