@@ -1,13 +1,13 @@
 # Verifikasi staging — AVCO, retur, valuasi, dan setoran Sales
 
-**Tujuan:** menguji migrasi `20261219160000_avco_valuation_atomic_sales_deposits.sql` dan integrasi operasionalnya sebelum rilis.
+**Tujuan:** menguji migrasi `20261219160000_avco_valuation_atomic_sales_deposits.sql`, hardening inbound `20261219170000_harden_inbound_unit_cost_scale.sql`, dan integrasi operasional AVCO/setoran Sales pada staging.
 
 > **Batas lingkungan:** semua skenario mutasi di dokumen ini hanya untuk database dan API staging/sandbox yang memang disiapkan untuk pengujian. Jangan arahkan langkah mutasi, skrip, atau token staging ke produksi. Jangan jalankan migrasi dari dokumen ini. Migrasi diterapkan terpisah ke staging oleh operator yang berwenang.
 
 ## 0. Prasyarat dan keselamatan
 
 - [ ] Branch/commit aplikasi staging sudah memuat endpoint yang memanggil `submit_sales_deposit_v1` secara atomik. Endpoint lama yang melakukan query baca-hitung-simpan terpisah tidak dapat membuktikan konkurensi RPC ini.
-- [ ] Migrasi `20261219160000_avco_valuation_atomic_sales_deposits.sql` telah diterapkan **hanya di staging**.
+- [ ] Migrasi `20261219160000_avco_valuation_atomic_sales_deposits.sql` dan `20261219170000_harden_inbound_unit_cost_scale.sql` telah diterapkan **hanya di staging**.
 - [ ] Verifikasi read-only pada `supabase/verification/20261219160000_avco_valuation_atomic_sales_deposits_verify.sql` telah dijalankan pada staging. Semua signature ditemukan, atribut fungsi benar, grant benar, dan nilai valuasi cocok.
 - [ ] Gunakan tenant uji khusus, akun Owner, Warehouse Admin, Cashier, dan Sales uji, lokasi gudang dan lokasi Sales, serta produk uji. Catat ID tenant, user, lokasi, produk, transaksi, dan item transaksi.
 - [ ] Pastikan produk uji tidak digunakan pengguna lain selama tes; catat stok/HPP awal dan siapkan prosedur pembersihan data staging.
@@ -38,7 +38,7 @@ C_{baru} =
 - [ ] Ulangi stok masuk biasa dengan biaya per unit dasar yang valid. HPP harus memakai stok seluruh lokasi tenant, bukan hanya lokasi penerima.
 - [ ] Pastikan purchase item menyimpan `qty_input`, `use_purchase_unit`, `qty_base`, `unit_cost_base`, dan subtotal yang sesuai; stock ledger harus satu baris per produk dan saldo akhirnya cocok.
 
-**Catatan pemeriksaan wajib:** pada migrasi saat ini, `process_stock_purchase` menyalin biaya ke variabel `NUMERIC(14,2)` sebelum validasi, sehingga biaya 0.001 semestinya membulat menjadi 0.00 lalu ditolak. Sebaliknya, overload `process_stock_inbound(..., p_unit_cost NUMERIC)` hanya memeriksa `p_unit_cost <= 0` sebelum AVCO membulatkan hasil ke dua desimal. Karena itu nilai 0.001 berpotensi diterima pada jalur stok masuk biasa. Jalankan skenario ini dan catat hasil aktual; jika diterima, tandai **BLOCKER**. Dokumen ini tidak mengubah migrasi atau logika aplikasi.
+**Catatan pemeriksaan wajib (diperbarui setelah PR #71):** sebelumnya overload `process_stock_inbound(..., p_unit_cost NUMERIC)` hanya memeriksa `p_unit_cost <= 0`, sehingga nilai `0.001` berpotensi lolos sebelum pembulatan AVCO. Risiko tersebut telah ditangani oleh migrasi aditif `20261219170000_harden_inbound_unit_cost_scale.sql`: overload 8-arg menolak biaya dengan lebih dari dua angka desimal dan nilai yang menjadi <= 0 setelah pembulatan dua desimal. Produksi telah menerima migrasi tersebut; untuk pengujian staging, pastikan migrasi `20261219170000` juga diterapkan di staging sebelum menjalankan skenario. Dengan kedua migrasi terpasang, `unit_cost = 0.001` harus ditolak pada jalur purchase maupun inbound. Jika masih diterima, tandai **BLOCKER/FAIL**. Dokumen ini tidak menjalankan migrasi.
 
 ### 1.2 Validasi dan rollback
 
@@ -105,7 +105,7 @@ Semua syarat berikut wajib terpenuhi sebelum rilis:
 
 - Semua signature fungsi, atribut SECURITY DEFINER/IMMUTABLE, empty search_path, dan privilege sesuai skrip verifikasi read-only.
 - Semua perhitungan AVCO cocok dengan kalkulasi manual hingga dua desimal; konversi satuan dan stok awal nol benar.
-- `unit_cost = 0.001` ditolak pada purchase **dan** inbound; bila salah satu jalur menerima, hasil **FAIL/BLOCKER**.
+- Migrasi hardening inbound `20261219170000` telah diterapkan pada database staging yang diuji; `unit_cost = 0.001` ditolak pada purchase **dan** inbound. Bila salah satu jalur menerima, hasil **FAIL/BLOCKER**.
 - Snapshot HPP transaksi tidak berubah; retur memulihkan stok dan menghitung AVCO dari snapshot asli.
 - Dua retur berurutan item terbalik tidak deadlock dan tidak bisa mengembalikan qty melebihi transaksi.
 - Retur lintas hari mengurangi omzet/COGS/refund pada tanggal retur menurut `Asia/Jakarta`.
