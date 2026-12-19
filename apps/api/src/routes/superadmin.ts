@@ -241,10 +241,10 @@ superRoutes.delete("/tenants/:id", async (c) => {
     if (error) failedAuthDeletes.push(userId);
   }
   if (failedAuthDeletes.length) {
-    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "delete_auth_users", failed_user_ids: failedAuthDeletes });
+    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", undefined, { tenant_id: tenantId, stage: "delete_auth_users", failed_user_ids: failedAuthDeletes });
     return c.json({ success: false, message: "Data usaha dan data aplikasi telah dihapus, tetapi sebagian akun autentikasi gagal dihapus. Perlu pembersihan manual.", failed_auth_user_ids: failedAuthDeletes }, 500);
   }
-  if (!(await audit(c, "DELETE_TENANT_SUCCEEDED", tenantId, { deleted_user_count: userIds.length }))) {
+  if (!(await audit(c, "DELETE_TENANT_SUCCEEDED", undefined, { tenant_id: tenantId, deleted_user_count: userIds.length }))) {
     return c.json({ success: false, message: "Usaha dan akun pengguna berhasil dihapus, tetapi pencatatan audit hasil gagal." }, 503);
   }
   return c.json({ success: true, data: { tenant_id: tenantId, deleted_user_count: userIds.length } });
