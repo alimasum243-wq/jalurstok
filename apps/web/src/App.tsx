@@ -121,7 +121,8 @@ export default function App() {
       if (!result.data.data) throw new Error("Data profil usaha tidak tersedia.");
       setMe(result.data.data);
       if (!initialTabAppliedRef.current) {
-        const salesFeaturesEnabled = result.data.data.subscription?.plan_id === "SALES_PRO" || result.data.data.subscription?.plan?.allow_stock_transfer === true;\n        const allowedTabs = allowedTabsForRole(result.data.data.user.role, salesFeaturesEnabled);
+        const salesFeaturesEnabled = result.data.data.subscription?.plan?.allow_stock_transfer === true;
+        const allowedTabs = allowedTabsForRole(result.data.data.user.role, salesFeaturesEnabled);
         const savedTab = readSavedTab(allowedTabs);
         const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
         setTab(savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
@@ -297,7 +298,9 @@ export default function App() {
 
   const role=me.user.role;
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
-  const isOwner=role==="OWNER";\n  const salesFeaturesEnabled=me.subscription?.plan?.allow_stock_transfer===true;\n
+  const isOwner=role==="OWNER";
+  const salesFeaturesEnabled=me.subscription?.plan?.allow_stock_transfer===true;
+
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
     const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
     ...(isOwner?[
