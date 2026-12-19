@@ -28,7 +28,7 @@ test("reconciliation RPC uses Jakarta date, transaction totals, refunds and secu
   assert.match(fn, /AT TIME ZONE 'Asia\/Jakarta'/);
   assert.match(fn, /tx\.total_amount/);
   assert.doesNotMatch(fn, /cash_received/);
-  assert.match(fn, /customer_returns cr[\s\S]*?tx\.location_id=p_location_id/);
+  assert.match(fn, /customer_returns cr[\s\S]*?tx\.location_id=p_location_id[\s\S]*?tx\.voided_at IS NULL/);
   assert.match(fn, /v_existing_status/);
   assert.match(fn, /entity_type,entity_id,title,notes,priority/);
   assert.match(fn, /tenant_audit_logs/);
@@ -46,6 +46,7 @@ test("bulk opname RPC locks products in stable order and records atomic discrepa
   assert.match(fn, /SECURITY DEFINER SET search_path = ''/);
   assert.match(fn, /ORDER BY p\.id FOR UPDATE OF p/);
   assert.match(fn, /ORDER BY x\.product_id/);
+  assert.match(fn, /SELECT s\.quantity INTO v_old_qty[\s\S]*?FOR UPDATE;[\s\S]*?IF v_old_qty IS NULL THEN RAISE EXCEPTION/);
   assert.match(fn, /pg_catalog\.round\(v_diff::NUMERIC\*COALESCE\(v_cost,0\),2\)/);
   assert.match(fn, /reference_type,reference_id,qty_change/);
   assert.match(fn, /'OPNAME'/);
@@ -74,6 +75,8 @@ test("reconciliation, activities and bulk opname endpoints are tenant and role s
   assert.match(operations, /assigned_to\.eq\."\+user\.id/);
   assert.match(operations, /routes\.post\("\/activities"/);
   assert.match(operations, /routes\.patch\("\/activities\/:id"/);
+  assert.match(operations, /const id=z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/);
+  assert.match(operations, /if\(!id\.success\)return c\.json\(\{success:false,message:"ID tindak lanjut tidak valid\."\},400\)/);
   assert.match(bulk, /routes\.post\("\/opname\/bulk"/);
   assert.match(bulk, /user\.role\)\)return c\.json/);
   assert.match(bulk, /p_tenant_id:user\.tenant_id/);
