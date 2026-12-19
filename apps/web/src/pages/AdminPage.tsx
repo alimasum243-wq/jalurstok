@@ -38,7 +38,7 @@ export default function AdminPage(){
   const [tenantUsers,setTenantUsers]=useState<AdminTenantUser[]>([]);
   const [usersLoading,setUsersLoading]=useState(false);
   const [draft,setDraft]=useState<SubscriptionDraft>({plan_id:"STARTER",status:"TRIALING",billing_cycle:"MONTHLY",end_date:""});
-  const [newFeedbackCount,setNewFeedbackCount]=useState(0);
+  const [newFeedbackCount,setNewFeedbackCount]=useState(0);\n  const [confirmDeleteName,setConfirmDeleteName]=useState("");
 
   const loadTenants=useCallback(async()=>{
     const result=await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants");
@@ -91,7 +91,7 @@ export default function AdminPage(){
     await supabase.auth.signOut();setAdmin(null);setTenants([]);setPassword("");setManageTenantId(null);setActiveTab("analytics");
   }
   async function openManage(tenant:AdminTenant){
-    setManageTenantId(tenant.id);setError("");setNotice("");
+    setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");
     const sub=tenant.tenant_subscriptions?.[0];
     setDraft({plan_id:sub?.plan_id??"STARTER",status:sub?.status??"TRIALING",billing_cycle:sub?.billing_cycle??"MONTHLY",end_date:sub?.current_period_end?new Date(sub.current_period_end).toISOString().slice(0,10):""});
     setTenantUsers([]);setUsersLoading(true);
@@ -111,6 +111,20 @@ export default function AdminPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memperbarui langganan.");}
     finally{setLoading(false);}
   }
+  async function deleteTenantPermanently(){
+    if(!selectedTenant||confirmDeleteName.trim()!==selectedTenant.business_name.trim())return;
+    setLoading(true);setError("");setNotice("");
+    try{
+      const result=await apiFetch<ApiResponse<{tenant_id:string;deleted_user_count:number}>>("/api/superadmin/tenants/"+selectedTenant.id,{method:"DELETE",body:JSON.stringify({confirm_name:confirmDeleteName.trim()})});
+      if(!result.ok)throw new Error(result.data.message||"Gagal menghapus usaha.");
+      const deletedName=selectedTenant.business_name;
+      setManageTenantId(null);setConfirmDeleteName("");
+      await loadTenants();
+      setNotice("Usaha "+deletedName+" berhasil dihapus permanen.");
+    }catch(cause){setError(cause instanceof Error?cause.message:"Penghapusan usaha gagal.");}
+    finally{setLoading(false);}
+  }
+
   async function toggleSuspend(){
     if(!selectedTenant)return;
     setLoading(true);setError("");setNotice("");
@@ -137,7 +151,7 @@ export default function AdminPage(){
     <a href="/" className="block pt-1 text-center text-xs font-medium text-slate-500 underline">Kembali ke aplikasi usaha</a>
   </form></main>;
 
-  const tabs:[AdminTab,string][]=[["analytics","Ringkasan & Omzet"],["tenants","Daftar Usaha"],["feedback","Masukan & Saran"]];
+  const tabs:[AdminTab,string][]=[["analytics","Ringkasan & Laba"],["tenants","Daftar Usaha"],["feedback","Masukan & Saran"]];
   return <main className="min-h-screen bg-slate-50">
     <header className="border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6"><div className="flex min-w-0 items-center gap-3"><img src="/logo/jalurstok-icon.svg" alt="JalurStok" className="h-10 w-10"/><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">JalurStok</p><h1 className="text-xl font-bold text-[#102b5c]">Control Panel</h1><p className="truncate text-xs text-slate-500">{admin.name} · {admin.email}</p></div></div><button type="button" onClick={()=>void handleLogout()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><LogOut size={16}/>Keluar</button></div></header>
     <section className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
@@ -163,6 +177,7 @@ export default function AdminPage(){
       <button type="button" disabled={loading} onClick={()=>void saveSubscription(draft.end_date?{current_period_end:new Date(draft.end_date+"T23:59:59+07:00").toISOString()}: {})} className="mt-3 min-h-11 w-full rounded-xl bg-[#102b5c] text-sm font-bold text-white disabled:opacity-50">Simpan Paket & Status</button>
       <div className="mt-4 space-y-2"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Perpanjangan Cepat</p><div className="grid grid-cols-3 gap-2">{[14,30,365].map(days=><button key={days} type="button" disabled={loading} onClick={()=>void saveSubscription({extend_days:days})} className="min-h-11 rounded-xl border border-slate-200 text-sm font-bold text-[#102b5c] hover:bg-slate-50">+{days} hari</button>)}</div></div>
       <div className="mt-4"><button type="button" disabled={loading} onClick={()=>void toggleSuspend()} className={"min-h-11 w-full rounded-xl border px-3 text-sm font-bold "+(selectedTenant.is_suspended?"border-emerald-200 bg-emerald-50 text-emerald-700":"border-rose-200 bg-rose-50 text-rose-700")}>{selectedTenant.is_suspended?"Aktifkan Usaha":"Tangguhkan Usaha"}</button></div>
+      <section className="mt-5 space-y-3 rounded-xl border border-rose-200 bg-rose-50/50 p-4"><div><h3 className="font-bold text-rose-800">Zona Bahaya · Hapus Akun Usaha</h3><p className="mt-1 text-xs leading-5 text-rose-700">Penghapusan permanen akan menghapus data usaha dan akun pengguna yang terhubung. Tindakan ini tidak dapat dibatalkan.</p></div><label className="block space-y-1 text-xs font-semibold text-slate-700">Ketik ulang nama usaha persis: <strong>{selectedTenant.business_name}</strong><input value={confirmDeleteName} onChange={event=>setConfirmDeleteName(event.target.value)} autoComplete="off" placeholder="Nama usaha sesuai judul" className="min-h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm font-normal text-slate-900"/></label><button type="button" disabled={loading||confirmDeleteName.trim()!==selectedTenant.business_name.trim()} onClick={()=>void deleteTenantPermanently()} className="min-h-11 w-full rounded-xl bg-rose-700 px-4 text-sm font-bold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40">{loading?"Menghapus...":"Hapus Usaha Permanen"}</button></section>
       <section className="mt-5 space-y-2 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h3 className="font-bold text-[#102b5c]">Akun Staf Usaha</h3><span className="text-xs text-slate-500">{selectedTenant.active_users_count}/{selectedTenant.users_count} aktif</span></div>{usersLoading?<div className="animate-pulse space-y-2"><div className="h-14 rounded-xl bg-slate-100"/><div className="h-14 rounded-xl bg-slate-100"/></div>:<div className="space-y-2">{tenantUsers.map(user=><article key={user.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{user.name}</p><p className="truncate text-xs text-slate-500">{user.email}</p></div><div className="shrink-0 text-right"><p className="text-xs font-semibold text-slate-700">{user.role}</p><span className={"text-[11px] font-semibold "+(user.is_active?"text-emerald-700":"text-slate-500")}>{user.is_active?"Aktif":"Nonaktif"}</span></div></article>)}{tenantUsers.length===0&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada akun staf.</p>}</div>}</section>
     </section></div>}
   </main>;
