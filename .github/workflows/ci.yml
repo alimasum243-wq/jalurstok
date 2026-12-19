@@ -8,6 +8,7 @@ on:
       - fix/performance-stability-import-products-batch-1
       - feat/product-excel-import-batch-1
       - feat/operations-ux-receipts-stock-initial
+      - fix/thermal-receipt-verification-barcode-pos-location
   pull_request:
     branches:
       - main
