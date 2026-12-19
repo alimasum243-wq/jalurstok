@@ -33,7 +33,7 @@ CREATE TABLE public.stock_purchase_items (
   qty_input INTEGER NOT NULL CHECK (qty_input > 0),
   use_purchase_unit BOOLEAN NOT NULL DEFAULT FALSE,
   qty_base INTEGER NOT NULL CHECK (qty_base > 0),
-  unit_cost_base NUMERIC(14,2) CHECK (unit_cost_base IS NULL OR unit_cost_base > 0),
+  unit_cost_base NUMERIC(18,6) CHECK (unit_cost_base IS NULL OR unit_cost_base > 0),
   subtotal NUMERIC(14,2) CHECK (subtotal IS NULL OR subtotal >= 0)
 );
 
@@ -94,13 +94,14 @@ DECLARE
   v_purchase_id UUID;
   v_item RECORD;
   v_conversion INTEGER;
+  v_purchase_unit TEXT;
   v_product_active BOOLEAN;
   v_old_cost NUMERIC(14,2);
   v_old_stock BIGINT;
   v_new_balance INTEGER;
   v_qty_base BIGINT;
   v_unit_cost_input NUMERIC(14,2);
-  v_unit_cost_base NUMERIC(14,2);
+  v_unit_cost_base NUMERIC(18,6);
   v_subtotal NUMERIC(14,2);
   v_total_cost NUMERIC(14,2) := 0;
   v_item_count INTEGER := 0;
@@ -171,13 +172,16 @@ BEGIN
       RAISE EXCEPTION 'Detail barang pembelian tidak valid.';
     END IF;
 
-    SELECT p.conversion_rate, p.is_active, p.cost_price
-      INTO v_conversion, v_product_active, v_old_cost
+    SELECT p.conversion_rate, p.purchase_unit, p.is_active, p.cost_price
+      INTO v_conversion, v_purchase_unit, v_product_active, v_old_cost
     FROM public.products AS p
     WHERE p.id = v_item.product_id AND p.tenant_id = p_tenant_id
     FOR UPDATE;
     IF v_conversion IS NULL OR v_product_active IS DISTINCT FROM TRUE THEN
       RAISE EXCEPTION 'Produk pembelian tidak ditemukan atau tidak aktif.';
+    END IF;
+    IF v_item.use_purchase_unit AND NULLIF(pg_catalog.btrim(v_purchase_unit), '') IS NULL THEN
+      RAISE EXCEPTION 'Produk ini tidak memiliki satuan pembelian.';
     END IF;
 
     v_qty_base := v_item.qty_input::BIGINT *
