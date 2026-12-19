@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { fieldClass as field } from "./ui";
 import { Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { labelRole, labelLocationType } from "../lib/labels";
@@ -9,7 +10,6 @@ type Employee = { id: string; name: string; email: string; role: "OWNER" | "WARE
 type ApiMessage = { message?: string };
 type EmployeeEdit = { id: string; name: string; role: "WAREHOUSE_ADMIN" | "CASHIER" | "SALES"; assigned_location_id: string; is_active: boolean; password: string };
 type AuditRow = { id:string; action:string; summary:string; created_at:string; actor:{name:string;role:string}|null };
-const field = "w-full rounded-lg border px-3 py-2 text-sm";
 export default function TeamLocationsView({ readOnly, businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved }: { readOnly: boolean; businessName: string; logoUrl: string | null; phone: string | null; address: string | null; onNameSaved: (name: string) => void; onLogoSaved: (url: string | null) => void; onContactSaved: (contact: {phone:string|null;address:string|null}) => void }) {
  const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=useState<Employee[]>([]);
  const [name,setName]=useState(""); const [type,setType]=useState<Location["type"]>("STORE");

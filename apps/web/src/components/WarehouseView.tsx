@@ -1,4 +1,5 @@
 import ActionFeedback from "./ActionFeedback";
+import { fieldClass as field } from "./ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import type { Product } from "./PosView";
@@ -10,7 +11,6 @@ import ProductQuickSearch from "./ProductQuickSearch";
 import ProductImportModal from "./ProductImportModal";
 type Loc={id:string;name:string;type:string;is_locked:boolean};
 type Ledger={id:string;created_at:string;reference_type:string;qty_change:number;balance_after:number;notes:string|null;product?:{name:string;sku:string}|null;location?:{name:string}|null;actor?:{name:string}|null};
-const field="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-blue-100";
 const money=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
 const stockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
 export default function WarehouseView({readOnly,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus=""}:{readOnly:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string}){
