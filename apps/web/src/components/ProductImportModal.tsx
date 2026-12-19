@@ -457,5 +457,5 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         {!summary && rows.length > 0 && <button type="button" disabled={loading || (rows.some(row=>row.status==="NEW"&&row.action==="INSERT"&&row.initial_stock>0)&&!initialStockLocation)} onClick={() => void commitImport()} className={buttonClass + " bg-[#102b5c] text-white disabled:opacity-50"}>{loading ? "Memproses..." : "Konfirmasi Import"}</button>}
       </footer>
     </div>
-  </div></Modal>;
+  </Modal>;
 }
