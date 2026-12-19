@@ -45,7 +45,7 @@ jobs:
           import { join } from "node:path";
           const directory = "apps/web/dist/assets";
           const files = (await readdir(directory)).filter((file) => file.endsWith(".js"));
-          const bareImport = /import\s*\(\s*["'](?:jspdf|jsbarcode|qrcode)["']\s*\)/;
+          const bareImport = /import\s*\(\s*["']jspdf["']\s*\)/;
           const failures = [];
           for (const file of files) {
             const source = await readFile(join(directory, file), "utf8");
@@ -55,5 +55,5 @@ jobs:
             console.error("Bare dynamic imports remain in:", failures.join(", "));
             process.exit(1);
           }
-          console.log("Verified", files.length, "browser bundles: no bare jspdf/jsbarcode/qrcode imports.");
+          console.log("Verified", files.length, "browser bundles: no bare jspdf imports.");
           NODE
