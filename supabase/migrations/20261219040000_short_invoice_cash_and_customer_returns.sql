@@ -45,7 +45,7 @@ BEGIN
   ON CONFLICT (tenant_id, invoice_date)
   DO UPDATE SET last_seq = public.tenant_invoice_counters.last_seq + 1
   RETURNING last_seq INTO v_seq;
-  RETURN 'INV-' || to_char(v_date, 'YYMMDD') || '-' || lpad(v_seq::TEXT, 3, '0');
+  RETURN 'INV-' || to_char(v_date, 'YYMMDD') || '-' || CASE WHEN v_seq < 1000 THEN lpad(v_seq::TEXT, 3, '0') ELSE v_seq::TEXT END;
 END;
 $function$;
 REVOKE ALL ON FUNCTION public.next_tenant_invoice_number(UUID) FROM PUBLIC, anon, authenticated;
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS public.customer_returns (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT customer_returns_settlement_consistency CHECK (
     (settlement_type = 'CASH_REFUND' AND refund_payment_method = 'CASH') OR
-    (settlement_type = 'NON_CASH_REFUND' AND refund_payment_method IN ('TRANSFER', 'QRIS')) OR
+    (settlement_type = 'NON_CASH_REFUND' AND refund_payment_method = 'NON_CASH') OR
     (settlement_type = 'EXCHANGE' AND refund_payment_method IS NULL)
   )
 );
