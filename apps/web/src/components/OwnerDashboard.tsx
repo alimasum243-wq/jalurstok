@@ -47,6 +47,8 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expensePayment, setExpensePayment] = useState("CASH");
   const [expenseOpen, setExpenseOpen] = useState(false);
+  const [expenseEditingId, setExpenseEditingId] = useState<string | null>(null);
+  const [expenseDeleteTarget, setExpenseDeleteTarget] = useState<Expense | null>(null);
   const [methodInfoOpen, setMethodInfoOpen] = useState(false);
   const [hiddenMoney, setHiddenMoney] = useState(() => { try { return localStorage.getItem("jalurstok:owner-hide-money") === "1"; } catch { return false; } });
   const [error, setError] = useState("");
@@ -144,12 +146,28 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
   async function addExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setExpenseBusy(true); setError("");
     try {
-      const response = await apiFetch<{ data: Expense; message?: string }>("/api/operations/owner/expenses", {
-        method: "POST", body: JSON.stringify({ expense_date: expenseDate, category: expenseCategory, description: expenseDescription.trim(), amount: Number(expenseAmount), payment_method: expensePayment })
+      const response = await apiFetch<{ data: Expense; message?: string }>(expenseEditingId ? "/api/operations/owner/expenses/" + expenseEditingId : "/api/operations/owner/expenses", {
+        method: expenseEditingId ? "PATCH" : "POST", body: JSON.stringify({ expense_date: expenseDate, category: expenseCategory, description: expenseDescription.trim(), amount: Number(expenseAmount), payment_method: expensePayment })
       });
       if (!response.ok) throw new Error(response.data.message || "Gagal menyimpan pengeluaran.");
-      setExpenseDescription(""); setExpenseAmount(""); setExpenseOpen(false); await load();
+      setExpenseDescription(""); setExpenseAmount(""); setExpenseEditingId(null); setExpenseOpen(false); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal menyimpan pengeluaran."); }
+    finally { setExpenseBusy(false); }
+  }
+
+  function editExpense(expense: Expense) {
+    setExpenseEditingId(expense.id); setExpenseDate(expense.expense_date); setExpenseCategory(expense.category);
+    setExpenseDescription(expense.description); setExpenseAmount(String(expense.amount)); setExpensePayment(expense.payment_method); setExpenseOpen(true);
+  }
+
+  async function removeExpense() {
+    if (!expenseDeleteTarget) return;
+    setExpenseBusy(true); setError("");
+    try {
+      const response = await apiFetch<{ message?: string }>("/api/operations/owner/expenses/" + expenseDeleteTarget.id, { method: "DELETE" });
+      if (!response.ok) throw new Error(response.data.message || "Gagal menghapus pengeluaran.");
+      setExpenseDeleteTarget(null); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal menghapus pengeluaran."); }
     finally { setExpenseBusy(false); }
   }
 
@@ -276,17 +294,21 @@ export default function OwnerDashboard({ onNavigate, tenantId, businessName = ""
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold text-slate-900">Pengeluaran Terbaru</h2><p className="text-xs text-slate-500">Total periode ini: <strong className="tabular-nums">{displayMoney(totalExpense)}</strong></p></div><button type="button" onClick={()=>setExpenseOpen(value=>!value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#102b5c] px-3 text-xs font-semibold text-white"><Plus size={15}/> Catat Pengeluaran</button></div>
-      <Modal open={expenseOpen} onClose={()=>setExpenseOpen(false)} title="Catat pengeluaran usaha" className="max-w-xl">
+      <Modal open={expenseOpen} onClose={()=>{setExpenseOpen(false);setExpenseEditingId(null);}} title={expenseEditingId ? "Edit pengeluaran usaha" : "Catat pengeluaran usaha"} className="max-w-xl">
         <form onSubmit={addExpense} className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs font-semibold text-slate-600">Tanggal<Input required type="date" value={expenseDate} onChange={event=>setExpenseDate(event.target.value)}/></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Kategori<Select value={expenseCategory} onChange={event=>setExpenseCategory(event.target.value)}>{Object.entries(categoryLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Nominal (Rp)<Input required type="number" min="0.01" max="1000000000000" step="0.01" inputMode="decimal" value={expenseAmount} onChange={event=>setExpenseAmount(event.target.value)} placeholder="Contoh: 250000"/></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Keterangan<Input required minLength={1} maxLength={160} value={expenseDescription} onChange={event=>setExpenseDescription(event.target.value)} placeholder="Contoh: Bayar listrik toko"/></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Pembayaran<Select value={expensePayment} onChange={event=>setExpensePayment(event.target.value)}><option value="CASH">Tunai</option><option value="TRANSFER">Non-Tunai</option></Select></label>
-          <Button disabled={expenseBusy} className="self-end">{expenseBusy?"Menyimpan...":"Simpan Pengeluaran"}</Button>
+          <Button disabled={expenseBusy} className="self-end">{expenseBusy?"Menyimpan...":expenseEditingId?"Simpan Perubahan":"Simpan Pengeluaran"}</Button>
         </form>
       </Modal>
-      <div className="mt-3 space-y-2">{recentExpenses.map(expense=><article key={expense.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{expense.description}</p><p className="text-[11px] text-slate-500">{expense.expense_date} · {categoryLabels[expense.category] ?? "Lainnya"}</p></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(expense.amount)}</strong></article>)}{recentExpenses.length===0&&<p className="border-t border-slate-100 pt-3 text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>}</div>
+      <div className="mt-3 space-y-2">{recentExpenses.map(expense=><article key={expense.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{expense.description}</p><p className="text-[11px] text-slate-500">{expense.expense_date} · {categoryLabels[expense.category] ?? "Lainnya"}</p></div><div className="flex shrink-0 flex-col items-end gap-1"><strong className="text-sm tabular-nums text-slate-900">{displayMoney(expense.amount)}</strong><div className="flex gap-1"><button type="button" onClick={()=>editExpense(expense)} className="min-h-9 rounded-lg border border-slate-200 px-2 text-xs font-semibold text-slate-700">Edit</button><button type="button" onClick={()=>setExpenseDeleteTarget(expense)} className="min-h-9 rounded-lg border border-rose-200 px-2 text-xs font-semibold text-rose-700">Hapus</button></div></div></article>)}{recentExpenses.length===0&&<p className="border-t border-slate-100 pt-3 text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>}</div>
+      <Modal open={Boolean(expenseDeleteTarget)} onClose={()=>setExpenseDeleteTarget(null)} title="Hapus pengeluaran?" className="max-w-md">
+        <p className="text-sm text-slate-600">Pengeluaran {expenseDeleteTarget?.description ?? "ini"} akan dihapus dari catatan usaha. Tindakan ini tidak dapat dibatalkan.</p>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="secondary" onClick={()=>setExpenseDeleteTarget(null)} disabled={expenseBusy}>Batal</Button><Button variant="danger" onClick={()=>void removeExpense()} disabled={expenseBusy}>{expenseBusy?"Menghapus...":"Hapus Pengeluaran"}</Button></div>
+      </Modal>
     </section>
 
     </div>
