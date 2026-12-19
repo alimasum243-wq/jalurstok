@@ -17,8 +17,8 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   businessName:string; businessLogoUrl:string|null; businessPhone:string|null; businessAddress:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
-  const selectableLocations = locations.filter((l) => !l.is_locked);
   const [locations, setLocations] = useState<LocationOption[]>([]);
+  const selectableLocations = locations.filter((l) => !l.is_locked);
   const [locationId, setLocationId] = useState(assignedLocationId ?? "");
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
