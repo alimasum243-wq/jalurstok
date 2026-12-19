@@ -42,7 +42,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
         return;
       }
       const normalizedPhone=normalizeIndonesiaWhatsApp(phone);
-      if(!normalizedPhone){setIsError(true);setMsg("Nomor Telepon / WhatsApp harus berupa nomor Indonesia yang valid (9–15 digit).");return;}
+      if(!normalizedPhone||!normalizedPhone.startsWith("62")){setIsError(true);setMsg("Nomor Telepon / WhatsApp harus berupa nomor Indonesia yang valid (9–15 digit).");return;}
       const response=await fetch(`${API_URL}/api/auth/register-tenant`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company_name:company,full_name:name,email,password,phone:normalizedPhone})});
       const json=await response.json().catch(()=>({})) as RegisterResponse;
       if(!response.ok){setIsError(true);setMsg(json.message||"Pendaftaran gagal. Periksa data dan coba kembali.");return;}
