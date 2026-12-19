@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { labelPayment } from "../lib/labels";
 import { exportCsv } from "../lib/csv";
+import ActionFeedback from "./ActionFeedback";
 
 
 interface TxItem { id: string; product_id: string; qty: number; selling_price: number; subtotal: number; product?: { name: string; sku: string } | null; }
@@ -45,7 +46,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
     try {
       const result = await apiFetch<{message?:string}>("/api/transactions/" + tx.id + "/returns", { method: "POST", body: JSON.stringify({ return_location_id: returnLocationId, reason: returnReason.trim(), settlement_type: returnSettlement, refund_payment_method: returnSettlement === "CASH_REFUND" ? "CASH" : returnSettlement === "NON_CASH_REFUND" ? refundMethod : null, items }) });
       if (!result.ok) throw new Error(result.data.message || "Retur gagal disimpan.");
-      setReturningId(null); setReturnReason(""); setReturnQty({}); setReturnLocationId(""); setActionMessage("Retur pembeli berhasil dicatat."); await load();
+      setReturningId(null); setReturnReason(""); setReturnQty({}); setReturnLocationId(""); setActionMessage("Retur pembeli berhasil dicatat · "+money(items.reduce((sum,item)=>sum+Number(tx.transaction_items.find(row=>row.id===item.transaction_item_id)?.selling_price??0)*item.qty,0))+" dikembalikan."); await load();
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Retur gagal disimpan."); }
     finally { setReturnBusy(false); }
   }
@@ -56,7 +57,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
       const result = await apiFetch<{message?:string}>(`/api/transactions/${id}/void`, { method: "POST", body: JSON.stringify({ reason: voidReason.trim() }) });
       if (!result.ok) throw new Error(result.data.message || "Pembatalan transaksi gagal.");
       setRows(current => current.map(row => row.id === id ? { ...row, voided_at: new Date().toISOString(), void_reason: voidReason.trim() } : row));
-      setVoidingId(null); setVoidReason(""); setActionMessage("Transaksi dibatalkan dan stok dikembalikan.");
+      setVoidingId(null); setVoidReason(""); setActionMessage("Transaksi dibatalkan. Stok barang dikembalikan ke lokasi asal.");
       await load();
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Pembatalan transaksi gagal."); }
     finally { setVoidBusy(false); }
@@ -69,7 +70,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
       <div><p className="text-sm font-medium text-blue-100">Omzet Hari Ini</p><p className="text-2xl font-bold tabular-nums text-white">{money(dailyTotal)}</p></div>
       <div className="flex items-center gap-3"><div><p className="text-xs text-blue-100">Jumlah transaksi</p><p className="text-xl font-bold text-white">{dailyCount}</p></div><button type="button" onClick={() => void load()} className="min-h-11 rounded-xl border border-white/30 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Muat Ulang</button></div>
     </div>
-    {actionMessage&&<p role="status" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{actionMessage}</p>}{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {actionMessage&&(actionMessage.startsWith("Retur pembeli berhasil dicatat")||actionMessage.startsWith("Transaksi dibatalkan")?<ActionFeedback title={actionMessage.startsWith("Retur pembeli")?"Retur pembeli berhasil dicatat":"Transaksi dibatalkan"} description={actionMessage.startsWith("Retur pembeli")?actionMessage.replace("Retur pembeli berhasil dicatat · ",""):"Stok barang telah dikembalikan ke lokasi asal."} onClose={()=>setActionMessage("")}/>:<p role="status" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{actionMessage}</p>)}{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari invoice, pembeli, atau kasir</span><input value={query} onChange={e=>setQuery(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"/></label><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Metode pembayaran</span><select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><option value="ALL">Semua metode</option><option value="CASH">Tunai</option><option value="NON_CASH">Non-Tunai</option></select></label>{(role==="OWNER"||role==="WAREHOUSE_ADMIN")&&<label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Lokasi</span><select value={locationFilter} onChange={e=>setLocationFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><option value="ALL">Semua lokasi</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select></label>}</div>
     <div className="space-y-3">{filteredRows.map((tx) => <article key={tx.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{tx.invoice_number}</p><p className="text-xs text-slate-500">{new Date(tx.created_at).toLocaleString("id-ID")} · {tx.location?.name ?? "Lokasi"} · {tx.cashier?.name ?? "Kasir"}</p></div><div className="flex flex-col items-end gap-1"><strong className="tabular-nums">{money(Number(tx.total_amount))}</strong>{tx.voided_at&&<span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800">DIBATALKAN</span>}</div></div>

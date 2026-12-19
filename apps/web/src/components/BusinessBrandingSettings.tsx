@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
+import ActionFeedback from "./ActionFeedback";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 
@@ -188,7 +189,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
           setPreview(URL.createObjectURL(file));
         }} />
       </section>
-      {message && <p role="status" aria-live="polite" className="text-xs text-slate-600">{message}</p>}
+      {message && (message.includes("berhasil") || message.includes("tersimpan") ? <ActionFeedback title="Profil usaha tersimpan" description={message} onClose={()=>setMessage("")}/> : <p role="status" aria-live="polite" className="text-xs text-slate-600">{message}</p>)}
     </div>
   </details>;
 }
