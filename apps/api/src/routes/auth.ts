@@ -6,11 +6,19 @@ import type { Bindings } from "../types";
 
 const authRoutes = new Hono<{ Bindings: Bindings }>();
 
-function normalizePhone(value: string): string | null {\n  let digits = value.replace(/\\D/g, "");\n  if (digits.startsWith("0")) digits = "62" + digits.slice(1);\n  else if (digits.startsWith("8")) digits = "62" + digits;\n  return digits.length >= 9 && digits.length <= 15 && digits.startsWith("62") ? digits : null;\n}\n\nconst registerSchema = z.object({
+function normalizePhone(value: string): string | null {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits.length >= 9 && digits.length <= 15 && digits.startsWith("62") ? digits : null;
+}
+
+const registerSchema = z.object({
   company_name: z.string().trim().min(2).max(120),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
-  password: z.string().min(6).max(72)
+  password: z.string().min(6).max(72),
+  phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid.")
 });
 
 authRoutes.post("/register-tenant", async (c) => {
