@@ -54,33 +54,6 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
-  let locationLocked: boolean;
-  if (assignedOnly && location?.id === locationId) {
-    locationLocked = location.is_locked;
-  } else {
-    const { data, error: locationError } = await admin.from("locations")
-      .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
-    if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
-    if (!data) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
-    locationLocked = data.is_locked;
-  }
-  if (locationLocked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci sementara." }, 409);
-  const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
-  const productsResult = await queryInBatches(ids, batch => admin.from("products")
-    .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
-    .eq("tenant_id", user.tenant_id).in("id", batch));
-  if (productsResult.error) return c.json({ success: false, message: "Gagal memeriksa harga produk." }, 500);
-  const productMap = new Map(productsResult.data.map((p) => [p.id, p]));
-  for (const item of parsed.data.items) {
-    const p = productMap.get(item.product_id);
-    if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
-    const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
-      ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (Number(item.selling_price) !== expected) {
-      return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
-    }
-  }
-  if (parsed.data.payment_method === "CASH" && parsed.data.cash_received != null && parsed.data.cash_received < parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0)) return c.json({ success: false, message: "Uang diterima tidak boleh kurang dari total transaksi." }, 400);
   const { data, error } = await admin.rpc("process_sale_checkout_v2", {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_customer_name: parsed.data.customer_name ?? null,

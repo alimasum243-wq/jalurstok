@@ -10,8 +10,8 @@ export function consumeRateLimit(scope, clientIp, limit, windowMs, now = Date.no
   }
   bucket.count += 1;
   if (buckets.size > 10_000) {
-    for (const [bucketKey, value] of buckets) {
-      if (now >= value.resetAt) buckets.delete(bucketKey);
+    for (const bucketKey of buckets.keys()) {
+      buckets.delete(bucketKey);
       if (buckets.size <= 8_000) break;
     }
   }
