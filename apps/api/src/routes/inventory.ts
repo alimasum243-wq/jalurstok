@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import bulkOpnameRoutes from "./bulk-opname";
 
 const inventoryRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const inboundSchema = z.object({ location_id:z.string().uuid(), product_id:z.string().uuid(), qty_input:z.number().int().min(1).max(1_000_000), use_purchase_unit:z.boolean().default(false), unit_cost:z.number().finite().positive().max(999_999_999_999.99).refine(value=>Number(value.toFixed(2))===value,"Maksimal 2 angka desimal.").optional().nullable(), notes:z.string().trim().max(200).optional(), supplier_name:z.string().trim().min(2).max(100).optional(), supplier_invoice:z.string().trim().max(60).optional() });
@@ -101,4 +102,6 @@ inventoryRoutes.get("/ledgers",async c=>{
  const pm=new Map((ps.data??[]).map(x=>[x.id,x])),lm=new Map((ls.data??[]).map(x=>[x.id,x])),um=new Map((us.data??[]).map(x=>[x.id,x]));
  return c.json({success:true,data:rows.map(x=>({id:x.id,reference_type:x.reference_type,reference_id:x.reference_id,qty_change:x.qty_change,balance_after:x.balance_after,notes:x.notes,created_at:x.created_at,product:pm.get(x.product_id)??null,location:lm.get(x.location_id)??null,actor:x.created_by?um.get(x.created_by)??null:null}))});
 });
+inventoryRoutes.route("/", bulkOpnameRoutes);
+
 export default inventoryRoutes;
