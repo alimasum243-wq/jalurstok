@@ -72,7 +72,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
         body: JSON.stringify({ phone: shopPhone.trim(), address: shopAddress.trim() })
       });
       if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan kontak usaha.");
-      onContactSaved(result.data.data);
+      onContactSaved({ phone: result.data.data.phone?.trim() || null, address: result.data.data.address?.trim() || null });
       setMessage("Alamat dan nomor telepon toko berhasil disimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Gagal menyimpan kontak usaha.");
