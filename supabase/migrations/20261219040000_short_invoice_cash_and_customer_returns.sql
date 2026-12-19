@@ -153,7 +153,7 @@ BEGIN
   IF p_settlement_type NOT IN ('CASH_REFUND', 'NON_CASH_REFUND', 'EXCHANGE')
      OR NOT (
        (p_settlement_type = 'CASH_REFUND' AND p_refund_payment_method = 'CASH') OR
-       (p_settlement_type = 'NON_CASH_REFUND' AND p_refund_payment_method IN ('TRANSFER', 'QRIS')) OR
+       (p_settlement_type = 'NON_CASH_REFUND' AND p_refund_payment_method = 'NON_CASH') OR
        (p_settlement_type = 'EXCHANGE' AND p_refund_payment_method IS NULL)
      ) THEN
     RAISE EXCEPTION 'Jenis penyelesaian retur dan metode pengembalian dana tidak konsisten.';
@@ -318,29 +318,40 @@ SET search_path = ''
 AS $function$
   WITH tenant_sales AS (
     SELECT t.id AS tenant_id, t.business_name,
-      COALESCE(SUM(tx.total_amount), 0)::NUMERIC(14,2) AS gross_omzet,
-      COALESCE((
-        SELECT SUM(ti.cost_price_snapshot * ti.qty)
-        FROM public.transactions tx_cost
-        JOIN public.transaction_items ti ON ti.transaction_id = tx_cost.id
-        WHERE tx_cost.tenant_id = t.id AND tx_cost.voided_at IS NULL
-          AND (p_from IS NULL OR tx_cost.created_at >= p_from)
-          AND (p_to IS NULL OR tx_cost.created_at <= p_to)
-      ), 0)::NUMERIC(14,2) AS gross_cogs,
-      COUNT(tx.id)::BIGINT AS transaction_count
+      COALESCE(tx.omzet, 0)::NUMERIC(14,2) AS gross_omzet,
+      COALESCE(tx.cogs, 0)::NUMERIC(14,2) AS gross_cogs,
+      COALESCE(exp.operating_expenses, 0)::NUMERIC(14,2) AS operating_expenses,
+      COALESCE(tx.transaction_count, 0)::BIGINT AS transaction_count
     FROM public.tenants AS t
-    LEFT JOIN public.transactions AS tx
-      ON tx.tenant_id = t.id AND tx.voided_at IS NULL
-      AND (p_from IS NULL OR tx.created_at >= p_from)
-      AND (p_to IS NULL OR tx.created_at <= p_to)
-    GROUP BY t.id, t.business_name
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(SUM(active_tx.total_amount), 0) AS omzet,
+        COALESCE(SUM(items.cogs), 0) AS cogs,
+        COUNT(active_tx.id)::BIGINT AS transaction_count
+      FROM public.transactions AS active_tx
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(SUM(ti.cost_price_snapshot * ti.qty), 0) AS cogs
+        FROM public.transaction_items AS ti
+        WHERE ti.transaction_id = active_tx.id
+      ) AS items ON TRUE
+      WHERE active_tx.tenant_id = t.id
+        AND active_tx.voided_at IS NULL
+        AND (p_from IS NULL OR active_tx.created_at >= p_from)
+        AND (p_to IS NULL OR active_tx.created_at <= p_to)
+    ) AS tx ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(SUM(oe.amount), 0) AS operating_expenses
+      FROM public.operating_expenses AS oe
+      WHERE oe.tenant_id = t.id
+        AND (p_from IS NULL OR oe.expense_date >= (p_from AT TIME ZONE 'Asia/Jakarta')::date)
+        AND (p_to IS NULL OR oe.expense_date <= (p_to AT TIME ZONE 'Asia/Jakarta')::date)
+    ) AS exp ON TRUE
   ),
   tenant_returns AS (
     SELECT cr.tenant_id,
       COALESCE(SUM(cri.refund_subtotal), 0)::NUMERIC(14,2) AS returned_omzet,
       COALESCE(SUM(cri.cost_price_snapshot * cri.qty), 0)::NUMERIC(14,2) AS returned_cogs
-    FROM public.customer_returns cr
-    JOIN public.customer_return_items cri ON cri.return_id = cr.id
+    FROM public.customer_returns AS cr
+    JOIN public.customer_return_items AS cri ON cri.return_id = cr.id
     WHERE (p_from IS NULL OR cr.created_at >= p_from)
       AND (p_to IS NULL OR cr.created_at <= p_to)
     GROUP BY cr.tenant_id
@@ -349,21 +360,36 @@ AS $function$
     SELECT ts.tenant_id, ts.business_name,
       (ts.gross_omzet - COALESCE(tr.returned_omzet, 0))::NUMERIC(14,2) AS omzet,
       (ts.gross_cogs - COALESCE(tr.returned_cogs, 0))::NUMERIC(14,2) AS cogs,
+      ts.operating_expenses,
       ts.transaction_count
-    FROM tenant_sales ts LEFT JOIN tenant_returns tr ON tr.tenant_id = ts.tenant_id
+    FROM tenant_sales AS ts
+    LEFT JOIN tenant_returns AS tr ON tr.tenant_id = ts.tenant_id
+  ),
+  profit AS (
+    SELECT tenant_id, business_name, omzet, cogs,
+      (omzet - cogs)::NUMERIC(14,2) AS gross_profit,
+      operating_expenses,
+      ((omzet - cogs) - operating_expenses)::NUMERIC(14,2) AS operating_profit,
+      transaction_count
+    FROM net_sales
   )
-  SELECT jsonb_build_object(
+  SELECT pg_catalog.jsonb_build_object(
     'total_omzet', COALESCE(SUM(omzet), 0),
     'total_cogs', COALESCE(SUM(cogs), 0),
+    'total_gross_profit', COALESCE(SUM(gross_profit), 0),
+    'total_expenses', COALESCE(SUM(operating_expenses), 0),
+    'total_operating_profit', COALESCE(SUM(operating_profit), 0),
     'transaction_count', COALESCE(SUM(transaction_count), 0),
     'active_selling_tenants', COUNT(*) FILTER (WHERE transaction_count > 0),
     'tenant_count', COUNT(*),
-    'by_tenant', COALESCE(jsonb_agg(jsonb_build_object(
+    'by_tenant', COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
       'tenant_id', tenant_id, 'business_name', business_name,
-      'omzet', omzet, 'cogs', cogs, 'transaction_count', transaction_count
-    ) ORDER BY omzet DESC), '[]'::jsonb)
+      'omzet', omzet, 'cogs', cogs, 'gross_profit', gross_profit,
+      'operating_expenses', operating_expenses, 'operating_profit', operating_profit,
+      'transaction_count', transaction_count
+    ) ORDER BY operating_profit DESC), '[]'::jsonb)
   )
-  FROM net_sales;
+  FROM profit;
 $function$;
 REVOKE ALL ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) TO service_role;
