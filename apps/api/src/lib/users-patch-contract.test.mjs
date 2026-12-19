@@ -36,3 +36,22 @@ test("employee edit form exposes all requested fields and optional password visi
   assert.match(source, /beginEditUser/);
   assert.match(source, /showEditPassword\?/);
 });
+
+
+test("employee PATCH validates email, updates Auth before public profile, and rolls back on profile failure", async () => {
+  const source = await read("apps/api/src/routes/users.ts");
+  assert.match(source, /email: z\\.string\\(\\)\\.trim\\(\\)\\.email\\(\\)\\.max\\(254\\)\\.optional\\(\\)/);
+  assert.match(source, /email_confirm: true/);
+  assert.match(source, /email_changed: true/);
+  assert.match(source, /target\\.role === "OWNER" && changesEmail/);
+  assert.match(source, /Failed to roll back employee auth email/);
+  assert.match(source, /duplicateEmail \\? "Email sudah digunakan akun lain/);
+  assert.ok(source.indexOf("admin.auth.admin.updateUserById(userId, { email, email_confirm: true })") < source.indexOf('admin.from("users").update(profileUpdates)'));
+});
+
+test("employee edit form includes optional email change and sends only changed email", async () => {
+  const source = await read("apps/web/src/components/TeamLocationsView.tsx");
+  assert.match(source, /email: string/);
+  assert.match(source, /value=\\{editingUser\\.email\\}/);
+  assert.match(source, /email\\.trim\\(\\)!==originalEmail/);
+});
