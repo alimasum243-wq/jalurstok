@@ -69,7 +69,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
-            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm">Daftar Trial 14 Hari · Bisnis & Sales Kanvas</button>
+            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm">Daftar Trial 14 Hari</button>
           </div>
         </nav>
       </header>
@@ -96,6 +96,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   Masuk ke Akun
                 </button>
               </div>
+              <p className="mt-3 text-xs font-medium text-slate-500">Trial otomatis menggunakan paket Bisnis &amp; Sales Kanvas.</p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Gratis 14 hari penuh</span>
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Tanpa kartu kredit</span>
