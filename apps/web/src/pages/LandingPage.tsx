@@ -1,4 +1,4 @@
-import { ArrowRight, Barcode, Check, MessageCircle, Package, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
+import { ArrowRight, Barcode, Check, FileText, Package, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -115,7 +115,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   <div className="rounded-2xl bg-blue-50 p-4"><ShoppingCart className="text-[#1a3f7a]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Kasir & penjualan</p><p className="mt-1 font-bold text-[#102b5c]">Lebih praktis</p></div>
                   <div className="rounded-2xl bg-emerald-50 p-4"><Package className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Stok per lokasi</p><p className="mt-1 font-bold text-[#102b5c]">Lebih terpantau</p></div>
                   <div className="rounded-2xl bg-cyan-50 p-4"><Barcode className="text-cyan-800" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Katalog barcode</p><p className="mt-1 font-bold text-[#102b5c]">Hemat kuota</p></div>
-                  <div className="rounded-2xl bg-teal-50 p-4"><MessageCircle className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota PDF & Struk 80mm</p><p className="mt-1 font-bold text-[#102b5c]">Siap cetak & bagikan PDF</p></div>
+                  <div className="rounded-2xl bg-teal-50 p-4"><FileText className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota PDF & Struk 80mm</p><p className="mt-1 font-bold text-[#102b5c]">Siap cetak & bagikan PDF</p></div>
                 </div>
                 <div className="mt-4 flex items-center justify-between rounded-xl bg-[#102b5c] px-4 py-3 text-white"><span className="text-xs font-medium text-blue-100">Operasional toko lebih ringkas</span><span className="text-xs font-bold text-emerald-300">JalurStok</span></div>
               </div>
