@@ -36,6 +36,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const [receiptPdfFile, setReceiptPdfFile] = useState<File|null>(null);
   const [receiptTools, setReceiptTools] = useState<typeof import("../lib/receipt") | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanDirectAdd, setScanDirectAdd] = useState(true);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
   const [showCartShortcut, setShowCartShortcut] = useState(false);
   const cartRef = useRef<HTMLElement | null>(null);
@@ -126,6 +127,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const change = Math.max(0, received-total);
 
   const add = (product: Product) => {
+    if (product.is_active === false) { setMessage({ type: "error", text: "Produk nonaktif tidak dapat ditambahkan ke keranjang." }); return; }
     setMessage(null);
     const existing = cart.find((item) => item.id === product.id);
     const nextQty = (existing?.qty ?? 0) + 1;
@@ -141,15 +143,37 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     window.setTimeout(() => setRecentlyAdded(current => current === product.id ? null : current), 650);
   };
 
+  const handleScannedBarcode = (value: string) => {
+    const term = value.trim().toLocaleLowerCase("id-ID");
+    const matches = catalog.filter((product) => product.is_active !== false && (product.sku.trim().toLocaleLowerCase("id-ID") === term || (product.barcode ?? "").trim().toLocaleLowerCase("id-ID") === term));
+    if (matches.length !== 1) {
+      setQuery(value);
+      setMessage({ type: "error", text: matches.length ? "Barcode cocok dengan lebih dari satu produk. Periksa data SKU/barcode." : "Barcode " + value + " belum terdaftar pada produk aktif." });
+      return;
+    }
+    const product = matches[0];
+    const inCart = cart.find((item) => item.id === product.id)?.qty ?? 0;
+    if (product.stock_qty !== null && product.stock_qty <= inCart) {
+      setMessage({ type: "error", text: "Stok " + product.name + " habis atau sudah mencapai batas stok yang tersedia." });
+      return;
+    }
+    if (scanDirectAdd) {
+      add(product);
+      setQuery("");
+      setMessage({ type: "success", text: product.name + " ditambahkan +1 ke keranjang." });
+    } else {
+      setQuery(value);
+      setMessage({ type: "success", text: "Barcode cocok: " + product.name + ". Tekan produk untuk menambahkan." });
+    }
+  };
+
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     const term = query.trim().toLocaleLowerCase("id-ID");
     if (!term) return;
-    const matches = products.filter((product) => product.sku.toLocaleLowerCase("id-ID") === term || (product.barcode ?? "").toLocaleLowerCase("id-ID") === term);
-    if (matches.length === 1 && (matches[0].stock_qty === null || matches[0].stock_qty > (cart.find((item) => item.id === matches[0].id)?.qty ?? 0))) {
-      add(matches[0]);
-      setQuery("");
-    }
+    const matches = catalog.filter((product) => product.is_active !== false && (product.sku.trim().toLocaleLowerCase("id-ID") === term || (product.barcode ?? "").trim().toLocaleLowerCase("id-ID") === term));
+    if (matches.length === 1) handleScannedBarcode(term);
+    else if (matches.length > 1) setMessage({ type: "error", text: "Kode cocok dengan lebih dari satu produk. Periksa data SKU/barcode." });
   };
 
   const updateQty = (item: CartItem, qty: number) => {
@@ -247,11 +271,11 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     void receiptTools.shareReceiptPdf(receiptPdfFile, () => setMessage({type:"info",text:"PDF nota berhasil diunduh. Lampirkan file PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir nota resmi dari " + businessName + ". Terima kasih.");
   }
 
-  return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={value=>{setQuery(value);setMessage({type:"success",text:"Barcode terbaca: "+value});}}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+  return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handleScannedBarcode}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged && selectableLocations.length > 1 ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{selectableLocations.map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> : privileged ? null :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
-      <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="flex gap-2"><input value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Camera size={20}/></button></span></label>
+      <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="flex gap-2"><input value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"><Camera size={20}/></button></span></label><label className="flex min-h-10 items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={scanDirectAdd} onChange={e=>setScanDirectAdd(e.target.checked)} className="h-4 w-4"/>Scan Langsung Tambah (+1 ke keranjang)</label>
       <div className="max-h-[45vh] min-h-56 divide-y overflow-y-auto sm:max-h-[34rem] lg:max-h-[calc(100vh-16rem)]">
         {products.map((p)=><button key={p.id} type="button" onClick={()=>add(p)} disabled={navigator.onLine&&p.stock_qty===0} className={`flex min-h-[88px] w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-50 ${recentlyAdded === p.id ? "bg-emerald-50 ring-1 ring-emerald-300" : ""}` }>
           <div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-slate-900">{p.name}</span>{(cart.find(item => item.id === p.id)?.qty ?? 0) > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#0D9488] px-1.5 text-[11px] font-bold text-white">{cart.find(item => item.id === p.id)?.qty}</span>}</div><div className="text-xs text-slate-500">{p.sku} · {p.barcode||"Tanpa barcode"} · {p.base_unit}</div><div className="mt-1 text-xs text-slate-600">{p.wholesale_price!=null&&p.wholesale_min_qty ? `Grosir ≥${p.wholesale_min_qty}: ${money(p.wholesale_price)}` : "Harga ecer"}</div></div>

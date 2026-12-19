@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
+import { Camera } from "lucide-react";
+import BarcodeScanner from "./BarcodeScanner";
 import ProductQuickSearch from "./ProductQuickSearch";
 
 type Product = { id:string; name:string; sku:string; base_unit:string; purchase_unit?:string|null; conversion_rate?:number; is_active?:boolean };
@@ -27,7 +29,9 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [success,setSuccess]=useState("");
+ const [scannerOpen,setScannerOpen]=useState(false);
 
+ function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");setSuccess("Produk ditemukan: "+product.name);}
  async function load(){
   const [l,p,s,h]=await Promise.all([
    apiFetch<Api<Location[]>>("/api/locations"),
@@ -63,7 +67,7 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
    await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
  }
- return <Modal open={open} onClose={onClose} title="Pembelian Stok" className="max-w-3xl">
+ return <><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handlePurchaseScan}/><Modal open={open} onClose={onClose} title="Pembelian Stok" className="max-w-3xl">
   <div className="space-y-5">
    <form onSubmit={submit} className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
@@ -85,7 +89,7 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
       const product=products.find(x=>x.id===item.product_id);
       return <section key={index} className="space-y-2 rounded-xl border border-slate-200 p-3">
        <div className="flex items-center justify-between gap-2"><b className="text-sm">Barang {index+1}</b><Button type="button" variant="ghost" className="min-h-9 px-2 text-rose-700" disabled={items.length===1} onClick={()=>setItems(current=>current.filter((_,i)=>i!==index))}>Hapus</Button></div>
-       <Field label="Produk"><ProductQuickSearch products={products as never[]} value={item.product_id} onChange={id=>update(index,{product_id:id,use_purchase_unit:false})}/></Field>
+       <Field label="Produk"><div className="flex gap-2"><div className="min-w-0 flex-1"><ProductQuickSearch products={products as never[]} value={item.product_id} onChange={id=>update(index,{product_id:id,use_purchase_unit:false})}/></div><Button type="button" variant="secondary" className="shrink-0" onClick={()=>setScannerOpen(true)}><Camera size={17}/> Scan Kamera HP</Button></div></Field>
        <div className="grid grid-cols-2 gap-2">
         <Field label={item.use_purchase_unit&&product?.purchase_unit?"Jumlah ("+product.purchase_unit+")":"Jumlah"}><Input type="number" min="1" step="1" inputMode="numeric" value={item.qty_input} onChange={e=>update(index,{qty_input:e.target.value})}/></Field>
         <Field label="Harga beli per satuan (opsional)"><Input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="Kosongkan jika belum tahu" value={item.unit_cost} onChange={e=>update(index,{unit_cost:e.target.value})}/></Field>
@@ -110,5 +114,5 @@ export default function PurchaseView({open,onClose,onSaved}:{open:boolean;onClos
     </article>)}</div>}
    </section>
   </div>
- </Modal>;
+ </Modal></>;
 }
