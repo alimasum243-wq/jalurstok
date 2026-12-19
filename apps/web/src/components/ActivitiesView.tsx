@@ -4,7 +4,7 @@ type Activity={id:string;title:string;notes?:string|null;priority:"LOW"|"NORMAL"
 type Api<T>={data?:T;message?:string};
 const field="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900";
 export default function ActivitiesView({userId,role,readOnly}:{userId:string;role:string;readOnly:boolean}){
- const [rows,setRows]=useState<Activity[]>([]),[users,setUsers]=useState<Array<{id:string;name:string;is_active?:boolean}>>([]);
+ const [rows,setRows]=useState<Activity[]>([]),[openRows,setOpenRows]=useState<Activity[]>([]),[users,setUsers]=useState<Array<{id:string;name:string;role?:string}>>([]);
  const [filter,setFilter]=useState<"OPEN"|"DONE"|"MINE">("OPEN");
  const [title,setTitle]=useState(""),[notes,setNotes]=useState(""),[priority,setPriority]=useState("NORMAL"),[entityType,setEntityType]=useState("GENERAL"),[entityId,setEntityId]=useState(""),[due,setDue]=useState(""),[assignee,setAssignee]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
