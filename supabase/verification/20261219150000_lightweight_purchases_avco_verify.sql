@@ -37,13 +37,20 @@ ORDER BY tablename, policyname;
 SELECT p.oid::regprocedure AS function_signature,
        p.prosecdef AS security_definer,
        p.proconfig AS function_settings,
-       has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_role_execute,
-       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_execute,
-       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_execute,
-       has_function_privilege('PUBLIC', p.oid, 'EXECUTE') AS public_execute
+       bool_or(a.grantee = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'service_role')
+         AND a.privilege_type = 'EXECUTE') AS service_role_execute,
+       bool_or(a.grantee = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'anon')
+         AND a.privilege_type = 'EXECUTE') AS anon_execute,
+       bool_or(a.grantee = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'authenticated')
+         AND a.privilege_type = 'EXECUTE') AS authenticated_execute,
+       bool_or(a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_execute
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public' AND p.proname = 'process_stock_purchase';
+CROSS JOIN LATERAL pg_catalog.aclexplode(
+  COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+) AS a
+WHERE n.nspname = 'public' AND p.proname = 'process_stock_purchase'
+GROUP BY p.oid;
 
 -- 6) Confirm the historical transaction cost snapshots were not changed by the migration.
 -- This query only reports their count and the latest row timestamp.
