@@ -73,6 +73,8 @@ CREATE POLICY stock_purchase_items_tenant_isolation ON public.stock_purchase_ite
 
 REVOKE ALL ON TABLE public.suppliers, public.stock_purchases, public.stock_purchase_items
   FROM PUBLIC, anon, authenticated;
+GRANT ALL PRIVILEGES ON TABLE public.suppliers, public.stock_purchases, public.stock_purchase_items
+  TO service_role;
 
 CREATE OR REPLACE FUNCTION public.process_stock_purchase(
   p_tenant_id UUID,
