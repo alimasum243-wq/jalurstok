@@ -196,12 +196,12 @@ previous_metrics AS (
   FROM tx_previous AS tx
 ),
 trend_days AS (
-  SELECT day_value::DATE AS day
+  SELECT series.day_value::DATE AS day
   FROM pg_catalog.generate_series(
     ((p_today_start AT TIME ZONE 'Asia/Jakarta')::DATE - 6)::TIMESTAMP,
     ((p_today_start AT TIME ZONE 'Asia/Jakarta')::DATE)::TIMESTAMP,
     INTERVAL '1 day'
-  ) AS day_value
+  ) AS series(day_value)
 ),
 trend_transactions AS (
   SELECT (tx.created_at AT TIME ZONE 'Asia/Jakarta')::DATE AS day,

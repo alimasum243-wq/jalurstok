@@ -8,6 +8,8 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 test("checkout route uses one atomic checkout RPC and no separate invoice/update round trips", async () => {
   const source = await read("apps/api/src/routes/transactions.ts");
   assert.match(source, /rpc\("process_sale_checkout_v2"/);
+  const checkout = source.split('txRoutes.post("/checkout"')[1].split('txRoutes.get("/summary"')[0];
+  assert.doesNotMatch(checkout, /\.from\("(?:products|locations|transactions)"\)/);
   assert.doesNotMatch(source, /rpc\("next_tenant_invoice_number"/);
   assert.doesNotMatch(source, /from\("transactions"\)\s*\.update\(\{\s*cash_received/);
 });
