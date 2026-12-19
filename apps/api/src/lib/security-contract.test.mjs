@@ -545,16 +545,42 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
 });
 
-test("PDF and QR dependencies are bundled by Vite instead of externalized", async () => {
+test("PDF and barcode dependencies are bundled by Vite instead of externalized", async () => {
   const manifest = JSON.parse(await read("apps/web/package.json"));
   assert.ok(manifest.dependencies?.jspdf, "jspdf must be a runtime dependency of @jalurstok/web");
-  assert.ok(manifest.dependencies?.qrcode, "qrcode must be a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.dependencies?.qrcode, "qrcode must remain a runtime dependency of @jalurstok/web");
+  assert.ok(manifest.dependencies?.jsbarcode, "jsbarcode must be a runtime dependency of @jalurstok/web");
   assert.ok(manifest.devDependencies?.["@types/qrcode"], "@types/qrcode must provide the official TypeScript declarations");
-
   const viteConfig = await read("apps/web/vite.config.ts");
-  assert.doesNotMatch(
-    viteConfig,
-    /external\s*:[\s\S]{0,240}["'](?:jspdf|qrcode)["']/,
-    "Vite must not externalize jspdf or qrcode"
-  );
+  assert.doesNotMatch(viteConfig, /external\s*:[\s\S]{0,240}["'](?:jspdf|qrcode|jsbarcode)["']/, "Vite must not externalize PDF or barcode libraries");
+});
+
+test("receipts use content-sized 80mm PDF and print invoice barcode plus verification URL", async () => {
+  const [receipt, pos, transactions] = await Promise.all([
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/TransactionsView.tsx")
+  ]);
+  assert.match(receipt, /import\("jspdf"\)/);
+  assert.match(receipt, /import\("jsbarcode"\)/);
+  assert.match(receipt, /format:\s*\[80,\s*height\]/);
+  assert.match(receipt, /format:\s*\[80,\s*1000\]/);
+  assert.match(receipt, /format:\s*"CODE128"/);
+  assert.match(receipt, /BARCODE NOMOR NOTA/);
+  assert.match(receipt, /Cek keaslian nota/);
+  assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
+  assert.match(receipt, /export async function printReceipt/);
+  assert.match(receipt, /await waitForImages\(popup\.document\)[\s\S]*?popup\.print\(\)/);
+  assert.match(pos, /await receiptTools\.printReceipt/);
+  assert.match(transactions, /await printReceipt\(/);
+  assert.match(receipt, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(receipt, /SALINAN UJI COBA · TRIAL/);
+});
+
+test("cashier only shows location selector when more than one unlocked location is available", async () => {
+  const source = await read("apps/web/src/components/PosView.tsx");
+  assert.match(source, /const selectableLocations = locations\.filter\(\(l\) => !l\.is_locked\)/);
+  assert.match(source, /privileged && selectableLocations\.length > 1/);
+  assert.match(source, /availableRows\[0\]\?\.id \|\| ""/);
+  assert.match(source, /Lokasi transaksi/);
 });
