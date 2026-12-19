@@ -31,7 +31,7 @@ test("owner dashboard guides owners to complete all business profile fields", as
   assert.match(dashboard, /Nomor Telepon \/ WhatsApp/);
   assert.match(dashboard, /Alamat Usaha/);
   assert.match(dashboard, /Logo Usaha/);
-  assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey, "1")'));
+  assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey,"1")'));
   assert.ok(dashboard.includes('"jalurstok:profile-guide-dismissed:" + tenantId'));
   assert.ok(app.includes("tenantId={String(me.tenant.id)}"));
   assert.match(dashboard, /onNavigate\("TEAM"\)/);
