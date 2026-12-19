@@ -193,7 +193,7 @@ txRoutes.get("/", async (c) => {
   const uMap = new Map(users.data.map((v) => [v.id, v]));
   const pMap = new Map(products.data.map((v) => [v.id, v]));
   return c.json({ success: true, data: rows.map((r) => ({
-    ...r, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
+    ...r, assigned_location_id: user.assigned_location_id ?? null, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
     transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
   })) });
 });
