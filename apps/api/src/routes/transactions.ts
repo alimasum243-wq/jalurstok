@@ -123,11 +123,11 @@ const customerReturnSchema = z.object({
   return_location_id: z.string().uuid(),
   reason: z.string().trim().min(1).max(500),
   settlement_type: z.enum(["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]),
-  refund_payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]).optional().nullable(),
+  refund_payment_method: z.enum(["CASH", "NON_CASH"]).optional().nullable(),
   items: z.array(z.object({ transaction_item_id: z.string().uuid(), qty: z.number().int().positive().max(1_000_000) })).min(1).max(200)
 }).superRefine((value, context) => {
   const valid = (value.settlement_type === "CASH_REFUND" && value.refund_payment_method === "CASH")
-    || (value.settlement_type === "NON_CASH_REFUND" && ["TRANSFER", "QRIS"].includes(value.refund_payment_method ?? ""))
+    || (value.settlement_type === "NON_CASH_REFUND" && value.refund_payment_method === "NON_CASH")
     || (value.settlement_type === "EXCHANGE" && value.refund_payment_method == null);
   if (!valid) context.addIssue({ code: z.ZodIssueCode.custom, path: ["refund_payment_method"], message: "Metode pengembalian dana tidak sesuai jenis penyelesaian." });
 });
