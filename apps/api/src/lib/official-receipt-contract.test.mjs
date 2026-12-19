@@ -8,11 +8,12 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
 test("official receipts omit branch location and editable WhatsApp text", async () => {
-  const [receipt, pos, history, whatsapp] = await Promise.all([
+  const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
-    read("apps/web/src/lib/whatsapp.ts")
+    read("apps/web/src/lib/whatsapp.ts"),
+    read("apps/web/src/lib/verified-badge.ts")
   ]);
   for (const source of [receipt, pos, history]) {
     assert.doesNotMatch(source, /Lokasi \/ Cabang|locationName/);
@@ -22,10 +23,12 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /openWhatsAppRenewal/);
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
-  assert.match(receipt, /import\("jsbarcode"\)/);
-  assert.match(receipt, /CODE128/);
+  assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
+  assert.match(badge, /Verified by JalurStok/);
+  assert.match(receipt, /data\.isTrial/);
+  assert.match(receipt, /const status=data\.status\|\|"LUNAS",trial=data\.isTrial\?VERIFIED_BADGE_THERMAL_SVG:"";/);
   assert.match(receipt, /Cek keaslian nota/);
-  assert.match(receipt, /BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN/);
+  assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
   assert.doesNotMatch(receipt, /Pindai untuk cek keaslian nota|SCAN CEK NOTA/);
   assert.match(pos, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
   assert.match(history, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
@@ -59,14 +62,15 @@ test("public verification returns only the explicitly allowed receipt facts", as
 });
 
 test("catalog PDF contains public prices only and trial-only branding", async () => {
-  const [catalog, warehouse, receipt] = await Promise.all([
+  const [catalog, warehouse, receipt, badge] = await Promise.all([
     read("apps/web/src/lib/catalog-pdf.ts"),
     read("apps/web/src/components/WarehouseView.tsx"),
-    read("apps/web/src/lib/receipt.ts")
+    read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/verified-badge.ts")
   ]);
   assert.match(catalog, /await import\("jspdf"\)/);
   assert.match(catalog, /format:\s*"a4"/, "catalog PDF must remain A4");
-  assert.match(catalog, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(badge, /Verified by JalurStok/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
   assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);
