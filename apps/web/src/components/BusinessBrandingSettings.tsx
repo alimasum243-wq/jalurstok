@@ -72,8 +72,13 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
         body: JSON.stringify({ phone: shopPhone.trim(), address: shopAddress.trim() })
       });
       if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan kontak usaha.");
-      onContactSaved({ phone: result.data.data.phone?.trim() || null, address: result.data.data.address?.trim() || null });
-      setMessage("Alamat dan nomor telepon toko berhasil disimpan.");
+      const savedPhone = result.data.data.phone?.trim() || null;
+      const savedAddress = result.data.data.address?.trim() || null;
+      onContactSaved({ phone: savedPhone, address: savedAddress });
+      const missingContact = [!savedPhone ? "nomor telepon" : "", !savedAddress ? "alamat usaha" : ""].filter(Boolean);
+      setMessage(missingContact.length
+        ? "Data kontak disimpan, tetapi " + missingContact.join(" dan ") + " masih kosong. Isi data tersebut agar checklist profil usaha tercentang."
+        : "Alamat dan nomor telepon toko berhasil disimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Gagal menyimpan kontak usaha.");
     } finally {
