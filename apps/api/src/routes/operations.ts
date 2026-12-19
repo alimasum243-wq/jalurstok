@@ -248,8 +248,9 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
 
 
 routes.get("/owner/sales-performance", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
@@ -344,6 +345,39 @@ routes.get("/owner/sales-performance", async (c) => {
     damaged_total_loss: products.reduce((sum, row) => sum + row.loss, 0),
     damaged_products: products
   } });
+});
+
+
+routes.get("/damaged-goods", async (c) => {
+  const { user, subscription } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
+  if (!validDate(from) || !validDate(to) || (from && to && Date.parse(from) > Date.parse(to))) {
+    return c.json({ success: false, message: "Periode laporan tidak valid." }, 400);
+  }
+  let query = createAdminClient(c.env).from("sales_stock_returns")
+    .select("id,created_at,items:sales_stock_return_items(qty_damaged,product:products(id,name,cost_price))")
+    .eq("tenant_id", user.tenant_id);
+  if (from) query = query.gte("created_at", from);
+  if (to) query = query.lte("created_at", to);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
+  if (error) return c.json({ success: false, message: "Gagal memuat laporan barang rusak." }, 500);
+  const products = new Map<string, { product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }>();
+  for (const record of data ?? []) for (const item of (record.items ?? []) as Array<{ qty_damaged: number; product: { id: string; name: string; cost_price: number } | null }>) {
+    const qty = Number(item.qty_damaged ?? 0);
+    const unitCost = Number(item.product?.cost_price ?? 0);
+    if (qty <= 0) continue;
+    const id = item.product?.id ?? "unknown";
+    const row = products.get(id) ?? { product_id: id, name: item.product?.name ?? "Produk", qty_damaged: 0, unit_cost: unitCost, loss: 0 };
+    row.qty_damaged += qty;
+    row.loss += qty * unitCost;
+    products.set(id, row);
+  }
+  const items = [...products.values()].sort((a, b) => b.loss - a.loss);
+  return c.json({ success: true, data: { total_qty: items.reduce((sum, row) => sum + row.qty_damaged, 0), total_loss: items.reduce((sum, row) => sum + row.loss, 0), items } });
 });
 
 export default routes;
