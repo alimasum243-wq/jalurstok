@@ -72,3 +72,27 @@ test("platform analytics calculates gross and operating profit and ranks by oper
   assert.match(insights, /Peringkat Laba Usaha/);
   assert.match(page, /Ringkasan & Laba/);
 });
+
+test("tenant deletion clears every restrictive user foreign-key child before deleting the tenant", async () => {
+  const [init, roleOperations, expenses, returns, imports, auditSupport, route] = await Promise.all([
+    read("supabase/migrations/20261216000001_init_schema.sql"),
+    read("supabase/migrations/20261217000002_role_operations.sql"),
+    read("supabase/migrations/20261217000003_owner_operating_expenses.sql"),
+    read("supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql"),
+    read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql"),
+    read("supabase/migrations/20261217000001_superadmin_analytics_support.sql"),
+    read("apps/api/src/routes/superadmin.ts")
+  ]);
+  assert.match(init, /user_id UUID NOT NULL REFERENCES public\.users\(id\)/);
+  assert.match(roleOperations, /sales_user_id UUID NOT NULL REFERENCES public\.users\(id\)/);
+  assert.match(expenses, /created_by UUID NOT NULL REFERENCES public\.users\(id\)/);
+  assert.match(returns, /created_by UUID NOT NULL REFERENCES public\.users\(id\)/);
+  assert.match(imports, /created_by UUID NOT NULL REFERENCES public\.users\(id\) ON DELETE RESTRICT/);
+  assert.match(auditSupport, /user_id UUID REFERENCES public\.users\(id\) ON DELETE SET NULL/);
+  const children = ["transaction_returns", "transactions", "operating_expenses", "sales_deposits", "product_import_batches"];
+  const positions = children.map(table => route.indexOf('["' + table + '", "tenant_id"]'));
+  assert.ok(positions.every(position => position >= 0), "all restrictive child tables must be explicitly cleaned");
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "return rows must be removed before their transactions");
+  assert.ok(route.indexOf('admin.from("tenants").delete()') > positions.at(-1));
+  assert.ok(route.indexOf('admin.auth.admin.deleteUser(userId)') > route.indexOf('admin.from("tenants").delete()'));
+});
