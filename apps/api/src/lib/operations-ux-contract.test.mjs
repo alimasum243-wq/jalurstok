@@ -66,13 +66,21 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
 });
 
 test("landing and business menu use consistent branding and payment copy", async () => {
-  const [landing, app] = await Promise.all([
+  const [landing, app, teamLocations, warehouse, salesView] = await Promise.all([
     read("apps/web/src/pages/LandingPage.tsx"),
-    read("apps/web/src/App.tsx")
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/TeamLocationsView.tsx"),
+    read("apps/web/src/components/WarehouseOperationsView.tsx"),
+    read("apps/web/src/components/RoleOperationsView.tsx")
   ]);
   assert.match(landing, /Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis/);
   assert.match(landing, /tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif/);
   assert.match(landing, /Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri/);
   assert.match(app, /Profil, Logo & Tim/);
   assert.doesNotMatch(app, /Kelola Tim & Usaha/);
+  assert.match(teamLocations, /Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales/);
+  assert.match(warehouse, /Stok Sales adalah persediaan yang dibawa tim Sales di lapangan/);
+  assert.match(warehouse, /<span className="text-xs font-semibold">Stok Sales<\/span>/);
+  assert.match(salesView, /Belum ada Stok Sales yang ditugaskan/);
+  assert.doesNotMatch(salesView, /lokasi Sales/);
 });
