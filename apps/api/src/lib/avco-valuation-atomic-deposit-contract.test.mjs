@@ -23,8 +23,11 @@ test("purchase and inbound stock functions share AVCO without breaking the legac
   assert.match(sql, /FUNCTION public\.process_stock_purchase\([\s\S]*?public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty_base, v_unit_cost_base\)/);
   assert.match(sql, /FUNCTION public\.process_stock_inbound\([\s\S]*?p_user_id UUID\) RETURNS JSONB/);
   assert.match(sql, /p_qty_input, p_use_purchase_unit, p_notes, p_user_id, NULL::NUMERIC/);
-  assert.match(sql, /p_user_id UUID,\s*p_unit_cost NUMERIC DEFAULT NULL/);
-  assert.match(sql, /IF p_unit_cost > 0 THEN[\s\S]*?public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, p_unit_cost\)/);
+  assert.match(sql, /p_user_id UUID,\s*p_unit_cost NUMERIC\s*\) RETURNS JSONB/);
+  assert.doesNotMatch(sql, /p_unit_cost NUMERIC DEFAULT NULL/);
+  assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
+  assert.match(sql, /v_unit_cost_base := CASE WHEN COALESCE\(p_use_purchase_unit, FALSE\) THEN p_unit_cost \/ v_conversion ELSE p_unit_cost END/);
+  assert.match(sql, /public\.recalculate_weighted_avco\(v_old_stock, v_old_cost, v_qty, v_unit_cost_base\)/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID, NUMERIC\)[\s\S]*?FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.process_stock_inbound\(UUID, UUID, UUID, INTEGER, BOOLEAN, TEXT, UUID, NUMERIC\)[\s\S]*?TO service_role/);
 });
@@ -59,6 +62,12 @@ test("Sales deposit RPC locks the tenant-user-Jakarta-day key and commits calcul
   assert.match(sql, /cr\.settlement_type = 'CASH_REFUND'/);
   assert.match(sql, /cr\.settlement_type = 'NON_CASH_REFUND'/);
   assert.match(sql, /JOIN public\.transactions t ON t\.id = cr\.transaction_id AND t\.tenant_id = cr\.tenant_id/);
+  assert.match(sql, /COALESCE\(pg_catalog\.sum\(t\.total_amount\) FILTER \(WHERE t\.payment_method = 'CASH'\), 0\),[\s\S]*?INTO v_cash_sales, v_non_cash_sales, v_cash_received, v_non_cash_received/);
+  assert.doesNotMatch(sql, /COALESCE\(t\.cash_received,\s*t\.total_amount\)/);
+  assert.match(sql, /SELECT t\.is_suspended INTO v_suspended FROM public\.tenants t WHERE t\.id = p_tenant_id FOR SHARE/);
+  assert.match(sql, /PERFORM public\.assert_active_subscription\(p_tenant_id, FALSE\)/);
+  assert.match(sql, /SELECT u\.role, u\.assigned_location_id INTO v_role, v_assigned_location_id/);
+  assert.match(sql, /v_assigned_location_id IS DISTINCT FROM p_location_id/);
   assert.match(sql, /IF p_deposit_amount > v_cash_received THEN/);
   assert.match(sql, /v_existing\.status <> 'NEEDS_CORRECTION'/);
   assert.match(sql, /UPDATE public\.sales_deposits[\s\S]*?status = 'PENDING'/);
