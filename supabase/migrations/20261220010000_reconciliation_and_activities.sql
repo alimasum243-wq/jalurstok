@@ -108,7 +108,7 @@ BEGIN
     RAISE EXCEPTION 'Lokasi tutup kasir tidak sesuai penugasan.';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.locations l WHERE l.id=p_location_id AND l.tenant_id=p_tenant_id  ) THEN
-    RAISE EXCEPTION 'Lokasi tidak ditemukan atau sedang dikunci.';
+    RAISE EXCEPTION 'Lokasi tidak ditemukan.';
   END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     p_tenant_id::TEXT||':'||p_location_id::TEXT||':'||v_date::TEXT,0));
@@ -201,10 +201,14 @@ DECLARE
   v_cost NUMERIC(14,2);
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
-    OR p_items IS NULL OR pg_catalog.jsonb_typeof(p_items)<>'array'
-    OR pg_catalog.jsonb_array_length(p_items)<1 OR pg_catalog.jsonb_array_length(p_items)>200
-    OR (p_notes IS NOT NULL AND pg_catalog.length(p_notes)>2000) THEN
+    OR p_items IS NULL OR (p_notes IS NOT NULL AND pg_catalog.length(p_notes)>2000) THEN
     RAISE EXCEPTION 'Data opname massal tidak valid.';
+  END IF;
+  IF pg_catalog.jsonb_typeof(p_items)<>'array' THEN
+    RAISE EXCEPTION 'Data opname massal harus berupa daftar item.';
+  END IF;
+  IF pg_catalog.jsonb_array_length(p_items)<1 OR pg_catalog.jsonb_array_length(p_items)>200 THEN
+    RAISE EXCEPTION 'Opname massal harus berisi 1 sampai 200 produk.';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_catalog.jsonb_array_elements(p_items) AS e(value)
