@@ -71,6 +71,15 @@ authRoutes.post("/register-tenant", async (c) => {
     return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
   }
 
+  const { error: phoneUpdateError } = await admin.from("tenants").update({ phone }).eq("id", registration.tenant_id);
+  if (phoneUpdateError) {
+    console.error("Tenant phone persistence failed", phoneUpdateError.code);
+    const { error: tenantCleanupError } = await admin.from("tenants").delete().eq("id", registration.tenant_id);
+    const { error: userCleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
+    if (tenantCleanupError || userCleanupError) console.error("Tenant registration cleanup incomplete", tenantCleanupError?.code ?? null, userCleanupError?.message ?? null);
+    return c.json({ success: false, message: "Pendaftaran gagal menyimpan nomor telepon usaha. Tidak ada akun usaha yang dapat digunakan; silakan coba kembali." }, 500);
+  }
+
   return c.json({
     success: true,
     message: signUpData.session ? "Perusahaan berhasil didaftarkan." : "Registrasi berhasil. Silakan verifikasi email.",
