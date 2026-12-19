@@ -310,7 +310,7 @@ routes.get("/owner/sales-performance", async (c) => {
   for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));
   for (const row of returnsResult.data ?? []) {
     const salesId = row.transaction?.user_id;
-    if (salesId) netBySales.set(salesId, Math.max(0, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0)));
+    if (salesId) netBySales.set(salesId, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0));
   }
   const depositsBySales = new Map<string, { accepted: number; pending: number }>();
   for (const row of depositResult.data ?? []) {
