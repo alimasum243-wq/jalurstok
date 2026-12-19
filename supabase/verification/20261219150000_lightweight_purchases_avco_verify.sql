@@ -25,6 +25,14 @@ WHERE table_schema = 'public'
   AND grantee IN ('PUBLIC', 'anon', 'authenticated')
 ORDER BY table_name, grantee, privilege_type;
 
+-- 3b) The trusted API service role must retain table access for supplier CRUD and reads.
+SELECT grantee, table_name, privilege_type
+FROM information_schema.role_table_grants
+WHERE table_schema = 'public'
+  AND table_name IN ('suppliers', 'stock_purchases', 'stock_purchase_items')
+  AND grantee = 'service_role'
+ORDER BY table_name, privilege_type;
+
 -- 4) Policies must be tenant scoped.
 SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
 FROM pg_catalog.pg_policies
