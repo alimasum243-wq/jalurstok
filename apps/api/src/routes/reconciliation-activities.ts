@@ -119,6 +119,10 @@ routes.post("/activities",async c=>{
   const parsed=activityCreate.safeParse(await c.req.json().catch(()=>null));
   if(!parsed.success||(parsed.data.due_date&&!validDate(parsed.data.due_date)))return c.json({success:false,message:"Data tindak lanjut tidak valid."},400);
   const admin=createAdminClient(c.env);
+  if(parsed.data.assigned_to){
+    const {data:assignee}=await admin.from("users").select("id").eq("id",parsed.data.assigned_to).eq("tenant_id",user.tenant_id).eq("is_active",true).maybeSingle();
+    if(!assignee)return c.json({success:false,message:"Penerima tugas tidak aktif atau bukan anggota usaha ini."},400);
+  }
   const {data,error}=await admin.from("team_activities").insert({
     tenant_id:user.tenant_id,...parsed.data,created_by:user.id,status:"OPEN"
   }).select("id,entity_type,entity_id,title,notes,priority,due_date,assigned_to,status,created_by,created_at,updated_at").single();
@@ -133,16 +137,12 @@ routes.post("/activities",async c=>{
 routes.patch("/activities/:id",async c=>{
   const {user}=c.get("auth");
   const parsed=activityPatch.safeParse(await c.req.json().catch(()=>null));
-  if(!parsed.success||(parsed.data.due_date&&!validDate(parsed.data.due_date)))return c.json({success:false,message:"Perubahan tindak lanjut tidak valid."},400);
+  if(!parsed.success)return c.json({success:false,message:"Perubahan tindak lanjut tidak valid."},400);
   const admin=createAdminClient(c.env);
   let existingQuery=admin.from("team_activities").select("id,title,assigned_to,created_by,status").eq("id",c.req.param("id")).eq("tenant_id",user.tenant_id);
   const {data:existing}=await existingQuery.maybeSingle();
   if(!existing)return c.json({success:false,message:"Tindak lanjut tidak ditemukan."},404);
   if(user.role!=="OWNER"&&existing.assigned_to!==user.id&&existing.created_by!==user.id)return c.json({success:false,message:"Akses ditolak."},403);
-  if(parsed.data.assigned_to){
-    const {data:assignee}=await admin.from("users").select("id").eq("id",parsed.data.assigned_to).eq("tenant_id",user.tenant_id).eq("is_active",true).maybeSingle();
-    if(!assignee)return c.json({success:false,message:"Penerima tugas tidak aktif atau bukan anggota usaha ini."},400);
-  }
   const patch={...parsed.data,updated_at:new Date().toISOString(),
     ...(parsed.data.status==="DONE"?{completed_by:user.id,completed_at:new Date().toISOString()}:{})};
   if(parsed.data.status==="OPEN"||parsed.data.status==="CANCELLED")Object.assign(patch,{completed_by:null,completed_at:null});
