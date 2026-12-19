@@ -21,8 +21,9 @@ test("short invoice counter is tenant/date scoped, atomic, and supports four-dig
 });
 
 test("cash tender snapshots are nonnegative and passed from POS to receipt reprints", async () => {
-  const [migration, api, pos, history, receipt] = await Promise.all([
+  const [migration, checkoutMigration, api, pos, history, receipt] = await Promise.all([
     read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql"),
+    read("supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql"),
     read("apps/api/src/routes/transactions.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
@@ -31,7 +32,11 @@ test("cash tender snapshots are nonnegative and passed from POS to receipt repri
   assert.match(migration, /ADD COLUMN IF NOT EXISTS cash_received NUMERIC\(14,2\)/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS change_amount NUMERIC\(14,2\)/);
   assert.match(api, /cash_received: z\.number\(\)/);
-  assert.match(api, /change_amount: Math\.max\(0, parsed\.data\.cash_received - total\)/);
+  assert.match(api, /rpc\("process_sale_checkout_v2"/);
+  assert.match(api, /p_cash_received: parsed\.data\.payment_method === "CASH"/);
+  assert.match(checkoutMigration, /SET cash_received = CASE WHEN p_payment_method = 'CASH' THEN p_cash_received/);
+  assert.match(checkoutMigration, /GREATEST\(0, p_cash_received - v_total\)/);
+  assert.match(checkoutMigration, /'verification_token', v_verification_token/);
   assert.match(pos, /cash_received: pay === "CASH" \? received : null/);
   assert.match(history, /cashReceived:tx\.cash_received/);
   assert.match(history, /change:tx\.change_amount/);

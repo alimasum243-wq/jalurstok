@@ -101,5 +101,5 @@ test("checkout success is independent from catalog refresh and timeout warns aga
  const pos = await read("apps/web/src/components/PosView.tsx"); const tx = await read("apps/api/src/routes/transactions.ts");
  assert.ok(pos.includes("Transaksi berhasil disimpan.")); assert.ok(pos.includes("Transaksi tersimpan, tetapi daftar stok belum diperbarui."));
  assert.ok(pos.includes("Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang")); assert.ok(pos.includes("void loadProducts(false)"));
- assert.ok(tx.includes("location?.id === locationId")); assert.ok(tx.includes('select("verification_token").single()'));
+ assert.ok(tx.includes('rpc("process_sale_checkout_v2"')); assert.ok(tx.includes("p_location_id: locationId")); assert.ok(tx.includes("p_cash_received:"));
 });

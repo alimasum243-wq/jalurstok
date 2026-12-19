@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings } from "../types";
+import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
 
 const authRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -22,6 +23,8 @@ const registerSchema = z.object({
 });
 
 authRoutes.post("/register-tenant", async (c) => {
+  const rate = consumeRateLimit("tenant-register", c.req.header("CF-Connecting-IP"), 5, 15 * 60_000);
+  if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
   const body = await c.req.json().catch(() => null);
   const validation = registerSchema.safeParse(body);
 

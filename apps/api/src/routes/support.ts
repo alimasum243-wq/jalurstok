@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
 
 const supportRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const reportSchema = z.object({
@@ -12,6 +13,8 @@ const reportSchema = z.object({
 });
 
 supportRoutes.post("/reports", async (c) => {
+  const rate = consumeRateLimit("support-report", c.req.header("CF-Connecting-IP"), 5, 10 * 60_000);
+  if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
   const auth = c.get("auth");
   const parsed = reportSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Judul atau penjelasan laporan tidak valid." }, 400);

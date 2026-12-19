@@ -4,16 +4,17 @@ import { createAdminClient } from "../lib/supabase";
 import { mapCheckoutRpcError } from "../lib/checkout-policy.mjs";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
 
 const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const checkoutSchema = z.object({
   location_id: z.string().uuid().optional(), customer_name: z.string().trim().max(120).optional().nullable(),
   customer_phone: z.string().trim().max(30).optional().nullable(),
   payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]),
-  cash_received: z.number().finite().min(0).max(1_000_000_000_000).optional().nullable(),
+  cash_received: z.number().finite().min(0).max(999_999_999_999.99).optional().nullable(),
   offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
   is_offline_sync: z.boolean().optional().default(false),
-  items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(1_000_000_000_000) })).min(1).max(200)
+  items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(999_999_999_999.99) })).min(1).max(200)
 }).superRefine((value, context) => {
   if (value.is_offline_sync && !value.offline_sync_id?.trim()) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["offline_sync_id"], message: "ID sinkronisasi offline wajib diisi." });
@@ -21,6 +22,8 @@ const checkoutSchema = z.object({
 });
 
 txRoutes.get("/verify/:token", async (c) => {
+  const rate = consumeRateLimit("receipt-verify", c.req.header("CF-Connecting-IP"), 30, 60_000);
+  if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
   const token = c.req.param("token");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
     return c.json({ success: false, message: "Kode verifikasi nota tidak valid." }, 400, { "Cache-Control": "no-store" });
@@ -51,63 +54,19 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
-  let locationLocked: boolean;
-  if (assignedOnly && location?.id === locationId) {
-    locationLocked = location.is_locked;
-  } else {
-    const { data, error: locationError } = await admin.from("locations")
-      .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
-    if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
-    if (!data) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
-    locationLocked = data.is_locked;
-  }
-  if (locationLocked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci sementara." }, 409);
-  const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
-  const productsResult = await queryInBatches(ids, batch => admin.from("products")
-    .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
-    .eq("tenant_id", user.tenant_id).in("id", batch));
-  if (productsResult.error) return c.json({ success: false, message: "Gagal memeriksa harga produk." }, 500);
-  const productMap = new Map(productsResult.data.map((p) => [p.id, p]));
-  for (const item of parsed.data.items) {
-    const p = productMap.get(item.product_id);
-    if (!p || !p.is_active) return c.json({ success: false, message: "Produk tidak ditemukan atau tidak aktif." }, 400);
-    const expected = p.wholesale_price != null && p.wholesale_min_qty != null && item.qty >= p.wholesale_min_qty
-      ? Number(p.wholesale_price) : Number(p.retail_price);
-    if (Number(item.selling_price) !== expected) {
-      return c.json({ success: false, code: "PRICE_MISMATCH", message: "Harga jual tidak sesuai daftar harga produk." }, 400);
-    }
-  }
-  if (parsed.data.payment_method === "CASH" && parsed.data.cash_received != null && parsed.data.cash_received < parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0)) return c.json({ success: false, message: "Uang diterima tidak boleh kurang dari total transaksi." }, 400);
-  const invoiceResult = await admin.rpc("next_tenant_invoice_number", { p_tenant_id: user.tenant_id });
-  const invoiceNumber = !invoiceResult.error && typeof invoiceResult.data === "string" ? invoiceResult.data : "INV-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
-  const { data, error } = await admin.rpc("process_sale_transaction", {
+  const { data, error } = await admin.rpc("process_sale_checkout_v2", {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
-    p_invoice_number: invoiceNumber, p_customer_name: parsed.data.customer_name ?? null,
+    p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
     p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
-    p_is_offline_sync: false
+    p_is_offline_sync: false, p_cash_received: parsed.data.payment_method === "CASH" ? parsed.data.cash_received ?? null : null
   });
   if (error) {
     console.error("POS checkout RPC failed", { code: error.code, message: error.message.slice(0, 200) });
     const failure = mapCheckoutRpcError(error.message);
     return c.json({ success: false, ...failure }, failure.status);
   }
-  const transactionId = (data as { transaction_id?: string } | null)?.transaction_id;
-  let verificationToken: string | null = null;
-  if (transactionId && parsed.data.payment_method === "CASH" && parsed.data.cash_received != null) {
-    const total = Number((data as { total_amount?: number } | null)?.total_amount ?? parsed.data.items.reduce((sum, item) => sum + item.qty * item.selling_price, 0));
-    const { data: cashSnapshot, error: cashError } = await admin.from("transactions")
-      .update({ cash_received: parsed.data.cash_received, change_amount: Math.max(0, parsed.data.cash_received - total) })
-      .eq("tenant_id", user.tenant_id).eq("id", transactionId).select("verification_token").single();
-    if (cashError) console.error("Checkout cash snapshot update failed", { code: cashError.code });
-    verificationToken = cashSnapshot?.verification_token ?? null;
-  } else if (transactionId) {
-    const { data: verification, error: verificationError } = await admin.from("transactions").select("verification_token")
-      .eq("tenant_id", user.tenant_id).eq("id", transactionId).maybeSingle();
-    if (verificationError) console.error("Receipt verification token lookup failed", { code: verificationError.code });
-    verificationToken = verification?.verification_token ?? null;
-  }
-  return c.json({ success: true, data: { ...(data as Record<string, unknown>), verification_token: verificationToken } }, 201);
+  return c.json({ success: true, data: data as Record<string, unknown> }, 201);
 });
 
 txRoutes.get("/summary", async (c) => {
