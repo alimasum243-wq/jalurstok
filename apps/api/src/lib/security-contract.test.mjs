@@ -564,7 +564,7 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
   assert.doesNotMatch(receipt, /jsbarcode/);
   assert.match(receipt, /format:\s*\[80,\s*height\]/);
   assert.match(receipt, /format:\s*\[80,\s*1000\]/);
-  assert.match(receipt, /Verified by JalurStok/);
+  assert.match(await read("apps/web/src/lib/verified-badge.ts"), /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /Cek keaslian nota/);
   assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);

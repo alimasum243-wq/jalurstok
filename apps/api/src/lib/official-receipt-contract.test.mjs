@@ -8,11 +8,12 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
 test("official receipts omit branch location and editable WhatsApp text", async () => {
-  const [receipt, pos, history, whatsapp] = await Promise.all([
+  const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
-    read("apps/web/src/lib/whatsapp.ts")
+    read("apps/web/src/lib/whatsapp.ts"),
+    read("apps/web/src/lib/verified-badge.ts")
   ]);
   for (const source of [receipt, pos, history]) {
     assert.doesNotMatch(source, /Lokasi \/ Cabang|locationName/);
@@ -23,7 +24,7 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
   assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
-  assert.match(receipt, /Verified by JalurStok/);
+  assert.match(badge, /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /Cek keaslian nota/);
   assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
