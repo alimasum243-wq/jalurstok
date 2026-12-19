@@ -28,7 +28,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
   const [returnReason,setReturnReason]=useState("");
   const [returnLocationId,setReturnLocationId]=useState("");
   const [returnSettlement,setReturnSettlement]=useState<"CASH_REFUND"|"NON_CASH_REFUND"|"EXCHANGE">("CASH_REFUND");
-  const [refundMethod,setRefundMethod]=useState<"TRANSFER"|"QRIS">("TRANSFER");
+  const [refundMethod,setRefundMethod]=useState<"NON_CASH">("NON_CASH");
   const [returnQty,setReturnQty]=useState<Record<string,number>>({});
   const [returnBusy,setReturnBusy]=useState(false);
   const load = async () => { setLoading(true); try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } finally { setLoading(false); } };
@@ -81,7 +81,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
           <select value={returnLocationId} onChange={e=>setReturnLocationId(e.target.value)} className="w-full rounded border bg-white p-2 text-sm"><option value="">Pilih lokasi penerimaan</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select>
           <textarea value={returnReason} onChange={e=>setReturnReason(e.target.value)} maxLength={500} placeholder="Alasan retur wajib diisi" className="w-full rounded border bg-white p-2 text-sm"/>
           <select value={returnSettlement} onChange={e=>setReturnSettlement(e.target.value as typeof returnSettlement)} className="w-full rounded border bg-white p-2 text-sm"><option value="CASH_REFUND">Pengembalian Tunai</option><option value="NON_CASH_REFUND">Pengembalian Non-Tunai</option><option value="EXCHANGE">Tukar Barang</option></select>
-          {returnSettlement==="NON_CASH_REFUND"&&<select value={refundMethod} onChange={e=>setRefundMethod(e.target.value as typeof refundMethod)} className="w-full rounded border bg-white p-2 text-sm"><option value="TRANSFER">Transfer</option><option value="QRIS">QRIS</option></select>}
+          {returnSettlement==="NON_CASH_REFUND"&&<select value={refundMethod} onChange={e=>setRefundMethod(e.target.value as typeof refundMethod)} className="w-full rounded border bg-white p-2 text-sm"><option value="NON_CASH">Non-Tunai</option></select>}
           {returnSettlement==="EXCHANGE"&&<p className="text-xs">Barang pengganti dicatat sebagai transaksi baru di Kasir.</p>}
           <p className="text-sm font-bold">Nilai retur: {money(tx.transaction_items.reduce((sum,item)=>sum+Number(item.selling_price)*Number(returnQty[item.id]??0),0))}</p>
           <div className="flex gap-2"><button type="button" disabled={returnBusy||!returnReason.trim()} onClick={()=>void submitReturn(tx)} className="rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white">{returnBusy?"Menyimpan...":"Simpan Retur"}</button><button type="button" onClick={()=>setReturningId(null)} className="rounded-lg border bg-white px-3 py-2 text-xs">Batal</button></div>
