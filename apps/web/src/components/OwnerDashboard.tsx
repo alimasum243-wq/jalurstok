@@ -245,7 +245,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
       </div>
     </section>
 
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-3">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
         <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Tren 7 Hari</h2><p className="text-xs text-slate-500">Omzet dan laba kotor</p></div><TrendingUp size={18} className="text-[#0D9488]"/></div>
         <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500"><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#102b5c]"/>Omzet</span><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#0D9488]"/>Laba kotor</span></div>
