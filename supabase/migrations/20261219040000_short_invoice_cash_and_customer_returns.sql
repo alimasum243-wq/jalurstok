@@ -363,6 +363,7 @@ AS $function$
       'omzet', omzet, 'cogs', cogs, 'transaction_count', transaction_count
     ) ORDER BY omzet DESC), '[]'::jsonb)
   )
+  FROM net_sales;
 $function$;
 REVOKE ALL ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.platform_admin_sales_analytics(TIMESTAMPTZ, TIMESTAMPTZ) TO service_role;
