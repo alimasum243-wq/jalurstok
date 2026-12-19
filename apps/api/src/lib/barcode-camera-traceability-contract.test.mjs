@@ -56,6 +56,13 @@ test("stock ledger traceability is tenant-scoped, role-restricted and bounded", 
   assert.ok(endpoint.includes('select("id,name")'));
   for (const field of ["reference_type", "reference_id", "qty_change", "balance_after", "created_at"]) assert.ok(endpoint.includes(field));
   assert.equal(endpoint.includes("cost_price"), false);
+  const datePatternMatch = endpoint.match(/const datePattern=(\/.*\/);/);
+  assert.ok(datePatternMatch, "GET /ledgers must declare a date validation regex");
+  const datePatternLiteral = datePatternMatch[1];
+  const datePatternSlash = datePatternLiteral.lastIndexOf("/");
+  const datePattern = new RegExp(datePatternLiteral.slice(1, datePatternSlash), datePatternLiteral.slice(datePatternSlash + 1));
+  assert.equal(datePattern.test("2026-12-20"), true);
+  assert.equal(datePattern.test("2026-12-ab"), false);
 });
 
 test("Lacak Produk renders stock ledger timeline with filters and CSV export", async () => {
