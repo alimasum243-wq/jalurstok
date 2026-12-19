@@ -51,16 +51,17 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
-  const authenticatedLocation = assignedOnly && location?.id === locationId ? location : null;
-  let targetLocation = authenticatedLocation;
-  if (!targetLocation) {
+  let locationLocked: boolean;
+  if (assignedOnly && location?.id === locationId) {
+    locationLocked = location.is_locked;
+  } else {
     const { data, error: locationError } = await admin.from("locations")
       .select("id, is_locked").eq("tenant_id", user.tenant_id).eq("id", locationId).maybeSingle();
     if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi transaksi." }, 500);
     if (!data) return c.json({ success: false, message: "Lokasi tidak ditemukan pada usaha ini." }, 404);
-    targetLocation = data;
+    locationLocked = data.is_locked;
   }
-  if (targetLocation.is_locked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci (Shift Lock)." }, 409);
+  if (locationLocked) return c.json({ success: false, code: "TRANSACTION_CONFLICT", message: "Lokasi sedang dikunci (Shift Lock)." }, 409);
   const ids = [...new Set(parsed.data.items.map((i) => i.product_id))];
   const productsResult = await queryInBatches(ids, batch => admin.from("products")
     .select("id, retail_price, wholesale_price, wholesale_min_qty, is_active")
