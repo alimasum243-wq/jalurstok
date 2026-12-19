@@ -242,6 +242,51 @@ routes.post("/owner/expenses", async (c) => {
   return c.json({ success: true, data }, 201);
 });
 
+routes.patch("/owner/expenses/:id", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
+    return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
+  }
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("operating_expenses").update({
+    expense_date: parsed.data.expense_date,
+    category: parsed.data.category,
+    description: parsed.data.description,
+    amount: parsed.data.amount,
+    payment_method: parsed.data.payment_method
+  }).eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id)
+    .select("id,expense_date,category,description,amount,payment_method,created_at").maybeSingle();
+  if (error || !data) return c.json({ success: false, message: "Pengeluaran tidak ditemukan atau gagal diperbarui." }, 404);
+  const { writeTenantAuditLog } = await import("../lib/tenant-audit");
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "EXPENSE_UPDATED",
+    entityType: "operating_expense", entityId: data.id, summary: "Pengeluaran operasional diperbarui",
+    metadata: { expense_date: data.expense_date, category: data.category, description: data.description, amount: data.amount, payment_method: data.payment_method }
+  });
+  if (!audited) return c.json({ success: false, message: "Pengeluaran diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data });
+});
+
+routes.delete("/owner/expenses/:id", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("operating_expenses").delete()
+    .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id)
+    .select("id,expense_date,category,description,amount,payment_method").maybeSingle();
+  if (error || !data) return c.json({ success: false, message: "Pengeluaran tidak ditemukan atau gagal dihapus." }, 404);
+  const { writeTenantAuditLog } = await import("../lib/tenant-audit");
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "EXPENSE_DELETED",
+    entityType: "operating_expense", entityId: data.id, summary: "Pengeluaran operasional dihapus",
+    metadata: { expense_date: data.expense_date, category: data.category, description: data.description, amount: data.amount, payment_method: data.payment_method }
+  });
+  if (!audited) return c.json({ success: false, message: "Pengeluaran dihapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { id: data.id } });
+});
+
 routes.get("/sales-stock", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
@@ -277,8 +322,25 @@ routes.post("/sales-deposits", async (c) => {
     .eq("tenant_id", user.tenant_id).eq("location_id", user.assigned_location_id).eq("user_id", user.id).is("voided_at", null).gte("created_at", start).limit(10000);
   if (txError) return c.json({ success: false, message: "Gagal menghitung penjualan hari ini." }, 500);
   const rows = txs ?? [];
-  const cash = rows.filter(x => x.payment_method === "CASH").reduce((s, x) => s + Number(x.total_amount || 0), 0);
-  const nonCash = rows.filter(x => x.payment_method !== "CASH").reduce((s, x) => s + Number(x.total_amount || 0), 0);
+  const todayEnd = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString();
+  const { data: returns, error: returnError } = await admin.from("customer_returns")
+    .select("total_refund,settlement_type,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,location_id,user_id,voided_at)")
+    .eq("tenant_id", user.tenant_id)
+    .eq("transaction.tenant_id", user.tenant_id)
+    .eq("transaction.location_id", user.assigned_location_id)
+    .eq("transaction.user_id", user.id)
+    .is("transaction.voided_at", null)
+    .gte("created_at", start).lt("created_at", todayEnd).limit(10000);
+  if (returnError) return c.json({ success: false, message: "Gagal menghitung retur pembeli hari ini." }, 500);
+  const returnRows = returns ?? [];
+  const cashRefunds = returnRows.filter(row => row.settlement_type === "CASH_REFUND")
+    .reduce((sum, row) => sum + Number(row.total_refund || 0), 0);
+  const nonCashRefunds = returnRows.filter(row => row.settlement_type === "NON_CASH_REFUND")
+    .reduce((sum, row) => sum + Number(row.total_refund || 0), 0);
+  const grossCash = rows.filter(x => x.payment_method === "CASH").reduce((sum, x) => sum + Number(x.total_amount || 0), 0);
+  const grossNonCash = rows.filter(x => x.payment_method !== "CASH").reduce((sum, x) => sum + Number(x.total_amount || 0), 0);
+  const cash = Math.max(0, grossCash - cashRefunds);
+  const nonCash = Math.max(0, grossNonCash - nonCashRefunds);
   if (parsed.data.deposit_amount > cash) return c.json({ success: false, message: "Jumlah setoran tidak boleh melebihi penerimaan tunai hari ini." }, 400);
   const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const { data: existing } = await admin.from("sales_deposits").select("id,status").eq("tenant_id", user.tenant_id).eq("sales_user_id", user.id).eq("deposit_date", today).maybeSingle();
