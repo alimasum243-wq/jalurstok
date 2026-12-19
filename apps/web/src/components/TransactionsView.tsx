@@ -33,6 +33,22 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
   const [returnBusy,setReturnBusy]=useState(false);
   const load = async () => { setLoading(true); try { const [r, summary] = await Promise.all([apiFetch<{ data: Tx[]; message?: string }>("/api/transactions"), apiFetch<{ data: { total: number; count: number }; message?: string }>("/api/transactions/summary")]); if (r.ok) { setRows(r.data.data ?? []); setError(""); } else setError(r.data.message ?? "Gagal memuat transaksi."); if (summary.ok) { setDailyTotal(summary.data.data.total ?? 0); setDailyCount(summary.data.data.count ?? 0); } else if (r.ok) setError(summary.data.message ?? "Gagal memuat ringkasan omzet."); } catch { setError("Koneksi gagal. Riwayat transaksi belum dapat dimuat."); } finally { setLoading(false); } };
   useEffect(() => { void load(); apiFetch<{data:TxLocation[]}>("/api/locations").then(r=>{if(r.ok)setLocations(r.data.data??[]);}).catch(()=>undefined); }, [role]);
+  const remainingQty = (tx: Tx, item: TxItem) => {
+    const returned = (tx.customer_returns ?? []).flatMap(r => r.customer_return_items ?? []).filter(r => r.transaction_item_id === item.id).reduce((sum, r) => sum + Number(r.qty), 0);
+    return Math.max(0, Number(item.qty) - returned);
+  };
+  async function submitReturn(tx: Tx) {
+    if (!returnReason.trim() || returnBusy) return;
+    const items = tx.transaction_items.map(item => ({ transaction_item_id: item.id, qty: Number(returnQty[item.id] ?? 0) })).filter(item => item.qty > 0);
+    if (!items.length || !returnLocationId) { setActionMessage("Pilih barang yang diretur dan lokasi penerimaan."); return; }
+    setReturnBusy(true); setActionMessage("");
+    try {
+      const result = await apiFetch<{message?:string}>("/api/transactions/" + tx.id + "/returns", { method: "POST", body: JSON.stringify({ return_location_id: returnLocationId, reason: returnReason.trim(), settlement_type: returnSettlement, refund_payment_method: returnSettlement === "CASH_REFUND" ? "CASH" : returnSettlement === "NON_CASH_REFUND" ? refundMethod : null, items }) });
+      if (!result.ok) throw new Error(result.data.message || "Retur gagal disimpan.");
+      setReturningId(null); setReturnReason(""); setReturnQty({}); setReturnLocationId(""); setActionMessage("Retur pembeli berhasil dicatat."); await load();
+    } catch (error) { setActionMessage(error instanceof Error ? error.message : "Retur gagal disimpan."); }
+    finally { setReturnBusy(false); }
+  }
   async function voidTransaction(id:string) {
     if (!voidReason.trim() || voidBusy) return;
     setVoidBusy(true); setActionMessage("");
