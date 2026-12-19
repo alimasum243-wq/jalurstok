@@ -45,7 +45,7 @@ const plans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Untuk usaha dengan tim Sales dan beberapa titik penjualan.",
+    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Termasuk akses trial 14 hari.",
     points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
     featured: true,
   },
@@ -96,6 +96,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   Masuk ke Akun
                 </button>
               </div>
+              <p className="mt-3 text-xs font-medium text-slate-500">Trial otomatis menggunakan paket Bisnis &amp; Sales Kanvas.</p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Gratis 14 hari penuh</span>
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Tanpa kartu kredit</span>

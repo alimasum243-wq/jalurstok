@@ -6,11 +6,19 @@ import type { Bindings } from "../types";
 
 const authRoutes = new Hono<{ Bindings: Bindings }>();
 
+function normalizePhone(value: string): string | null {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits.length >= 9 && digits.length <= 15 && digits.startsWith("62") ? digits : null;
+}
+
 const registerSchema = z.object({
   company_name: z.string().trim().min(2).max(120),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
-  password: z.string().min(6).max(72)
+  password: z.string().min(6).max(72),
+  phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid.")
 });
 
 authRoutes.post("/register-tenant", async (c) => {
@@ -21,7 +29,7 @@ authRoutes.post("/register-tenant", async (c) => {
     return c.json({ success: false, message: "Data registrasi tidak valid.", errors: validation.error.flatten().fieldErrors }, 400);
   }
 
-  const { company_name, full_name, email, password } = validation.data;
+  const { company_name, full_name, email, password, phone } = validation.data;
   const publicClient = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
   });
@@ -61,6 +69,15 @@ authRoutes.post("/register-tenant", async (c) => {
       console.error("Failed to clean up unprovisioned auth user");
     }
     return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
+  }
+
+  const { error: phoneUpdateError } = await admin.from("tenants").update({ phone }).eq("id", registration.tenant_id);
+  if (phoneUpdateError) {
+    console.error("Tenant phone persistence failed", phoneUpdateError.code);
+    const { error: tenantCleanupError } = await admin.from("tenants").delete().eq("id", registration.tenant_id);
+    const { error: userCleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
+    if (tenantCleanupError || userCleanupError) console.error("Tenant registration cleanup incomplete", tenantCleanupError?.code ?? null, userCleanupError?.message ?? null);
+    return c.json({ success: false, message: "Pendaftaran gagal menyimpan nomor telepon usaha. Tidak ada akun usaha yang dapat digunakan; silakan coba kembali." }, 500);
   }
 
   return c.json({

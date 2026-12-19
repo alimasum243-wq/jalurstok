@@ -152,7 +152,7 @@ superRoutes.get("/analytics", async (c) => {
     trial_tenants: statuses.filter(status => status === "TRIALING").length,
     from: from ?? null,
     to: to ?? null,
-    note: "Transaksi yang dibatalkan dan stoknya dikembalikan tidak dihitung dalam omzet."
+    note: "Transaksi yang dibatalkan tidak dihitung. Laba usaha = Omzet − Modal (HPP) − Pengeluaran operasional."
   } });
 });
 
@@ -190,6 +190,66 @@ superRoutes.patch("/reports/:id", async (c) => {
     return c.json({ success: false, message: "Perubahan tersimpan, tetapi pencatatan hasil audit gagal. Periksa log keamanan." }, 503);
   }
   return c.json({ success: true, data });
+});
+
+
+superRoutes.delete("/tenants/:id", async (c) => {
+  const parsedTenantId = z.string().uuid().safeParse(c.req.param("id"));
+  const body = await c.req.json<{ confirm_name?: unknown }>().catch(() => null);
+  if (!parsedTenantId.success || !body || typeof body.confirm_name !== "string" || !body.confirm_name.trim()) {
+    return c.json({ success: false, message: "ID usaha atau konfirmasi nama tidak valid." }, 400);
+  }
+  const tenantId = parsedTenantId.data;
+  const auditFailure = await requireAudit(c, "DELETE_TENANT_REQUESTED", tenantId, { confirm_name: body.confirm_name.trim() });
+  if (auditFailure) return auditFailure;
+  const admin = createAdminClient(c.env);
+  const { data: tenant, error: tenantError } = await admin.from("tenants").select("id,business_name").eq("id", tenantId).maybeSingle();
+  if (tenantError) return c.json({ success: false, message: "Gagal memeriksa usaha." }, 500);
+  if (!tenant) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  if (body.confirm_name.trim() !== tenant.business_name.trim()) return c.json({ success: false, message: "Nama usaha tidak cocok. Penghapusan dibatalkan." }, 400);
+  const { data: users, error: usersError } = await admin.from("users").select("id").eq("tenant_id", tenantId);
+  if (usersError) return c.json({ success: false, message: "Gagal memeriksa akun pengguna usaha." }, 500);
+  const userIds = (users ?? []).map(user => user.id);
+  const platformAdmin = c.get("platformAdmin");
+  if (userIds.includes(platformAdmin.user_id)) return c.json({ success: false, message: "Usaha ini terhubung dengan akun Superadmin yang sedang digunakan. Penghapusan ditolak." }, 400);
+
+  // Remove rows with restrictive user foreign keys before tenant/user cleanup.
+  // These tables contain NO ACTION / RESTRICT references to tenant users or transactions.
+  // Remove return records before transactions, and user-attributed operational rows before users.
+  const childDeletes = [
+    ["transaction_returns", "tenant_id"],
+    ["transactions", "tenant_id"],
+    ["operating_expenses", "tenant_id"],
+    ["sales_deposits", "tenant_id"],
+    ["product_import_batches", "tenant_id"]
+  ] as const;
+  for (const [table, column] of childDeletes) {
+    const { error } = await admin.from(table).delete().eq(column, tenantId);
+    if (error) {
+      await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "delete_" + table, code: error.code });
+      return c.json({ success: false, message: "Penghapusan dihentikan saat membersihkan " + table + ". Data usaha belum dinyatakan terhapus.", cleanup_stage: table }, 500);
+    }
+  }
+
+  const { error: tenantDeleteError } = await admin.from("tenants").delete().eq("id", tenantId);
+  if (tenantDeleteError) {
+    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "delete_tenant", code: tenantDeleteError.code });
+    return c.json({ success: false, message: "Data usaha gagal dihapus. Sebagian data anak mungkin sudah dibersihkan; periksa audit sebelum mencoba ulang." }, 500);
+  }
+
+  const failedAuthDeletes: string[] = [];
+  for (const userId of userIds) {
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) failedAuthDeletes.push(userId);
+  }
+  if (failedAuthDeletes.length) {
+    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", undefined, { tenant_id: tenantId, stage: "delete_auth_users", failed_user_ids: failedAuthDeletes });
+    return c.json({ success: false, message: "Data usaha dan data aplikasi telah dihapus, tetapi sebagian akun autentikasi gagal dihapus. Perlu pembersihan manual.", failed_auth_user_ids: failedAuthDeletes }, 500);
+  }
+  if (!(await audit(c, "DELETE_TENANT_SUCCEEDED", undefined, { tenant_id: tenantId, deleted_user_count: userIds.length }))) {
+    return c.json({ success: false, message: "Usaha dan akun pengguna berhasil dihapus, tetapi pencatatan audit hasil gagal." }, 503);
+  }
+  return c.json({ success: true, data: { tenant_id: tenantId, deleted_user_count: userIds.length } });
 });
 
 superRoutes.patch("/tenants/:id/suspend", async (c) => {

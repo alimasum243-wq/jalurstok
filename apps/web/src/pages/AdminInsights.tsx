@@ -3,9 +3,9 @@ import { apiFetch } from "../lib/api";
 
 interface ApiResponse<T> { success: boolean; data: T; message?: string; }
 interface Analytics {
-  total_omzet: number; transaction_count: number; active_selling_tenants: number; tenant_count: number;
+  total_omzet: number; total_cogs: number; total_gross_profit: number; total_expenses: number; total_operating_profit: number; transaction_count: number; active_selling_tenants: number; tenant_count: number;
   active_tenants: number; trial_tenants: number;
-  by_tenant: Array<{ tenant_id: string; business_name: string; omzet: number; transaction_count: number }>;
+  by_tenant: Array<{ tenant_id: string; business_name: string; omzet: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; transaction_count: number }>;
   note?: string;
 }
 interface Report {
@@ -40,9 +40,9 @@ export default function AdminInsights({ activeTab, onNewCount }: { activeTab: "a
       const start=new Date(from+"T00:00:00+07:00").toISOString();
       const end=new Date(to+"T23:59:59.999+07:00").toISOString();
       const result=await apiFetch<ApiResponse<Analytics>>("/api/superadmin/analytics?from="+encodeURIComponent(start)+"&to="+encodeURIComponent(end));
-      if(!result.ok)throw new Error(result.data.message||"Gagal memuat ringkasan omzet.");
+      if(!result.ok)throw new Error(result.data.message||"Gagal memuat ringkasan laba usaha.");
       setAnalytics(result.data.data);
-    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat ringkasan omzet.");}
+    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat ringkasan laba usaha.");}
     finally{setLoading(false);}
   },[from,to]);
 
@@ -83,7 +83,7 @@ export default function AdminInsights({ activeTab, onNewCount }: { activeTab: "a
     {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {activeTab==="analytics"&&<div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Performa platform</p><h2 className="text-xl font-bold text-[#102b5c]">Ringkasan & Omzet</h2><p className="text-sm text-slate-600">Rekap penjualan seluruh usaha pada periode terpilih.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Performa platform</p><h2 className="text-xl font-bold text-[#102b5c]">Ringkasan & Laba Usaha</h2><p className="text-sm text-slate-600">Rekap omzet, modal, dan pengeluaran seluruh usaha pada periode terpilih.</p></div>
         <button type="button" onClick={()=>void loadAnalytics()} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700">Muat ulang</button>
       </div>
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -91,14 +91,15 @@ export default function AdminInsights({ activeTab, onNewCount }: { activeTab: "a
         <label className="space-y-1 text-xs font-semibold text-slate-600">Sampai<input type="date" value={to} min={from} onChange={event=>setTo(event.target.value)} className="block min-h-11 rounded-xl border border-slate-300 px-3 text-sm"/></label>
       </div>
       <article className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#102b5c] to-[#1b477f] p-5 text-white shadow-sm sm:p-6">
-        <p className="text-sm font-semibold text-blue-100">Total Omzet Tercatat</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{money(analytics?.total_omzet??0)}</p><p className="mt-2 text-xs text-blue-100">Berdasarkan transaksi yang tidak dibatalkan.</p>
+        <p className="text-sm font-semibold text-blue-100">Total Laba Usaha</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{money(analytics?.total_operating_profit??0)}</p><p className="mt-2 text-xs text-blue-100">Omzet − Modal (HPP) − Pengeluaran operasional.</p>
+        <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/15 pt-4">{[["Omzet",analytics?.total_omzet??0],["Modal (HPP)",analytics?.total_cogs??0],["Pengeluaran",analytics?.total_expenses??0]].map(([label,value])=><div key={String(label)} className="min-w-0"><p className="text-[11px] text-blue-100">{label}</p><p className="mt-1 break-words text-sm font-bold tabular-nums sm:text-base">{money(Number(value))}</p></div>)}</div>
       </article>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[["Jumlah Transaksi",analytics?.transaction_count??0],["Usaha Aktif Berjualan",analytics?.active_selling_tenants??0],["Total Usaha Terdaftar",analytics?.tenant_count??0],["Usaha Aktif / Trial",(analytics?.active_tenants??0)+" Aktif · "+(analytics?.trial_tenants??0)+" Trial"]].map(([label,value])=><article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums text-[#102b5c]">{typeof value==="number"?value.toLocaleString("id-ID"):value}</p></article>)}
       </div>
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div><h3 className="font-bold text-[#102b5c]">Peringkat Omzet Usaha</h3><p className="text-xs text-slate-500">Urutan berdasarkan omzet tertinggi pada periode ini.</p></div>
-        <div className="space-y-2">{analytics?.by_tenant.map((tenant,index)=><article key={tenant.tenant_id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 rounded-xl border border-slate-100 p-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto_auto]"><span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{index+1}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{tenant.business_name}</p><p className="text-xs text-slate-500">{tenant.transaction_count.toLocaleString("id-ID")} transaksi</p></div><strong className="col-start-2 text-sm tabular-nums text-[#102b5c] sm:col-auto">{money(tenant.omzet)}</strong></article>)}{!analytics?.by_tenant.length&&<p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">Belum ada omzet pada rentang tanggal ini.</p>}</div>
+        <div><h3 className="font-bold text-[#102b5c]">Peringkat Laba Usaha</h3><p className="text-xs text-slate-500">Urutan berdasarkan laba usaha tertinggi pada periode ini.</p></div>
+        <div className="space-y-2">{analytics?.by_tenant.map((tenant,index)=><article key={tenant.tenant_id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 rounded-xl border border-slate-100 p-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto]"><span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{index+1}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{tenant.business_name}</p><p className="text-xs text-slate-500">Omzet {money(tenant.omzet)} · {tenant.transaction_count.toLocaleString("id-ID")} transaksi</p></div><strong className="col-start-2 text-sm tabular-nums text-[#102b5c] sm:col-auto">{money(tenant.operating_profit)}</strong></article>)}{!analytics?.by_tenant.length&&<p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">Belum ada laba usaha pada rentang tanggal ini.</p>}</div>
       </section>
     </div>}
     {activeTab==="feedback"&&<div className="space-y-4">

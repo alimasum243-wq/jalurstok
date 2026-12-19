@@ -27,7 +27,7 @@ const shiftDate = (date: string, days: number) => {
 };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
-export default function OwnerDashboard({ onNavigate, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null }) {
+export default function OwnerDashboard({ onNavigate, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
   const today = dateKey(new Date());
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
@@ -49,6 +49,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const [hiddenMoney, setHiddenMoney] = useState(() => { try { return localStorage.getItem("jalurstok:owner-hide-money") === "1"; } catch { return false; } });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [profileGuideHidden, setProfileGuideHidden] = useState(() => { try { return sessionStorage.getItem("jalurstok:profile-guide-dismissed") === "1"; } catch { return false; } });
   const [reviewBusy, setReviewBusy] = useState(false);
   const [expenseBusy, setExpenseBusy] = useState(false);
   const displayMoney = (value: number | null | undefined) => hiddenMoney && value != null ? "••••••" : money(value);
@@ -126,6 +127,8 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
     <div className="h-48 rounded-2xl bg-slate-100"/>
   </section>;
 
+  const missingProfile = [{ label: "Nomor Telepon / WhatsApp", detail: "wajib untuk kontak & nota", complete: Boolean(phone?.trim()) }, { label: "Alamat Usaha", detail: "tampil di header Nota PDF & Katalog", complete: Boolean(address?.trim()) }, { label: "Logo Usaha", detail: "agar Nota & Katalog terlihat profesional", complete: Boolean(logoUrl?.trim()) }];
+
   function choosePreset(value: RangePreset) {
     setPreset(value);
     if (value === "custom") return;
@@ -175,6 +178,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
   const recentExpenses = expenses.slice(0, 4);
 
   return <section className="space-y-4 pb-3">
+    {!profileGuideHidden && missingProfile.some(item => !item.complete) && <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold text-[#102b5c]">Lengkapi Profil Usaha</h2><p className="mt-1 text-sm text-slate-600">Lengkapi identitas agar kontak dan dokumen usaha tampil dengan benar.</p></div><button type="button" onClick={() => { setProfileGuideHidden(true); try { sessionStorage.setItem("jalurstok:profile-guide-dismissed", "1"); } catch { /* Session-only fallback. */ } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-white">Nanti saja</button></div><ul className="mt-3 space-y-2">{missingProfile.map(item=><li key={item.label} className="flex items-start gap-2 text-sm"><span aria-hidden="true" className={item.complete?"font-bold text-emerald-700":"font-bold text-amber-700"}>{item.complete?"✓":"○"}</span><span><strong className="text-slate-800">{item.label}</strong><span className="ml-1 text-xs text-slate-500">({item.detail})</span></span></li>)}</ul><button type="button" onClick={()=>onNavigate("TEAM")} className="mt-4 min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#1b477f]">Lengkapi Sekarang</button></section>}
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
       <div className="flex shrink-0 items-center gap-2">

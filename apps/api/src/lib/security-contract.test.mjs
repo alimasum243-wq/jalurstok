@@ -315,7 +315,7 @@ test("Control Panel has three business-focused tabs and no technical Error API s
     read("apps/web/src/pages/AdminInsights.tsx")
   ]);
   const source = page + "\n" + insights;
-  assert.match(page, /Ringkasan & Omzet/);
+  assert.match(page, /Ringkasan & Laba/);
   assert.match(page, /Daftar Usaha/);
   assert.match(page, /Masukan & Saran/);
   assert.match(page, /role="dialog"/);

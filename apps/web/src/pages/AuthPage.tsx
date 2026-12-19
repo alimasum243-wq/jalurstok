@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { API_URL } from "../lib/api";
+import { normalizeIndonesiaWhatsApp } from "../lib/whatsapp";
 
 interface RegisterResponse { success?: boolean; message?: string; }
 const field="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100";
@@ -13,6 +14,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
   const [forgot,setForgot]=useState(false);
   const [company,setCompany]=useState("");
   const [name,setName]=useState("");
+  const [phone,setPhone]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [showPassword,setShowPassword]=useState(false);
@@ -39,7 +41,9 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
         }
         return;
       }
-      const response=await fetch(`${API_URL}/api/auth/register-tenant`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company_name:company,full_name:name,email,password})});
+      const normalizedPhone=normalizeIndonesiaWhatsApp(phone);
+      if(!normalizedPhone||!normalizedPhone.startsWith("62")){setIsError(true);setMsg("Nomor Telepon / WhatsApp harus berupa nomor Indonesia yang valid (9–15 digit).");return;}
+      const response=await fetch(`${API_URL}/api/auth/register-tenant`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company_name:company,full_name:name,email,password,phone:normalizedPhone})});
       const json=await response.json().catch(()=>({})) as RegisterResponse;
       if(!response.ok){setIsError(true);setMsg(json.message||"Pendaftaran gagal. Periksa data dan coba kembali.");return;}
       setIsReg(false);setPassword("");setMsg(json.message||"Akun usaha berhasil dibuat. Silakan masuk.");
@@ -53,6 +57,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
       {!forgot&&<div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={()=>{setIsReg(false);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${!isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Masuk</button><button type="button" onClick={()=>{setIsReg(true);setMsg("");}} className={`rounded-lg py-2.5 text-sm font-semibold ${isReg?"bg-white text-[#102b5c] shadow":"text-slate-500"}`}>Daftar Trial 14 Hari</button></div>}
       <div><h1 className="text-xl font-bold text-slate-900">{forgot?"Atur ulang kata sandi":isReg?"Mulai kelola usaha Anda":"Selamat datang kembali"}</h1><p className="mt-1 text-sm text-slate-500">{forgot?"Masukkan email akun Anda untuk menerima tautan pengaturan kata sandi baru.":isReg?"Buat akun usaha dan coba JalurStok selama 14 hari.":"Masuk untuk melanjutkan ke kasir dan gudang."}</p></div>
       {!forgot&&isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Usaha</span><input required minLength={2} maxLength={120} value={company} onChange={e=>setCompany(e.target.value)} className={field}/></label>}
+      {!forgot&&isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nomor Telepon / WhatsApp</span><input required type="tel" inputMode="tel" autoComplete="tel" minLength={9} maxLength={20} placeholder="08xxxxxxxxxx" value={phone} onChange={e=>setPhone(e.target.value)} className={field}/><span className="text-xs text-slate-500">Gunakan nomor aktif untuk kontak usaha dan nota.</span></label>}
       {isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Lengkap</span><input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={field}/></label>}
       <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className={field}/></label>
       {!forgot&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword?"text":"password"} minLength={6} maxLength={72} autoComplete={isReg?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className={field+" pr-12"}/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>}
