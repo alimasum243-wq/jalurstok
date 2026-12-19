@@ -8,8 +8,8 @@ interface LandingPageProps {
 const features = [
   {
     icon: ShoppingCart,
-    title: "Kasir Cepat & Nota WhatsApp 1-Klik",
-    description: "Terima tunai dan non-tunai (Transfer Bank, QRIS, dll.). Harga grosir dihitung otomatis sesuai tingkat harga pelanggan.",
+    title: "Nota PDF & Struk 80mm",
+    description: "Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis.",
     accent: "bg-blue-50 text-[#1a3f7a]",
   },
   {
@@ -20,7 +20,7 @@ const features = [
   },
   {
     icon: Truck,
-    title: "Gudang Utama, Toko & Tas Sales Terpadu",
+    title: "Gudang Utama, Toko & Stok Sales Terpadu",
     description: "Pantau stok di setiap lokasi dan kelola perpindahan barang antar toko maupun tim Sales.",
     accent: "bg-cyan-50 text-cyan-800",
   },
@@ -45,7 +45,7 @@ const plans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Termasuk akses trial 14 hari.",
+    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri. Termasuk akses trial 14 hari.",
     points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
     featured: true,
   },
@@ -86,7 +86,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 Kasir, Gudang, dan Sales Kanvas <span className="text-[#0D9488]">dalam Satu Alur.</span>
               </h1>
               <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">
-                Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap nyaman dipakai di HP standar, bahkan saat sinyal internet minim.
+                Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <button type="button" onClick={onRegister} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
@@ -115,7 +115,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   <div className="rounded-2xl bg-blue-50 p-4"><ShoppingCart className="text-[#1a3f7a]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Kasir & penjualan</p><p className="mt-1 font-bold text-[#102b5c]">Lebih praktis</p></div>
                   <div className="rounded-2xl bg-emerald-50 p-4"><Package className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Stok per lokasi</p><p className="mt-1 font-bold text-[#102b5c]">Lebih terpantau</p></div>
                   <div className="rounded-2xl bg-cyan-50 p-4"><Barcode className="text-cyan-800" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Katalog barcode</p><p className="mt-1 font-bold text-[#102b5c]">Hemat kuota</p></div>
-                  <div className="rounded-2xl bg-teal-50 p-4"><MessageCircle className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota WhatsApp</p><p className="mt-1 font-bold text-[#102b5c]">Kirim 1 klik</p></div>
+                  <div className="rounded-2xl bg-teal-50 p-4"><MessageCircle className="text-[#0D9488]" size={21}/><p className="mt-4 text-xs font-medium text-slate-500">Nota PDF & Struk 80mm</p><p className="mt-1 font-bold text-[#102b5c]">Siap cetak & bagikan PDF</p></div>
                 </div>
                 <div className="mt-4 flex items-center justify-between rounded-xl bg-[#102b5c] px-4 py-3 text-white"><span className="text-xs font-medium text-blue-100">Operasional toko lebih ringkas</span><span className="text-xs font-bold text-emerald-300">JalurStok</span></div>
               </div>
