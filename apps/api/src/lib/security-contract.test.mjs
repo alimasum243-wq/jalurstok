@@ -572,7 +572,7 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
   assert.match(receipt, /trial-badge svg\{display:block;width:42mm;height:auto;margin:0 auto\}/);
   assert.match(receipt, /export async function printReceipt/);
   assert.match(receipt, /await waitForImages\(popup\.document\)[\s\S]*?popup\.print\(\)/);
-  assert.match(pos, /await receiptTools\.printReceipt/);
+  assert.match(pos, /await tools\.printReceipt\(receiptPdfData, popup\)/);
   assert.match(transactions, /await printReceipt\(/);
   assert.match(receipt, /SALINAN UJI COBA · TRIAL/);
 });
