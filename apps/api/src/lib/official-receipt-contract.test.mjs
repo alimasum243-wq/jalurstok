@@ -8,11 +8,13 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
 test("official receipts omit branch location and editable WhatsApp text", async () => {
-  const [receipt, pos, history, whatsapp] = await Promise.all([
+  const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
+    read("apps/web/src/lib/verified-badge.ts"),
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
-    read("apps/web/src/lib/whatsapp.ts")
+    read("apps/web/src/lib/whatsapp.ts"),
+    read("apps/web/src/lib/verified-badge.ts")
   ]);
   for (const source of [receipt, pos, history]) {
     assert.doesNotMatch(source, /Lokasi \/ Cabang|locationName/);
@@ -23,7 +25,7 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
   assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
-  assert.match(receipt, /Verified by JalurStok/);
+  assert.match(badge, /Verified by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /Cek keaslian nota/);
   assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
@@ -60,14 +62,14 @@ test("public verification returns only the explicitly allowed receipt facts", as
 });
 
 test("catalog PDF contains public prices only and trial-only branding", async () => {
-  const [catalog, warehouse, receipt] = await Promise.all([
+  const [catalog, warehouse, receipt, badge] = await Promise.all([
     read("apps/web/src/lib/catalog-pdf.ts"),
     read("apps/web/src/components/WarehouseView.tsx"),
     read("apps/web/src/lib/receipt.ts")
   ]);
   assert.match(catalog, /await import\("jspdf"\)/);
   assert.match(catalog, /format:\s*"a4"/, "catalog PDF must remain A4");
-  assert.match(catalog, /Verified by JalurStok/);
+  assert.match(badge, /Verified by JalurStok/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
   assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);

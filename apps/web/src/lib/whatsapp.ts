@@ -25,7 +25,7 @@ export function openWhatsAppRenewal(params: {
 
 export function normalizeIndonesiaWhatsApp(phone?: string | null): string | null {
   if (typeof phone !== "string") return null;
-  let digits = phone.replace(/\\D/g, "");
+  let digits = phone.replace(/\D/g, "");
   if (!digits) return null;
   if (digits.startsWith("0")) digits = "62" + digits.slice(1);
   else if (digits.startsWith("8")) digits = "62" + digits;
