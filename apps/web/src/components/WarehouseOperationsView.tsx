@@ -6,7 +6,8 @@ import ProductQuickSearch from "./ProductQuickSearch";
 import { fieldClass as field } from "./ui";
 type Location={id:string;name:string;type:string;is_locked:boolean};
 type StockRow={product_id:string;location_id:string;quantity:number;product:{name:string;sku:string;cost_price:number};location:{name:string;type:string}};
-type Api<T>={message?:string;data?:T};\ntype DamagedReport={total_qty:number;total_loss:number;items:Array<{product_id:string;name:string;qty_damaged:number;unit_cost:number;loss:number}>};
+type Api<T>={message?:string;data?:T};
+type DamagedReport={total_qty:number;total_loss:number;items:Array<{product_id:string;name:string;qty_damaged:number;unit_cost:number;loss:number}>};
 export default function WarehouseOperationsView({readOnly,salesFeaturesEnabled=true}:{readOnly:boolean;salesFeaturesEnabled?:boolean}){
  const [locations,setLocations]=useState<Location[]>([]),[products,setProducts]=useState<Product[]>([]),[balances,setBalances]=useState<StockRow[]>([]),[damagedReport,setDamagedReport]=useState<DamagedReport|null>(null);
  const [tab,setTab]=useState<"balances"|"opname"|"return">("balances"),[locationId,setLocationId]=useState(""),[productId,setProductId]=useState(""),[counted,setCounted]=useState("0"),[salesLocation,setSalesLocation]=useState(""),[warehouseLocation,setWarehouseLocation]=useState(""),[returnProduct,setReturnProduct]=useState(""),[returned,setReturned]=useState("0"),[damaged,setDamaged]=useState("0"),[notes,setNotes]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[stockQuery,setStockQuery]=useState("");
