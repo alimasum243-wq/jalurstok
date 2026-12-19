@@ -4,7 +4,7 @@ import { apiFetch } from "../lib/api";
 import { exportCsv } from "../lib/csv";
 import { openWhatsAppRenewal } from "../lib/whatsapp";
 import { labelPlan, labelSubscription } from "../lib/labels";
-import { Modal, Input, Select } from "./ui";
+import { Modal, Input, Select, Button, Card } from "./ui";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
 type TopProduct = { product_id: string; name: string; qty_sold: number; total_sales: number };
@@ -266,10 +266,10 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
     </div>
 
     <div className="grid gap-3 lg:grid-cols-2">
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <Card className="p-4">
       <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Produk Terlaris</h2><p className="text-xs text-slate-500">3 produk dengan jumlah terjual terbanyak</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{periodLabel}</span></div>
       {(summary?.top_products ?? []).length ? <div className="mt-3 divide-y divide-slate-100">{summary!.top_products.map((product,index)=><div key={product.product_id} className="flex items-center justify-between gap-3 py-2"><div className="flex min-w-0 items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{index+1}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{product.name}</p><p className="text-xs text-slate-500">{product.qty_sold.toLocaleString("id-ID")} terjual</p></div></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(product.total_sales)}</strong></div>)}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada penjualan pada periode ini. Produk yang terjual akan tampil di sini.</p>}
-    </section>
+    </Card>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold text-slate-900">Catat pengeluaran usaha</h2><p className="text-xs text-slate-500">Total periode ini: <strong className="tabular-nums">{displayMoney(totalExpense)}</strong></p></div><button type="button" onClick={()=>setExpenseOpen(value=>!value)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#102b5c] px-3 text-xs font-semibold text-white"><Plus size={15}/> Catat Pengeluaran</button></div>
@@ -280,7 +280,7 @@ export default function OwnerDashboard({ onNavigate, businessName = "", ownerEma
           <label className="space-y-1 text-xs font-semibold text-slate-600">Nominal (Rp)<Input required type="number" min="0.01" max="1000000000000" step="0.01" inputMode="decimal" value={expenseAmount} onChange={event=>setExpenseAmount(event.target.value)} placeholder="Contoh: 250000"/></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Keterangan<Input required minLength={1} maxLength={160} value={expenseDescription} onChange={event=>setExpenseDescription(event.target.value)} placeholder="Contoh: Bayar listrik toko"/></label>
           <label className="space-y-1 text-xs font-semibold text-slate-600">Pembayaran<Select value={expensePayment} onChange={event=>setExpensePayment(event.target.value)}><option value="CASH">Tunai</option><option value="TRANSFER">Non-Tunai</option></Select></label>
-          <button disabled={expenseBusy} className="min-h-11 self-end rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{expenseBusy?"Menyimpan...":"Simpan Pengeluaran"}</button>
+          <Button disabled={expenseBusy} className="self-end">{expenseBusy?"Menyimpan...":"Simpan Pengeluaran"}</Button>
         </form>
       </Modal>
       <div className="mt-3 space-y-2">{recentExpenses.map(expense=><article key={expense.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{expense.description}</p><p className="text-[11px] text-slate-500">{expense.expense_date} · {categoryLabels[expense.category] ?? "Lainnya"}</p></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(expense.amount)}</strong></article>)}{recentExpenses.length===0&&<p className="border-t border-slate-100 pt-3 text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>}</div>
