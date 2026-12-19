@@ -10,6 +10,7 @@ on:
       - feat/operations-ux-receipts-stock-initial
       - fix/thermal-receipt-verification-barcode-pos-location
       - feat/lightweight-purchases-avco
+      - feat/modular-package-sales-performance
   pull_request:
     branches:
       - main
