@@ -17,7 +17,7 @@ test("POS exposes only cash and non-cash while retaining legacy QRIS labels", as
   assert.match(pos, /useState<"CASH" \| "TRANSFER">\("CASH"\)/);
   assert.match(pos, /grid grid-cols-2 gap-2/);
   assert.match(pos, /payment_method: pay/);
-  assert.match(pos, /Non-Tunai mencakup Transfer Bank, QRIS, E-Wallet, atau Kartu/);
+  assert.match(pos, /Pencatatan pembayaran non-tunai \(pembayaran diproses di luar aplikasi\)\./);
   assert.match(labels, /TRANSFER: "Non-Tunai"/);
   assert.match(labels, /QRIS: "Non-Tunai"/);
   assert.match(history, /paymentFilter==="NON_CASH"\?tx\.payment_method==="TRANSFER"\|\|tx\.payment_method==="QRIS"/);
@@ -62,7 +62,7 @@ test("landing and business menu use consistent branding and payment copy", async
     read("apps/web/src/pages/LandingPage.tsx"),
     read("apps/web/src/App.tsx")
   ]);
-  assert.match(landing, /tunai dan non-tunai \(Transfer Bank, QRIS, dll\.\)/);
+  assert.match(landing, /Catat pembayaran Tunai dan Non-Tunai dengan perhitungan harga grosir otomatis/);
   assert.match(app, /Profil, Logo & Tim/);
   assert.doesNotMatch(app, /Kelola Tim & Usaha/);
 });
