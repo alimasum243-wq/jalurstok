@@ -22,10 +22,11 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /openWhatsAppRenewal/);
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
-  assert.match(receipt, /import\("jsbarcode"\)/);
-  assert.match(receipt, /CODE128/);
+  assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
+  assert.match(receipt, /Verified by JalurStok/);
+  assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /Cek keaslian nota/);
-  assert.match(receipt, /BARCODE NOMOR NOTA · BUKAN KODE PEMBAYARAN/);
+  assert.match(receipt, /jalurstok\.my\.id\/cek-nota/);
   assert.doesNotMatch(receipt, /Pindai untuk cek keaslian nota|SCAN CEK NOTA/);
   assert.match(pos, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
   assert.match(history, /PDF nota berhasil diunduh\. Lampirkan file PDF tersebut ke WhatsApp pembeli\./);
@@ -66,7 +67,7 @@ test("catalog PDF contains public prices only and trial-only branding", async ()
   ]);
   assert.match(catalog, /await import\("jspdf"\)/);
   assert.match(catalog, /format:\s*"a4"/, "catalog PDF must remain A4");
-  assert.match(catalog, /Dibuat dengan JalurStok · jalurstok\.my\.id/);
+  assert.match(catalog, /Verified by JalurStok/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
   assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);
