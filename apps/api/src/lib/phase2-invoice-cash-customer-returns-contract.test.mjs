@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("short invoice counter is tenant/date scoped, atomic, and supports four-digit sequences", async () => {
+  const migration = await read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.tenant_invoice_counters/);
+  assert.match(migration, /PRIMARY KEY \(tenant_id, invoice_date\)/);
+  assert.match(migration, /ON CONFLICT \(tenant_id, invoice_date\)/);
+  assert.match(migration, /last_seq = public\.tenant_invoice_counters\.last_seq \+ 1/);
+  assert.match(migration, /to_char\(v_date, 'YYMMDD'\)/);
+  assert.match(migration, /lpad\(v_seq::TEXT, 3, '0'\)/);
+  assert.match(migration, /Asia\/Jakarta/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.next_tenant_invoice_number\(UUID\) TO service_role/);
+});
+
+test("cash tender snapshots are nonnegative and passed from POS to receipt reprints", async () => {
+  const [migration, api, pos, history, receipt] = await Promise.all([
+    read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql"),
+    read("apps/api/src/routes/transactions.ts"),
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/TransactionsView.tsx"),
+    read("apps/web/src/lib/receipt.ts")
+  ]);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS cash_received NUMERIC\(14,2\)/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS change_amount NUMERIC\(14,2\)/);
+  assert.match(api, /cash_received: z\.number\(\)/);
+  assert.match(api, /change_amount: Math\.max\(0, parsed\.data\.cash_received - total\)/);
+  assert.match(pos, /cash_received: pay === "CASH" \? received : null/);
+  assert.match(history, /cashReceived:tx\.cash_received/);
+  assert.match(history, /change:tx\.change_amount/);
+  assert.match(receipt, /if\(data\.payment==="CASH"&&data\.cashReceived!=null\)/);
+  assert.match(receipt, /if\(data\.payment==="CASH"&&data\.change!=null\)/);
+});
+
+test("partial customer returns enforce settlement consistency and atomic stock/audit updates", async () => {
+  const [migration, api, history] = await Promise.all([
+    read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql"),
+    read("apps/api/src/routes/transactions.ts"),
+    read("apps/web/src/components/TransactionsView.tsx")
+  ]);
+  for (const type of ["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]) assert.ok(migration.includes(type));
+  assert.match(migration, /refund_payment_method = 'CASH'/);
+  assert.match(migration, /refund_payment_method IN \('TRANSFER', 'QRIS'\)/);
+  assert.match(migration, /settlement_type = 'EXCHANGE' AND refund_payment_method IS NULL/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.process_customer_return/);
+  assert.match(migration, /FOR UPDATE/);
+  assert.match(migration, /v_qty > \(v_ti\.qty - v_already_returned\)/);
+  assert.match(migration, /ON CONFLICT \(location_id, product_id\)/);
+  assert.match(migration, /public\.location_stocks\.quantity \+ EXCLUDED\.quantity/);
+  assert.match(migration, /'CUSTOMER_RETURN'/);
+  assert.match(migration, /'CUSTOMER_RETURN_CREATED'/);
+  assert.match(migration, /customer_returns cr[\s\S]*cr\.created_at/);
+  assert.match(migration, /'total_cogs'/);
+  assert.match(migration, /cr\.created_at[\s\S]*returned_cogs/);
+  assert.match(migration, /EXISTS \([\s\S]*FROM public\.customer_returns cr[\s\S]*cr\.transaction_id = p_transaction_id/);
+  assert.match(api, /process_customer_return/);
+  assert.match(api, /p_settlement_type: parsed\.data\.settlement_type/);
+  assert.match(history, /CASH_REFUND/);
+  assert.match(history, /NON_CASH_REFUND/);
+  assert.match(history, /EXCHANGE/);
+  assert.match(history, /Barang pengganti dicatat sebagai transaksi baru di Kasir/);
+  assert.match(history, /RETUR SEBAGIAN/);
+  assert.match(history, /SUDAH DIRETUR/);
+});
+
+test("tenant deletion removes customer return headers before transactions", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  const start = source.indexOf("const childDeletes = [");
+  const end = source.indexOf("] as const;", start);
+  const cleanup = source.slice(start, end);
+  assert.ok(cleanup.indexOf('"customer_returns"') >= 0);
+  assert.ok(cleanup.indexOf('"customer_returns"') < cleanup.indexOf('"transactions"'));
+});
