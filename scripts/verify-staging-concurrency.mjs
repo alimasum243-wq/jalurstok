@@ -64,6 +64,7 @@ const body = JSON.stringify({
 const send = async (label) => {
   const response = await fetch(endpoint, {
     method: "POST",
+    redirect: "error",
     headers,
     body,
     signal: AbortSignal.timeout(20_000)
