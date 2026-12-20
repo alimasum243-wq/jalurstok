@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("thermal receipt PDF uses validated loaded logo dimensions and tolerates embedding failures", async () => {
+  const source = await read("apps/web/src/lib/receipt.ts");
+  const helper = source.match(/async function imageDataUrl\([\s\S]*?\n}\n(?=type PdfDoc)/)?.[0] ?? "";
+  const render = source.match(/function renderThermalPdf\([\s\S]*?\n}\nexport async function generateReceiptPdf/)?.[0] ?? "";
+
+  assert.match(helper, /Promise<\{ dataUrl: string; width: number; height: number \} \| null>/);
+  assert.match(helper, /if \(width <= 0 \|\| height <= 0 \|\| !Number\.isFinite\(width\) \|\| !Number\.isFinite\(height\)\) return null/);
+  assert.doesNotMatch(render, /new Image\s*\(/);
+  assert.match(render, /logo\.width > 0 && logo\.height > 0 && Number\.isFinite\(w\) && Number\.isFinite\(h\)/);
+  assert.match(render, /try\s*\{\s*doc\.addImage\(logo\.dataUrl,[\s\S]*?\}\s*catch/);
+});
+
+test("receipt and catalog verification badges are optional when PNG generation fails", async () => {
+  const receipt = await read("apps/web/src/lib/receipt.ts");
+  const catalog = await read("apps/web/src/lib/catalog-pdf.ts");
+
+  assert.match(receipt, /createVerifiedBadgePng\(3\)\.catch\(\(\) => null\)/);
+  assert.match(catalog, /createVerifiedBadgePng\(3\)\.catch\(\(\) => null\)/);
+});
+
+test("receipt date formatter safely handles invalid dates", async () => {
+  const receipt = await read("apps/web/src/lib/receipt.ts");
+  assert.match(receipt, /if \(!Number\.isFinite\(date\.getTime\(\)\)\) return "Tanggal tidak tersedia"/);
+});
+
+test("POS records receipt PDF errors without changing the customer-facing message", async () => {
+  const pos = await read("apps/web/src/components/PosView.tsx");
+  assert.match(pos, /console\.error\("Receipt PDF failed", err\)/);
+  assert.match(pos, /Transaksi tersimpan, tetapi PDF nota gagal disiapkan\. Silakan coba kembali dari Riwayat Penjualan\./);
+});
