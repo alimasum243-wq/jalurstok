@@ -65,7 +65,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <nav aria-label="Navigasi utama" className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <a href="/" aria-label="JalurStok, beranda" className="shrink-0">
-            <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="h-10 w-auto max-w-[190px] object-contain sm:h-12" />
+            <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-10 w-auto max-w-[190px] object-contain sm:h-12" />
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
@@ -162,7 +162,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
 
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="h-10 w-auto max-w-[180px] brightness-0 invert"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
+          <div><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-10 w-auto max-w-[180px] brightness-0 invert"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
           <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={onRegister} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a></nav>
         </div>
       </footer>

@@ -55,7 +55,7 @@ function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   } catch { /* URL fallback. */ }
   return null;
 }
-function BrandedLoading({ label }: { label: string }) { return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section role="status" aria-live="polite" className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="mx-auto h-10 w-auto"/><span aria-hidden="true" className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><p className="text-sm font-medium text-slate-600">{label}</p></section></main>; }
+function BrandedLoading({ label }: { label: string }) { return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section role="status" aria-live="polite" className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-10 w-auto"/><span aria-hidden="true" className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><p className="text-sm font-medium text-slate-600">{label}</p></section></main>; }
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
