@@ -59,8 +59,9 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.equal((bulk.match(/pg_catalog\.replace\(v_def,/g)||[]).length,5,"bulk opname fragments are replaced exactly once");
  assert.ok(bulk.indexOf("-- Verify the rewritten function")>firstReplace);
  assert.ok(bulk.indexOf("EXECUTE v_def;")>bulk.indexOf("-- Verify the rewritten function"));
- assert.ok(bulk.includes("VALUES (p_tenant_id,''OPNAME'',"),"bulk pre-replace activity target uses original OPNAME text");
- assert.ok(!bulk.includes("VALUES (p_tenant_id,''STOCK_OPNAME'',"),"bulk pre-replace target must not expect rewritten STOCK_OPNAME text");
+ const bulkPreReplace=bulk.slice(bulk.indexOf("IF pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')"),bulk.indexOf("-- Apply each original-fragment rewrite"));
+ assert.ok(bulkPreReplace.includes("VALUES (p_tenant_id,''OPNAME'',"),"bulk pre-replace activity target uses original OPNAME text");
+ assert.ok(!bulkPreReplace.includes("VALUES (p_tenant_id,''STOCK_OPNAME'',"),"bulk pre-replace target must not expect rewritten STOCK_OPNAME text");
  const voidStart=sql.indexOf("-- Sale void:");
  const voidEnd=sql.indexOf("-- Existing wrappers",voidStart);
  const voidBlock=sql.slice(voidStart,voidEnd);
