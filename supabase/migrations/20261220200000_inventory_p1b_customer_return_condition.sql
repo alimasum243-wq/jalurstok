@@ -48,7 +48,9 @@ BEGIN
     ORDER BY e.value->>'transaction_item_id'
   LOOP
     IF pg_catalog.jsonb_typeof(v_item) <> 'object' OR COALESCE(v_item->>'transaction_item_id', '') = ''
-      OR COALESCE(v_item->>'qty', '') !~ '^[0-9]+
+      OR COALESCE(v_item->>'qty', '') !~ '^[0-9]+$' THEN RAISE EXCEPTION 'Item retur tidak valid.'; END IF;
+    v_condition := COALESCE(NULLIF(pg_catalog.upper(pg_catalog.btrim(v_item->>'item_condition')), ''), 'SELLABLE');
+    IF v_condition NOT IN ('SELLABLE', 'DAMAGED') THEN RAISE EXCEPTION 'Kondisi barang retur tidak valid.'; END IF;
     v_qty := (v_item->>'qty')::INTEGER;
     IF v_qty <= 0 THEN RAISE EXCEPTION 'Jumlah retur harus lebih dari nol.'; END IF;
     SELECT ti.* INTO v_ti FROM public.transaction_items ti
@@ -63,58 +65,6 @@ BEGIN
     IF v_condition = 'DAMAGED' THEN
       v_damaged_units := v_damaged_units + v_qty;
     ELSE
-      SELECT p.cost_price INTO v_old_cost FROM public.products p WHERE p.id = v_ti.product_id AND p.tenant_id = p_tenant_id FOR UPDATE;
-      SELECT COALESCE(pg_catalog.sum(s.quantity), 0)::BIGINT INTO v_old_stock
-        FROM public.location_stocks s WHERE s.tenant_id = p_tenant_id AND s.product_id = v_ti.product_id;
-      INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)
-        VALUES (p_tenant_id, p_return_location_id, v_ti.product_id, v_qty)
-        ON CONFLICT (location_id, product_id)
-        DO UPDATE SET quantity = public.location_stocks.quantity + EXCLUDED.quantity, updated_at = pg_catalog.now()
-        WHERE public.location_stocks.tenant_id = EXCLUDED.tenant_id
-        RETURNING quantity INTO v_balance;
-      IF v_balance IS NULL THEN RAISE EXCEPTION 'Data stok tidak konsisten dengan tenant.'; END IF;
-      IF v_ti.cost_price_snapshot IS NOT NULL AND v_ti.cost_price_snapshot >= 0 THEN
-        UPDATE public.products p SET cost_price = public.recalculate_weighted_avco(v_old_stock, v_old_cost, v_qty, v_ti.cost_price_snapshot)
-          WHERE p.id = v_ti.product_id AND p.tenant_id = p_tenant_id;
-      END IF;
-      INSERT INTO public.stock_ledgers (tenant_id, location_id, product_id, reference_type, reference_id, qty_change, balance_after, unit_cost_snapshot, notes, created_by)
-        VALUES (p_tenant_id, p_return_location_id, v_ti.product_id, 'CUSTOMER_RETURN', v_return_id, v_qty, v_balance, v_ti.cost_price_snapshot, 'Retur pembeli: ' || pg_catalog.btrim(p_reason), p_user_id);
-    END IF;
-    v_refund := v_refund + pg_catalog.round(v_ti.selling_price * v_qty, 2);
-    v_count := v_count + 1;
-  END LOOP;
-  IF v_count = 0 THEN RAISE EXCEPTION 'Pilih minimal satu item retur.'; END IF;
-  IF v_damaged_units > 0 THEN
-    INSERT INTO public.team_activities (tenant_id, entity_type, entity_id, title, notes, priority, created_by)
-    VALUES (p_tenant_id, 'RETURN', v_return_id, 'Tindak lanjuti retur barang rusak',
-      'Terdapat ' || v_damaged_units::TEXT || ' unit barang rusak dari retur nota ' || v_tx.invoice_number || '. Periksa dan tindak lanjuti di luar stok siap jual.', 'HIGH', p_user_id);
-  END IF;
-  UPDATE public.customer_returns SET total_refund = v_refund WHERE id = v_return_id AND tenant_id = p_tenant_id;
-  INSERT INTO public.tenant_audit_logs (tenant_id, actor_user_id, action, entity_type, entity_id, summary, metadata)
-    VALUES (p_tenant_id, p_user_id, 'CUSTOMER_RETURN_CREATED', 'customer_return', v_return_id,
-      'Retur pembeli untuk nota ' || v_tx.invoice_number || ' berhasil dicatat.',
-      pg_catalog.jsonb_build_object('transaction_id', p_transaction_id, 'invoice_number', v_tx.invoice_number,
-        'return_location_id', p_return_location_id, 'reason', pg_catalog.btrim(p_reason),
-        'settlement_type', p_settlement_type, 'refund_payment_method', p_refund_payment_method,
-        'total_refund', v_refund, 'item_count', v_count));
-  RETURN pg_catalog.jsonb_build_object('return_id', v_return_id, 'transaction_id', p_transaction_id,
-    'invoice_number', v_tx.invoice_number, 'total_refund', v_refund, 'item_count', v_count,
-    'settlement_type', p_settlement_type, 'refund_payment_method', p_refund_payment_method);
-END;
-$function$; THEN RAISE EXCEPTION 'Item retur tidak valid.'; END IF;
-    v_condition := COALESCE(NULLIF(pg_catalog.upper(pg_catalog.btrim(v_item->>'item_condition')), ''), 'SELLABLE');
-    IF v_condition NOT IN ('SELLABLE', 'DAMAGED') THEN RAISE EXCEPTION 'Kondisi barang retur tidak valid.'; END IF;
-    v_qty := (v_item->>'qty')::INTEGER;
-    IF v_qty <= 0 THEN RAISE EXCEPTION 'Jumlah retur harus lebih dari nol.'; END IF;
-    SELECT ti.* INTO v_ti FROM public.transaction_items ti
-      WHERE ti.id = (v_item->>'transaction_item_id')::UUID AND ti.transaction_id = p_transaction_id FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Item tidak termasuk dalam transaksi asal.'; END IF;
-    SELECT COALESCE(pg_catalog.sum(cri.qty), 0)::INTEGER INTO v_already_returned
-      FROM public.customer_return_items cri JOIN public.customer_returns cr ON cr.id = cri.return_id
-      WHERE cr.tenant_id = p_tenant_id AND cr.transaction_id = p_transaction_id AND cri.transaction_item_id = v_ti.id;
-    IF v_qty > (v_ti.qty - v_already_returned) THEN RAISE EXCEPTION 'Jumlah retur melebihi sisa barang yang belum diretur.'; END IF;
-    INSERT INTO public.customer_return_items (return_id, transaction_item_id, product_id, qty, selling_price_snapshot, cost_price_snapshot, refund_subtotal)
-      VALUES (v_return_id, v_ti.id, v_ti.product_id, v_qty, v_ti.selling_price, v_ti.cost_price_snapshot, pg_catalog.round(v_ti.selling_price * v_qty, 2));
     SELECT p.cost_price INTO v_old_cost FROM public.products p WHERE p.id = v_ti.product_id AND p.tenant_id = p_tenant_id FOR UPDATE;
     SELECT COALESCE(pg_catalog.sum(s.quantity), 0)::BIGINT INTO v_old_stock
       FROM public.location_stocks s WHERE s.tenant_id = p_tenant_id AND s.product_id = v_ti.product_id;
@@ -129,12 +79,18 @@ $function$; THEN RAISE EXCEPTION 'Item retur tidak valid.'; END IF;
       UPDATE public.products p SET cost_price = public.recalculate_weighted_avco(v_old_stock, v_old_cost, v_qty, v_ti.cost_price_snapshot)
         WHERE p.id = v_ti.product_id AND p.tenant_id = p_tenant_id;
     END IF;
-    INSERT INTO public.stock_ledgers (tenant_id, location_id, product_id, reference_type, reference_id, qty_change, balance_after, notes, created_by)
-      VALUES (p_tenant_id, p_return_location_id, v_ti.product_id, 'CUSTOMER_RETURN', v_return_id, v_qty, v_balance, 'Retur pembeli: ' || pg_catalog.btrim(p_reason), p_user_id);
+    INSERT INTO public.stock_ledgers (tenant_id, location_id, product_id, reference_type, reference_id, qty_change, balance_after, unit_cost_snapshot, notes, created_by)
+      VALUES (p_tenant_id, p_return_location_id, v_ti.product_id, 'CUSTOMER_RETURN', v_return_id, v_qty, v_balance, v_ti.cost_price_snapshot, 'Retur pembeli: ' || pg_catalog.btrim(p_reason), p_user_id);
+    END IF;
     v_refund := v_refund + pg_catalog.round(v_ti.selling_price * v_qty, 2);
     v_count := v_count + 1;
   END LOOP;
   IF v_count = 0 THEN RAISE EXCEPTION 'Pilih minimal satu item retur.'; END IF;
+  IF v_damaged_units > 0 THEN
+    INSERT INTO public.team_activities (tenant_id, entity_type, entity_id, title, notes, priority, created_by)
+    VALUES (p_tenant_id, 'RETURN', v_return_id, 'Tindak lanjuti retur barang rusak',
+      'Terdapat ' || v_damaged_units::TEXT || ' unit barang rusak dari retur nota ' || v_tx.invoice_number || '. Periksa dan tindak lanjuti di luar stok siap jual.', 'HIGH', p_user_id);
+  END IF;
   UPDATE public.customer_returns SET total_refund = v_refund WHERE id = v_return_id AND tenant_id = p_tenant_id;
   INSERT INTO public.tenant_audit_logs (tenant_id, actor_user_id, action, entity_type, entity_id, summary, metadata)
     VALUES (p_tenant_id, p_user_id, 'CUSTOMER_RETURN_CREATED', 'customer_return', v_return_id,
