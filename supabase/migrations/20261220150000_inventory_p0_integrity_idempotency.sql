@@ -117,8 +117,11 @@ BEGIN
       '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty',
       '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty,x.expected_qty');
     v_def:=pg_catalog.replace(v_def,
-      '      OR CASE WHEN COALESCE(e.value->>''counted_qty'','''') ~ ''^[0-9]+
+      '    IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;',
       '    IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;
+    IF v_item.expected_qty IS NOT NULL AND (v_item.expected_qty<0 OR v_item.expected_qty>2147483647) THEN
+      RAISE EXCEPTION ''expected_qty harus bilangan bulat 0 sampai 2147483647.'';
+    END IF;
     IF v_item.expected_qty IS NOT NULL AND v_old_qty<>v_item.expected_qty THEN
       RAISE EXCEPTION ''Stok berubah saat opname berlangsung. Muat ulang stok lalu hitung kembali.'';
     END IF;');
