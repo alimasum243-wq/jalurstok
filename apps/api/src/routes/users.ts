@@ -93,6 +93,8 @@ routes.delete("/:id", async (c) => {
     admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("user_id", userId).limit(1),
     admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("voided_by", userId).limit(1),
     admin.from("stock_ledgers").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("stock_transfers").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("sales_stock_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("stock_opnames").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("inventory_cost_adjustments").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("stock_purchases").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
@@ -102,7 +104,9 @@ routes.delete("/:id", async (c) => {
     admin.from("sales_deposits").select("id").eq("tenant_id", auth.user.tenant_id).eq("sales_user_id", userId).limit(1),
     admin.from("transaction_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("product_import_batches").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("inventory_idempotency_keys").select("operation").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("customer_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("assigned_to", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("completed_by", userId).limit(1),
     admin.from("tenant_audit_logs").select("id").eq("tenant_id", auth.user.tenant_id).eq("actor_user_id", userId).limit(1)
