@@ -46,7 +46,7 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
   const right = width - 12;
   const logo = data.businessLogoUrl ? await loadImage(data.businessLogoUrl) : null;
   const logoData = logo ? await toDataUrl(logo) : null;
-  const trialBadge = data.isTrial ? await createVerifiedBadgePng(3) : null;
+  const trialBadge = data.isTrial ? await createVerifiedBadgePng(3).catch(() => null) : null;
   const rows = data.products.filter(product => product && product.name.trim()).sort((a,b)=>a.name.localeCompare(b.name,"id"));
   let y = 16;
   const header = () => {

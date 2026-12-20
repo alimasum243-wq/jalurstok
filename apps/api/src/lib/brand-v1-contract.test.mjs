@@ -43,7 +43,7 @@ test("AppHeader shows JalurStok wordmark beside optional tenant logo", async () 
   const header = await read("apps/web/src/components/AppHeader.tsx");
   assert.match(header, /src="\/logo\/jalurstok-logo\.svg"/);
   assert.match(header, /logoUrl\s*&&/);
-  assert.match(header, /border-l border-slate-200 pl-2/);
+  assert.match(header, /h-7 w-px shrink-0 bg-slate-200/);
   assert.match(header, /locationName/);
   assert.doesNotMatch(header, /● Online|Menu\s*▾/);
 });

@@ -6,7 +6,11 @@ export interface ReceiptPdfData {
   cashReceived?: number | null; change?: number | null; isTrial?: boolean;
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
-const dateWib = (value: string) => new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(new Date(value)) + " WIB";
+const dateWib = (value: string) => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Tanggal tidak tersedia";
+  return new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(date) + " WIB";
+};
 import { createVerifiedBadgePng, VERIFIED_BADGE_SVG, VERIFIED_BADGE_THERMAL_SVG } from "./verified-badge";
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
@@ -17,14 +21,22 @@ async function loadImage(url: string): Promise<HTMLImageElement | null> {
     return image;
   } catch { return null; }
 }
-async function imageDataUrl(image: HTMLImageElement): Promise<string | null> {
+async function imageDataUrl(image: HTMLImageElement): Promise<{ dataUrl: string; width: number; height: number } | null> {
   try {
-    const canvas=document.createElement("canvas"); canvas.width=image.naturalWidth||image.width; canvas.height=image.naturalHeight||image.height;
-    const context=canvas.getContext("2d"); if(!context)return null; context.drawImage(image,0,0); return canvas.toDataURL("image/png");
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (width <= 0 || height <= 0 || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(image, 0, 0);
+    return { dataUrl: canvas.toDataURL("image/png"), width, height };
   } catch { return null; }
 }
 type PdfDoc = InstanceType<typeof import("jspdf").jsPDF>;
-function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, badge: string|null): number {
+function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: string; width: number; height: number } | null, badge: string|null): number {
   const W=80,M=5,C=W-M*2,CENTER=W/2; let y=6;
   const centered=(value:string,size:number,bold=false,color="#111827",gap=3)=>{
     doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(color);
@@ -37,7 +49,17 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
     y+=Math.max(size*.48,lines.length*size*.42)+2;
   };
   const divider=(gap=4)=>{doc.setDrawColor("#cbd5e1");doc.setLineWidth(.25);doc.line(M,y,W-M,y);y+=gap;};
-  if(logo){const img=new Image();img.src=logo;const ratio=Math.min(22/img.width,14/img.height),w=img.width*ratio,h=img.height*ratio;doc.addImage(logo,"PNG",CENTER-w/2,y,w,h);y+=h+3;}
+  if (logo) {
+    const ratio = logo.width > 0 && logo.height > 0 ? Math.min(22 / logo.width, 14 / logo.height) : 0;
+    const w = logo.width * ratio;
+    const h = logo.height * ratio;
+    if (logo.width > 0 && logo.height > 0 && Number.isFinite(w) && Number.isFinite(h)) {
+      try {
+        doc.addImage(logo.dataUrl, "PNG", CENTER - w / 2, y, w, h);
+        y += h + 3;
+      } catch { /* An optional logo must not prevent the receipt PDF from being generated. */ }
+    }
+  }
   centered(data.businessName,12,true,"#102b5c",2);centered("NOTA PENJUALAN",8,true,"#475569",2);
   if(data.businessAddress)centered(data.businessAddress,7,false,"#475569",1);
   if(data.businessPhone)centered("Telp/WA: "+data.businessPhone,7,false,"#475569",2);
@@ -65,7 +87,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
 export async function generateReceiptPdf(data:ReceiptPdfData):Promise<File>{
   const {jsPDF}=await import("jspdf");const image=data.businessLogoUrl?await loadImage(data.businessLogoUrl):null;
   const logo=image?await imageDataUrl(image):null;
-  const badge=data.isTrial?await createVerifiedBadgePng(3):null;
+  const badge = data.isTrial ? await createVerifiedBadgePng(3).catch(() => null) : null;
   const measure=new jsPDF({orientation:"portrait",unit:"mm",format:[80,1000],compress:true});
   const height=Math.max(90,Math.ceil(renderThermalPdf(data,measure,logo,badge)*10)/10);
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:[80,height],compress:true});
