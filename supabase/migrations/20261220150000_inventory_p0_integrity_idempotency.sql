@@ -233,15 +233,25 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='void_sale_transaction'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_transaction_id uuid, p_user_id uuid, p_reason text';
   IF v_def IS NOT NULL THEN
+    IF pg_catalog.strpos(v_def, 'BEGIN
+  IF p_tenant_id IS NULL')=0 THEN
+      RAISE EXCEPTION 'assert_active_subscription rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,'BEGIN
   IF p_tenant_id IS NULL',
       'BEGIN
   PERFORM public.assert_active_subscription(p_tenant_id,FALSE);
   IF p_tenant_id IS NULL');
+    IF pg_catalog.strpos(v_def, 'assert_active_subscription(p_tenant_id,FALSE)')=0 THEN
+      RAISE EXCEPTION 'assert_active_subscription rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,'  v_balance NUMERIC(14,2);','  v_balance INTEGER;
   v_locked BOOLEAN;
   v_old_stock BIGINT;
   v_old_cost NUMERIC(14,2);');
+    IF pg_catalog.strpos(v_def, '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)')=0 THEN
+      RAISE EXCEPTION 'is_locked rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)',
       '  SELECT l.is_locked INTO v_locked FROM public.locations l
