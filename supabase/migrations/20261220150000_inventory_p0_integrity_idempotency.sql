@@ -136,17 +136,17 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='process_bulk_stock_opname'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_location_id uuid, p_items jsonb, p_notes text, p_user_id uuid';
   IF v_def IS NOT NULL THEN
-    v_def:=pg_catalog.replace(v_def,
-      'AS x(product_id UUID,counted_qty BIGINT)',
-      'AS x(product_id UUID,counted_qty BIGINT,expected_qty BIGINT)');
-    v_def:=pg_catalog.replace(v_def,
-      '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty',
-      '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty,x.expected_qty');
+    -- Validate every original fragment before applying any rewrite.
     IF pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')=0
-      OR pg_catalog.strpos(v_def, 'IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;')=0
-      OR pg_catalog.strpos(v_def, '''OPNAME''')=0 THEN
+      OR pg_catalog.strpos(v_def, '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty')=0
+      OR pg_catalog.strpos(v_def, '    IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;')=0
+      OR pg_catalog.strpos(v_def, '''OPNAME''')=0
+      OR pg_catalog.strpos(v_def, 'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
+    VALUES (p_tenant_id,''STOCK_OPNAME'',')=0 THEN
       RAISE EXCEPTION 'Bulk opname rewrite target missing.';
     END IF;
+
+    -- Apply each rewrite exactly once.
     v_def:=pg_catalog.replace(v_def,
       'AS x(product_id UUID,counted_qty BIGINT)',
       'AS x(product_id UUID,counted_qty BIGINT,expected_qty BIGINT)');
@@ -163,14 +163,21 @@ BEGIN
       RAISE EXCEPTION ''Stok berubah saat opname berlangsung. Muat ulang stok lalu hitung kembali.'';
     END IF;');
     v_def:=pg_catalog.replace(v_def,'''OPNAME''','''STOCK_OPNAME''');
-    IF pg_catalog.strpos(v_def, 'expected_qty')=0 OR pg_catalog.strpos(v_def, '''STOCK_OPNAME''')=0 THEN
-      RAISE EXCEPTION 'Bulk opname rewrite result invalid.';
-    END IF;
     v_def:=pg_catalog.replace(v_def,
       'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
     VALUES (p_tenant_id,''STOCK_OPNAME'',',
       'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
-    VALUES (p_tenant_id,''OPNAME'',');
+    VALUES (p_tenant_id,''OPNAME'');');
+
+    -- Verify the rewritten function before installing it.
+    IF pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')>0
+      OR pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT,expected_qty BIGINT)')=0
+      OR pg_catalog.strpos(v_def, 'x.counted_qty::INTEGER AS counted_qty,x.expected_qty')=0
+      OR pg_catalog.strpos(v_def, 'v_item.expected_qty')=0
+      OR pg_catalog.strpos(v_def, '''STOCK_OPNAME''')=0
+      OR pg_catalog.strpos(v_def, 'VALUES (p_tenant_id,''OPNAME'');')=0 THEN
+      RAISE EXCEPTION 'Bulk opname rewrite result invalid.';
+    END IF;
     EXECUTE v_def;
   END IF;
 
