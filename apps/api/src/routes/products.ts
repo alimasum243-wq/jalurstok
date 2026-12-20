@@ -160,7 +160,11 @@ productRoutes.post("/", async (c) => {
     .single();
 
   if (error) {
-    return c.json({ success: false, message: error.code === "23505" ? "SKU sudah digunakan." : "Gagal menyimpan produk." }, 400);
+    if (error.code === "23505") {
+      const barcodeDuplicate = error.message.includes("products_tenant_active_barcode_uidx");
+      return c.json({ success: false, message: barcodeDuplicate ? "Barcode sudah digunakan oleh produk aktif lain." : "SKU sudah digunakan." }, 409);
+    }
+    return c.json({ success: false, message: "Gagal menyimpan produk." }, 500);
   }
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "PRODUCT_CREATED", entityType: "product", entityId: data.id, summary: "Produk ditambahkan: " + data.name, metadata: { sku: data.sku, cost_price: data.cost_price, retail_price: data.retail_price, wholesale_price: data.wholesale_price, is_active: data.is_active } }))) return c.json({ success: false, message: "Produk tersimpan, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data }, 201);
@@ -204,6 +208,22 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "HPP dikelola otomatis melalui Pembelian atau Stok Masuk." }, 403);
   }
 
+  const unitChanged = (patch.conversion_rate !== undefined && patch.conversion_rate !== current.conversion_rate)
+    || (patch.purchase_unit !== undefined && patch.purchase_unit !== current.purchase_unit);
+  if (unitChanged) {
+    const { data: openPurchaseItems, error: purchaseError } = await admin
+      .from("stock_purchase_items")
+      .select("id,stock_purchases!inner(id)")
+      .eq("product_id", c.req.param("id"))
+      .eq("stock_purchases.tenant_id", user.tenant_id)
+      .in("stock_purchases.status", ["DRAFT", "ORDERED", "PARTIAL"])
+      .limit(1);
+    if (purchaseError) return c.json({ success: false, message: "Gagal memeriksa PO terbuka." }, 500);
+    if (openPurchaseItems?.length) {
+      return c.json({ success: false, message: "Satuan beli atau konversi tidak dapat diubah selama masih ada PO terbuka." }, 409);
+    }
+  }
+
   if (Object.keys(patch).length === 0) return c.json({ success: true, data: current });
 
   const { data, error } = await admin
@@ -215,7 +235,8 @@ productRoutes.patch("/:id", async (c) => {
     .single();
 
   if (error?.code === "23505") {
-    return c.json({ success: false, message: "SKU sudah digunakan." }, 409);
+    return c.json({ success: false, message: error.message.includes("products_tenant_active_barcode_uidx")
+      ? "Barcode sudah digunakan oleh produk aktif lain." : "SKU sudah digunakan." }, 409);
   }
   if (error || !data) {
     return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
