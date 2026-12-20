@@ -42,7 +42,7 @@ stock AS (
 ),
 pending AS (
   SELECT spi.product_id,
-         pg_catalog.sum(pg_catalog.greatest(spi.qty_base - spi.qty_received_base, 0))::bigint AS incoming_qty
+         pg_catalog.sum(GREATEST(spi.qty_base - spi.qty_received_base, 0))::bigint AS incoming_qty
   FROM public.stock_purchases sp
   JOIN public.stock_purchase_items spi ON spi.purchase_id = sp.id
   JOIN params p ON p.tenant_id = sp.tenant_id
@@ -112,7 +112,7 @@ forecast AS (
       'avg_daily_sold', pg_catalog.round(net_qty_sold / (SELECT days FROM params), 3),
       'days_of_stock', CASE WHEN net_qty_sold > 0 THEN pg_catalog.round(total_stock / (net_qty_sold / (SELECT days FROM params)), 1) ELSE NULL END,
       'suggested_min_stock', pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 7),
-      'suggested_order_qty', pg_catalog.greatest(0, pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 21) - total_stock - incoming_qty),
+      'suggested_order_qty', GREATEST(0, pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 21) - total_stock - incoming_qty),
       'urgency', CASE
         WHEN total_stock <= 0 AND net_qty_sold > 0 THEN 'Habis'
         WHEN net_qty_sold > 0 AND total_stock / (net_qty_sold / (SELECT days FROM params)) < 7 THEN 'Kritis'
