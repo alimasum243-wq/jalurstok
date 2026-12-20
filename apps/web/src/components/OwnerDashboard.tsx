@@ -260,6 +260,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
         <div className="flex h-full flex-col justify-between rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
         <div className="flex h-full flex-col justify-between rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
       </div>
+      <p className="mt-2 text-xs text-slate-500">Pencatatan pembayaran non-tunai (diproses di luar aplikasi).</p>
       {showSalesFeatures && <div id="sales-deposit-review" className="mt-3 scroll-mt-24 border-t border-slate-100 pt-3">
         {pendingDeposits.length === 0 && correctionDeposits.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={17}/> Semua setoran Sales sudah diverifikasi</p> :
           <div className="space-y-3"><p className="text-sm font-semibold text-amber-800">{pendingDeposits.length} setoran menunggu · {correctionDeposits.length} perlu perbaikan</p>
