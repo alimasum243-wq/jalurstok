@@ -167,7 +167,7 @@ BEGIN
       'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
     VALUES (p_tenant_id,''STOCK_OPNAME'',',
       'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
-    VALUES (p_tenant_id,''OPNAME'');');
+    VALUES (p_tenant_id,''OPNAME'','));
 
     -- Verify the rewritten function before installing it.
     IF pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')>0
@@ -175,7 +175,7 @@ BEGIN
       OR pg_catalog.strpos(v_def, 'x.counted_qty::INTEGER AS counted_qty,x.expected_qty')=0
       OR pg_catalog.strpos(v_def, 'v_item.expected_qty')=0
       OR pg_catalog.strpos(v_def, '''STOCK_OPNAME''')=0
-      OR pg_catalog.strpos(v_def, 'VALUES (p_tenant_id,''OPNAME'');')=0 THEN
+      OR pg_catalog.strpos(v_def, 'VALUES (p_tenant_id,''OPNAME'','))=0 THEN
       RAISE EXCEPTION 'Bulk opname rewrite result invalid.';
     END IF;
     EXECUTE v_def;
