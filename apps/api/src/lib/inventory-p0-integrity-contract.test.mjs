@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root=fileURLToPath(new URL("../../../../",import.meta.url));
+const read=path=>readFile(join(root,path),"utf8");
+const migrationPath="supabase/migrations/20261220150000_inventory_p0_integrity_idempotency.sql";
+
+test("idempotency table and RPCs are RLS protected and service-role only",async()=>{
+ const sql=await read(migrationPath);
+ assert.match(sql,/CREATE TABLE IF NOT EXISTS public\.inventory_idempotency_keys/);
+ assert.match(sql,/PRIMARY KEY \(tenant_id, operation, idempotency_key\)/);
+ assert.match(sql,/ALTER TABLE public\.inventory_idempotency_keys ENABLE ROW LEVEL SECURITY/);
+ assert.match(sql,/REVOKE ALL ON TABLE public\.inventory_idempotency_keys FROM PUBLIC, anon, authenticated/);
+ assert.match(sql,/GRANT ALL ON TABLE public\.inventory_idempotency_keys TO service_role/);
+ for(const name of ["claim_inventory_idempotency","complete_inventory_idempotency","release_inventory_idempotency","inventory_integrity_audit_v1"]){
+  assert.match(sql,new RegExp("FUNCTION public\\."+name+"[\\s\\S]*?SECURITY DEFINER[\\s\\S]*?SET search_path = ''"));
+  assert.match(sql,new RegExp("REVOKE ALL ON FUNCTION public\\."+name));
+  assert.match(sql,new RegExp("GRANT EXECUTE ON FUNCTION public\\."+name+"[\\s\\S]*?TO service_role"));
+ }
+ assert.match(sql,/pg_catalog\.length\(pg_catalog\.btrim\(idempotency_key\)\)/);
+ assert.match(sql,/state','REPLAY/);
+ assert.match(sql,/KEY_REUSED/);
+ assert.match(sql,/IN_PROGRESS/);
+ assert.doesNotMatch(sql,/\\\\d/);
+});
+
+test("stock RPC rewrites preserve deterministic locks and ledger mathematics",async()=>{
+ const sql=await read(migrationPath);
+ assert.match(sql,/process_sale_transaction/);
+ assert.match(sql,/ORDER BY x\.product_id/);
+ assert.match(sql,/process_sales_stock_return__pre_subscription_gate/);
+ assert.match(sql,/ORDER BY l\.id FOR UPDATE/);
+ assert.match(sql,/'SALES_RETURN_OUT',v_return_id,-v_item\.qty_returned/);
+ assert.match(sql,/'SALES_DAMAGED',v_return_id,-v_item\.qty_damaged/);
+ assert.match(sql,/void_sale_transaction/);
+ assert.match(sql,/assert_active_subscription\(p_tenant_id,FALSE\)/);
+ assert.match(sql,/IF v_locked THEN RAISE EXCEPTION/);
+ assert.match(sql,/recalculate_weighted_avco/);
+ assert.match(sql,/WHERE public\.location_stocks\.tenant_id = EXCLUDED\.tenant_id/);
+ assert.match(sql,/customer_returns/);
+ assert.match(sql,/process_bulk_stock_opname/);
+ assert.match(sql,/'STOCK_OPNAME'/);
+ assert.match(sql,/expected_qty/);
+ assert.match(sql,/Stok berubah saat opname berlangsung/);
+});
+
+test("integrity audit is bounded, tenant-scoped and exposes required drift signals",async()=>{
+ const sql=await read(migrationPath);
+ const fn=sql.slice(sql.indexOf("FUNCTION public.inventory_integrity_audit_v1"));
+ for(const field of ["checked_at","negative_stock_count","negative_cost_count","ledger_drift_count","ledger_drift_sample","duplicate_active_barcodes_count","duplicate_active_barcodes_sample","open_pos_over_7_days_count","legacy_zero_qty_damaged_ledger_count"])assert.ok(sql.includes(field),field);
+ assert.match(fn,/WHERE s\.tenant_id=p_tenant_id/);
+ assert.match(fn,/LIMIT 20/);
+ assert.match(fn,/reference_type='SALES_DAMAGED' AND l\.qty_change=0/);
+ assert.match(fn,/stock_purchases/);
+ assert.match(fn,/GRANT EXECUTE ON FUNCTION public\.inventory_integrity_audit_v1\(UUID\) TO service_role/);
+});
+
+test("owner-only integrity endpoint ignores tenant query parameters",async()=>{
+ const routes=await read("apps/api/src/routes/inventory.ts");
+ const helper=await read("apps/api/src/lib/idempotency.ts");
+ assert.match(routes,/get\("\/integrity-audit"/);
+ const endpoint=routes.slice(routes.indexOf('get("/integrity-audit"'),routes.indexOf('get("/forecast"'));
+ assert.match(endpoint,/user\.role !== "OWNER"/);
+ assert.match(endpoint,/p_tenant_id: user\.tenant_id/);
+ assert.doesNotMatch(endpoint,/c\.req\.query\(["']tenant_id/);
+ assert.match(helper,/crypto\.subtle\.digest\("SHA-256"/);
+ assert.match(helper,/Idempotency-Key/);
+ assert.match(helper,/release_inventory_idempotency/);
+});
+
+test("mutation routes pass idempotency through and bulk opname supports expected_qty",async()=>{
+ const inventory=await read("apps/api/src/routes/inventory.ts");
+ const purchases=await read("apps/api/src/routes/purchases.ts");
+ const transactions=await read("apps/api/src/routes/transactions.ts");
+ const bulk=await read("apps/api/src/routes/bulk-opname.ts");
+ for(const route of [inventory,purchases,transactions,bulk])assert.match(route,/runIdempotent/);
+ assert.match(bulk,/expected_qty/);
+ assert.match(bulk,/Stok berubah saat opname berlangsung/);
+ assert.match(inventory,/inventory\.inbound/);
+ assert.match(inventory,/inventory\.transfer/);
+ assert.match(purchases,/purchases\.orders/);
+ assert.match(purchases,/purchases\.direct/);
+ assert.match(purchases,/purchases\.receive/);
+ assert.match(transactions,/transactions\.return/);
+ assert.match(transactions,/transactions\.void/);
+});
