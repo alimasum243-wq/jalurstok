@@ -42,7 +42,9 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.match(sql,/IF v_locked THEN RAISE EXCEPTION/);
  assert.match(sql,/recalculate_weighted_avco/);
  assert.match(sql,/WHERE public\.location_stocks\.tenant_id = EXCLUDED\.tenant_id/);
- assert.match(sql,/customer_returns/);
+ const voidSource=await read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql");
+ assert.match(voidSource,/customer_returns cr/);
+ assert.match(sql,/void_sale_transaction/);
  assert.match(sql,/process_bulk_stock_opname/);
  assert.match(sql,/'STOCK_OPNAME'/);
  assert.match(sql,/expected_qty/);
