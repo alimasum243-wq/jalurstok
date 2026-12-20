@@ -126,6 +126,11 @@ BEGIN
       RAISE EXCEPTION ''Stok berubah saat opname berlangsung. Muat ulang stok lalu hitung kembali.'';
     END IF;');
     v_def:=pg_catalog.replace(v_def,'''OPNAME''','''STOCK_OPNAME''');
+    v_def:=pg_catalog.replace(v_def,
+      'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
+    VALUES (p_tenant_id,''STOCK_OPNAME'',',
+      'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
+    VALUES (p_tenant_id,''OPNAME'',');
     EXECUTE v_def;
   END IF;
 
