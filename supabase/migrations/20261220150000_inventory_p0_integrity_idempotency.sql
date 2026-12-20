@@ -227,7 +227,8 @@ BEGIN
       VALUES (p_tenant_id,p_sales_location_id,v_item.product_id,''SALES_RETURN_OUT'',v_return_id,-v_item.qty_returned,v_sales_balance+v_item.qty_damaged,
         ''Setoran sisa Sales ke gudang'',p_user_id);
     END IF;');
-    IF pg_catalog.strpos(v_def, '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,')=0 THEN
+    IF pg_catalog.strpos(v_def, '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,')=0
+      AND pg_catalog.strpos(v_def, '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,')=0 THEN
       RAISE EXCEPTION 'SALES_DAMAGED rewrite target missing.';
     END IF;
     v_def:=pg_catalog.replace(v_def,
