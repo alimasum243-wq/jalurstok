@@ -43,7 +43,7 @@ routes.get("/audit-logs", async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("tenant_audit_logs")
     .select("id,tenant_id,actor_user_id,action,entity_type,entity_id,summary,metadata,created_at")
-    .eq("tenant_id", user.tenant_id).order("created_at", { referencedTable: "customer_returns", ascending: false }).limit(100);
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
   const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
   const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
@@ -411,7 +411,7 @@ routes.get("/damaged-goods", async (c) => {
   const { data: returnRows, error: returnError } = await createAdminClient(c.env).from("customer_return_items")
     .select("id,qty,product:products(id,name),customer_return:customer_returns!inner(id,tenant_id,transaction_id,created_at)")
     .eq("item_condition", "DAMAGED").eq("customer_return.tenant_id", user.tenant_id)
-    .order("created_at", { ascending: false }).limit(100);
+    .order("created_at", { referencedTable: "customer_returns", ascending: false }).limit(100);
   if (returnError) return c.json({ success: false, message: "Gagal memuat retur pelanggan rusak." }, 500);
   const customer_return_damaged = (returnRows ?? []).map(row => {
     const product = Array.isArray(row.product) ? row.product[0] : row.product;
