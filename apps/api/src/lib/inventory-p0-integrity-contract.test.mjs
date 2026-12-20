@@ -32,7 +32,8 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.match(sql,/process_sale_transaction/);
  const saleSource=await read("supabase/migrations/20261218220000_reconcile_db_hardening_safe.sql");
  assert.match(saleSource,/ORDER BY x\.product_id/);
- assert.match(sql,/pg_catalog\.replace\(v_def,'FOR SHARE;','FOR UPDATE;'\)/);
+ assert.doesNotMatch(sql,/pg_catalog\.replace\(v_def,\s*'FOR SHARE;',\s*'FOR UPDATE;'\)/);
+ assert.match(sql,/AND p\.is_active = TRUE[\s\S]*?FOR SHARE;[\s\S]*?AND p\.is_active = TRUE[\s\S]*?FOR UPDATE;/);
  assert.match(sql,/process_sales_stock_return__pre_subscription_gate/);
  assert.match(sql,/ORDER BY l\.id FOR UPDATE/);
  assert.match(sql,/''SALES_RETURN_OUT'',v_return_id,-v_item\.qty_returned/);
@@ -72,6 +73,9 @@ test("owner-only integrity endpoint ignores tenant query parameters",async()=>{
  assert.doesNotMatch(endpoint,/c\.req\.query\(["']tenant_id/);
  assert.match(helper,/crypto\.subtle\.digest\("SHA-256"/);
  assert.match(helper,/Idempotency-Key/);
+ assert.match(helper,/if \(completed\.error \|\| completed\.data !== true\) \{\s*return \{ status: 503/);
+ const completeFailure=helper.slice(helper.indexOf("if (completed.error || completed.data !== true)"),helper.indexOf("return result;",helper.indexOf("if (completed.error || completed.data !== true)")));
+ assert.doesNotMatch(completeFailure,/release_inventory_idempotency/);
  assert.match(helper,/release_inventory_idempotency/);
 });
 
