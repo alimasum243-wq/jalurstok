@@ -216,8 +216,13 @@ BEGIN
     IF pg_catalog.strpos(v_def, 'ORDER BY l.id FOR UPDATE')=0 THEN
       RAISE EXCEPTION 'ORDER BY l.id FOR UPDATE rewrite result invalid.';
     END IF;
-    v_def:=pg_catalog.replace(v_def,'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT;',
-      'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT; v_location RECORD;');
+    IF pg_catalog.strpos(v_def, 'v_location RECORD')=0 THEN
+      IF pg_catalog.strpos(v_def, 'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT;')=0 THEN
+        RAISE EXCEPTION 'Sales return v_location declaration target missing.';
+      END IF;
+      v_def:=pg_catalog.replace(v_def,'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT;',
+        'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT; v_location RECORD;');
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '    INSERT INTO public.stock_ledgers (tenant_id,location_id,product_id,reference_type,reference_id,qty_change,balance_after,notes,created_by)
       VALUES (p_tenant_id,p_sales_location_id,v_item.product_id,''SALES_RETURN_OUT'',v_return_id,-(v_item.qty_returned+v_item.qty_damaged),v_sales_balance,
