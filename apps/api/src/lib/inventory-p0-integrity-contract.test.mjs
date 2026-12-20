@@ -34,7 +34,7 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.match(saleSource,/ORDER BY x\.product_id/);
  assert.doesNotMatch(sql,/pg_catalog\.replace\(v_def,\s*'FOR SHARE;',\s*'FOR UPDATE;'\)/);
  assert.match(sql,/Match only the products lookup/);
- assert.match(sql,/FROM public\[\.\]products AS p\[[:space:]\]\+WHERE p\[\.\]id = v_item\[\.\]product_id/);
+ assert.ok(sql.includes("FROM public[.]products AS p[[:space:]]+WHERE p[.]id = v_item[.]product_id"));
  assert.match(sql,/v_norm, 'FROM public\.products AS p WHERE p\.id = v_item\.product_id AND p\.tenant_id = p_tenant_id AND p\.is_active = TRUE FOR UPDATE;'/);
  assert.match(sql,/FROM public\.tenants AS t WHERE t\.id = p_tenant_id FOR SHARE;/);
  assert.match(sql,/FROM public\.users AS u WHERE u\.id = p_user_id AND u\.tenant_id = p_tenant_id AND u\.is_active = TRUE FOR SHARE;/);
