@@ -105,6 +105,7 @@ txRoutes.get("/summary", async (c) => {
 
 
 const customerReturnSchema = z.object({
+  idempotency_key: z.string().optional(),
   return_location_id: z.string().uuid(),
   reason: z.string().trim().min(1).max(500),
   settlement_type: z.enum(["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]),
@@ -144,7 +145,7 @@ txRoutes.post("/:id/void", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya Pemilik yang dapat membatalkan transaksi." }, 403);
   const id = z.string().uuid().safeParse(c.req.param("id"));
-  const body = z.object({ reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
+  const body = z.object({ idempotency_key: z.string().optional(), reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
   if (!id.success || !body.success) return c.json({ success: false, message: "ID transaksi dan alasan pembatalan wajib valid." }, 400);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,body.data);if(key.error)return c.json({success:false,message:key.error},400);
   const payload={transaction_id:id.data,...body.data};
