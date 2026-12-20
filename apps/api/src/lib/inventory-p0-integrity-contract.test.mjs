@@ -49,6 +49,21 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.match(sql,/process_bulk_stock_opname/);
  assert.match(sql,/'STOCK_OPNAME'/);
  assert.match(sql,/expected_qty/);
+ const bulkStart=sql.indexOf("-- Bulk opname:");
+ const bulkEnd=sql.indexOf("-- Two location locks",bulkStart);
+ assert.ok(bulkStart>=0 && bulkEnd>bulkStart,"bulk opname rewrite block exists");
+ const bulk=sql.slice(bulkStart,bulkEnd);
+ const targetCheck=bulk.indexOf("pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')");
+ const firstReplace=bulk.indexOf("pg_catalog.replace(v_def,");
+ assert.ok(targetCheck>=0 && firstReplace>targetCheck,"bulk opname target must be checked before any replace");
+ assert.equal((bulk.match(/pg_catalog\.replace\(v_def,/g)||[]).length,5,"bulk opname fragments are replaced exactly once");
+ assert.ok(bulk.indexOf("-- Verify the rewritten function")>firstReplace);
+ assert.ok(bulk.indexOf("EXECUTE v_def;")>bulk.indexOf("-- Verify the rewritten function"));
+ for (const marker of ["-- Lock product rows exclusively","-- Two location locks","-- Sale void:"]) {
+  const start=sql.indexOf(marker);
+  assert.ok(start>=0,marker);
+ }
+
  assert.match(sql,/Stok berubah saat opname berlangsung/);
 });
 
