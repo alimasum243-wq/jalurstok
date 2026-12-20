@@ -59,6 +59,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: string|null, 
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
   if(data.isTrial && badge){const bw=42,bh=bw*120/360;doc.addImage(badge,"PNG",CENTER-bw/2,y,bw,bh);y+=bh+4;}
+  centered("Dicatat rapi dengan JalurStok · jalurstok.my.id",5.2,false,"#94a3b8",1);
   return y+5;
 }
 export async function generateReceiptPdf(data:ReceiptPdfData):Promise<File>{
@@ -106,6 +107,6 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+(data.isTrial?'<div class="muted"><strong>SALINAN UJI COBA · TRIAL</strong></div>':"")+'</div>'+
   rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(data.payment==="CASH"?"Tunai":"Non-Tunai")+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
-  '<footer>Terima kasih atas kepercayaan Anda.'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
+  '<footer>Terima kasih atas kepercayaan Anda.<div class="brand-footer">Dicatat rapi dengan JalurStok · jalurstok.my.id</div>'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
   popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,150));popup.focus();popup.print();
 }

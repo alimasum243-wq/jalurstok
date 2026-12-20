@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-js-navy: #102b5c;
-  --color-js-navy-deep: #0b1f44;
+  --color-js-navy: #102B5C;
+  --color-js-navy-deep: #0B1F44;
   --color-js-teal: #0D9488;
   --color-js-emerald: #10B981;
   --color-js-canvas: #f3f6fa;
 }
 
-:root { color-scheme: light; background: var(--color-js-canvas); }
+:root { color-scheme: light; background: var(--color-js-canvas); font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
 
 .js-flow-surface {
   background-color: #f8fbfd;
