@@ -408,7 +408,21 @@ routes.get("/damaged-goods", async (c) => {
     products.set(id, row);
   }
   const items = [...products.values()].sort((a, b) => b.loss - a.loss);
-  return c.json({ success: true, data: { total_qty: items.reduce((sum, row) => sum + row.qty_damaged, 0), total_loss: items.reduce((sum, row) => sum + row.loss, 0), items } });
+  const { data: returnRows, error: returnError } = await createAdminClient(c.env).from("customer_return_items")
+    .select("id,qty,product:products(id,name),customer_return:customer_returns!inner(id,tenant_id,transaction_id,created_at)")
+    .eq("item_condition", "DAMAGED").eq("customer_return.tenant_id", user.tenant_id)
+    .limit(100);
+  if (returnError) return c.json({ success: false, message: "Gagal memuat retur pelanggan rusak." }, 500);
+  const customer_return_damaged = (returnRows ?? []).map(row => {
+    const product = Array.isArray(row.product) ? row.product[0] : row.product;
+    const customerReturn = Array.isArray(row.customer_return) ? row.customer_return[0] : row.customer_return;
+    return { id: row.id, qty: Number(row.qty), created_at: customerReturn?.created_at ?? null, return_id: customerReturn?.id ?? null, transaction_id: customerReturn?.transaction_id ?? null, product: product ? { id: product.id, name: product.name } : null };
+  }).sort((a, b) => {
+    const aTime = a.created_at ? Date.parse(a.created_at) : 0;
+    const bTime = b.created_at ? Date.parse(b.created_at) : 0;
+    return bTime - aTime;
+  });
+  return c.json({ success: true, data: { total_qty: items.reduce((sum, row) => sum + row.qty_damaged, 0), total_loss: items.reduce((sum, row) => sum + row.loss, 0), items, customer_return_damaged } });
 });
 
 routes.route("/", reconciliationActivityRoutes);

@@ -357,7 +357,7 @@ export default function App() {
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
           <button type="button" onClick={()=>setTab("WOPS")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WOPS"?"bg-[#102b5c] text-white":"text-slate-600")}>Semua Lokasi</button>
         </div>}
-        {tab==="WH"?<WarehouseView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""}/>:<WarehouseOperationsView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only}/>}
+        {tab==="WH"?<WarehouseView role={role} salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""}/>:<WarehouseOperationsView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only}/>}
       </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} role={role}/>}
       {tab==="AUDIT"&&isOwner&&<AuditLogsView/>}
