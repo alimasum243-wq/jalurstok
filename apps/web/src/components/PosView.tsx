@@ -236,7 +236,8 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setReceiptTools(tools);
       void tools.generateReceiptPdf(receiptPdfData).then(file => {
         if (active) setReceiptPdfFile(file);
-      }).catch(() => {
+      }).catch((err) => {
+        console.error("Receipt PDF failed", err);
         if (active) setMessage({ type: "error", text: "Transaksi tersimpan, tetapi PDF nota gagal disiapkan. Silakan coba kembali dari Riwayat Penjualan." });
       });
     }).catch(() => {
