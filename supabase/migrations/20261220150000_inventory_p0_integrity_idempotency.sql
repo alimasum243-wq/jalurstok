@@ -142,7 +142,7 @@ BEGIN
         OR pg_catalog.strpos(v_def, '    IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;')=0
         OR pg_catalog.strpos(v_def, '''OPNAME''')=0
         OR pg_catalog.strpos(v_def, 'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
-    VALUES (p_tenant_id,''STOCK_OPNAME'',')=0 THEN
+    VALUES (p_tenant_id,''OPNAME'',')=0 THEN
         RAISE EXCEPTION 'Bulk opname rewrite target missing.';
       END IF;
 
@@ -271,12 +271,13 @@ BEGIN
   v_locked BOOLEAN;
   v_old_stock BIGINT;
   v_old_cost NUMERIC(14,2);');
-    IF pg_catalog.strpos(v_def, '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)')=0 THEN
-      RAISE EXCEPTION 'is_locked rewrite target missing.';
-    END IF;
-    v_def:=pg_catalog.replace(v_def,
-      '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)',
-      '  SELECT l.is_locked INTO v_locked FROM public.locations l
+    IF pg_catalog.strpos(v_def, 'SELECT l.is_locked INTO v_locked FROM public.locations l')=0 THEN
+      IF pg_catalog.strpos(v_def, '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)')=0 THEN
+        RAISE EXCEPTION 'is_locked rewrite target missing.';
+      END IF;
+      v_def:=pg_catalog.replace(v_def,
+        '  INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)',
+        '  SELECT l.is_locked INTO v_locked FROM public.locations l
     WHERE l.id=v_tx.location_id AND l.tenant_id=p_tenant_id FOR UPDATE;
   IF v_locked IS NULL THEN RAISE EXCEPTION ''Lokasi transaksi tidak valid untuk usaha ini.''; END IF;
   IF v_locked THEN RAISE EXCEPTION ''Lokasi transaksi sedang dikunci.''; END IF;
@@ -285,6 +286,7 @@ BEGIN
     WHERE ti.transaction_id=p_transaction_id AND p.tenant_id=p_tenant_id
     ORDER BY p.id FOR UPDATE OF p;
   INSERT INTO public.transaction_returns (tenant_id, transaction_id, location_id, reason, created_by)');
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '    ON CONFLICT (location_id, product_id)
     DO UPDATE SET quantity = public.location_stocks.quantity + EXCLUDED.quantity, updated_at = now()
@@ -294,23 +296,30 @@ BEGIN
     WHERE public.location_stocks.tenant_id = EXCLUDED.tenant_id
     RETURNING quantity INTO v_balance;
     IF v_balance IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;');
-    IF pg_catalog.strpos(v_def, '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)')=0 THEN
-      RAISE EXCEPTION 'recalculate_weighted_avco rewrite target missing.';
-    END IF;
-    v_def:=pg_catalog.replace(v_def,
-      '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)',
-      '    SELECT COALESCE(pg_catalog.sum(ls.quantity),0)::BIGINT INTO v_old_stock
+    IF pg_catalog.strpos(v_def, 'UPDATE public.products SET cost_price=public.recalculate_weighted_avco')=0 THEN
+      IF pg_catalog.strpos(v_def, '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)')=0 THEN
+        RAISE EXCEPTION 'recalculate_weighted_avco stock target missing.';
+      END IF;
+      IF pg_catalog.strpos(v_def, '    INSERT INTO public.transaction_return_items')=0 THEN
+        RAISE EXCEPTION 'recalculate_weighted_avco return-item target missing.';
+      END IF;
+      v_def:=pg_catalog.replace(v_def,
+        '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)',
+        '    SELECT COALESCE(pg_catalog.sum(ls.quantity),0)::BIGINT INTO v_old_stock
       FROM public.location_stocks ls WHERE ls.tenant_id=p_tenant_id AND ls.product_id=v_item.product_id;
     SELECT p.cost_price INTO v_old_cost FROM public.products p WHERE p.id=v_item.product_id AND p.tenant_id=p_tenant_id;
     INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)');
-    IF pg_catalog.strpos(v_def, 'recalculate_weighted_avco')=0 THEN
-      RAISE EXCEPTION 'recalculate_weighted_avco rewrite result invalid.';
-    END IF;
-    v_def:=pg_catalog.replace(v_def,
-      '    INSERT INTO public.transaction_return_items',
-      '    UPDATE public.products SET cost_price=public.recalculate_weighted_avco(v_old_stock,v_old_cost,v_item.qty,v_item.cost_price_snapshot)
+      v_def:=pg_catalog.replace(v_def,
+        '    INSERT INTO public.transaction_return_items',
+        '    UPDATE public.products SET cost_price=public.recalculate_weighted_avco(v_old_stock,v_old_cost,v_item.qty,v_item.cost_price_snapshot)
       WHERE id=v_item.product_id AND tenant_id=p_tenant_id;
     INSERT INTO public.transaction_return_items');
+    END IF;
+    IF pg_catalog.strpos(v_def, 'recalculate_weighted_avco')=0
+      OR pg_catalog.strpos(v_def, 'UPDATE public.products SET cost_price=public.recalculate_weighted_avco')=0
+      OR pg_catalog.strpos(v_def, 'SELECT l.is_locked INTO v_locked')=0 THEN
+      RAISE EXCEPTION 'void_sale_transaction rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,'length(','pg_catalog.length(');
     v_def:=pg_catalog.replace(v_def,'btrim(','pg_catalog.btrim(');
     v_def:=pg_catalog.replace(v_def,'now()','pg_catalog.now()');
