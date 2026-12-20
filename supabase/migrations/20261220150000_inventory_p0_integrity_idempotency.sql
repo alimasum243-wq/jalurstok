@@ -215,6 +215,7 @@ BEGIN
     v_def:=pg_catalog.replace(v_def,'btrim(','pg_catalog.btrim(');
     v_def:=pg_catalog.replace(v_def,'now()','pg_catalog.now()');
     v_def:=pg_catalog.replace(v_def,'jsonb_build_object(','pg_catalog.jsonb_build_object(');
+    v_def:=pg_catalog.replace(v_def,'pg_catalog.pg_catalog.','pg_catalog.');
     EXECUTE v_def;
   END IF;
 
