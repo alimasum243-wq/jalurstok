@@ -47,7 +47,7 @@ export async function runIdempotent(
     p_request_hash: hash, p_user_id: user.id
   });
   if (claim.error) return { status: 500, body: { success: false, message: "Gagal mengunci permintaan agar tidak diproses ganda." } };
-  const state = claim.data as { state?: string; response_status?: number; response_body?: unknown } | null;
+  const state = claim.data as { state?: string; response_status?: number; response_body?: unknown; reason?: string } | null;
   if (state?.state === "REPLAY") return { status: state.response_status ?? 200, body: state.response_body, replayed: true };
   if (state?.state !== "CLAIMED") {
     return { status: 409, body: { success: false, code: state?.reason ?? "IDEMPOTENCY_CONFLICT",
