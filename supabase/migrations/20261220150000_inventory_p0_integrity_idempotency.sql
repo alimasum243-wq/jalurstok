@@ -100,7 +100,19 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='process_sale_transaction'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_location_id uuid, p_user_id uuid, p_invoice_number text, p_customer_name text, p_customer_phone text, p_payment_method text, p_offline_sync_id text, p_items jsonb, p_is_offline_sync boolean';
   IF v_def IS NOT NULL THEN
-    v_def:=pg_catalog.replace(v_def,'FOR SHARE;','FOR UPDATE;');
+    IF pg_catalog.position('AND p.is_active = TRUE\n    FOR SHARE;' IN v_def)=0 THEN
+      RAISE EXCEPTION 'process_sale_transaction: products FOR SHARE target missing.';
+    END IF;
+    v_def:=pg_catalog.replace(v_def,
+      'AND p.is_active = TRUE\n    FOR SHARE;',
+      'AND p.is_active = TRUE\n    FOR UPDATE;');
+    IF pg_catalog.position('AND p.is_active = TRUE\n    FOR UPDATE;' IN v_def)=0
+      OR pg_catalog.position('FROM public.tenants AS t\n  WHERE t.id = p_tenant_id\n  FOR SHARE;' IN v_def)=0
+      OR pg_catalog.position('FROM public.users AS u\n  WHERE u.id = p_user_id\n    AND u.tenant_id = p_tenant_id\n    AND u.is_active = TRUE\n  FOR SHARE;' IN v_def)=0
+      OR pg_catalog.position('FROM public.locations AS l\n  WHERE l.id = p_location_id\n    AND l.tenant_id = p_tenant_id\n  FOR SHARE;' IN v_def)=0 THEN
+      RAISE EXCEPTION 'process_sale_transaction: rewritten lock contract invalid.';
+    END IF;
+    IF pg_catalog.position('expected_qty' IN v_def)=0 OR pg_catalog.position('STOCK_OPNAME' IN v_def)=0 THEN RAISE EXCEPTION 'Bulk opname rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
@@ -167,6 +179,7 @@ BEGIN
       '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,',
       '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,');
     v_def:=pg_catalog.replace(v_def,'SUM(','pg_catalog.sum(');
+    IF pg_catalog.position('ORDER BY l.id FOR UPDATE' IN v_def)=0 OR pg_catalog.position('SALES_DAMAGED' IN v_def)=0 THEN RAISE EXCEPTION 'Sales return rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
@@ -221,6 +234,7 @@ BEGIN
     v_def:=pg_catalog.replace(v_def,'now()','pg_catalog.now()');
     v_def:=pg_catalog.replace(v_def,'jsonb_build_object(','pg_catalog.jsonb_build_object(');
     v_def:=pg_catalog.replace(v_def,'pg_catalog.pg_catalog.','pg_catalog.');
+    IF pg_catalog.position('assert_active_subscription' IN v_def)=0 OR pg_catalog.position('is_locked' IN v_def)=0 OR pg_catalog.position('recalculate_weighted_avco' IN v_def)=0 THEN RAISE EXCEPTION 'Void sale rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
