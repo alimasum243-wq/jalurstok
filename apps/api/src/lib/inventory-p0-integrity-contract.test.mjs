@@ -33,7 +33,12 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  const saleSource=await read("supabase/migrations/20261218220000_reconcile_db_hardening_safe.sql");
  assert.match(saleSource,/ORDER BY x\.product_id/);
  assert.doesNotMatch(sql,/pg_catalog\.replace\(v_def,\s*'FOR SHARE;',\s*'FOR UPDATE;'\)/);
- assert.match(sql,/AND p\.is_active = TRUE[\s\S]*?FOR SHARE;[\s\S]*?AND p\.is_active = TRUE[\s\S]*?FOR UPDATE;/);
+ assert.match(sql,/Match only the products lookup/);
+ assert.match(sql,/FROM public\[\.\]products AS p\[[:space:]\]\+WHERE p\[\.\]id = v_item\[\.\]product_id/);
+ assert.match(sql,/v_norm, 'FROM public\.products AS p WHERE p\.id = v_item\.product_id AND p\.tenant_id = p_tenant_id AND p\.is_active = TRUE FOR UPDATE;'/);
+ assert.match(sql,/FROM public\.tenants AS t WHERE t\.id = p_tenant_id FOR SHARE;/);
+ assert.match(sql,/FROM public\.users AS u WHERE u\.id = p_user_id AND u\.tenant_id = p_tenant_id AND u\.is_active = TRUE FOR SHARE;/);
+ assert.match(sql,/FROM public\.locations AS l WHERE l\.id = p_location_id AND l\.tenant_id = p_tenant_id FOR SHARE;/);
  assert.match(sql,/process_sales_stock_return__pre_subscription_gate/);
  assert.match(sql,/ORDER BY l\.id FOR UPDATE/);
  assert.match(sql,/''SALES_RETURN_OUT'',v_return_id,-v_item\.qty_returned/);
@@ -80,8 +85,12 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
   const start=sql.indexOf(begin), stop=sql.indexOf(end,start+begin.length);
   assert.ok(start>=0 && stop>start,begin+" block exists");
   const section=sql.slice(start,stop);
-  const firstReplace=section.indexOf("pg_catalog.replace(v_def");
-  const firstTargetCheck=section.indexOf("pg_catalog.strpos(v_def");
+  const firstReplaceCandidates=[
+   section.indexOf("pg_catalog.replace(v_def"),
+   section.indexOf("pg_catalog.regexp_replace(v_def")
+  ].filter(index=>index>=0);
+  const firstReplace=firstReplaceCandidates.length?Math.min(...firstReplaceCandidates):-1;
+  const firstTargetCheck=section.indexOf("pg_catalog.strpos(");
   assert.ok(firstTargetCheck>=0 && firstReplace>firstTargetCheck,begin+" checks target before replacing");
  }
 
