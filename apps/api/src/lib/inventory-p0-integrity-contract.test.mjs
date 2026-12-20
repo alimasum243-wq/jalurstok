@@ -35,8 +35,8 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.match(sql,/pg_catalog\.replace\(v_def,'FOR SHARE;','FOR UPDATE;'\)/);
  assert.match(sql,/process_sales_stock_return__pre_subscription_gate/);
  assert.match(sql,/ORDER BY l\.id FOR UPDATE/);
- assert.match(sql,/'SALES_RETURN_OUT',v_return_id,-v_item\.qty_returned/);
- assert.match(sql,/'SALES_DAMAGED',v_return_id,-v_item\.qty_damaged/);
+ assert.match(sql,/''SALES_RETURN_OUT'',v_return_id,-v_item\.qty_returned/);
+ assert.match(sql,/''SALES_DAMAGED'',v_return_id,-v_item\.qty_damaged/);
  assert.match(sql,/void_sale_transaction/);
  assert.match(sql,/assert_active_subscription\(p_tenant_id,FALSE\)/);
  assert.match(sql,/IF v_locked THEN RAISE EXCEPTION/);
