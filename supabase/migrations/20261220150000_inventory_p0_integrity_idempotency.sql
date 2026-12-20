@@ -100,31 +100,24 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='process_sale_transaction'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_location_id uuid, p_user_id uuid, p_invoice_number text, p_customer_name text, p_customer_phone text, p_payment_method text, p_offline_sync_id text, p_items jsonb, p_is_offline_sync boolean';
   IF v_def IS NOT NULL THEN
-    IF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
-    FOR SHARE;') > 0 THEN
-      v_def:=pg_catalog.replace(v_def,
-        'AND p.is_active = TRUE
-    FOR SHARE;',
-        'AND p.is_active = TRUE
-    FOR UPDATE;');
-    ELSIF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
-    FOR UPDATE;') = 0 THEN
-      RAISE EXCEPTION 'process_sale_transaction: products lock target missing.';
+    -- Match only the products lookup; whitespace/indentation and LF/CRLF are immaterial.
+    -- Tenant, user, and location lock clauses are verified separately and remain FOR SHARE.
+    IF pg_catalog.strpos(
+      pg_catalog.regexp_replace(v_def, '[[:space:]]+', ' ', 'g'),
+      'AND p.is_active = TRUE FOR SHARE;'
+    ) > 0 THEN
+      v_def:=pg_catalog.regexp_replace(
+        v_def,
+        '(FROM public[.]products AS p[[:space:]]+WHERE p[.]id = v_item[.]product_id[[:space:]]+AND p[.]tenant_id = p_tenant_id[[:space:]]+AND p[.]is_active = TRUE[[:space:]]+)FOR SHARE;',
+        E'\\1FOR UPDATE;',
+        'g'
+      );
     END IF;
-    IF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
-    FOR UPDATE;') = 0
-      OR pg_catalog.strpos(v_def, 'FROM public.tenants AS t
-  WHERE t.id = p_tenant_id
-  FOR SHARE;') = 0
-      OR pg_catalog.strpos(v_def, 'FROM public.users AS u
-  WHERE u.id = p_user_id
-    AND u.tenant_id = p_tenant_id
-    AND u.is_active = TRUE
-  FOR SHARE;') = 0
-      OR pg_catalog.strpos(v_def, 'FROM public.locations AS l
-  WHERE l.id = p_location_id
-    AND l.tenant_id = p_tenant_id
-  FOR SHARE;') = 0 THEN
+    v_def:=pg_catalog.regexp_replace(v_def, '[[:space:]]+', ' ', 'g');
+    IF pg_catalog.strpos(v_def, 'FROM public.products AS p WHERE p.id = v_item.product_id AND p.tenant_id = p_tenant_id AND p.is_active = TRUE FOR UPDATE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.tenants AS t WHERE t.id = p_tenant_id FOR SHARE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.users AS u WHERE u.id = p_user_id AND u.tenant_id = p_tenant_id AND u.is_active = TRUE FOR SHARE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.locations AS l WHERE l.id = p_location_id AND l.tenant_id = p_tenant_id FOR SHARE;') = 0 THEN
       RAISE EXCEPTION 'process_sale_transaction: rewritten lock contract invalid.';
     END IF;
     EXECUTE v_def;
