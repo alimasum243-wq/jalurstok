@@ -83,7 +83,7 @@ routes.delete("/:id", async (c) => {
 
   const admin = createAdminClient(c.env);
   const { data: target, error: targetError } = await admin.from("users")
-    .select("id,tenant_id,name,email,role,assigned_location_id,is_active,created_at")
+    .select("*")
     .eq("id", userId).eq("tenant_id", auth.user.tenant_id).maybeSingle();
   if (targetError) return c.json({ success: false, message: "Gagal memeriksa akun karyawan." }, 500);
   if (!target) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
@@ -91,9 +91,17 @@ routes.delete("/:id", async (c) => {
 
   const historyChecks = await Promise.all([
     admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("user_id", userId).limit(1),
+    admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("voided_by", userId).limit(1),
     admin.from("stock_ledgers").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("stock_opnames").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("inventory_cost_adjustments").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("stock_purchases").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("cash_reconciliations").select("id").eq("tenant_id", auth.user.tenant_id).eq("reviewed_by", userId).limit(1),
+    admin.from("cash_reconciliations").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("operating_expenses").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("sales_deposits").select("id").eq("tenant_id", auth.user.tenant_id).eq("sales_user_id", userId).limit(1),
+    admin.from("transaction_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("product_import_batches").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("customer_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("completed_by", userId).limit(1),
@@ -117,9 +125,7 @@ routes.delete("/:id", async (c) => {
   const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);
   if (authDeleteError) {
     const { error: restoreError } = await admin.from("users").insert({
-      id: target.id, tenant_id: target.tenant_id, name: target.name, email: target.email,
-      role: target.role, assigned_location_id: target.assigned_location_id,
-      is_active: target.is_active, created_at: target.created_at
+      ...target
     });
     if (restoreError) console.error("Employee profile rollback failed after auth deletion error", { userId, code: restoreError.code });
     console.error("Employee auth deletion failed", { userId });
