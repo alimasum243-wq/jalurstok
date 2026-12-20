@@ -175,7 +175,7 @@ BEGIN
       OR pg_catalog.strpos(v_def, 'x.counted_qty::INTEGER AS counted_qty,x.expected_qty')=0
       OR pg_catalog.strpos(v_def, 'v_item.expected_qty')=0
       OR pg_catalog.strpos(v_def, '''STOCK_OPNAME''')=0
-      OR pg_catalog.strpos(v_def, 'VALUES (p_tenant_id,''OPNAME'','))=0 THEN
+      OR pg_catalog.strpos(v_def, 'VALUES (p_tenant_id,''OPNAME'',')=0 THEN
       RAISE EXCEPTION 'Bulk opname rewrite result invalid.';
     END IF;
     EXECUTE v_def;
