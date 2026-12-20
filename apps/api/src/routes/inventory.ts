@@ -114,6 +114,64 @@ inventoryRoutes.post("/sales-return",async c=>{
  const result=await runIdempotent(admin,user,"inventory.sales-return",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_sales_stock_return",{p_tenant_id:user.tenant_id,p_sales_location_id:p.data.sales_location_id,p_warehouse_location_id:p.data.warehouse_location_id,p_items:p.data.items,p_notes:p.data.notes??null,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|Sales|sama/i.test(error.message)?error.message:"Gagal menerima setoran sisa Sales."}};return {status:201,body:{success:true,data}};});
  return c.json(result.body,result.status as 200|201|400|409|500);
 });
+
+const costRevaluationSchema = z.object({
+  product_id: z.string().uuid(),
+  new_cost: z.number().finite().min(0).max(999_999_999_999.99).refine(value => Number(value.toFixed(2)) === value, "HPP maksimal 2 angka desimal."),
+  reason: z.string().trim().min(5).max(500)
+});
+
+inventoryRoutes.get("/cost-history", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const productId = c.req.query("product_id");
+  if (productId && !z.string().uuid().safeParse(productId).success) {
+    return c.json({ success: false, message: "Filter produk tidak valid." }, 400);
+  }
+  const admin = createAdminClient(c.env);
+  let adjustmentsQuery = admin.from("inventory_cost_adjustments")
+    .select("id,product_id,old_cost,new_cost,stock_qty_snapshot,value_delta,reason,created_by,created_at")
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+  let movementsQuery = admin.from("stock_ledgers")
+    .select("id,product_id,reference_type,reference_id,qty_change,balance_after,unit_cost_snapshot,value_change,created_at")
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+  if (productId) {
+    adjustmentsQuery = adjustmentsQuery.eq("product_id", productId);
+    movementsQuery = movementsQuery.eq("product_id", productId);
+  }
+  const [{ data: adjustments, error: adjustmentsError }, { data: movements, error: movementsError }] = await Promise.all([adjustmentsQuery, movementsQuery]);
+  if (adjustmentsError || movementsError) {
+    console.error("Inventory cost history query failed", { adjustments: adjustmentsError?.code, movements: movementsError?.code });
+    return c.json({ success: false, message: "Gagal memuat riwayat HPP." }, 500);
+  }
+  return c.json({ success: true, data: { adjustments: adjustments ?? [], movements: movements ?? [] } });
+});
+
+inventoryRoutes.post("/cost-revaluation", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = costRevaluationSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data koreksi HPP tidak valid." }, 400);
+  const admin = createAdminClient(c.env);
+  const key = getIdempotencyKey(c, parsed.data);
+  if (key.error) return c.json({ success: false, message: key.error }, 400);
+  const result = await runIdempotent(admin, user, "inventory.cost-revaluation", key.key, parsed.data, async () => {
+    const { data, error } = await admin.rpc("revalue_product_cost_v1", {
+      p_tenant_id: user.tenant_id,
+      p_product_id: parsed.data.product_id,
+      p_new_cost: parsed.data.new_cost,
+      p_reason: parsed.data.reason,
+      p_user_id: user.id
+    });
+    if (error) {
+      const known = /HPP baru sama|alasan|tidak valid|Pemilik|OWNER|Produk tidak ditemukan|Usaha tidak ditemukan|langganan|ditangguhkan/i.test(error.message);
+      return { status: known ? 400 : 500, body: { success: false, message: known ? error.message : "Gagal menyimpan koreksi HPP." } };
+    }
+    return { status: 201, body: { success: true, data } };
+  });
+  return c.json(result.body, result.status as 200 | 201 | 400 | 409 | 500);
+});
+
 inventoryRoutes.get("/ledgers",async c=>{
  const {user}=c.get("auth");
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
