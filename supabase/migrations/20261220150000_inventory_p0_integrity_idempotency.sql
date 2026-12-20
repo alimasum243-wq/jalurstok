@@ -253,15 +253,17 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='void_sale_transaction'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_transaction_id uuid, p_user_id uuid, p_reason text';
   IF v_def IS NOT NULL THEN
-    IF pg_catalog.strpos(v_def, 'BEGIN
+    IF pg_catalog.strpos(v_def, 'assert_active_subscription(p_tenant_id,FALSE)')=0 THEN
+      IF pg_catalog.strpos(v_def, 'BEGIN
   IF p_tenant_id IS NULL')=0 THEN
-      RAISE EXCEPTION 'assert_active_subscription rewrite target missing.';
-    END IF;
-    v_def:=pg_catalog.replace(v_def,'BEGIN
+        RAISE EXCEPTION 'assert_active_subscription rewrite target missing.';
+      END IF;
+      v_def:=pg_catalog.replace(v_def,'BEGIN
   IF p_tenant_id IS NULL',
-      'BEGIN
+        'BEGIN
   PERFORM public.assert_active_subscription(p_tenant_id,FALSE);
   IF p_tenant_id IS NULL');
+    END IF;
     IF pg_catalog.strpos(v_def, 'assert_active_subscription(p_tenant_id,FALSE)')=0 THEN
       RAISE EXCEPTION 'assert_active_subscription rewrite result invalid.';
     END IF;
