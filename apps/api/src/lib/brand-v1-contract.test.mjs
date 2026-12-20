@@ -8,29 +8,23 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 const exists = path => access(join(root, path));
 
-test("brand metadata advertises the official tagline, PNG icon, social image and manifest", async () => {
+test("Brand-1 metadata uses official SVG favicon, PNG touch icon, social image and manifest", async () => {
   const html = await read("apps/web/index.html");
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"\s*\/>/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"\s*\/>/);
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>/);
   assert.match(html, /JalurStok — Stok Terlacak, Usaha Tenang\./);
   assert.match(html, /property="og:image" content="https:\/\/jalurstok\.my\.id\/og-image\.png"/);
-  assert.match(html, /rel="icon" type="image\/png" sizes="192x192" href="\/icon-192\.png"/);
-  assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
-  assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
   assert.match(html, /fonts\.googleapis\.com\/css2\?family=Plus\+Jakarta\+Sans/);
-  assert.doesNotMatch(html, /favicon\.svg/);
 });
 
-test("PWA manifest declares both maskable PNG icons", async () => {
-  const manifest = JSON.parse(await read("apps/web/public/manifest.webmanifest"));
-  assert.equal(manifest.short_name, "JalurStok");
-  assert.ok(manifest.icons.some(icon => icon.sizes === "192x192" && icon.src === "/icon-192.png" && icon.purpose.includes("maskable")));
-  assert.ok(manifest.icons.some(icon => icon.sizes === "512x512" && icon.src === "/icon-512.png" && icon.purpose.includes("maskable")));
-});
-
-test("official PNG image assets are committed", async () => {
+test("official vector and protected PNG assets are committed", async () => {
   await Promise.all([
-    "apps/web/public/logo/JalurStok_logo_tanpa_label_1800px.png",
-    "apps/web/public/logo/file_00000000fce48211aa41f93acd7ccaf8.png",
-    "apps/web/public/logo/file_00000000b338820783d2878f5fdc0e8d.png",
+    "apps/web/public/favicon.svg",
+    "apps/web/public/logo/jalurstok-icon.svg",
+    "apps/web/public/logo/jalurstok-logo.svg",
+    "apps/web/public/logo/jalurstok-logo-tagline.svg",
     "apps/web/public/apple-touch-icon.png",
     "apps/web/public/icon-192.png",
     "apps/web/public/icon-512.png",
@@ -38,34 +32,46 @@ test("official PNG image assets are committed", async () => {
   ].map(exists));
 });
 
-test("AppHeader preserves tenant logo precedence and uses the PNG fallback", async () => {
-  const header = await read("apps/web/src/components/AppHeader.tsx");
-  assert.match(header, /logoUrl\s*\?\s*<img/);
-  assert.match(header, /src="\/icon-192\.png"/);
-  assert.match(header, /alt="JalurStok"/);
-  assert.doesNotMatch(header, /\.svg/);
+test("PWA manifest retains the two maskable PNG icons", async () => {
+  const manifest = JSON.parse(await read("apps/web/public/manifest.webmanifest"));
+  assert.equal(manifest.short_name, "JalurStok");
+  assert.ok(manifest.icons.some(icon => icon.sizes === "192x192" && icon.src === "/icon-192.png" && icon.purpose.includes("maskable")));
+  assert.ok(manifest.icons.some(icon => icon.sizes === "512x512" && icon.src === "/icon-512.png" && icon.purpose.includes("maskable")));
 });
 
-test("all frontend brand placements use the official PNG assets", async () => {
+test("AppHeader shows JalurStok wordmark beside optional tenant logo", async () => {
+  const header = await read("apps/web/src/components/AppHeader.tsx");
+  assert.match(header, /src="\/logo\/jalurstok-logo\.svg"/);
+  assert.match(header, /logoUrl\s*&&/);
+  assert.match(header, /border-l border-slate-200 pl-2/);
+  assert.match(header, /locationName/);
+  assert.doesNotMatch(header, /● Online|Menu\s*▾/);
+});
+
+test("landing, auth, admin and receipt use official vector assets", async () => {
   const landing = await read("apps/web/src/pages/LandingPage.tsx");
-  const app = await read("apps/web/src/App.tsx");
   const auth = await read("apps/web/src/pages/AuthPage.tsx");
   const admin = await read("apps/web/src/pages/AdminPage.tsx");
   const receipt = await read("apps/web/src/pages/ReceiptVerificationPage.tsx");
-  assert.ok(landing.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));
-  assert.ok(landing.includes("inline-flex rounded-xl bg-white px-3 py-1.5"));
-  assert.ok(!landing.includes("brightness-0 invert"));
-  assert.ok(auth.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));
-  assert.ok(admin.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));
-  assert.ok(admin.includes("/icon-192.png"));
-  assert.ok(receipt.includes("/icon-192.png"));
-  assert.ok(app.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));
-  assert.doesNotMatch(app, /jalurstok-logo(?:-tagline)?\.svg/);
+  for (const source of [landing, auth, admin]) {
+    assert.ok(source.includes("/logo/jalurstok-logo-tagline.svg"));
+    assert.ok(source.includes("JalurStok — Stok Terlacak, Usaha Tenang."));
+  }
+  assert.ok(admin.includes("/logo/jalurstok-icon.svg"));
+  assert.ok(receipt.includes("/logo/jalurstok-icon.svg"));
 });
 
-test("receipt and catalog PDFs include a subtle JalurStok attribution", async () => {
+test("receipt and catalog PDFs retain the official attribution", async () => {
   const receipt = await read("apps/web/src/lib/receipt.ts");
   const catalog = await read("apps/web/src/lib/catalog-pdf.ts");
   assert.match(receipt, /Dicatat rapi dengan JalurStok · jalurstok\.my\.id/);
   assert.match(catalog, /Dicatat rapi dengan JalurStok · jalurstok\.my\.id/);
+});
+
+test("uploaded source SVGs are not left at repository root", async () => {
+  await Promise.all([
+    "icon-192.svg",
+    "jalurstok_logo_tanpa tagline.svg",
+    "jalurstok_tagline_vector.svg",
+  ].map(async path => assert.rejects(exists(path))));
 });
