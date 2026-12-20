@@ -12,6 +12,7 @@ interface CustomerReturn { id: string; reason: string; settlement_type: "CASH_RE
 interface TxLocation { id:string; name:string; }
 interface Tx { id: string; verification_token?: string | null; invoice_number: string; total_amount: number; assigned_location_id?: string | null; cash_received?: number | null; change_amount?: number | null; payment_method: string; customer_name?: string | null; customer_phone?: string | null; created_at: string; voided_at?: string | null; void_reason?: string | null; voided_by?: string | null; location?: { id?: string; name: string } | null; cashier?: { name: string } | null; transaction_items: TxItem[]; customer_returns?: CustomerReturn[]; }
 const money = (v: number) => "Rp" + Number(v || 0).toLocaleString("id-ID");
+const formatInvoiceNumber = (invoice: string) => /^INV-/i.test(invoice) ? invoice : "#" + (invoice.length > 12 ? invoice.slice(-8) : invoice);
 export default function TransactionsView({ businessName, businessLogoUrl = null, businessPhone = null, businessAddress = null, subscriptionStatus = "", role = "CASHIER" }: { businessName: string; businessLogoUrl?: string | null; businessPhone?: string | null; businessAddress?: string | null; subscriptionStatus?: string; role?: string }) {
   const [rows, setRows] = useState<Tx[]>([]);
   const [dailyTotal, setDailyTotal] = useState(0);
