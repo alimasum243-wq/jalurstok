@@ -30,7 +30,9 @@ test("idempotency table and RPCs are RLS protected and service-role only",async(
 test("stock RPC rewrites preserve deterministic locks and ledger mathematics",async()=>{
  const sql=await read(migrationPath);
  assert.match(sql,/process_sale_transaction/);
- assert.match(sql,/ORDER BY x\.product_id/);
+ const saleSource=await read("supabase/migrations/20261218220000_reconcile_db_hardening_safe.sql");
+ assert.match(saleSource,/ORDER BY x\.product_id/);
+ assert.match(sql,/pg_catalog\.replace\(v_def,'FOR SHARE;','FOR UPDATE;'\)/);
  assert.match(sql,/process_sales_stock_return__pre_subscription_gate/);
  assert.match(sql,/ORDER BY l\.id FOR UPDATE/);
  assert.match(sql,/'SALES_RETURN_OUT',v_return_id,-v_item\.qty_returned/);
