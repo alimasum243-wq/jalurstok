@@ -41,7 +41,7 @@ app.use("/api/*", cors({
     return undefined;
   },
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
   credentials: true,
   maxAge: 86400
 }));
