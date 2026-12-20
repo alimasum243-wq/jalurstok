@@ -3,7 +3,7 @@ type IdempotencyContext = {
   req: { header(name: string): string | undefined };
 };
 type AdminClient = {
-  rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: { message: string } | null }>;
+  rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
 };
 type AuthUser = { tenant_id: string; id: string };
 
