@@ -64,8 +64,7 @@ export async function runIdempotent(
       p_response_status: result.status, p_response_body: result.body
     });
     if (completed.error || completed.data !== true) {
-      await admin.rpc("release_inventory_idempotency", { p_tenant_id: user.tenant_id, p_operation: operation, p_key: key });
-      return { status: 503, body: { success: false, message: "Mutasi tersimpan, tetapi status idempotency belum dapat dikunci. Periksa riwayat sebelum mengulangi." } };
+      return { status: 503, body: { success: false, message: "Mutasi tersimpan, tetapi status idempotency belum dapat dikunci. Kunci tetap IN_PROGRESS; jangan ulangi mutasi dengan key baru." } };
     }
     return result;
   } catch (error) {
