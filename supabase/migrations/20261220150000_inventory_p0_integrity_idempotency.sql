@@ -155,9 +155,7 @@ BEGIN
       VALUES (p_tenant_id,p_sales_location_id,v_item.product_id,''SALES_RETURN_OUT'',v_return_id,-v_item.qty_returned,v_sales_balance+v_item.qty_damaged,
         ''Setoran sisa Sales ke gudang'',p_user_id);
     END IF;');
-    v_def:=pg_catalog.replace(v_def,
-      '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,',
-      '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,');
+    v_def:=pg_catalog.replace(v_def,'SUM(','pg_catalog.sum(');
     EXECUTE v_def;
   END IF;
 
@@ -207,6 +205,10 @@ BEGIN
       '    UPDATE public.products SET cost_price=public.recalculate_weighted_avco(v_old_stock,v_old_cost,v_item.qty,v_item.cost_price_snapshot)
       WHERE id=v_item.product_id AND tenant_id=p_tenant_id;
     INSERT INTO public.transaction_return_items');
+    v_def:=pg_catalog.replace(v_def,'length(','pg_catalog.length(');
+    v_def:=pg_catalog.replace(v_def,'btrim(','pg_catalog.btrim(');
+    v_def:=pg_catalog.replace(v_def,'now()','pg_catalog.now()');
+    v_def:=pg_catalog.replace(v_def,'jsonb_build_object(','pg_catalog.jsonb_build_object(');
     EXECUTE v_def;
   END IF;
 
