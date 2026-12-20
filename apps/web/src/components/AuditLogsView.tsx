@@ -4,11 +4,13 @@ import { apiFetch } from "../lib/api";
 export function formatAuditAction(action: string): string {
   const labels: Record<string, string> = {
     EMPLOYEE_CREATED: "Karyawan ditambahkan", EMPLOYEE_UPDATED: "Data karyawan diperbarui", EMPLOYEE_DELETED: "Akun karyawan dihapus",
+    BUSINESS_CONTACT_UPDATED: "Kontak usaha diperbarui", PRODUCT_CREATED: "Produk ditambahkan", PRODUCT_UPDATED: "Data produk diperbarui",
     LOCATION_UPDATED: "Lokasi diperbarui", LOCATION_DELETED: "Lokasi dihapus", LOCATION_SHIFT_LOCKED: "Lokasi dikunci sementara", LOCATION_SHIFT_UNLOCKED: "Kunci lokasi dibuka",
-    CUSTOMER_RETURN_CREATED: "Retur pelanggan dicatat", CASH_RECONCILIATION_REVIEWED: "Tutup kasir diperiksa",
+    CUSTOMER_RETURN_CREATED: "Retur pelanggan dicatat", CASH_RECONCILIATION_REVIEWED: "Tutup kasir diperiksa", CASH_RECONCILIATION_SUBMITTED: "Tutup kasir dicatat",
     TEAM_ACTIVITY_CREATED: "Aktivitas tim dibuat", TEAM_ACTIVITY_UPDATED: "Aktivitas tim diperbarui",
-    EXPENSE_UPDATED: "Pengeluaran diperbarui", EXPENSE_DELETED: "Pengeluaran dihapus",
-    SALES_DEPOSIT_REVIEWED: "Setoran Sales diperiksa"
+    EXPENSE_CREATED: "Pengeluaran dicatat", EXPENSE_UPDATED: "Pengeluaran diperbarui", EXPENSE_DELETED: "Pengeluaran dihapus",
+    SALES_DEPOSIT_REVIEWED: "Setoran Sales diperiksa", SALES_DEPOSIT_SUBMITTED: "Setoran Sales dicatat", TRANSACTION_VOIDED: "Transaksi dibatalkan", CUSTOMER_RETURN_CREATED: "Retur pelanggan dicatat",
+    LOCATION_DELETED: "Lokasi dihapus", LOCATION_SHIFT_UNLOCKED: "Kunci lokasi dibuka", LOCATION_SHIFT_LOCKED: "Lokasi dikunci sementara"
   };
   return labels[action] ?? action.toLocaleLowerCase("id-ID").replace(/_/g, " ").replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase("id-ID"));
 }
