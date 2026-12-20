@@ -24,15 +24,18 @@ sales AS (
   GROUP BY ti.product_id
 ),
 returns AS (
-  SELECT tri.product_id,
-         pg_catalog.sum(tri.qty)::numeric AS returned_qty,
-         pg_catalog.sum(tri.selling_price_snapshot * tri.qty)::numeric AS returned_revenue,
-         pg_catalog.sum(tri.cost_price_snapshot * tri.qty)::numeric AS returned_cost
-  FROM public.transaction_returns tr
-  JOIN public.transaction_return_items tri ON tri.return_id = tr.id
-  JOIN params p ON p.tenant_id = tr.tenant_id
-  WHERE tr.created_at >= p.since_at
-  GROUP BY tri.product_id
+  SELECT cri.product_id,
+         pg_catalog.sum(cri.qty)::numeric AS returned_qty,
+         pg_catalog.sum(cri.refund_subtotal)::numeric AS returned_revenue,
+         pg_catalog.sum(cri.cost_price_snapshot * cri.qty)::numeric AS returned_cost
+  FROM public.customer_returns cr
+  JOIN public.customer_return_items cri ON cri.return_id = cr.id
+  JOIN public.transactions tx ON tx.id = cr.transaction_id AND tx.tenant_id = cr.tenant_id
+  JOIN params p ON p.tenant_id = cr.tenant_id
+  WHERE cr.tenant_id = p.tenant_id
+    AND tx.voided_at IS NULL
+    AND cr.created_at >= p.since_at
+  GROUP BY cri.product_id
 ),
 stock AS (
   SELECT ls.product_id, pg_catalog.sum(ls.quantity)::bigint AS total_stock
@@ -55,7 +58,7 @@ product_metrics AS (
          COALESCE(pd.incoming_qty, 0)::bigint AS incoming_qty,
          COALESCE(sa.gross_qty, 0) - COALESCE(rt.returned_qty, 0) AS net_qty_sold,
          COALESCE(sa.gross_revenue, 0) - COALESCE(rt.returned_revenue, 0) AS net_revenue,
-         COALESCE(sa.gross_cost, 0) - COALESCE(rt.return_cost, 0) AS net_cogs
+         COALESCE(sa.gross_cost, 0) - COALESCE(rt.returned_cost, 0) AS net_cogs
   FROM public.products pr
   JOIN params p ON p.tenant_id = pr.tenant_id
   LEFT JOIN sales sa ON sa.product_id = pr.id
@@ -128,30 +131,40 @@ forecast AS (
   ), '[]'::pg_catalog.jsonb) AS rows
   FROM product_metrics
 ),
+return_totals AS (
+  SELECT cr.transaction_id, cr.tenant_id, pg_catalog.sum(cr.total_refund)::numeric AS total_refund
+  FROM public.customer_returns cr
+  JOIN public.transactions tx ON tx.id = cr.transaction_id AND tx.tenant_id = cr.tenant_id
+  JOIN params p ON p.tenant_id = cr.tenant_id
+  WHERE cr.tenant_id = p.tenant_id AND tx.voided_at IS NULL AND cr.created_at >= p.since_at
+  GROUP BY cr.transaction_id, cr.tenant_id
+),
 sales_performance AS (
   SELECT COALESCE(pg_catalog.jsonb_agg(row_data ORDER BY net_revenue DESC), '[]'::pg_catalog.jsonb) AS rows
   FROM (
     SELECT pg_catalog.jsonb_build_object('user_id', t.user_id, 'name', u.name,
-      'net_revenue', pg_catalog.sum(t.total_amount)) AS row_data,
-      pg_catalog.sum(t.total_amount) AS net_revenue
+      'net_revenue', pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0))) AS row_data,
+      pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0)) AS net_revenue
     FROM public.transactions t
     JOIN public.users u ON u.id = t.user_id AND u.tenant_id = t.tenant_id
     JOIN params p ON p.tenant_id = t.tenant_id
+    LEFT JOIN return_totals rt ON rt.transaction_id = t.id AND rt.tenant_id = t.tenant_id
     WHERE t.voided_at IS NULL AND t.created_at >= p.since_at AND u.role = 'SALES'
-    GROUP BY t.user_id, u.name ORDER BY pg_catalog.sum(t.total_amount) DESC LIMIT 20
+    GROUP BY t.user_id, u.name ORDER BY pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0)) DESC LIMIT 20
   ) x
 ),
 store_performance AS (
   SELECT COALESCE(pg_catalog.jsonb_agg(row_data ORDER BY net_revenue DESC), '[]'::pg_catalog.jsonb) AS rows
   FROM (
     SELECT pg_catalog.jsonb_build_object('location_id', l.id, 'name', l.name,
-      'net_revenue', pg_catalog.sum(t.total_amount)) AS row_data,
-      pg_catalog.sum(t.total_amount) AS net_revenue
+      'net_revenue', pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0))) AS row_data,
+      pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0)) AS net_revenue
     FROM public.transactions t
     JOIN public.locations l ON l.id = t.location_id AND l.tenant_id = t.tenant_id
     JOIN params p ON p.tenant_id = t.tenant_id
+    LEFT JOIN return_totals rt ON rt.transaction_id = t.id AND rt.tenant_id = t.tenant_id
     WHERE t.voided_at IS NULL AND t.created_at >= p.since_at AND l.type <> 'SALES_AGENT'
-    GROUP BY l.id, l.name ORDER BY pg_catalog.sum(t.total_amount) DESC LIMIT 20
+    GROUP BY l.id, l.name ORDER BY pg_catalog.sum(t.total_amount - COALESCE(rt.total_refund, 0)) DESC LIMIT 20
   ) x
 )
 SELECT pg_catalog.jsonb_build_object(
