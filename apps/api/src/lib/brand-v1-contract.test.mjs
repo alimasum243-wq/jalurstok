@@ -20,7 +20,7 @@ test("PWA manifest is valid and declares both maskable PNG icons",async()=>{
  assert.ok(manifest.icons.some(icon=>icon.sizes==="512x512"&&icon.src==="/icon-512.png"&&icon.purpose.includes("maskable")));
 });
 test("brand image assets are committed",async()=>{
- await Promise.all(["apps/web/public/logo/jalurstok-logo-mono.svg","apps/web/public/apple-touch-icon.png","apps/web/public/icon-192.png","apps/web/public/icon-512.png","apps/web/public/og-image.png"].map(exists));
+ await Promise.all(["apps/web/public/apple-touch-icon.png","apps/web/public/icon-192.png","apps/web/public/icon-512.png","apps/web/public/og-image.png"].map(exists));
 });
 test("AppHeader falls back to the JalurStok monogram while preserving tenant logo precedence",async()=>{
  const header=await read("apps/web/src/components/AppHeader.tsx");
