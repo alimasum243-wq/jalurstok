@@ -110,7 +110,7 @@ const customerReturnSchema = z.object({
   reason: z.string().trim().min(1).max(500),
   settlement_type: z.enum(["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]),
   refund_payment_method: z.enum(["CASH", "NON_CASH"]).optional().nullable(),
-  items: z.array(z.object({ transaction_item_id: z.string().uuid(), qty: z.number().int().positive().max(1_000_000) })).min(1).max(200)
+  items: z.array(z.object({ transaction_item_id: z.string().uuid(), qty: z.number().int().positive().max(1_000_000), item_condition: z.enum(["SELLABLE", "DAMAGED"]).default("SELLABLE") })).min(1).max(200)
 }).superRefine((value, context) => {
   const valid = (value.settlement_type === "CASH_REFUND" && value.refund_payment_method === "CASH")
     || (value.settlement_type === "NON_CASH_REFUND" && value.refund_payment_method === "NON_CASH")
