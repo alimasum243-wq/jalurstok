@@ -24,7 +24,7 @@ test("owner analytics RPC is definer-only, pinned search path, qualified and bou
 test("owner insights is OWNER-only and sales breakdown is feature-gated", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   assert.match(source, /routes\.get\("\/owner\/insights"[\s\S]*?user\.role !== "OWNER"/);
-  assert.match(source, /subscription\.plan\?\.allow_stock_transfer === true[\s\S]*sales_performance/);
+  assert.match(source, /if \\(subscription\\.plan\\?\\.allow_stock_transfer !== true\\) result\\.sales_performance = \\[\\];/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
 });
 
