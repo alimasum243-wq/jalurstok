@@ -54,7 +54,8 @@ export default function TeamLocationsView({ readOnly, businessName, logoUrl, pho
     </div>
     {u.role!=="OWNER"&&<div className="flex flex-wrap items-center gap-2">
       <button type="button" disabled={readOnly||busy} onClick={()=>beginEditUser(u)} className="min-h-11 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Edit</button>
-      <button type="button" disabled={readOnly||busy} onClick={()=>void patchUser(u.id,{is_active:!u.is_active})} className="min-h-11 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50">{u.is_active?"Nonaktifkan":"Aktifkan"}</button>
+      <button type="button" disabled={readOnly||busy} onClick={()=>u.is_active?setDeactivateUser(u):void patchUser(u.id,{is_active:true})} className="min-h-11 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50">{u.is_active?"Nonaktifkan":"Aktifkan"}</button>
+      <button type="button" disabled={readOnly||busy} onClick={()=>{setDeleteConflict("");setDeletingUser(u);}} className="min-h-11 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50">Hapus</button>
     </div>}
     {editingUser?.id===u.id&&<form onSubmit={saveEditedUser} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <label className="block space-y-1"><span className="text-xs font-semibold">Nama Lengkap</span><input className={field} required minLength={2} maxLength={120} value={editingUser.name} onChange={e=>setEditingUser({...editingUser,name:e.target.value})}/></label>
