@@ -25,6 +25,24 @@ inventoryRoutes.post("/transfer",async c=>{
  const {data,error}=await createAdminClient(c.env).rpc("process_stock_transfer",{p_tenant_id:user.tenant_id,p_from_location_id:p.data.from_location_id,p_to_location_id:p.data.to_location_id,p_notes:p.data.notes??null,p_items:p.data.items,p_user_id:user.id});
  if(error)return c.json({success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|sama/.test(error.message)?error.message:"Gagal memproses transfer stok."},400);return c.json({success:true,data},201);
 });
+
+inventoryRoutes.get("/forecast", async (c) => {
+  const { user } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const rawDays = c.req.query("days") ?? "30";
+  if (!["7", "30", "90"].includes(rawDays)) return c.json({ success: false, message: "Periode harus 7, 30, atau 90 hari." }, 400);
+  const { data, error } = await createAdminClient(c.env).rpc("owner_insights_forecast_v1", {
+    p_tenant_id: user.tenant_id,
+    p_days: Number(rawDays)
+  });
+  if (error || !data || typeof data !== "object") {
+    console.error("Inventory forecast RPC failed", { code: error?.code ?? "empty_result" });
+    return c.json({ success: false, message: "Gagal memuat forecast stok." }, 500);
+  }
+  const result = data as { days?: number; forecast?: unknown[] };
+  return c.json({ success: true, data: { days: result.days ?? Number(rawDays), items: result.forecast ?? [] } });
+});
+
 inventoryRoutes.get("/valuation",async c=>{
  const {user,subscription}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const {data,error}=await createAdminClient(c.env).rpc("inventory_valuation_summary_v1",{p_tenant_id:user.tenant_id});

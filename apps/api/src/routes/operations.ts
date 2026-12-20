@@ -52,6 +52,26 @@ routes.get("/audit-logs", async (c) => {
   return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })) });
 });
 
+
+routes.get("/owner/insights", async (c) => {
+  const { user, subscription } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const rawDays = c.req.query("days") ?? "30";
+  if (!["7", "30", "90"].includes(rawDays)) return c.json({ success: false, message: "Periode harus 7, 30, atau 90 hari." }, 400);
+  const days = Number(rawDays);
+  const { data, error } = await createAdminClient(c.env).rpc("owner_insights_forecast_v1", {
+    p_tenant_id: user.tenant_id,
+    p_days: days
+  });
+  if (error || !data || typeof data !== "object") {
+    console.error("Owner insights RPC failed", { code: error?.code ?? "empty_result" });
+    return c.json({ success: false, message: "Gagal memuat analisis bisnis." }, 500);
+  }
+  const result = data as Record<string, unknown>;
+  if (subscription.plan?.allow_stock_transfer !== true) result.sales_performance = [];
+  return c.json({ success: true, data: result });
+});
+
 routes.get("/owner/summary", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
