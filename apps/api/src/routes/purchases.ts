@@ -11,6 +11,7 @@ const supplierSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable()
 });
 const purchaseSchema = z.object({
+  idempotency_key: z.string().optional(),
   location_id: z.string().uuid(),
   supplier_id: z.string().uuid().optional().nullable(),
   supplier_invoice: z.string().trim().max(80).optional().nullable(),
@@ -28,6 +29,7 @@ const purchaseOrderSchema = purchaseSchema.extend({
   status: z.enum(["DRAFT", "ORDERED"]).default("ORDERED")
 });
 const receiveSchema = z.object({
+  idempotency_key: z.string().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
   items: z.array(z.object({
     product_id: z.string().uuid(),
