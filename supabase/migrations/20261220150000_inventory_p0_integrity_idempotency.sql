@@ -100,19 +100,33 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='process_sale_transaction'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_location_id uuid, p_user_id uuid, p_invoice_number text, p_customer_name text, p_customer_phone text, p_payment_method text, p_offline_sync_id text, p_items jsonb, p_is_offline_sync boolean';
   IF v_def IS NOT NULL THEN
-    IF pg_catalog.position('AND p.is_active = TRUE\n    FOR SHARE;' IN v_def)=0 THEN
-      RAISE EXCEPTION 'process_sale_transaction: products FOR SHARE target missing.';
+    IF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
+    FOR SHARE;') > 0 THEN
+      v_def:=pg_catalog.replace(v_def,
+        'AND p.is_active = TRUE
+    FOR SHARE;',
+        'AND p.is_active = TRUE
+    FOR UPDATE;');
+    ELSIF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
+    FOR UPDATE;') = 0 THEN
+      RAISE EXCEPTION 'process_sale_transaction: products lock target missing.';
     END IF;
-    v_def:=pg_catalog.replace(v_def,
-      'AND p.is_active = TRUE\n    FOR SHARE;',
-      'AND p.is_active = TRUE\n    FOR UPDATE;');
-    IF pg_catalog.position('AND p.is_active = TRUE\n    FOR UPDATE;' IN v_def)=0
-      OR pg_catalog.position('FROM public.tenants AS t\n  WHERE t.id = p_tenant_id\n  FOR SHARE;' IN v_def)=0
-      OR pg_catalog.position('FROM public.users AS u\n  WHERE u.id = p_user_id\n    AND u.tenant_id = p_tenant_id\n    AND u.is_active = TRUE\n  FOR SHARE;' IN v_def)=0
-      OR pg_catalog.position('FROM public.locations AS l\n  WHERE l.id = p_location_id\n    AND l.tenant_id = p_tenant_id\n  FOR SHARE;' IN v_def)=0 THEN
+    IF pg_catalog.strpos(v_def, 'AND p.is_active = TRUE
+    FOR UPDATE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.tenants AS t
+  WHERE t.id = p_tenant_id
+  FOR SHARE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.users AS u
+  WHERE u.id = p_user_id
+    AND u.tenant_id = p_tenant_id
+    AND u.is_active = TRUE
+  FOR SHARE;') = 0
+      OR pg_catalog.strpos(v_def, 'FROM public.locations AS l
+  WHERE l.id = p_location_id
+    AND l.tenant_id = p_tenant_id
+  FOR SHARE;') = 0 THEN
       RAISE EXCEPTION 'process_sale_transaction: rewritten lock contract invalid.';
     END IF;
-    IF pg_catalog.position('expected_qty' IN v_def)=0 OR pg_catalog.position('STOCK_OPNAME' IN v_def)=0 THEN RAISE EXCEPTION 'Bulk opname rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
@@ -122,6 +136,17 @@ BEGIN
   WHERE n.nspname='public' AND p.proname='process_bulk_stock_opname'
     AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_tenant_id uuid, p_location_id uuid, p_items jsonb, p_notes text, p_user_id uuid';
   IF v_def IS NOT NULL THEN
+    v_def:=pg_catalog.replace(v_def,
+      'AS x(product_id UUID,counted_qty BIGINT)',
+      'AS x(product_id UUID,counted_qty BIGINT,expected_qty BIGINT)');
+    v_def:=pg_catalog.replace(v_def,
+      '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty',
+      '    SELECT x.product_id,x.counted_qty::INTEGER AS counted_qty,x.expected_qty');
+    IF pg_catalog.strpos(v_def, 'AS x(product_id UUID,counted_qty BIGINT)')=0
+      OR pg_catalog.strpos(v_def, 'IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;')=0
+      OR pg_catalog.strpos(v_def, '''OPNAME''')=0 THEN
+      RAISE EXCEPTION 'Bulk opname rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       'AS x(product_id UUID,counted_qty BIGINT)',
       'AS x(product_id UUID,counted_qty BIGINT,expected_qty BIGINT)');
@@ -138,6 +163,9 @@ BEGIN
       RAISE EXCEPTION ''Stok berubah saat opname berlangsung. Muat ulang stok lalu hitung kembali.'';
     END IF;');
     v_def:=pg_catalog.replace(v_def,'''OPNAME''','''STOCK_OPNAME''');
+    IF pg_catalog.strpos(v_def, 'expected_qty')=0 OR pg_catalog.strpos(v_def, '''STOCK_OPNAME''')=0 THEN
+      RAISE EXCEPTION 'Bulk opname rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       'INSERT INTO public.team_activities (tenant_id,entity_type,title,notes,priority,created_by)
     VALUES (p_tenant_id,''STOCK_OPNAME'',',
@@ -151,6 +179,13 @@ BEGIN
   FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
   WHERE n.nspname='public' AND p.proname='process_sales_stock_return__pre_subscription_gate';
   IF v_def IS NOT NULL THEN
+    IF pg_catalog.strpos(v_def, '  SELECT l.type,l.is_locked INTO v_sales_type,v_sales_locked FROM public.locations l
+    WHERE l.id=p_sales_location_id AND l.tenant_id=p_tenant_id FOR UPDATE;
+  SELECT l.type,l.is_locked INTO v_warehouse_type,v_warehouse_locked FROM public.locations l
+    WHERE l.id=p_warehouse_location_id AND l.tenant_id=p_tenant_id FOR UPDATE;')=0
+      AND pg_catalog.strpos(v_def, 'ORDER BY l.id FOR UPDATE')=0 THEN
+      RAISE EXCEPTION 'ORDER BY l.id FOR UPDATE rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '  SELECT l.type,l.is_locked INTO v_sales_type,v_sales_locked FROM public.locations l
     WHERE l.id=p_sales_location_id AND l.tenant_id=p_tenant_id FOR UPDATE;
@@ -164,6 +199,9 @@ BEGIN
     ELSIF v_location.id=p_warehouse_location_id THEN v_warehouse_type:=v_location.type;v_warehouse_locked:=v_location.is_locked;
     END IF;
   END LOOP;');
+    IF pg_catalog.strpos(v_def, 'ORDER BY l.id FOR UPDATE')=0 THEN
+      RAISE EXCEPTION 'ORDER BY l.id FOR UPDATE rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT;',
       'v_role TEXT; v_suspended BOOLEAN; v_sales_type TEXT; v_warehouse_type TEXT; v_location RECORD;');
     v_def:=pg_catalog.replace(v_def,
@@ -175,9 +213,15 @@ BEGIN
       VALUES (p_tenant_id,p_sales_location_id,v_item.product_id,''SALES_RETURN_OUT'',v_return_id,-v_item.qty_returned,v_sales_balance+v_item.qty_damaged,
         ''Setoran sisa Sales ke gudang'',p_user_id);
     END IF;');
+    IF pg_catalog.strpos(v_def, '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,')=0 THEN
+      RAISE EXCEPTION 'SALES_DAMAGED rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,',
       '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,');
+    IF pg_catalog.strpos(v_def, '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,')=0 THEN
+      RAISE EXCEPTION 'SALES_DAMAGED rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,'SUM(','pg_catalog.sum(');
     IF pg_catalog.position('ORDER BY l.id FOR UPDATE' IN v_def)=0 OR pg_catalog.position('SALES_DAMAGED' IN v_def)=0 THEN RAISE EXCEPTION 'Sales return rewrite incomplete.'; END IF;
     EXECUTE v_def;
@@ -218,12 +262,18 @@ BEGIN
     WHERE public.location_stocks.tenant_id = EXCLUDED.tenant_id
     RETURNING quantity INTO v_balance;
     IF v_balance IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;');
+    IF pg_catalog.strpos(v_def, '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)')=0 THEN
+      RAISE EXCEPTION 'recalculate_weighted_avco rewrite target missing.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '    INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)',
       '    SELECT COALESCE(pg_catalog.sum(ls.quantity),0)::BIGINT INTO v_old_stock
       FROM public.location_stocks ls WHERE ls.tenant_id=p_tenant_id AND ls.product_id=v_item.product_id;
     SELECT p.cost_price INTO v_old_cost FROM public.products p WHERE p.id=v_item.product_id AND p.tenant_id=p_tenant_id;
     INSERT INTO public.location_stocks (tenant_id, location_id, product_id, quantity)');
+    IF pg_catalog.strpos(v_def, 'recalculate_weighted_avco')=0 THEN
+      RAISE EXCEPTION 'recalculate_weighted_avco rewrite result invalid.';
+    END IF;
     v_def:=pg_catalog.replace(v_def,
       '    INSERT INTO public.transaction_return_items',
       '    UPDATE public.products SET cost_price=public.recalculate_weighted_avco(v_old_stock,v_old_cost,v_item.qty,v_item.cost_price_snapshot)
