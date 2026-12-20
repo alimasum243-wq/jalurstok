@@ -28,7 +28,7 @@ test("AppHeader falls back to the JalurStok monogram while preserving tenant log
  assert.match(header,/src="\/logo\/jalurstok-icon\.svg"/);
  assert.match(header,/alt="JalurStok"/);
 });
-test("receipt and catalog PDFs include a subtle JalurStok attribution",async()=>{
+test("all frontend brand placements use the official PNG assets",async()=>{\n const landing=await read("apps/web/src/pages/LandingPage.tsx");\n const auth=await read("apps/web/src/pages/AuthPage.tsx");\n const admin=await read("apps/web/src/pages/AdminPage.tsx");\n const receipt=await read("apps/web/src/pages/ReceiptVerificationPage.tsx");\n assert.ok(landing.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));\n assert.ok(landing.includes("inline-flex rounded-xl bg-white px-3 py-1.5"));\n assert.ok(!landing.includes("brightness-0 invert"));\n assert.ok(auth.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));\n assert.ok(admin.includes("/logo/JalurStok_logo_tanpa_label_1800px.png"));\n assert.ok(admin.includes("/icon-192.png"));\n assert.ok(receipt.includes("/icon-192.png"));\n});\ntest("receipt and catalog PDFs include a subtle JalurStok attribution",async()=>{
  const receipt=await read("apps/web/src/lib/receipt.ts");
  const catalog=await read("apps/web/src/lib/catalog-pdf.ts");
  assert.match(receipt,/Dicatat rapi dengan JalurStok · jalurstok\.my\.id/);
