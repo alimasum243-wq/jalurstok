@@ -230,7 +230,7 @@ BEGIN
       RAISE EXCEPTION 'SALES_DAMAGED rewrite result invalid.';
     END IF;
     v_def:=pg_catalog.replace(v_def,'SUM(','pg_catalog.sum(');
-    IF pg_catalog.position('ORDER BY l.id FOR UPDATE' IN v_def)=0 OR pg_catalog.position('SALES_DAMAGED' IN v_def)=0 THEN RAISE EXCEPTION 'Sales return rewrite incomplete.'; END IF;
+    IF pg_catalog.strpos(v_def,'ORDER BY l.id FOR UPDATE')=0 OR pg_catalog.strpos(v_def,'SALES_DAMAGED')=0 THEN RAISE EXCEPTION 'Sales return rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
@@ -301,7 +301,7 @@ BEGIN
     v_def:=pg_catalog.replace(v_def,'now()','pg_catalog.now()');
     v_def:=pg_catalog.replace(v_def,'jsonb_build_object(','pg_catalog.jsonb_build_object(');
     v_def:=pg_catalog.replace(v_def,'pg_catalog.pg_catalog.','pg_catalog.');
-    IF pg_catalog.position('assert_active_subscription' IN v_def)=0 OR pg_catalog.position('is_locked' IN v_def)=0 OR pg_catalog.position('recalculate_weighted_avco' IN v_def)=0 THEN RAISE EXCEPTION 'Void sale rewrite incomplete.'; END IF;
+    IF pg_catalog.strpos(v_def,'assert_active_subscription')=0 OR pg_catalog.strpos(v_def,'is_locked')=0 OR pg_catalog.strpos(v_def,'recalculate_weighted_avco')=0 THEN RAISE EXCEPTION 'Void sale rewrite incomplete.'; END IF;
     EXECUTE v_def;
   END IF;
 
