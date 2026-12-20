@@ -11,6 +11,7 @@ on:
       - fix/thermal-receipt-verification-barcode-pos-location
       - feat/lightweight-purchases-avco
       - feat/modular-package-sales-performance
+      - feat/owner-analytics-stock-forecast
   pull_request:
     branches:
       - main

@@ -28,6 +28,7 @@ const RoleOperationsView = lazy(() => import("./components/RoleOperationsView"))
 const AuditLogsView = lazy(() => import("./components/AuditLogsView"));
 const ReconciliationView = lazy(() => import("./components/ReconciliationView"));
 const ActivitiesView = lazy(() => import("./components/ActivitiesView"));
+const OwnerAnalyticsView = lazy(() => import("./components/OwnerAnalyticsView"));
 
 interface ApiResponse<T> { message?: string; data?: T; }
 interface MeData {
@@ -37,11 +38,11 @@ interface MeData {
   access: { read_only: boolean };
   subscription?: { current_period_end?: string; status?: string; plan_id?: string; plan?: { id: string; allow_stock_transfer: boolean } | null };
 }
-type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "RECON" | "ACT";
+type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "RECON" | "ACT" | "ANALYTICS";
 const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
 const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
 const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
-const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT"];
+const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS"];
 function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   const isAllowed = (candidate: string | null): candidate is Tab =>
     Boolean(candidate && validTabs.includes(candidate as Tab) && (!allowedTabs || allowedTabs.includes(candidate as Tab)));
@@ -307,6 +308,7 @@ export default function App() {
     const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
     ...(isOwner?[
       {id:"HOME" as const,label:"Dasbor",icon:LayoutDashboard},
+      {id:"ANALYTICS" as const,label:"Analisis Bisnis",icon:Receipt},
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
       {id:"WH" as const,label:"Stok",icon:Package,active:["WH","WOPS"] as Tab[]},
       {id:"TX" as const,label:"Laporan",icon:Receipt},
@@ -346,6 +348,7 @@ export default function App() {
       
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
       <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat halaman...</div>}>
+      {tab==="ANALYTICS"&&isOwner&&<OwnerAnalyticsView/>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard showSalesFeatures={salesFeaturesEnabled} onNavigate={navigateDashboard} tenantId={String(me.tenant.id)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} remainingDays={days} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
       {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null}/ >}
