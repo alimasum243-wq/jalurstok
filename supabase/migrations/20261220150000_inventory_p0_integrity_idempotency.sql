@@ -307,16 +307,6 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.inventory_integrity_audit_v1(UUID) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.inventory_integrity_audit_v1(UUID) TO service_role;
-'
-        THEN (e.value->>''counted_qty'')::NUMERIC>2147483647 ELSE TRUE END',
-      '      OR CASE WHEN COALESCE(e.value->>''counted_qty'','''') ~ ''^[0-9]+
-      '    IF v_old_qty IS NULL THEN RAISE EXCEPTION ''Data stok tidak konsisten dengan tenant.''; END IF;
-    IF v_item.expected_qty IS NOT NULL AND v_old_qty<>v_item.expected_qty THEN
-      RAISE EXCEPTION ''Stok berubah saat opname berlangsung. Muat ulang stok lalu hitung kembali.'';
-    END IF;');
-    v_def:=pg_catalog.replace(v_def,'''OPNAME''','''STOCK_OPNAME''');
-    EXECUTE v_def;
-  END IF;
 
   -- Two location locks are acquired in one globally ordered query.
   SELECT pg_catalog.pg_get_functiondef(p.oid) INTO v_def
