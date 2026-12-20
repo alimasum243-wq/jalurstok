@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Deploy Staging Worker only
-        run: npm run deploy:api -- --env staging
+        run: npm run deploy --workspace=@jalurstok/api -- --env staging
         env:
           CLOUDFLARE_ACCOUNT_ID: 4727dc049f8ea724b272923e61ada9f8
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
