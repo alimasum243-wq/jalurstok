@@ -18,6 +18,12 @@ test("owner analytics RPC is definer-only, pinned search path, qualified and bou
   assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO service_role/i);
   assert.match(sql, /pg_catalog\.jsonb_build_object/);
   assert.match(sql, /pg_catalog\.sum/);
+  assert.match(sql, /public\.customer_returns/);
+  assert.match(sql, /public\.customer_return_items/);
+  assert.doesNotMatch(sql, /public\.transaction_returns|public\.transaction_return_items/);
+  assert.match(sql, /rt\.returned_cost/);
+  assert.doesNotMatch(sql, /rt\.return_cost/);
+  assert.match(sql, /tx\.voided_at\s+IS\s+NULL/i);
   assert.doesNotMatch(sql, /\\\\d/);
 });
 
