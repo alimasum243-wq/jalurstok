@@ -16,7 +16,7 @@ test("employee permanent deletion is owner-only, tenant-scoped and protected by 
   assert.match(route, /userId === auth\.user\.id[\s\S]*?400/);
   assert.match(route, /target\.role === "OWNER"[\s\S]*?403/);
   assert.match(route, /\.eq\("tenant_id", auth\.user\.tenant_id\)/);
-  assert.match(route, /transactions[\s\S]*?stock_ledgers[\s\S]*?stock_opnames[\s\S]*?inventory_cost_adjustments[\s\S]*?stock_purchases[\s\S]*?cash_reconciliations[\s\S]*?operating_expenses[\s\S]*?sales_deposits[\s\S]*?transaction_returns[\s\S]*?product_import_batches[\s\S]*?customer_returns[\s\S]*?team_activities[\s\S]*?tenant_audit_logs/);
+  for (const table of ["transactions", "stock_ledgers", "stock_transfers", "sales_stock_returns", "stock_opnames", "inventory_cost_adjustments", "stock_purchases", "cash_reconciliations", "operating_expenses", "sales_deposits", "transaction_returns", "product_import_batches", "inventory_idempotency_keys", "customer_returns", "team_activities", "tenant_audit_logs"]) assert.ok(route.includes(`admin.from("${table}")`), `${table} history must be checked`);
   assert.match(route, /Akun memiliki riwayat operasional sehingga tidak dapat dihapus permanen/);
   assert.match(route, /auth\.admin\.deleteUser\(userId\)/);
   assert.match(route, /action: "EMPLOYEE_DELETED"/);
