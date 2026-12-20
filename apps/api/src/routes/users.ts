@@ -73,6 +73,81 @@ routes.post("/", async (c) => {
   return c.json({ success: true, data }, 201);
 });
 
+routes.delete("/:id", async (c) => {
+  const auth = c.get("auth");
+  if (auth.user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsedId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsedId.success) return c.json({ success: false, message: "ID akun tidak valid." }, 400);
+  const userId = parsedId.data;
+  if (userId === auth.user.id) return c.json({ success: false, message: "Akun yang sedang digunakan tidak dapat dihapus." }, 400);
+
+  const admin = createAdminClient(c.env);
+  const { data: target, error: targetError } = await admin.from("users")
+    .select("*")
+    .eq("id", userId).eq("tenant_id", auth.user.tenant_id).maybeSingle();
+  if (targetError) return c.json({ success: false, message: "Gagal memeriksa akun karyawan." }, 500);
+  if (!target) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
+  if (target.role === "OWNER") return c.json({ success: false, message: "Akun Owner tidak dapat dihapus melalui pengelolaan karyawan." }, 403);
+
+  const historyChecks = await Promise.all([
+    admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("user_id", userId).limit(1),
+    admin.from("transactions").select("id").eq("tenant_id", auth.user.tenant_id).eq("voided_by", userId).limit(1),
+    admin.from("stock_ledgers").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("stock_transfers").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("sales_stock_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("stock_opnames").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("inventory_cost_adjustments").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("stock_purchases").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("cash_reconciliations").select("id").eq("tenant_id", auth.user.tenant_id).eq("reviewed_by", userId).limit(1),
+    admin.from("cash_reconciliations").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("operating_expenses").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("sales_deposits").select("id").eq("tenant_id", auth.user.tenant_id).eq("sales_user_id", userId).limit(1),
+    admin.from("transaction_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("product_import_batches").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("inventory_idempotency_keys").select("operation").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("customer_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("assigned_to", userId).limit(1),
+    admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
+    admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("completed_by", userId).limit(1),
+    admin.from("tenant_audit_logs").select("id").eq("tenant_id", auth.user.tenant_id).eq("actor_user_id", userId).limit(1)
+  ]);
+  if (historyChecks.some(result => result.error)) {
+    console.error("Employee history check failed", { userId, tenantId: auth.user.tenant_id });
+    return c.json({ success: false, message: "Riwayat operasional belum dapat diverifikasi. Akun tidak dihapus." }, 500);
+  }
+  if (historyChecks.some(result => (result.data ?? []).length > 0)) {
+    return c.json({ success: false, message: "Akun memiliki riwayat operasional sehingga tidak dapat dihapus permanen. Gunakan Nonaktifkan agar arsip nota dan audit tetap utuh." }, 409);
+  }
+
+  const { error: profileDeleteError } = await admin.from("users").delete()
+    .eq("id", userId).eq("tenant_id", auth.user.tenant_id);
+  if (profileDeleteError) {
+    console.error("Employee profile deletion failed", { userId, code: profileDeleteError.code });
+    return c.json({ success: false, message: "Akun karyawan gagal dihapus." }, 500);
+  }
+
+  const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);
+  if (authDeleteError) {
+    const { error: restoreError } = await admin.from("users").insert({
+      ...target
+    });
+    if (restoreError) console.error("Employee profile rollback failed after auth deletion error", { userId, code: restoreError.code });
+    console.error("Employee auth deletion failed", { userId });
+    return c.json({ success: false, message: restoreError
+      ? "Penghapusan akun gagal dan pemulihan profil memerlukan bantuan administrator."
+      : "Akun autentikasi gagal dihapus. Profil karyawan telah dipulihkan." }, 500);
+  }
+
+  if (!(await writeTenantAuditLog(c.env, {
+    tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_DELETED",
+    entityType: "user", entityId: userId,
+    summary: "Akun karyawan dihapus: " + target.name,
+    metadata: { role: target.role, email: target.email }
+  }))) return c.json({ success: false, message: "Akun terhapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+
+  return c.json({ success: true, message: "Akun karyawan berhasil dihapus." });
+});
+
 routes.patch("/:id", async (c) => {
   const auth = c.get("auth");
   if (auth.user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
