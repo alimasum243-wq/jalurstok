@@ -74,7 +74,7 @@ top_margin AS (
       'margin_percent', CASE WHEN net_revenue > 0 THEN pg_catalog.round(((net_revenue-net_cogs)/net_revenue)*100,2) ELSE 0 END
     ) AS row_data, net_revenue-net_cogs AS gross_profit
     FROM product_metrics WHERE net_qty_sold > 0
-    ORDER BY net_revenue-net_cogs DESC LIMIT 10
+    ORDER BY CASE WHEN net_revenue > 0 THEN (net_revenue-net_cogs)/net_revenue ELSE 0 END DESC, net_revenue-net_cogs DESC LIMIT 10
   ) x
 ),
 top_revenue AS (
@@ -109,10 +109,10 @@ forecast AS (
       'product_id', id, 'name', name, 'sku', sku, 'base_unit', base_unit,
       'total_stock', total_stock, 'incoming_qty', incoming_qty,
       'net_qty_sold', net_qty_sold,
-      'avg_daily_sold', pg_catalog.round(net_qty_sold / (SELECT days FROM params), 3),
+      'avg_daily_sold', pg_catalog.round(GREATEST(0, net_qty_sold / (SELECT days FROM params)), 3),
       'days_of_stock', CASE WHEN net_qty_sold > 0 THEN pg_catalog.round(total_stock / (net_qty_sold / (SELECT days FROM params)), 1) ELSE NULL END,
-      'suggested_min_stock', pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 7),
-      'suggested_order_qty', GREATEST(0, pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 21) - total_stock - incoming_qty),
+      'suggested_min_stock', GREATEST(0, pg_catalog.ceil((net_qty_sold / (SELECT days FROM params)) * 7)),
+      'suggested_order_qty', GREATEST(0, pg_catalog.ceil(GREATEST(0, net_qty_sold / (SELECT days FROM params)) * 21) - total_stock - incoming_qty),
       'urgency', CASE
         WHEN total_stock <= 0 AND net_qty_sold > 0 THEN 'Habis'
         WHEN net_qty_sold > 0 AND total_stock / (net_qty_sold / (SELECT days FROM params)) < 7 THEN 'Kritis'
