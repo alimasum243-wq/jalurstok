@@ -59,6 +59,17 @@ test("stock RPC rewrites preserve deterministic locks and ledger mathematics",as
  assert.equal((bulk.match(/pg_catalog\.replace\(v_def,/g)||[]).length,5,"bulk opname fragments are replaced exactly once");
  assert.ok(bulk.indexOf("-- Verify the rewritten function")>firstReplace);
  assert.ok(bulk.indexOf("EXECUTE v_def;")>bulk.indexOf("-- Verify the rewritten function"));
+ assert.ok(bulk.includes("VALUES (p_tenant_id,''OPNAME'',"),"bulk pre-replace activity target uses original OPNAME text");
+ assert.ok(!bulk.includes("VALUES (p_tenant_id,''STOCK_OPNAME'',"),"bulk pre-replace target must not expect rewritten STOCK_OPNAME text");
+ const voidStart=sql.indexOf("-- Sale void:");
+ const voidEnd=sql.indexOf("-- Existing wrappers",voidStart);
+ const voidBlock=sql.slice(voidStart,voidEnd);
+ const avcoReplace=voidBlock.indexOf("v_def:=pg_catalog.replace(v_def,\n        '    INSERT INTO public.transaction_return_items'");
+ const avcoAssert=voidBlock.indexOf("IF pg_catalog.strpos(v_def, 'recalculate_weighted_avco')=0");
+ assert.ok(avcoReplace>=0 && avcoAssert>avcoReplace,"AVCO result assertion must follow the replace that inserts recalculate_weighted_avco");
+ assert.match(voidBlock,/IF pg_catalog\.strpos\(v_def, 'SELECT l\.is_locked INTO v_locked FROM public\.locations l'\)=0/);
+ assert.match(voidBlock,/IF pg_catalog\.strpos\(v_def, 'UPDATE public\.products SET cost_price=public\.recalculate_weighted_avco'\)=0/);
+
  const orderedRewriteBlocks=[
   ["-- Lock product rows exclusively","-- Bulk opname"],
   ["-- Two location locks","-- Sale void:"],
