@@ -6,6 +6,7 @@ import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
 
 const routes = new Hono<{Bindings:Bindings;Variables:Variables}>();
 const schema=z.object({
+  idempotency_key:z.string().optional(),
   location_id:z.string().uuid(),
   notes:z.string().trim().max(2000).optional().nullable(),
   items:z.array(z.object({product_id:z.string().uuid(),counted_qty:z.number().int().min(0).max(2147483647),expected_qty:z.number().int().min(0).max(2147483647).optional()})).min(1).max(200)
