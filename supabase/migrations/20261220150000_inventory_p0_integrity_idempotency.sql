@@ -158,6 +158,9 @@ BEGIN
       VALUES (p_tenant_id,p_sales_location_id,v_item.product_id,''SALES_RETURN_OUT'',v_return_id,-v_item.qty_returned,v_sales_balance+v_item.qty_damaged,
         ''Setoran sisa Sales ke gudang'',p_user_id);
     END IF;');
+    v_def:=pg_catalog.replace(v_def,
+      '''SALES_DAMAGED'',v_return_id,0,v_sales_balance,',
+      '''SALES_DAMAGED'',v_return_id,-v_item.qty_damaged,v_sales_balance,');
     v_def:=pg_catalog.replace(v_def,'SUM(','pg_catalog.sum(');
     EXECUTE v_def;
   END IF;
