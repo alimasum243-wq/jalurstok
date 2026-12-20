@@ -238,23 +238,36 @@ BEGIN
     WHERE s.tenant_id=p_tenant_id AND s.quantity<0;
   SELECT pg_catalog.count(*) INTO v_negative_cost FROM public.products p
     WHERE p.tenant_id=p_tenant_id AND p.cost_price<0;
+  WITH pairs AS (
+    SELECT s.product_id,s.location_id FROM public.location_stocks s WHERE s.tenant_id=p_tenant_id
+    UNION
+    SELECT l.product_id,l.location_id FROM public.stock_ledgers l WHERE l.tenant_id=p_tenant_id
+  )
   SELECT pg_catalog.count(*) INTO v_drift_count FROM (
-    SELECT s.product_id,s.location_id FROM public.location_stocks s
-    LEFT JOIN public.stock_ledgers l ON l.tenant_id=s.tenant_id AND l.location_id=s.location_id AND l.product_id=s.product_id
-    WHERE s.tenant_id=p_tenant_id
-    GROUP BY s.product_id,s.location_id,s.quantity
-    HAVING s.quantity<>COALESCE(pg_catalog.sum(l.qty_change),0)
+    SELECT k.product_id,k.location_id
+    FROM pairs k
+    LEFT JOIN public.location_stocks s ON s.tenant_id=p_tenant_id AND s.product_id=k.product_id AND s.location_id=k.location_id
+    LEFT JOIN public.stock_ledgers l ON l.tenant_id=p_tenant_id AND l.product_id=k.product_id AND l.location_id=k.location_id
+    GROUP BY k.product_id,k.location_id,s.quantity
+    HAVING COALESCE(s.quantity,0)<>COALESCE(pg_catalog.sum(l.qty_change),0)
   ) d;
+  WITH pairs AS (
+    SELECT s.product_id,s.location_id FROM public.location_stocks s WHERE s.tenant_id=p_tenant_id
+    UNION
+    SELECT l.product_id,l.location_id FROM public.stock_ledgers l WHERE l.tenant_id=p_tenant_id
+  )
   SELECT COALESCE(pg_catalog.jsonb_agg(x.row_data),'[]'::JSONB) INTO v_drift_sample FROM (
     SELECT pg_catalog.jsonb_build_object('product_id',d.product_id,'location_id',d.location_id,
       'stock_qty',d.stock_qty,'ledger_qty',d.ledger_qty) AS row_data
     FROM (
-      SELECT s.product_id,s.location_id,s.quantity AS stock_qty,COALESCE(pg_catalog.sum(l.qty_change),0) AS ledger_qty
-      FROM public.location_stocks s LEFT JOIN public.stock_ledgers l
-        ON l.tenant_id=s.tenant_id AND l.location_id=s.location_id AND l.product_id=s.product_id
-      WHERE s.tenant_id=p_tenant_id GROUP BY s.product_id,s.location_id,s.quantity
-      HAVING s.quantity<>COALESCE(pg_catalog.sum(l.qty_change),0)
-      ORDER BY s.product_id,s.location_id LIMIT 20
+      SELECT k.product_id,k.location_id,COALESCE(s.quantity,0) AS stock_qty,
+        COALESCE(pg_catalog.sum(l.qty_change),0) AS ledger_qty
+      FROM pairs k
+      LEFT JOIN public.location_stocks s ON s.tenant_id=p_tenant_id AND s.product_id=k.product_id AND s.location_id=k.location_id
+      LEFT JOIN public.stock_ledgers l ON l.tenant_id=p_tenant_id AND l.product_id=k.product_id AND l.location_id=k.location_id
+      GROUP BY k.product_id,k.location_id,s.quantity
+      HAVING COALESCE(s.quantity,0)<>COALESCE(pg_catalog.sum(l.qty_change),0)
+      ORDER BY k.product_id,k.location_id LIMIT 20
     ) d
   ) x;
   SELECT pg_catalog.count(*) INTO v_barcode_count FROM (
