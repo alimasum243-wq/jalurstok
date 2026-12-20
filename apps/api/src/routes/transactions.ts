@@ -5,6 +5,7 @@ import { mapCheckoutRpcError } from "../lib/checkout-policy.mjs";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
 import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
+import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
 
 const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const checkoutSchema = z.object({
@@ -104,6 +105,7 @@ txRoutes.get("/summary", async (c) => {
 
 
 const customerReturnSchema = z.object({
+  idempotency_key: z.string().optional(),
   return_location_id: z.string().uuid(),
   reason: z.string().trim().min(1).max(500),
   settlement_type: z.enum(["CASH_REFUND", "NON_CASH_REFUND", "EXCHANGE"]),
@@ -129,27 +131,28 @@ txRoutes.post("/:id/returns", async (c) => {
   if (locationError) return c.json({ success: false, message: "Gagal memeriksa lokasi retur." }, 500);
   if (!targetLocation) return c.json({ success: false, message: "Lokasi retur tidak ditemukan." }, 404);
   if (targetLocation.is_locked) return c.json({ success: false, message: "Lokasi retur sedang dikunci." }, 409);
-  const { data, error } = await admin.rpc("process_customer_return", {
-    p_tenant_id: user.tenant_id, p_user_id: user.id, p_transaction_id: id.data,
-    p_return_location_id: parsed.data.return_location_id, p_reason: parsed.data.reason,
-    p_items: parsed.data.items, p_settlement_type: parsed.data.settlement_type,
-    p_refund_payment_method: parsed.data.refund_payment_method ?? null
-  });
-  if (error) return c.json({ success: false, message: error.message || "Retur gagal diproses." }, 400);
-  return c.json({ success: true, data }, 201);
+  const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
+  const payload={transaction_id:id.data,...parsed.data};
+  const result=await runIdempotent(admin,user,"transactions.return",key.key,payload,async()=>{const {data,error}=await admin.rpc("process_customer_return",{
+    p_tenant_id:user.tenant_id,p_user_id:user.id,p_transaction_id:id.data,
+    p_return_location_id:parsed.data.return_location_id,p_reason:parsed.data.reason,p_items:parsed.data.items,
+    p_settlement_type: parsed.data.settlement_type, p_refund_payment_method: parsed.data.refund_payment_method ?? null
+  });if(error)return {status:400,body:{success:false,message:error.message||"Retur gagal diproses."}};return {status:201,body:{success:true,data}};});
+  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
 txRoutes.post("/:id/void", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya Pemilik yang dapat membatalkan transaksi." }, 403);
   const id = z.string().uuid().safeParse(c.req.param("id"));
-  const body = z.object({ reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
+  const body = z.object({ idempotency_key: z.string().optional(), reason: z.string().trim().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
   if (!id.success || !body.success) return c.json({ success: false, message: "ID transaksi dan alasan pembatalan wajib valid." }, 400);
-  const { data, error } = await createAdminClient(c.env).rpc("void_sale_transaction", {
-    p_tenant_id: user.tenant_id, p_transaction_id: id.data, p_user_id: user.id, p_reason: body.data.reason
-  });
-  if (error) return c.json({ success: false, message: /tidak ditemukan|sudah pernah|alasan|Owner|usaha|item/i.test(error.message) ? error.message : "Pembatalan transaksi gagal diproses." }, 400);
-  return c.json({ success: true, data });
+  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,body.data);if(key.error)return c.json({success:false,message:key.error},400);
+  const payload={transaction_id:id.data,...body.data};
+  const result=await runIdempotent(admin,user,"transactions.void",key.key,payload,async()=>{const {data,error}=await admin.rpc("void_sale_transaction",{
+    p_tenant_id:user.tenant_id,p_transaction_id:id.data,p_user_id:user.id,p_reason:body.data.reason
+  });if(error)return {status:400,body:{success:false,message:/tidak ditemukan|sudah pernah|alasan|Owner|usaha|item/i.test(error.message)?error.message:"Pembatalan transaksi gagal diproses."}};return {status:200,body:{success:true,data}};});
+  return c.json(result.body,result.status as 200|400|409|500);
 });
 
 txRoutes.get("/", async (c) => {

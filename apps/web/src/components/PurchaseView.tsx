@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
 import { Camera } from "lucide-react";
@@ -34,6 +34,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
  const [expectedDate,setExpectedDate]=useState("");
  const [receivingPurchaseId,setReceivingPurchaseId]=useState<string|null>(null);
  const [receiveAmounts,setReceiveAmounts]=useState<Record<string,string>>({});
+ const purchaseKey=useRef(crypto.randomUUID());
+ const receiveKeys=useRef(new Map<string,string>());
 
  function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");setSuccess("Produk ditemukan: "+product.name);}
  async function load(){
@@ -65,10 +67,10 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
   setBusy(true);setError("");setSuccess("");
   try{
    const payload={location_id:locationId,supplier_id:supplierId||null,supplier_invoice:invoice||null,notes:notes||null,items:items.map(x=>({product_id:x.product_id,qty_input:Number(x.qty_input),use_purchase_unit:x.use_purchase_unit,unit_cost:x.unit_cost.trim()?Number(x.unit_cost):null}))};
-   const r=await apiFetch<Api<{purchase_id:string}>>(mode==="po"?"/api/purchases/orders":"/api/purchases",{method:"POST",body:JSON.stringify(mode==="po"?{...payload,status:"ORDERED",expected_date:expectedDate||null}:payload)});
+   const r=await apiFetch<Api<{purchase_id:string}>>(mode==="po"?"/api/purchases/orders":"/api/purchases",{method:"POST",headers:{"Idempotency-Key":purchaseKey.current},body:JSON.stringify(mode==="po"?{...payload,status:"ORDERED",expected_date:expectedDate||null}:payload)});
    if(!r.ok)throw new Error(r.data.message||"Pembelian gagal disimpan.");
    setSuccess(mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.");
-   setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");setExpectedDate("");
+   setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");setExpectedDate("");purchaseKey.current=crypto.randomUUID();
    await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
  }
@@ -77,9 +79,9 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
   try{
    const receiveItems=row.items.map(item=>({product_id:item.product_id,qty_receive_base:Number(receiveAmounts[item.id]??(item.qty_base-item.qty_received_base))})).filter(item=>item.qty_receive_base>0);
    if(!receiveItems.length)throw new Error("Masukkan jumlah barang yang diterima.");
-   const r=await apiFetch<Api<unknown>>("/api/purchases/"+row.id+"/receive",{method:"POST",body:JSON.stringify({items:receiveItems,notes:"Penerimaan barang dari PO"})});
+   const receiveKey=receiveKeys.current.get(row.id)??crypto.randomUUID();receiveKeys.current.set(row.id,receiveKey);const r=await apiFetch<Api<unknown>>("/api/purchases/"+row.id+"/receive",{method:"POST",headers:{"Idempotency-Key":receiveKey},body:JSON.stringify({items:receiveItems,notes:"Penerimaan barang dari PO"})});
    if(!r.ok)throw new Error(r.data.message||"Penerimaan barang gagal.");
-   setSuccess("Penerimaan barang berhasil dicatat.");setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
+   setSuccess("Penerimaan barang berhasil dicatat.");receiveKeys.current.delete(row.id);setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Penerimaan barang gagal.");}finally{setBusy(false);}
  }
  async function cancelPurchase(id:string){

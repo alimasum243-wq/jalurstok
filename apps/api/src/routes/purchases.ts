@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
+import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
 
 const purchaseRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const supplierSchema = z.object({
@@ -10,6 +11,7 @@ const supplierSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable()
 });
 const purchaseSchema = z.object({
+  idempotency_key: z.string().optional(),
   location_id: z.string().uuid(),
   supplier_id: z.string().uuid().optional().nullable(),
   supplier_invoice: z.string().trim().max(80).optional().nullable(),
@@ -27,6 +29,7 @@ const purchaseOrderSchema = purchaseSchema.extend({
   status: z.enum(["DRAFT", "ORDERED"]).default("ORDERED")
 });
 const receiveSchema = z.object({
+  idempotency_key: z.string().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
   items: z.array(z.object({
     product_id: z.string().uuid(),
@@ -130,22 +133,13 @@ purchaseRoutes.post("/orders", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseOrderSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pesanan pembelian tidak valid." }, 400);
-  const { data, error } = await createAdminClient(c.env).rpc("create_purchase_order", {
-    p_tenant_id: user.tenant_id,
-    p_location_id: parsed.data.location_id,
-    p_supplier_id: parsed.data.supplier_id ?? null,
-    p_supplier_invoice: parsed.data.supplier_invoice ?? null,
-    p_notes: parsed.data.notes ?? null,
-    p_expected_date: parsed.data.expected_date ?? null,
-    p_items: parsed.data.items,
-    p_user_id: user.id,
-    p_status: parsed.data.status
-  });
-  if (error) {
-    const known = /Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|pesanan|harga beli|satuan dasar/i.test(error.message);
-    return c.json({ success: false, message: known ? error.message : "Pesanan pembelian gagal dibuat." }, 400);
-  }
-  return c.json({ success: true, data }, 201);
+  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
+  const result=await runIdempotent(admin,user,"purchases.orders",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("create_purchase_order",{
+    p_tenant_id:user.tenant_id,p_location_id:parsed.data.location_id,p_supplier_id:parsed.data.supplier_id??null,
+    p_supplier_invoice:parsed.data.supplier_invoice??null,p_notes:parsed.data.notes??null,
+    p_expected_date:parsed.data.expected_date??null,p_items:parsed.data.items,p_user_id:user.id,p_status:parsed.data.status
+  });if(error){const known=/Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|pesanan|harga beli|satuan dasar/i.test(error.message);return {status:400,body:{success:false,message:known?error.message:"Pesanan pembelian gagal dibuat."}};}return {status:201,body:{success:true,data}};});
+  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
 purchaseRoutes.post("/:id/receive", async c => {
@@ -153,19 +147,12 @@ purchaseRoutes.post("/:id/receive", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = receiveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data penerimaan barang tidak valid." }, 400);
-  const { data, error } = await createAdminClient(c.env).rpc("receive_stock_purchase_items", {
-    p_tenant_id: user.tenant_id,
-    p_purchase_id: c.req.param("id"),
-    p_items: parsed.data.items,
-    p_user_id: user.id,
-    p_notes: parsed.data.notes ?? null
-  });
-  if (error) {
-    const conflict = /over-receive|melebihi sisa|Status pesanan|tidak dapat menerima|tidak ditemukan|dikunci|Saldo stok|tenant tidak konsisten/i.test(error.message);
-    const known = conflict || /Usaha|Langganan|Pengguna|Produk|penerimaan|Jumlah|duplikat/i.test(error.message);
-    return c.json({ success: false, message: known ? error.message : "Penerimaan barang gagal diproses." }, conflict ? 409 : 400);
-  }
-  return c.json({ success: true, data }, 201);
+  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
+  const payload={purchase_id:c.req.param("id"),...parsed.data};
+  const result=await runIdempotent(admin,user,"purchases.receive",key.key,payload,async()=>{const {data,error}=await admin.rpc("receive_stock_purchase_items",{
+    p_tenant_id:user.tenant_id,p_purchase_id:c.req.param("id"),p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null
+  });if(error){const conflict=/over-receive|melebihi sisa|Status pesanan|tidak dapat menerima|tidak ditemukan|dikunci|Saldo stok|tenant tidak konsisten/i.test(error.message);const known=conflict||/Usaha|Langganan|Pengguna|Produk|penerimaan|Jumlah|duplikat/i.test(error.message);return {status:conflict?409:400,body:{success:false,message:known?error.message:"Penerimaan barang gagal diproses."}};}return {status:201,body:{success:true,data}};});
+  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
 purchaseRoutes.patch("/:id/cancel", async c => {
@@ -188,20 +175,12 @@ purchaseRoutes.post("/", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pembelian tidak valid." }, 400);
-  const { data, error } = await createAdminClient(c.env).rpc("process_stock_purchase", {
-    p_tenant_id: user.tenant_id,
-    p_location_id: parsed.data.location_id,
-    p_supplier_id: parsed.data.supplier_id ?? null,
-    p_supplier_invoice: parsed.data.supplier_invoice ?? null,
-    p_notes: parsed.data.notes ?? null,
-    p_items: parsed.data.items,
-    p_user_id: user.id
-  });
-  if (error) {
-    const known = /Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|stok|pembelian|konversi/i.test(error.message);
-    return c.json({ success: false, message: known ? error.message : "Pembelian gagal diproses." }, 400);
-  }
-  return c.json({ success: true, data }, 201);
+  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
+  const result=await runIdempotent(admin,user,"purchases.direct",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("process_stock_purchase",{
+    p_tenant_id:user.tenant_id,p_location_id:parsed.data.location_id,p_supplier_id:parsed.data.supplier_id??null,
+    p_supplier_invoice:parsed.data.supplier_invoice??null,p_notes:parsed.data.notes??null,p_items:parsed.data.items,p_user_id:user.id
+  });if(error){const known=/Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|stok|pembelian|konversi/i.test(error.message);return {status:400,body:{success:false,message:known?error.message:"Pembelian gagal diproses."}};}return {status:201,body:{success:true,data}};});
+  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
 export default purchaseRoutes;
