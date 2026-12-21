@@ -55,10 +55,10 @@ test("API route console errors never log raw external error messages", async () 
     "apps/api/src/routes/auth.ts"
   ]) {
     const source = await read(path);
-    const consoleErrorCalls = source.match(/console\\.error\\([\\s\\S]*?\\);/g) ?? [];
+    const consoleErrorCalls = source.match(/console\.error\([\s\S]*?\);/g) ?? [];
     assert.ok(consoleErrorCalls.length > 0, path + " should retain structured failure logging");
     for (const call of consoleErrorCalls) {
-      assert.doesNotMatch(call, /\\berror\\s*\\.\\s*message\\b|\\w+Error\\s*\\.\\s*message\\b/, path + " must not log raw error.message");
+      assert.doesNotMatch(call, /\berror\s*\.\s*message\b|\w+Error\s*\.\s*message\b/, path + " must not log raw error.message");
       assert.match(call, /operation:/, path + " logs must include an operation name");
       assert.match(call, /code:/, path + " logs must include an error code");
       assert.match(call, /status:/, path + " logs must include the HTTP status");
