@@ -93,7 +93,7 @@ export default function AdminPage(){
     if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
     const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
     setLoading(true);setError("");
-    try{const {error:loginError}=await supabase.auth.signInWithPassword({email:email.trim(),password},{captchaToken:token||undefined});if(loginError)throw new Error("Email atau kata sandi tidak valid.");await verifyAdmin();}
+    try{const {error:loginError}=await supabase.auth.signInWithPassword({email:email.trim(),password,options:{captchaToken:token||undefined}});if(loginError)throw new Error("Email atau kata sandi tidak valid.");await verifyAdmin();}
     catch(cause){setAdmin(null);setTenants([]);setError(cause instanceof Error?cause.message:"Login Superadmin gagal.");}
     finally{setLoading(false);}
   }
