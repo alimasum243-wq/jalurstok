@@ -65,11 +65,11 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <nav aria-label="Navigasi utama" className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <a href="/" aria-label="JalurStok, beranda" className="shrink-0">
-            <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-10 w-auto max-w-[190px] object-contain sm:h-12" />
+            <img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-10 w-auto max-w-[175px] object-contain sm:h-12 sm:max-w-[210px]" />
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
-            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm">Daftar Trial 14 Hari</button>
+            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm"><span className="sm:hidden">Daftar Trial</span><span className="hidden sm:inline">Daftar Trial 14 Hari</span></button>
           </div>
         </nav>
       </header>

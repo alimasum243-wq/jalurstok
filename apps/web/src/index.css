@@ -8,7 +8,7 @@
   --color-js-canvas: #f3f6fa;
 }
 
-:root { color-scheme: light; background: var(--color-js-canvas); font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
+:root { color-scheme: light only; background: var(--color-js-canvas); font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
 
 .js-flow-surface {
   background-color: #f8fbfd;
