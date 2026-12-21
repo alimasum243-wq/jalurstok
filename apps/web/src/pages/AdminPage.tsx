@@ -26,6 +26,7 @@ type TenantStatusFilter="ALL"|"TRIAL"|"ACTIVE"|"EXPIRED"|"SUSPENDED";
 type SubscriptionDraft={plan_id:string;status:string;billing_cycle:string;end_date:string};
 const statusStyle:Record<string,string>={ACTIVE:"bg-emerald-50 text-emerald-700",TRIALING:"bg-sky-50 text-sky-700",PAST_DUE:"bg-amber-50 text-amber-800",CANCELED:"bg-slate-100 text-slate-600"};
 const formatDate=(value?:string)=>value?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium"}).format(new Date(value)):"Belum diatur";
+const money=(value:number)=>"Rp"+Number(value||0).toLocaleString("id-ID");
 const tenantStatusGroup=(tenant:AdminTenant):Exclude<TenantStatusFilter,"ALL">=>{const subscription=tenant.tenant_subscriptions?.[0];if(tenant.is_suspended)return "SUSPENDED";if(subscription?.current_period_end&&new Date(subscription.current_period_end).getTime()<Date.now())return "EXPIRED";return subscription?.status==="TRIALING"?"TRIAL":subscription?.status==="ACTIVE"?"ACTIVE":"EXPIRED";};
 
 export default function AdminPage(){
@@ -202,7 +203,7 @@ export default function AdminPage(){
       {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
       <nav aria-label="Navigasi Control Panel" className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:inline-flex sm:gap-2">
-        {tabs.map(([id,label])=><button key={id} type="button" onClick={()=>setActiveTab(id)} aria-current={activeTab===id?"page":undefined} className={"relative min-h-11 rounded-xl px-2 text-xs font-bold sm:px-5 sm:text-sm "+(activeTab===id?"bg-[#102b5c] text-white shadow-sm":"text-slate-600 hover:bg-slate-50")}>{label}{id==="feedback"&&newFeedbackCount>0&&<span className={"ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs "+(activeTab===id?"bg-white text-[#102b5c]":"bg-rose-100 text-rose-700")}>{newFeedbackCount}</span>}</button>)}
+        {tabs.map(([id,label])=><button key={id} type="button" onClick={()=>{setActiveTab(id);if(id==="system")void loadSystem();}} aria-current={activeTab===id?"page":undefined} className={"relative min-h-11 rounded-xl px-2 text-xs font-bold sm:px-5 sm:text-sm "+(activeTab===id?"bg-[#102b5c] text-white shadow-sm":"text-slate-600 hover:bg-slate-50")}>{label}{id==="feedback"&&newFeedbackCount>0&&<span className={"ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs "+(activeTab===id?"bg-white text-[#102b5c]":"bg-rose-100 text-rose-700")}>{newFeedbackCount}</span>}</button>)}
       </nav>
       {activeTab==="analytics"&&<AdminInsights activeTab="analytics" onNewCount={handleNewCount}/>}
       {activeTab==="feedback"&&<AdminInsights activeTab="feedback" onNewCount={handleNewCount}/>}
@@ -232,5 +233,18 @@ export default function AdminPage(){
       <section className="mt-5 space-y-2 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h3 className="font-bold text-[#102b5c]">Akun Staf Usaha</h3><span className="text-xs text-slate-500">{selectedTenant.active_users_count}/{selectedTenant.users_count} aktif</span></div>{usersLoading?<div className="animate-pulse space-y-2"><div className="h-14 rounded-xl bg-slate-100"/><div className="h-14 rounded-xl bg-slate-100"/></div>:<div className="space-y-2">{tenantUsers.map(user=><article key={user.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{user.name}</p><p className="truncate text-xs text-slate-500">{user.email}</p></div><div className="shrink-0 text-right"><p className="text-xs font-semibold text-slate-700">{user.role}</p><span className={"text-xs font-semibold "+(user.is_active?"text-emerald-700":"text-slate-500")}>{user.is_active?"Aktif":"Nonaktif"}</span></div></article>)}{tenantUsers.length===0&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada akun staf.</p>}</div>}</section>
       </>}
     </Modal>}
+
   </main>;
 }
+
+function SystemPanel({data,loading,onRefresh,onCleanup}:{data:SystemData|null;loading:boolean;onRefresh:()=>void;onCleanup:()=>void}){
+  return <section className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Observabilitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">Sistem</h2><p className="text-sm text-slate-600">Ringkasan error terbaru, aktivitas administrator, dan perangkat owner.</p></div><div className="flex gap-2"><button type="button" onClick={onRefresh} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button><button type="button" onClick={onCleanup} className="min-h-11 rounded-xl bg-rose-700 px-3 text-sm font-bold text-white">Bersihkan Log &gt; 30 Hari</button></div></div>
+    {loading?<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat data sistem...</div>:<>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{(["HP","TABLET","PC","UNKNOWN"] as const).map(type=><article key={type} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{type==="UNKNOWN"?"Belum tercatat":type==="TABLET"?"Tablet":type}</p><p className="mt-1 text-2xl font-extrabold text-[#102b5c]">{data?.owner_devices[type]??0}</p></article>)}</div>
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4"><h3 className="font-bold text-[#102b5c]">Error terbaru</h3>{data?.errors.map((item,index)=><article key={item.created_at+item.error_code+index} className="rounded-xl border border-slate-100 p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm text-rose-700">{item.error_code}</strong><span className="text-xs text-slate-500">{formatDate(item.created_at)}</span></div><p className="mt-1 break-all text-xs text-slate-600">{item.request_method} {item.request_path}</p><p className="mt-1 text-sm text-slate-700">{item.message}</p></article>)}{!data?.errors.length&&<p className="text-sm text-slate-500">Tidak ada error terbaru.</p>}</section>
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4"><h3 className="font-bold text-[#102b5c]">Riwayat aksi admin</h3>{data?.admin_actions.map((item,index)=><article key={item.created_at+item.action+index} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-100 p-3"><span className="text-sm font-semibold text-slate-700">{item.action}</span><span className="text-xs text-slate-500">{formatDate(item.created_at)}</span></article>)}{!data?.admin_actions.length&&<p className="text-sm text-slate-500">Belum ada riwayat aksi.</p>}</section>
+    </>}
+  </section>;
+}
+
