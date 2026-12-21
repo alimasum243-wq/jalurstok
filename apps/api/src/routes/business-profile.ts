@@ -162,7 +162,7 @@ routes.delete("/logo", async (c) => {
   const oldPath = previousObjectPath(current.logo_url, user.tenant_id);
   if (oldPath) {
     const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
-    if (error) console.error("Business logo storage cleanup failed", { operation: "business.logo.cleanup", code: error.code ?? "unknown", status: 200 });
+    if (error) console.error("Business logo storage cleanup failed", { operation: "business.logo.cleanup", code: "unknown", status: 200 });
   }
   return c.json({ success: true, data: { logo_url: null } });
 });
