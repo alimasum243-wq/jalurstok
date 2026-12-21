@@ -303,7 +303,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
         <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
         <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {labelPayment(receipt.payment)}</p></div>
-        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px]">{subscriptionStatus==="TRIALING"&&!readOnly&&<><img src="/icon-192.png" alt="JalurStok" className="mx-auto mb-1 h-7 w-7 object-contain" onError={event=>{event.currentTarget.style.display="none";}}/><p>Dibuat dengan JalurStok · jalurstok.my.id</p></>}</footer>
+        <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px] text-slate-500">Dicatat rapi dengan JalurStok · jalurstok.my.id</footer>
       </section></div>}
     </section>
     {cart.length > 0 && showCartShortcut && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
