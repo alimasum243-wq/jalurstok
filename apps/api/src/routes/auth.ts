@@ -19,7 +19,8 @@ const registerSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
   password: z.string().min(6).max(72),
-  phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid.")
+  phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid."),
+  captchaToken: z.string().trim().min(1).max(4096).optional()
 });
 
 authRoutes.post("/register-tenant", async (c) => {
@@ -32,7 +33,7 @@ authRoutes.post("/register-tenant", async (c) => {
     return c.json({ success: false, message: "Data registrasi tidak valid.", errors: validation.error.flatten().fieldErrors }, 400);
   }
 
-  const { company_name, full_name, email, password, phone } = validation.data;
+  const { company_name, full_name, email, password, phone, captchaToken } = validation.data;
   const publicClient = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
   });
@@ -41,7 +42,7 @@ authRoutes.post("/register-tenant", async (c) => {
   const { data: signUpData, error: signUpError } = await publicClient.auth.signUp({
     email,
     password,
-    options: { data: { full_name } }
+    options: { data: { full_name }, captchaToken }
   });
 
   if (signUpError || !signUpData.user) {
