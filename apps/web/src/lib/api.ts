@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 const isLocalhost = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
 export const API_URL = (
   import.meta.env.VITE_API_URL ||
-  (isLocalhost ? "http://localhost:8787" : "https://jalurstok-api.jalurstok.workers.dev")
+  (isLocalhost ? "http://localhost:8787" : "https://api.jalurstok.my.id")
 ).replace(/\/+$/, "");
 
 const API_TIMEOUT_MS = 20_000;

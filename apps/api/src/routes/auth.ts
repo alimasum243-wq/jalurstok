@@ -67,20 +67,20 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (registrationError || !registration) {
-    console.error("Tenant registration RPC failed", registrationError?.code ?? "unknown");
+    console.error("Tenant registration RPC failed", { operation: "auth.tenant.register", code: registrationError?.code ?? "unknown", status: 500 });
     const { error: cleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
     if (cleanupError) {
-      console.error("Failed to clean up unprovisioned auth user");
+      console.error("Failed to clean up unprovisioned auth user", { operation: "auth.tenant.register.cleanup_auth_user", code: cleanupError.code ?? "unknown", status: 500 });
     }
     return c.json({ success: false, message: "Pembuatan akun usaha gagal. Silakan coba kembali beberapa saat lagi." }, 500);
   }
 
   const { error: phoneUpdateError } = await admin.from("tenants").update({ phone }).eq("id", registration.tenant_id);
   if (phoneUpdateError) {
-    console.error("Tenant phone persistence failed", phoneUpdateError.code);
+    console.error("Tenant phone persistence failed", { operation: "auth.tenant.register.persist_phone", code: phoneUpdateError.code ?? "unknown", status: 500 });
     const { error: tenantCleanupError } = await admin.from("tenants").delete().eq("id", registration.tenant_id);
     const { error: userCleanupError } = await admin.auth.admin.deleteUser(signUpData.user.id);
-    if (tenantCleanupError || userCleanupError) console.error("Tenant registration cleanup incomplete", tenantCleanupError?.code ?? null, userCleanupError?.message ?? null);
+    if (tenantCleanupError || userCleanupError) console.error("Tenant registration cleanup incomplete", { operation: "auth.tenant.register.cleanup", code: tenantCleanupError?.code ?? userCleanupError?.code ?? "unknown", status: 500 });
     return c.json({ success: false, message: "Pendaftaran gagal menyimpan nomor telepon usaha. Tidak ada akun usaha yang dapat digunakan; silakan coba kembali." }, 500);
   }
 

@@ -28,8 +28,9 @@ export const platformAdminMiddleware: MiddlewareHandler<{
 
   if (error) {
     console.error("Superadmin access lookup failed", {
-      code: error.code,
-      message: error.message
+      operation: "platform_admin.access.lookup",
+      code: error.code ?? "unknown",
+      status: 500
     });
     const detail = error.code === "42501"
       ? "Database menolak akses baca ke data administrator (42501)."

@@ -42,7 +42,26 @@ test("security headers retain cache rules and permit required browser capabiliti
   ]) assert.ok(headers.includes(header), "missing header: " + header);
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
+  assert.match(headers, /connect-src[^;]*https:\/\/api\.jalurstok\.my\.id/);
   assert.match(headers, /\/sw\.js\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/index\.html\n\s+Cache-Control: no-cache/);
   assert.match(headers, /\/assets\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/);
+});
+
+test("API route console errors never log raw external error messages", async () => {
+  for (const path of [
+    "apps/api/src/routes/business-profile.ts",
+    "apps/api/src/routes/transactions.ts",
+    "apps/api/src/routes/auth.ts"
+  ]) {
+    const source = await read(path);
+    const consoleErrorCalls = source.match(/console\.error\([\s\S]*?\);/g) ?? [];
+    assert.ok(consoleErrorCalls.length > 0, path + " should retain structured failure logging");
+    for (const call of consoleErrorCalls) {
+      assert.doesNotMatch(call, /\berror\s*\.\s*message\b|\w+Error\s*\.\s*message\b/, path + " must not log raw error.message");
+      assert.match(call, /operation:/, path + " logs must include an operation name");
+      assert.match(call, /code:/, path + " logs must include an error code");
+      assert.match(call, /status:/, path + " logs must include the HTTP status");
+    }
+  }
 });

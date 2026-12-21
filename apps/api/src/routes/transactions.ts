@@ -31,7 +31,7 @@ txRoutes.get("/verify/:token", async (c) => {
   }
   const { data, error } = await createAdminClient(c.env).rpc("verify_transaction_receipt", { p_token: token });
   if (error) {
-    console.error("Receipt verification lookup failed", { code: error.code });
+    console.error("Receipt verification lookup failed", { operation: "transactions.receipt.verify", code: error.code ?? "unknown", status: 503 });
     return c.json({ success: false, message: "Verifikasi nota sedang tidak tersedia." }, 503, { "Cache-Control": "no-store" });
   }
   if (!data) return c.json({ success: false, message: "Nota tidak ditemukan atau kode verifikasi tidak cocok." }, 404, { "Cache-Control": "no-store" });
@@ -63,8 +63,8 @@ txRoutes.post("/checkout", async (c) => {
     p_is_offline_sync: false, p_cash_received: parsed.data.payment_method === "CASH" ? parsed.data.cash_received ?? null : null
   });
   if (error) {
-    console.error("POS checkout RPC failed", { code: error.code, message: error.message.slice(0, 200) });
     const failure = mapCheckoutRpcError(error.message);
+    console.error("POS checkout RPC failed", { operation: "transactions.checkout", code: error.code ?? "unknown", status: failure.status });
     return c.json({ success: false, ...failure }, failure.status);
   }
   return c.json({ success: true, data: data as Record<string, unknown> }, 201);
