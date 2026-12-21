@@ -4,6 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { API_URL } from "../lib/api";
 import { normalizeIndonesiaWhatsApp } from "../lib/whatsapp";
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
 
 interface RegisterResponse { success?: boolean; message?: string; }
 
@@ -21,19 +22,26 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
   const [msg,setMsg]=useState("");
   const [isError,setIsError]=useState(false);
   const [loading,setLoading]=useState(false);
+  const [captchaToken,setCaptchaToken]=useState("");
+  const [captchaKey,setCaptchaKey]=useState(0);
 
   async function handleResetRequest() {
+    if(TURNSTILE_SITE_KEY&&!captchaToken){setIsError(true);setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
     setLoading(true);setMsg("");setIsError(false);
-    try { const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/`}); if(error) throw error; setMsg("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam."); }
+    try { const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/`,captchaToken:token||undefined}); if(error) throw error; setMsg("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam."); }
     catch(error){setIsError(true);setMsg(error instanceof Error?`Gagal mengirim tautan reset: ${error.message}`:"Gagal mengirim tautan reset.");}
     finally{setLoading(false);}
   }
 
   async function handleSubmit(event:FormEvent) {
-    event.preventDefault();setLoading(true);setMsg("");setIsError(false);
+    event.preventDefault();
+    if(TURNSTILE_SITE_KEY&&!captchaToken){setIsError(true);setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
+    setLoading(true);setMsg("");setIsError(false);
     try {
       if(!isReg) {
-        const {error}=await supabase.auth.signInWithPassword({email,password});
+        const {error}=await supabase.auth.signInWithPassword({email,password},{captchaToken:token||undefined});
         if(error) {
           const lower=error.message.toLowerCase();
           setIsError(true);
@@ -43,7 +51,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
       }
       const normalizedPhone=normalizeIndonesiaWhatsApp(phone);
       if(!normalizedPhone||!normalizedPhone.startsWith("62")){setIsError(true);setMsg("Nomor Telepon / WhatsApp harus berupa nomor Indonesia yang valid (9–15 digit).");return;}
-      const response=await fetch(`${API_URL}/api/auth/register-tenant`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company_name:company,full_name:name,email,password,phone:normalizedPhone})});
+      const response=await fetch(`${API_URL}/api/auth/register-tenant`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company_name:company,full_name:name,email,password,phone:normalizedPhone,captchaToken:token})});
       const json=await response.json().catch(()=>({})) as RegisterResponse;
       if(!response.ok){setIsError(true);setMsg(json.message||"Pendaftaran gagal. Periksa data dan coba kembali.");return;}
       setIsReg(false);setPassword("");setMsg(json.message||"Akun usaha berhasil dibuat. Silakan masuk.");
@@ -61,7 +69,8 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
       {isReg&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Lengkap</span><input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={field}/></label>}
       <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className={field}/></label>
       {!forgot&&<label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword?"text":"password"} minLength={6} maxLength={72} autoComplete={isReg?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className={field+" pr-12"}/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>}
-      {!isReg&&!forgot&&<button type="button" onClick={()=>{setForgot(true);setMsg("");setIsError(false);}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
+      {!isReg&&!forgot&&<button type="button" onClick={()=>{setForgot(true);setCaptchaToken("");setCaptchaKey(value=>value+1);setMsg("");setIsError(false);}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
+      {TURNSTILE_SITE_KEY&&<TurnstileWidget key={captchaKey} onToken={setCaptchaToken}/>}
       {msg&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${isError?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-800"}`}>{msg}</p>}
       <button disabled={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading?"Memproses...":forgot?"Kirim tautan reset":isReg?"Buat Akun Trial":"Masuk ke JalurStok"}</button>
     {forgot&&<button type="button" onClick={()=>{setForgot(false);setMsg("");}} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
