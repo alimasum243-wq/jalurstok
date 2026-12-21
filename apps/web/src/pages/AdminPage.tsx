@@ -23,7 +23,7 @@ type TenantStatusFilter="ALL"|"TRIAL"|"ACTIVE"|"EXPIRED"|"SUSPENDED";
 type SubscriptionDraft={plan_id:string;status:string;billing_cycle:string;end_date:string};
 const statusStyle:Record<string,string>={ACTIVE:"bg-emerald-50 text-emerald-700",TRIALING:"bg-sky-50 text-sky-700",PAST_DUE:"bg-amber-50 text-amber-800",CANCELED:"bg-slate-100 text-slate-600"};
 const formatDate=(value?:string)=>value?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium"}).format(new Date(value)):"Belum diatur";
-const tenantStatusGroup=(tenant:AdminTenant):Exclude<TenantStatusFilter,"ALL">=>tenant.is_suspended?"SUSPENDED":tenant.tenant_subscriptions?.[0]?.status==="TRIALING"?"TRIAL":tenant.tenant_subscriptions?.[0]?.status==="ACTIVE"?"ACTIVE":"EXPIRED";
+const tenantStatusGroup=(tenant:AdminTenant):Exclude<TenantStatusFilter,"ALL">=>{const subscription=tenant.tenant_subscriptions?.[0];if(tenant.is_suspended)return "SUSPENDED";if(subscription?.current_period_end&&new Date(subscription.current_period_end).getTime()<Date.now())return "EXPIRED";return subscription?.status==="TRIALING"?"TRIAL":subscription?.status==="ACTIVE"?"ACTIVE":"EXPIRED";};
 
 export default function AdminPage(){
   const [email,setEmail]=useState("");
