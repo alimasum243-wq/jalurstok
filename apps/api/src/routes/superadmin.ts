@@ -33,6 +33,37 @@ async function requireAudit(c: any, action: string, tenantId?: string, metadata:
   return c.json({ success: false, message: "Pencatatan keamanan gagal. Operasi dibatalkan." }, 503);
 }
 
+
+superRoutes.post("/maintenance/cleanup-logs", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = z.object({ days: z.number().int().min(7).max(365).optional() }).strict().safeParse(body);
+  if (!parsed.success) {
+    return c.json({ success: false, message: "Rentang hari pembersihan tidak valid (7–365)." }, 400);
+  }
+
+  const days = parsed.data.days ?? 30;
+  const auditFailure = await requireAudit(c, "CLEANUP_OPERATIONAL_LOGS_REQUESTED", undefined, { days });
+  if (auditFailure) return auditFailure;
+
+  const { data, error } = await createAdminClient(c.env).rpc("cleanup_old_operational_logs_v1", {
+    p_days: days
+  });
+  if (error) {
+    console.error("Operational log cleanup failed", {
+      operation: "superadmin.maintenance.cleanup_logs",
+      code: error.code ?? "unknown",
+      status: 500
+    });
+    return c.json({ success: false, message: "Pembersihan log operasional gagal." }, 500);
+  }
+
+  if (!(await audit(c, "CLEANUP_OPERATIONAL_LOGS_SUCCEEDED", undefined, { days }))) {
+    return c.json({ success: false, message: "Pembersihan selesai, tetapi pencatatan hasil audit gagal." }, 503);
+  }
+
+  return c.json({ success: true, data: { days, result: data } });
+});
+
 superRoutes.get("/me", (c) => {
   const admin = c.get("platformAdmin");
   return c.json({ success: true, data: { id: admin.id, name: admin.name, email: admin.email, role: "PLATFORM_ADMIN" } });
