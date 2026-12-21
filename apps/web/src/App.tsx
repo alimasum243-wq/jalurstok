@@ -95,6 +95,20 @@ export default function App() {
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const [warehouseInitialTab,setWarehouseInitialTab] = useState<"products"|"inbound">("products");
   const [isOnline,setIsOnline] = useState(navigator.onLine);
+  const [showFullscreenHint,setShowFullscreenHint] = useState(()=>{
+    try {
+      return !window.matchMedia("(display-mode: standalone)").matches && localStorage.getItem("jalurstok:hide-fullscreen-hint") !== "1";
+    } catch {
+      return !window.matchMedia("(display-mode: standalone)").matches;
+    }
+  });
+  const fullscreenHintText = /Mac/i.test(navigator.userAgent)
+    ? "Tekan Ctrl + Cmd + F untuk layar penuh."
+    : "Tekan F11 untuk layar penuh.";
+  const hideFullscreenHint = useCallback(()=>{
+    try { localStorage.setItem("jalurstok:hide-fullscreen-hint","1"); } catch { /* Keep the hint hidden for this session. */ }
+    setShowFullscreenHint(false);
+  },[]);
   const handleSignOut = useCallback(async()=>{
     if(signOutLoading)return;
     setSignOutLoading(true);
@@ -341,6 +355,7 @@ export default function App() {
       <AppHeader businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} locationName={me.location?.name} isOnline={isOnline}/>
       <nav className="mx-auto hidden max-w-7xl flex-wrap items-center gap-1 px-4 pb-2 md:flex">{nav.map(item=><button key={item.id} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"relative min-h-11 rounded-lg px-4 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<div className="relative"><button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} aria-haspopup="menu" className="min-h-11 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Lainnya ▾</button>{menuOpen&&<div role="menu" className="absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl"><div className="space-y-2"><button type="button" role="menuitem" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Audit</button><button type="button" role="menuitem" onClick={()=>{setTab("RECON");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Tutup Kasir</button><button type="button" role="menuitem" onClick={()=>{setTab("ACT");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Aktivitas</button><button type="button" role="menuitem" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Perpanjangan WhatsApp</button><BugReportButton compact/><button type="button" role="menuitem" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-left text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar dari JalurStok"}</button>{signOutError&&<p role="alert" className="text-xs text-rose-700">{signOutError}</p>}</div></div>}</div>}</nav>
     </header>
+    {showFullscreenHint&&<aside className="hidden lg:flex mx-auto max-w-7xl items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600" role="note"><span>{fullscreenHintText}</span><button type="button" onClick={hideFullscreenHint} aria-label="Tutup tips layar penuh" className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-800" title="Tutup">×</button></aside>}
     <main className="js-flow-surface mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4">
       
       {me.access.read_only&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><span>Masa aktif berakhir — akun dalam mode hanya baca.</span><button type="button" onClick={()=>openWhatsAppRenewal({businessName:me.tenant.business_name,ownerEmail:me.user.email??"",plan:labelPlan(me.subscription?.plan_id),status:labelSubscription(me.subscription?.status),remainingDays:days})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 font-semibold text-white">Perpanjang / Aktifkan via WhatsApp</button></div>}
