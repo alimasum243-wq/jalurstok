@@ -20,7 +20,7 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(6).max(72),
   phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid."),
-  captchaToken: z.string().trim().max(4096).optional()
+  captchaToken: z.string().trim().min(1).max(4096).optional()
 });
 
 authRoutes.post("/register-tenant", async (c) => {
