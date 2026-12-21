@@ -48,7 +48,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase link --project-ref excrhbvkvbgjkzuwbvzc
+        run: supabase link --project-ref ${{ vars.SUPABASE_PROD_PROJECT_REF || 'excrhbvkvbgjkzuwbvzc' }}
 
       - name: Show migration history and dry-run
         env:
@@ -94,7 +94,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase link --project-ref excrhbvkvbgjkzuwbvzc
+        run: supabase link --project-ref ${{ vars.SUPABASE_PROD_PROJECT_REF || 'excrhbvkvbgjkzuwbvzc' }}
 
       - name: Repair only explicitly verified migration history
         env:
