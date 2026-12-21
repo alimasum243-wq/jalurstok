@@ -73,8 +73,8 @@ routes.patch("/contact", async (c) => {
   }
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const address = typeof body.address === "string" ? body.address.trim() : "";
-  if (phone.length > 30 || /[\\u0000-\\u001f\\u007f]/.test(phone) ||
-      address.length > 240 || /[\\u0000-\\u001f\\u007f]/.test(address)) {
+  if (phone.length > 30 || /[\u0000-\u001f\u007f]/.test(phone) ||
+      address.length > 240 || /[\u0000-\u001f\u007f]/.test(address)) {
     return c.json({ success: false, message: "Nomor telepon maksimal 30 karakter dan alamat maksimal 240 karakter." }, 400);
   }
   const admin = createAdminClient(c.env);
