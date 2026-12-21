@@ -41,7 +41,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
     setLoading(true);setMsg("");setIsError(false);
     try {
       if(!isReg) {
-        const {error}=await supabase.auth.signInWithPassword({email,password},{captchaToken:token||undefined});
+        const {error}=await supabase.auth.signInWithPassword({email,password,options:{captchaToken:token||undefined}});
         if(error) {
           const lower=error.message.toLowerCase();
           setIsError(true);
