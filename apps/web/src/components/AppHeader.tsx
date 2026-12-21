@@ -1,13 +1,16 @@
-import { MapPin, WifiOff } from "lucide-react";
+import { LogOut, MapPin, WifiOff } from "lucide-react";
 
 type AppHeaderProps = {
   businessName: string;
   logoUrl: string | null;
   locationName?: string | null;
   isOnline: boolean;
+  onSignOut?: () => void;
+  signOutLoading?: boolean;
+  showSignOut?: boolean;
 };
 
-export default function AppHeader({ businessName, logoUrl, locationName, isOnline }: AppHeaderProps) {
+export default function AppHeader({ businessName, logoUrl, locationName, isOnline, onSignOut, signOutLoading = false, showSignOut = false }: AppHeaderProps) {
   return <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3 sm:px-4">
     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
       <img
@@ -31,6 +34,9 @@ export default function AppHeader({ businessName, logoUrl, locationName, isOnlin
         </div>
       </div>
     </div>
-    {!isOnline && <span role="status" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"><WifiOff size={14}/>Koneksi terputus</span>}
+    <div className="flex shrink-0 items-center gap-2">
+      {!isOnline && <span role="status" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"><WifiOff size={14}/>Koneksi terputus</span>}
+      {showSignOut && onSignOut && <button type="button" onClick={onSignOut} disabled={signOutLoading} aria-label="Keluar dari JalurStok" title="Keluar" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 sm:px-3"><LogOut size={18}/><span className="hidden sm:inline">Keluar</span></button>}
+    </div>
   </div>;
 }
