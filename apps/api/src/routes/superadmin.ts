@@ -94,7 +94,7 @@ superRoutes.get("/system", async (c) => {
   }));
   const devices = { HP: 0, TABLET: 0, PC: 0, UNKNOWN: 0 };
   for (const owner of ownersResult.data ?? []) {
-    const type = owner.last_device_type;
+    const type = owner.last_device_type as string | null;
     if (type === "HP" || type === "TABLET" || type === "PC") devices[type] += 1;
     else devices.UNKNOWN += 1;
   }
