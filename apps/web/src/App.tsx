@@ -79,6 +79,7 @@ export default function App() {
   const activeUserIdRef = useRef<string | null>(null);
   const initialTabAppliedRef = useRef(false);
   const [authMode,setAuthMode] = useState<"login"|"register"|null>(null);
+  const [initialPlan,setInitialPlan] = useState<"STARTER"|"SALES_PRO"|"WHOLESALE">("SALES_PRO");
   const [passwordRecovery,setPasswordRecovery]=useState(false);
   const [newPassword,setNewPassword]=useState("");
   const [confirmPassword,setConfirmPassword]=useState("");
@@ -312,8 +313,8 @@ export default function App() {
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
   if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><AdminPage/></Suspense>;
-  if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={()=>setAuthMode("register")}/>;
-  if(!session)return <AuthPage initialMode={authMode??"login"} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
+  if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/>;
+  if(!session)return <AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
   if(profileLoading&&!me)return <BrandedLoading label="Menyiapkan ruang kerja..."/>;
   if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><p className="text-sm leading-6 text-slate-600">Sesi akun sudah dikenali, tetapi akun ini belum aktif atau belum terhubung ke profil usaha. Hubungi pemilik usaha atau pengelola JalurStok jika masalah berlanjut.</p>{signOutError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Keluar gagal: {signOutError}</p>}<button type="button" onClick={()=>void loadProfile()} disabled={profileLoading||signOutLoading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{profileLoading?"Memeriksa...":"Coba Lagi"}</button><button type="button" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar dari JalurStok"}</button></section></main>;
 
