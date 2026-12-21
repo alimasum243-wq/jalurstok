@@ -45,7 +45,7 @@ test("AppHeader shows JalurStok wordmark beside optional tenant logo", async () 
   const header = await read("apps/web/src/components/AppHeader.tsx");
   assert.match(header, /src="\/logo\/jalurstok-logo\.svg"/);
   assert.match(header, /logoUrl\s*&&/);
-  assert.match(header, /h-7 w-px shrink-0 bg-slate-200/);
+  assert.match(header, /h-8 w-px shrink-0 bg-slate-200/);
   assert.match(header, /locationName/);
   assert.doesNotMatch(header, /● Online|Menu\s*▾/);
 });
@@ -61,6 +61,8 @@ test("landing, auth, admin and receipt use official vector assets", async () => 
   }
   assert.ok(admin.includes("/logo/jalurstok-icon.svg"));
   assert.ok(receipt.includes("/logo/jalurstok-logo.svg"));
+  assert.ok(landing.includes("/logo/jalurstok-logo-tagline-dark.svg"));
+  assert.doesNotMatch(landing, /brightness-0 invert/);
 });
 
 test("receipt and catalog PDFs retain the official attribution", async () => {
