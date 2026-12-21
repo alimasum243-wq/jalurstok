@@ -70,7 +70,7 @@ function allowedTabsForRole(role: string, salesFeaturesEnabled = true): Tab[] {
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
-  const legalPath = window.location.pathname.replace(/\\/$/, "");
+  const legalPath = window.location.pathname.replace(/\/$/, "");
   const [session,setSession] = useState<unknown>(null);
   const [authLoading,setAuthLoading] = useState(true);
   const [idleWarningSeconds,setIdleWarningSeconds] = useState<number|null>(null);
