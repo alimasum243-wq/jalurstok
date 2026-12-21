@@ -34,7 +34,7 @@ const features = [
 
 const plans = [
   {
-    id: "STARTER",
+    id: "STARTER" as const,
     name: "Starter Toko",
     price: "Rp99.000",
     period: "/ bulan",
@@ -43,7 +43,7 @@ const plans = [
     featured: false,
   },
   {
-    id: "SALES_PRO",
+    id: "SALES_PRO" as const,
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
@@ -52,7 +52,7 @@ const plans = [
     featured: true,
   },
   {
-    id: "WHOLESALE",
+    id: "WHOLESALE" as const,
     name: "Grosir Multi-Gudang",
     price: "Rp449.000",
     period: "/ bulan",
