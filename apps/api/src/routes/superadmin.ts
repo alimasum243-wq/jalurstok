@@ -64,6 +64,43 @@ superRoutes.post("/maintenance/cleanup-logs", async (c) => {
   return c.json({ success: true, data: { days, result: data } });
 });
 
+
+superRoutes.get("/system", async (c) => {
+  const auditFailure = await requireAudit(c, "VIEW_PLATFORM_SYSTEM_STATUS_REQUESTED");
+  if (auditFailure) return auditFailure;
+  const admin = createAdminClient(c.env);
+  const [errorsResult, auditResult, ownersResult] = await Promise.all([
+    admin.from("system_error_events")
+      .select("created_at,request_path,request_method,error_code,message")
+      .order("created_at", { ascending: false }).limit(20),
+    admin.from("platform_admin_audit_logs")
+      .select("created_at,action")
+      .order("created_at", { ascending: false }).limit(20),
+    admin.from("users").select("last_device_type").eq("role", "OWNER").limit(5000)
+  ]);
+  if (errorsResult.error || auditResult.error || ownersResult.error) {
+    return c.json({ success: false, message: "Gagal memuat ringkasan sistem." }, 500);
+  }
+  const errors = (errorsResult.data ?? []).map(row => ({
+    created_at: row.created_at,
+    request_path: String(row.request_path ?? "").replace(/[?].*$/, "").slice(0, 160),
+    request_method: row.request_method,
+    error_code: row.error_code,
+    message: String(row.message ?? "Kesalahan tidak diketahui")
+      .replace(/Bearer\\s+[^\\s]+/gi, "[redacted]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+      .replace(/\\b(?:62|0)\\d{8,13}\\b/g, "[nomor]")
+      .slice(0, 240)
+  }));
+  const devices = { HP: 0, TABLET: 0, PC: 0, UNKNOWN: 0 };
+  for (const owner of ownersResult.data ?? []) {
+    const type = owner.last_device_type;
+    if (type === "HP" || type === "TABLET" || type === "PC") devices[type] += 1;
+    else devices.UNKNOWN += 1;
+  }
+  return c.json({ success: true, data: { errors, admin_actions: auditResult.data ?? [], owner_devices: devices } });
+});
+
 superRoutes.get("/me", (c) => {
   const admin = c.get("platformAdmin");
   return c.json({ success: true, data: { id: admin.id, name: admin.name, email: admin.email, role: "PLATFORM_ADMIN" } });
@@ -95,7 +132,7 @@ superRoutes.get("/tenants", async (c) => {
   if (tenantIds.length === 0) return c.json({ success: true, data: [] });
 
   const [usersResult, subscriptionsResult] = await Promise.all([
-    admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at")
+    admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
       .in("tenant_id", tenantIds).order("created_at", { ascending: false }).limit(5000),
     queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
       .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
@@ -116,7 +153,7 @@ superRoutes.get("/tenants", async (c) => {
   const data = (tenants ?? []).map((tenant) => {
     const tenantUsers = usersByTenant.get(tenant.id) ?? [];
     const owner = tenantUsers.find((user) => user.role === "OWNER");
-    return { ...tenant, tenant_subscriptions: latestSubscription.has(tenant.id) ? [latestSubscription.get(tenant.id)!] : [], owner: owner ? { id: owner.id, name: owner.name, email: owner.email, phone: tenant.phone } : null, users_count: tenantUsers.length, active_users_count: tenantUsers.filter((user) => user.is_active).length };
+    return { ...tenant, tenant_subscriptions: latestSubscription.has(tenant.id) ? [latestSubscription.get(tenant.id)!] : [], owner: owner ? { id: owner.id, name: owner.name, email: owner.email, phone: tenant.phone, last_device_type: owner.last_device_type, last_active_at: owner.last_active_at } : null, users_count: tenantUsers.length, active_users_count: tenantUsers.filter((user) => user.is_active).length };
   });
   return c.json({ success: true, data });
 });
