@@ -197,7 +197,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
         <p className="text-sm leading-relaxed text-slate-600">Buka tautan verifikasi di kotak masuk email Anda. Jika belum terlihat, periksa folder Spam atau Promosi. Setelah terverifikasi, kembali ke sini untuk masuk.</p>
         {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />}
         {msg && <p role={isError ? "alert" : "status"} aria-live="polite" className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{msg}</p>}
-        <button type="button" disabled={loading || resendCooldown > 0} onClick={() => void handleResendVerification()} className="w-full rounded-xl border border-[#102b5c] py-3 text-sm font-bold text-[#102b5c] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={loading || resendCooldown > 0} aria-busy={loading} onClick={() => void handleResendVerification()} className="w-full rounded-xl border border-[#102b5c] py-3 text-sm font-bold text-[#102b5c] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "Mengirim..." : resendCooldown > 0 ? `Kirim ulang tersedia dalam ${resendCooldown} detik` : "Kirim ulang email verifikasi"}
         </button>
         <button type="button" onClick={() => { setVerificationPending(false); setIsReg(false); setForgot(false); setPassword(""); setMsg(""); setIsError(false); resetCaptcha(); }} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white hover:bg-[#183c78]">Sudah verifikasi? Masuk</button>
@@ -221,7 +221,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
         </div>}
-        <button disabled={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
+        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
         {forgot && <button type="button" onClick={() => { setForgot(false); setMsg(""); setIsError(false); }} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
       </>}
     </form>
