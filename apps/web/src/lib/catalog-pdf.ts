@@ -73,32 +73,32 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
     y=Math.max(48,identityY+7);
     doc.setFillColor("#102b5c");doc.roundedRect(left,y,right-left,9,1.5,1.5,"F");
     doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor("#ffffff");
-    doc.text("SKU",left+3,y+6);doc.text("NAMA PRODUK",left+35,y+6);doc.text("MEREK",left+105,y+6);
-    doc.text("SATUAN",left+145,y+6);doc.text("HARGA ECER",left+177,y+6,{align:"right"});
+    doc.text("SKU",left+3,y+6);doc.text("NAMA PRODUK",left+35,y+6);doc.text("MEREK",left+120,y+6);
+    doc.text("SATUAN",left+162,y+6);doc.text("HARGA ECER",right-52,y+6,{align:"right"});
     doc.text("HARGA GROSIR",right-3,y+6,{align:"right"});
     y+=13;
   };
   header();
   for(const product of rows){
-    const nameLines=doc.splitTextToSize(product.name,65);
-    const brandLines=doc.splitTextToSize(product.brand||"—",35);
-    const rowHeight=Math.max(8,Math.max(nameLines.length,brandLines.length)*4+2);
-    if(y+rowHeight>height-20){doc.addPage();header();}
+    const nameLines=doc.splitTextToSize(product.name,80);
+    const brandLines=doc.splitTextToSize(product.brand||"—",38);
+    const rowHeight = Math.max(6.5, Math.max(nameLines.length, brandLines.length) * 3.8 + 1.8);
+    if (y + rowHeight > height - 15) { doc.addPage(); header(); }
     doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#0f172a");
     doc.text(doc.splitTextToSize(product.sku||"—",28).slice(0,1),left+3,y+3);
     doc.text(nameLines,left+35,y+3);
-    doc.text(brandLines.slice(0,2),left+105,y+3);
-    doc.text(doc.splitTextToSize(product.unit||"—",15).slice(0,1),left+145,y+3);
-    doc.text(money(product.retailPrice),left+177,y+3,{align:"right"});
+    doc.text(brandLines.slice(0,2),left+120,y+3);
+    doc.text(doc.splitTextToSize(product.unit||"—",16).slice(0,1),left+162,y+3);
+    doc.text(money(product.retailPrice),right-52,y+3,{align:"right"});
     doc.text(product.wholesalePrice==null?"—":money(product.wholesalePrice)+(product.wholesaleMinQty? " / min "+product.wholesaleMinQty:""),right-3,y+3,{align:"right"});
-    y+=rowHeight;doc.setDrawColor("#e2e8f0");doc.line(left,y,right,y);y+=2;
+    y += rowHeight; doc.setDrawColor("#e2e8f0"); doc.line(left, y, right, y); y += 1.5;
   }
-  if(y+(data.isTrial?24:16)>height-12){doc.addPage();header();}
+  if (y + (data.isTrial ? 28 : 16) > height - 10) { doc.addPage(); header(); }
   y+=5;
   doc.setDrawColor("#cbd5e1");doc.line(left,y,right,y);
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
   doc.text(data.businessName,width/2,y+5,{align:"center"});
-  if(data.isTrial && trialBadge){y+=5;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*120/360);}
+  if(data.isTrial && trialBadge){y += 9;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*120/360);}
   doc.setFont("helvetica","normal");doc.setFontSize(6);doc.setTextColor("#94a3b8");
   doc.text("Dicatat rapi dengan JalurStok · jalurstok.my.id",width/2,height-5,{align:"center"});
   return new File([doc.output("blob")],"Katalog-Harga-"+new Date().toISOString().slice(0,10)+".pdf",{type:"application/pdf"});
