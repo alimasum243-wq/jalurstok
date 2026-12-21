@@ -15,6 +15,9 @@ test("tenant registration requires and persists a normalized Indonesian phone nu
   assert.match(authPage, /Nomor Telepon \/ WhatsApp/);
   assert.match(authPage, /required[^>]*placeholder="08xxxxxxxxxx"/);
   assert.match(authPage, /phone:normalizedPhone/);
+  assert.match(authPage, /captchaToken:token/);
+  assert.match(authRoute, /captchaToken: z\\.string\\(\\)\\.trim\\(\\)\\.min\\(1\\)/);
+  assert.match(authRoute, /options: \\{ data: \\{ full_name \\}, captchaToken \\}/);
   assert.match(authRoute, /phone: z\.string\(\)/);
   assert.match(authRoute, /function normalizePhone/);
   assert.match(authRoute, /update\(\{ phone \}\)\.eq\("id", registration\.tenant_id\)/);
@@ -99,4 +102,23 @@ test("tenant deletion clears every restrictive user foreign-key child before del
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "return rows must be removed before their transactions");
   assert.ok(route.indexOf('admin.from("tenants").delete()') > positions.at(-1));
   assert.ok(route.indexOf('admin.auth.admin.deleteUser(userId)') > route.indexOf('admin.from("tenants").delete()'));
+});
+
+test("Cloudflare Turnstile protects tenant, user, Superadmin, and password recovery auth flows", async () => {
+  const [widget, authPage, adminPage, authRoute] = await Promise.all([
+    read("apps/web/src/components/TurnstileWidget.tsx"),
+    read("apps/web/src/pages/AuthPage.tsx"),
+    read("apps/web/src/pages/AdminPage.tsx"),
+    read("apps/api/src/routes/auth.ts")
+  ]);
+  assert.match(widget, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
+  assert.match(widget, /expired-callback/);
+  assert.match(authPage, /TurnstileWidget/);
+  assert.match(authPage, /signInWithPassword\(\{email,password\},\{captchaToken:token\|\|undefined\}\)/);
+  assert.match(authPage, /resetPasswordForEmail\([\s\S]*?captchaToken:token\|\|undefined/);
+  assert.match(adminPage, /TurnstileWidget/);
+  assert.match(adminPage, /signInWithPassword\(\{email:email\.trim\(\),password\},\{captchaToken:token\|\|undefined\}\)/);
+  assert.match(adminPage, /resetPasswordForEmail\([\s\S]*?captchaToken:token\|\|undefined/);
+  assert.match(authRoute, /captchaToken: z\.string\(\)\.trim\(\)\.min\(1\)/);
+  assert.match(authRoute, /options: \{ data: \{ full_name \}, captchaToken \}/);
 });
