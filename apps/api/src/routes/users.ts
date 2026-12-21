@@ -83,7 +83,7 @@ routes.delete("/:id", async (c) => {
 
   const admin = createAdminClient(c.env);
   const { data: target, error: targetError } = await admin.from("users")
-    .select("*")
+    .select("id,tenant_id,name,email,role,assigned_location_id,is_active,created_at")
     .eq("id", userId).eq("tenant_id", auth.user.tenant_id).maybeSingle();
   if (targetError) return c.json({ success: false, message: "Gagal memeriksa akun karyawan." }, 500);
   if (!target) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
