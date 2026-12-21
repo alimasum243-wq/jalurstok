@@ -102,6 +102,7 @@ routes.delete("/:id", async (c) => {
     admin.from("cash_reconciliations").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("operating_expenses").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("sales_deposits").select("id").eq("tenant_id", auth.user.tenant_id).eq("sales_user_id", userId).limit(1),
+    admin.from("sales_deposits").select("id").eq("tenant_id", auth.user.tenant_id).eq("reviewed_by", userId).limit(1),
     admin.from("transaction_returns").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("product_import_batches").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("inventory_idempotency_keys").select("operation").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
