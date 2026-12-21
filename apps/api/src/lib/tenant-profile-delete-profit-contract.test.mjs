@@ -39,17 +39,18 @@ test("owner dashboard guides owners to complete all business profile fields", as
   assert.match(dashboard, /onNavigate\("TEAM"\)/);
 });
 
-test("tenant deletion requires exact confirmation and protects the active platform admin", async () => {
-  const [route, page] = await Promise.all([
+test("tenant deletion requires exact confirmation and protects platform administrators through the atomic RPC", async () => {
+  const [route, page, migration] = await Promise.all([
     read("apps/api/src/routes/superadmin.ts"),
-    read("apps/web/src/pages/AdminPage.tsx")
+    read("apps/web/src/pages/AdminPage.tsx"),
+    read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
   ]);
   assert.match(route, /superRoutes\.delete\("\/tenants\/:id"/);
   assert.match(route, /DELETE_TENANT_REQUESTED/);
   assert.match(route, /DELETE_TENANT_SUCCEEDED/);
   assert.match(route, /body\.confirm_name\.trim\(\) !== tenant\.business_name\.trim\(\)/);
-  assert.match(route, /userIds\.includes\(platformAdmin\.user_id\)/);
-  for (const table of ["transactions", "operating_expenses", "sales_deposits", "transaction_returns", "product_import_batches"]) assert.ok(route.includes('["' + table + '", "tenant_id"]'));
+  assert.match(route, /admin\.rpc\("delete_tenant_data_atomic"/);
+  assert.match(migration, /public\.platform_admins AS pa[\s\S]*?pa\.user_id = ANY\(v_deleted_user_ids\)/);
   assert.match(route, /failed_auth_user_ids/);
   assert.match(page, /Zona Bahaya · Hapus Akun Usaha/);
   assert.match(page, /Hapus Usaha Permanen/);
@@ -79,28 +80,24 @@ test("platform analytics calculates gross and operating profit and ranks by oper
   assert.match(page, /Ringkasan & Laba/);
 });
 
-test("tenant deletion clears every restrictive user foreign-key child before deleting the tenant", async () => {
-  const [init, roleOperations, expenses, returns, imports, auditSupport, route] = await Promise.all([
-    read("supabase/migrations/20261216000001_init_schema.sql"),
-    read("supabase/migrations/20261217000002_role_operations.sql"),
-    read("supabase/migrations/20261217000003_owner_operating_expenses.sql"),
-    read("supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql"),
-    read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql"),
-    read("supabase/migrations/20261217000001_superadmin_analytics_support.sql"),
+test("tenant deletion delegates restrictive child cleanup to the atomic database RPC", async () => {
+  const [migration, route] = await Promise.all([
+    read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql"),
     read("apps/api/src/routes/superadmin.ts")
   ]);
-  assert.match(init, /user_id UUID NOT NULL REFERENCES public\.users\(id\)/);
-  assert.match(roleOperations, /sales_user_id UUID NOT NULL REFERENCES public\.users\(id\)/);
-  assert.match(expenses, /created_by UUID NOT NULL REFERENCES public\.users\(id\)/);
-  assert.match(returns, /created_by UUID NOT NULL REFERENCES public\.users\(id\)/);
-  assert.match(imports, /created_by UUID NOT NULL REFERENCES public\.users\(id\) ON DELETE RESTRICT/);
-  assert.match(auditSupport, /user_id UUID REFERENCES public\.users\(id\) ON DELETE SET NULL/);
-  const children = ["transaction_returns", "transactions", "operating_expenses", "sales_deposits", "product_import_batches"];
-  const positions = children.map(table => route.indexOf('["' + table + '", "tenant_id"]'));
-  assert.ok(positions.every(position => position >= 0), "all restrictive child tables must be explicitly cleaned");
-  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "return rows must be removed before their transactions");
-  assert.ok(route.indexOf('admin.from("tenants").delete()') > positions.at(-1));
-  assert.ok(route.indexOf('admin.auth.admin.deleteUser(userId)') > route.indexOf('admin.from("tenants").delete()'));
+  assert.match(route, /admin\.rpc\("delete_tenant_data_atomic", \{ p_tenant_id: tenantId \}\)/);
+  assert.match(route, /DELETE_TENANT_REQUESTED/);
+  assert.match(route, /DELETE_TENANT_SUCCEEDED/);
+  assert.match(route, /admin\.auth\.admin\.deleteUser\(userId\)/);
+  assert.ok(route.indexOf('admin.rpc("delete_tenant_data_atomic"') < route.indexOf("admin.auth.admin.deleteUser(userId)"));
+  assert.doesNotMatch(route, /const childDeletes/);
+  for (const table of ["cash_reconciliations", "team_activities", "inventory_cost_adjustments", "transaction_returns", "customer_returns", "transactions", "operating_expenses", "sales_deposits", "product_import_batches"]) {
+    assert.ok(migration.includes("DELETE FROM public." + table), table + " must be cleaned atomically");
+  }
+  assert.match(migration, /pa\.user_id = ANY\(v_deleted_user_ids\)/);
+  assert.match(migration, /'deleted_tenant_id'/);
+  assert.match(migration, /'deleted_user_ids'/);
+  assert.match(route, /failed_auth_user_ids/);
 });
 
 test("Cloudflare Turnstile protects tenant, user, Superadmin, and password recovery auth flows", async () => {

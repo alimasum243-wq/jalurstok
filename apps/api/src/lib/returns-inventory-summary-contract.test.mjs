@@ -26,17 +26,20 @@ test("owner sales performance attributes a return today to its original seller e
   assert.doesNotMatch(route, /\.gte\("transaction\.created_at"/);
 });
 
-test("transaction summary assigns cross-location returns to the original transaction location", async () => {
-  const source = await read("apps/api/src/routes/transactions.ts");
+test("transaction summary assigns cross-location returns to the original transaction location through the summary RPC", async () => {
+  const [source, migration] = await Promise.all([
+    read("apps/api/src/routes/transactions.ts"),
+    read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
+  ]);
   const start = source.indexOf('txRoutes.get("/summary"');
-  const end = source.indexOf('txRoutes.post("/:id/returns"', start);
+  const end = source.indexOf('const customerReturnSchema', start);
   const route = source.slice(start, end);
 
-  assert.match(route, /transaction:transactions!customer_returns_transaction_id_fkey!inner\(location_id,voided_at\)/);
-  assert.match(route, /\.eq\("transaction\.location_id", user\.assigned_location_id\)/);
-  assert.match(route, /\.is\("transaction\.voided_at", null\)/);
-  const returnQuery = route.slice(route.indexOf('let returnQuery'), route.indexOf('const { data: returnRows'));
-  assert.doesNotMatch(returnQuery, /return_location_id/);
+  assert.match(route, /rpc\("transactions_daily_summary_v1"/);
+  assert.match(route, /p_location_id: locationId/);
+  assert.match(migration, /JOIN public\.transactions AS tx[\s\S]*?tx\.location_id = p_location_id/);
+  assert.match(migration, /cr\.created_at >= p_start/);
+  assert.match(migration, /tx\.voided_at IS NULL/);
 });
 
 test("owner dashboard summary subtracts cash and non-cash refunds and nets returned product quantities", async () => {
