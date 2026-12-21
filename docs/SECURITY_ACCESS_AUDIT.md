@@ -79,4 +79,7 @@ Supabase Auth's Leaked Password Protection remains a dashboard-level setting and
 - `cleanup_old_operational_logs_v1` removes completed idempotency keys and old system error events using a minimum retention of seven days. It is an explicit service-role RPC; scheduling and invocation remain a separate operational decision.
 - Tenant business name and logo changes now create tenant audit events. Superadmin tenant listing supports `limit` (default 100, maximum 500) and `offset` (default 0).
 - Contract tests verify RPC privilege/search-path declarations, deterministic product locking, trigger ACL, RPC usage, audit events and pagination.
-- This migration is committed to the PR branch only. It has **not** been applied to Staging or Production. Apply and test it in Staging first; Production requires explicit approval. Merge and Worker deployment must occur only after the migration rollout steps are completed.
+- This migration is committed to the PR branch only. It has **not** been applied to Staging or Production. Required release order:
+  1. Apply the migration to Staging and complete the verification suite.
+  2. Apply the migration to Production only after explicit approval.
+  3. Only then merge this PR and deploy the Production Worker.
