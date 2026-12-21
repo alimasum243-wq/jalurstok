@@ -46,11 +46,19 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
-    const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(signUpError?.message ?? "");
-    return c.json({
-      success: false,
-      message: duplicateEmail ? "Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda." : "Registrasi gagal. Periksa data Anda dan coba kembali."
-    }, duplicateEmail ? 409 : 400);
+    const errorText = `${signUpError?.code ?? ""} ${signUpError?.message ?? ""}`.toLowerCase();
+    const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(errorText);
+    const captchaFailure = errorText.includes("captcha");
+    const emailRateLimit = errorText.includes("rate limit") || errorText.includes("over_email_send_rate_limit");
+    const status = captchaFailure ? 400 : emailRateLimit ? 429 : duplicateEmail ? 409 : 400;
+    const message = captchaFailure
+      ? "Verifikasi keamanan gagal. Muat ulang halaman lalu coba kembali."
+      : emailRateLimit
+        ? "Terlalu banyak permintaan email verifikasi. Coba lagi beberapa menit lagi."
+        : duplicateEmail
+          ? "Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda."
+          : "Registrasi gagal. Periksa data Anda dan coba kembali.";
+    return c.json({ success: false, message }, status);
   }
 
   // Supabase may return an obfuscated existing user with no identities instead of an error.
