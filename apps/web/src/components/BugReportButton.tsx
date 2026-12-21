@@ -5,7 +5,7 @@ import { apiFetch } from "../lib/api";
 
 interface ApiResponse<T> { success: boolean; data: T; message?: string; }
 
-export default function BugReportButton({ compact = false }: { compact?: boolean }) {
+export default function BugReportButton({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<"SUGGESTION" | "ISSUE" | "UI_UX" | "OTHER">("SUGGESTION");
   const [title, setTitle] = useState("");
@@ -38,10 +38,13 @@ export default function BugReportButton({ compact = false }: { compact?: boolean
 
   return <>
     <button type="button" onClick={() => { setOpen(true); setError(""); setSuccess(false); }}
-      className={compact
-        ? "inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50"
-        : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#102b5c] shadow-sm hover:bg-slate-50"}>
-      <MessageSquarePlus size={17} /><span>Kirim Masukan & Saran</span>
+      aria-label="Kirim masukan dan saran" title="Kirim masukan dan saran"
+      className={iconOnly
+        ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#102b5c] hover:bg-slate-50"
+        : compact
+          ? "inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50"
+          : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#102b5c] shadow-sm hover:bg-slate-50"}>
+      <MessageSquarePlus size={17} />{!iconOnly && <span>Kirim Masukan & Saran</span>}
     </button>
     <Modal open={open} onClose={()=>setOpen(false)} title="Kirim Masukan & Saran" zIndex="z-[80]" className="max-w-lg">
       {success ? <div role="status" className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><p className="font-bold text-emerald-900">Masukan berhasil dikirim. Terima kasih!</p><p className="text-sm leading-6 text-emerald-800">Masukan Anda sudah masuk langsung ke tim pengelola di Control Panel JalurStok. Tim kami akan meninjaunya.</p><button type="button" onClick={()=>setOpen(false)} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Selesai</button></div> : <form onSubmit={submit} className="space-y-3">

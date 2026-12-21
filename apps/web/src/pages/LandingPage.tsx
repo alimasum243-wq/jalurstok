@@ -2,7 +2,7 @@ import { ArrowRight, Barcode, Check, FileText, Package, RefreshCw, ShoppingCart,
 
 interface LandingPageProps {
   onLogin: () => void;
-  onRegister: () => void;
+  onRegister: (planId?: "STARTER" | "SALES_PRO" | "WHOLESALE") => void;
 }
 
 const features = [
@@ -34,6 +34,7 @@ const features = [
 
 const plans = [
   {
+    id: "STARTER" as const,
     name: "Starter Toko",
     price: "Rp99.000",
     period: "/ bulan",
@@ -42,6 +43,7 @@ const plans = [
     featured: false,
   },
   {
+    id: "SALES_PRO" as const,
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
@@ -50,6 +52,7 @@ const plans = [
     featured: true,
   },
   {
+    id: "WHOLESALE" as const,
     name: "Grosir Multi-Gudang",
     price: "Rp449.000",
     period: "/ bulan",
@@ -69,7 +72,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
-            <button type="button" onClick={onRegister} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm"><span className="sm:hidden">Daftar Trial</span><span className="hidden sm:inline">Daftar Trial 14 Hari</span></button>
+            <button type="button" onClick={() => onRegister()} className="rounded-xl bg-[#102b5c] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1a3f7a] sm:px-5 sm:text-sm"><span className="sm:hidden">Daftar Trial</span><span className="hidden sm:inline">Daftar Trial 14 Hari</span></button>
           </div>
         </nav>
       </header>
@@ -89,7 +92,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={onRegister} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
+                <button type="button" onClick={() => onRegister()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
                   Mulai Trial Gratis 14 Hari <ArrowRight size={18} />
                 </button>
                 <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#102b5c] transition hover:border-[#102b5c] hover:bg-slate-50">
@@ -148,14 +151,24 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
                 <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
                 <ul className="mt-6 flex-1 space-y-3 border-t border-slate-100 pt-5">{plan.points.map(point=><li key={point} className="flex items-start gap-2 text-sm text-slate-600"><Check size={17} className="mt-0.5 shrink-0 text-[#0D9488]"/>{point}</li>)}</ul>
-                <button type="button" onClick={onRegister} className={`mt-7 min-h-11 w-full rounded-xl px-4 py-3 text-sm font-bold transition ${plan.featured?"bg-[#102b5c] text-white hover:bg-[#1a3f7a]":"border border-slate-300 text-[#102b5c] hover:bg-slate-50"}`}>Mulai Trial 14 Hari</button>
+                <button type="button" onClick={() => onRegister(plan.id)} className={`mt-7 min-h-11 w-full rounded-xl px-4 py-3 text-sm font-bold transition ${plan.featured?"bg-[#102b5c] text-white hover:bg-[#1a3f7a]":"border border-slate-300 text-[#102b5c] hover:bg-slate-50"}`}>Mulai Trial 14 Hari</button>
               </article>)}
             </div>
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-center">
               <p className="text-base font-extrabold text-[#065f46]">14 hari gratis penuh. Tanpa kartu kredit.</p>
               <p className="mt-1 text-sm text-emerald-800">Daftar dan kenali alur JalurStok sebelum menentukan paket berlangganan.</p>
-              <button type="button" onClick={onRegister} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D9488] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f766e]">Daftar Trial Gratis <ArrowRight size={17}/></button>
+              <button type="button" onClick={() => onRegister()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D9488] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f766e]">Daftar Trial Gratis <ArrowRight size={17}/></button>
             </div>
+          </div>
+        </section>
+        <section id="faq" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20">
+          <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Pertanyaan umum</p><h2 className="mt-3 text-3xl font-extrabold text-[#102b5c]">FAQ JalurStok</h2></div>
+          <div className="mt-8 space-y-3">
+            <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apakah trial 14 hari bisa memilih paket?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Ya. Saat mendaftar, Anda dapat memilih Starter Toko, Bisnis & Sales Kanvas, atau Grosir Multi-Gudang.</p></details>
+            <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apakah bisa mencetak struk 80mm dan PDF?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Bisa. JalurStok mendukung cetak struk thermal 80mm serta pembuatan nota PDF untuk dibagikan.</p></details>
+            <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apakah perlu instal aplikasi?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Tidak perlu. JalurStok berjalan melalui browser dan dapat dipasang ke layar utama sebagai PWA pada perangkat yang mendukung.</p></details>
+            <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Bagaimana keamanan dan pemisahan data usaha?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Akses dibatasi berdasarkan peran dan data setiap usaha dipisahkan pada sisi server. Gunakan kata sandi kuat dan jangan membagikan akun.</p></details>
+            <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apa yang terjadi saat masa aktif habis?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Akun beralih ke mode hanya-baca sehingga data tetap dapat dilihat, sementara aktivitas perubahan memerlukan perpanjangan masa aktif.</p></details>
           </div>
         </section>
       </main>
@@ -163,7 +176,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-9 w-auto max-w-[160px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
-          <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={onRegister} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a></nav>
+          <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
         </div>
       </footer>
     </div>

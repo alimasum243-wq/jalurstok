@@ -20,6 +20,7 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(6).max(72),
   phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid."),
+  plan_id: z.enum(["STARTER", "SALES_PRO", "WHOLESALE"]).default("SALES_PRO"),
   captchaToken: z.string().trim().min(1).max(4096).optional()
 });
 
@@ -33,7 +34,7 @@ authRoutes.post("/register-tenant", async (c) => {
     return c.json({ success: false, message: "Data registrasi tidak valid.", errors: validation.error.flatten().fieldErrors }, 400);
   }
 
-  const { company_name, full_name, email, password, phone, captchaToken } = validation.data;
+  const { company_name, full_name, email, password, phone, plan_id, captchaToken } = validation.data;
   const publicClient = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
   });
@@ -67,11 +68,12 @@ authRoutes.post("/register-tenant", async (c) => {
     return c.json({ success: false, message: "Email sudah terdaftar atau masih menunggu verifikasi." }, 409);
   }
 
-  const { data: registration, error: registrationError } = await admin.rpc("register_tenant", {
+  const { data: registration, error: registrationError } = await admin.rpc("register_tenant_v2", {
     p_auth_user_id: signUpData.user.id,
     p_company_name: company_name,
     p_full_name: full_name,
-    p_email: email
+    p_email: email,
+    p_plan_id: plan_id
   });
 
   if (registrationError || !registration) {
@@ -95,7 +97,7 @@ authRoutes.post("/register-tenant", async (c) => {
   return c.json({
     success: true,
     message: signUpData.session ? "Perusahaan berhasil didaftarkan." : "Registrasi berhasil. Silakan verifikasi email.",
-    data: { ...registration, user_id: signUpData.user.id, subscription_status: "TRIALING" },
+    data: { ...registration, user_id: signUpData.user.id, plan_id, subscription_status: "TRIALING" },
     session: signUpData.session ? { access_token: signUpData.session.access_token, refresh_token: signUpData.session.refresh_token } : null
   }, 201);
 });

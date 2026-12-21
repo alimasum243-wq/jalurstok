@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
 import { createAdminClient } from "./lib/supabase";
+import { detectDeviceType } from "./lib/device-type";
 import authRoutes from "./routes/auth";
 import productRoutes from "./routes/products";
 import locationRoutes from "./routes/locations";
@@ -63,8 +64,27 @@ app.use("/api/*", async (c, next) => {
   return authMiddleware(c, next);
 });
 
-app.get("/api/me", (c) => {
+app.get("/api/me", async (c) => {
   const auth = c.get("auth");
+  try {
+    const deviceType = detectDeviceType(c.req.header("User-Agent") ?? "", c.req.header("Sec-CH-UA-Mobile"));
+    const admin = createAdminClient(c.env);
+    const { data: deviceState, error: deviceReadError } = await admin.from("users")
+      .select("last_device_type,last_active_at")
+      .eq("id", auth.user.id)
+      .eq("tenant_id", auth.user.tenant_id)
+      .maybeSingle();
+    if (!deviceReadError && deviceState) {
+      const lastActive = deviceState.last_active_at ? Date.parse(deviceState.last_active_at) : 0;
+      const shouldWrite = deviceState.last_device_type !== deviceType || !lastActive || Date.now() - lastActive > 6 * 60 * 60 * 1000;
+      if (shouldWrite) {
+        await admin.from("users").update({ last_device_type: deviceType, last_active_at: new Date().toISOString() })
+          .eq("id", auth.user.id).eq("tenant_id", auth.user.tenant_id);
+      }
+    }
+  } catch {
+    // Device telemetry is best-effort and must never block profile loading.
+  }
   return c.json({
     success: true,
     data: {
