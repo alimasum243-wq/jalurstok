@@ -55,10 +55,15 @@ test("landing, auth, admin and receipt use official vector assets", async () => 
   const auth = await read("apps/web/src/pages/AuthPage.tsx");
   const admin = await read("apps/web/src/pages/AdminPage.tsx");
   const receipt = await read("apps/web/src/pages/ReceiptVerificationPage.tsx");
-  for (const source of [landing, auth, admin]) {
+  for (const source of [auth, admin]) {
     assert.ok(source.includes("/logo/jalurstok-logo-tagline.svg"));
     assert.ok(source.includes("JalurStok — Stok Terlacak, Usaha Tenang."));
   }
+  assert.ok(landing.includes('/logo/jalurstok-logo.svg'));
+  assert.ok(landing.includes('alt="JalurStok"'));
+  assert.ok(landing.includes('sm:hidden">Daftar Trial</span>'));
+  assert.ok(landing.includes('hidden sm:inline">Daftar Trial 14 Hari</span>'));
+  assert.ok(landing.includes("/logo/jalurstok-logo-tagline-dark.svg"));
   assert.ok(admin.includes("/logo/jalurstok-icon.svg"));
   assert.ok(receipt.includes("/logo/jalurstok-logo.svg"));
   assert.ok(landing.includes("/logo/jalurstok-logo-tagline-dark.svg"));
