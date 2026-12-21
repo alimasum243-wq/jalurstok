@@ -16,8 +16,8 @@ test("tenant registration requires and persists a normalized Indonesian phone nu
   assert.match(authPage, /required[^>]*placeholder="08xxxxxxxxxx"/);
   assert.match(authPage, /phone:normalizedPhone/);
   assert.match(authPage, /captchaToken:token/);
-  assert.match(authRoute, /captchaToken: z\\.string\\(\\)\\.trim\\(\\)\\.min\\(1\\)/);
-  assert.match(authRoute, /options: \\{ data: \\{ full_name \\}, captchaToken \\}/);
+  assert.ok(authRoute.includes("captchaToken: z.string().trim().min(1)"));
+  assert.ok(authRoute.includes("options: { data: { full_name }, captchaToken }"));
   assert.match(authRoute, /phone: z\.string\(\)/);
   assert.match(authRoute, /function normalizePhone/);
   assert.match(authRoute, /update\(\{ phone \}\)\.eq\("id", registration\.tenant_id\)/);
