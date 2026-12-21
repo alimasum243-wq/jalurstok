@@ -68,7 +68,7 @@ locationRoutes.post("/", async (c) => {
   const admin = createAdminClient(c.env);
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
-    .select("id,tenant_id,name,type,is_locked,created_at")
+    .select("id,max_warehouses,max_sales_or_stores")
     .eq("id", subscription.plan_id)
     .single();
   const { data: subRow, error: subError } = await admin
@@ -126,7 +126,7 @@ locationRoutes.patch("/:id", async (c) => {
   if (parsed.data.type === "SALES_AGENT" && subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan lokasi Stok Sales." }, 403);
   if (parsed.data.type && parsed.data.type !== current.type) {
     const [{ data: plan, error: planError }, { data: subRow, error: subError }, { data: locs, error: locationsError }] = await Promise.all([
-      admin.from("subscription_plans").select("id,tenant_id,name,type,is_locked,created_at").eq("id", subscription.plan_id).single(),
+      admin.from("subscription_plans").select("id,max_warehouses,max_sales_or_stores").eq("id", subscription.plan_id).single(),
       admin.from("tenant_subscriptions").select("extra_sales_slots").eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(1).single(),
       admin.from("locations").select("id,type").eq("tenant_id", user.tenant_id)
     ]);
