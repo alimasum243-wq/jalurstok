@@ -41,20 +41,41 @@ superRoutes.get("/me", (c) => {
 superRoutes.get("/tenants", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_TENANT_CONTACTS_REQUESTED");
   if (auditFailure) return auditFailure;
+
+  const rawLimit = c.req.query("limit");
+  const rawOffset = c.req.query("offset");
+  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) || (rawOffset !== undefined && !/^\d+$/.test(rawOffset))) {
+    return c.json({ success: false, message: "Pagination tidak valid." }, 400);
+  }
+  const requestedLimit = rawLimit === undefined ? 100 : Number(rawLimit);
+  const offset = rawOffset === undefined ? 0 : Number(rawOffset);
+  if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || !Number.isSafeInteger(offset) || offset < 0) {
+    return c.json({ success: false, message: "Pagination tidak valid." }, 400);
+  }
+  const limit = Math.min(requestedLimit, 500);
   const admin = createAdminClient(c.env);
-  const [{ data: tenants, error }, { data: users, error: usersError }] = await Promise.all([
-    admin.from("tenants").select("id, business_name, phone, address, is_suspended, created_at").order("created_at", { ascending: false }).limit(500),
-    admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at").order("created_at", { ascending: false }).limit(5000)
-  ]);
-  if (error || usersError) return c.json({ success: false, message: "Gagal memuat daftar usaha dan pengguna." }, 500);
+  const { data: tenants, error } = await admin.from("tenants")
+    .select("id, business_name, phone, address, is_suspended, created_at")
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error) return c.json({ success: false, message: "Gagal memuat daftar usaha dan pengguna." }, 500);
+
   const tenantIds = (tenants ?? []).map(t => t.id);
-  const subscriptionsResult = await queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
-    .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
-    .in("tenant_id", batch).order("created_at", { ascending: false }));
+  if (tenantIds.length === 0) return c.json({ success: true, data: [] });
+
+  const [usersResult, subscriptionsResult] = await Promise.all([
+    admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at")
+      .in("tenant_id", tenantIds).order("created_at", { ascending: false }).limit(5000),
+    queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
+      .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
+      .in("tenant_id", batch).order("created_at", { ascending: false }))
+  ]);
+  const { data: users, error: usersError } = usersResult;
+  if (usersError) return c.json({ success: false, message: "Gagal memuat daftar usaha dan pengguna." }, 500);
   if (subscriptionsResult.error) return c.json({ success: false, message: "Gagal memuat status langganan." }, 500);
   const subscriptions = subscriptionsResult.data.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const latestSubscription = new Map<string, NonNullable<typeof subscriptions>[number]>();
-  for (const row of subscriptions ?? []) if (!latestSubscription.has(row.tenant_id)) latestSubscription.set(row.tenant_id, row);
+  for (const row of subscriptions) if (!latestSubscription.has(row.tenant_id)) latestSubscription.set(row.tenant_id, row);
   const usersByTenant = new Map<string, typeof users>();
   for (const user of users ?? []) {
     const list = usersByTenant.get(user.tenant_id) ?? [];
@@ -207,36 +228,22 @@ superRoutes.delete("/tenants/:id", async (c) => {
   if (tenantError) return c.json({ success: false, message: "Gagal memeriksa usaha." }, 500);
   if (!tenant) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
   if (body.confirm_name.trim() !== tenant.business_name.trim()) return c.json({ success: false, message: "Nama usaha tidak cocok. Penghapusan dibatalkan." }, 400);
-  const { data: users, error: usersError } = await admin.from("users").select("id").eq("tenant_id", tenantId);
-  if (usersError) return c.json({ success: false, message: "Gagal memeriksa akun pengguna usaha." }, 500);
-  const userIds = (users ?? []).map(user => user.id);
-  const platformAdmin = c.get("platformAdmin");
-  if (userIds.includes(platformAdmin.user_id)) return c.json({ success: false, message: "Usaha ini terhubung dengan akun Superadmin yang sedang digunakan. Penghapusan ditolak." }, 400);
-
-  // Remove rows with restrictive user foreign keys before tenant/user cleanup.
-  // These tables contain NO ACTION / RESTRICT references to tenant users or transactions.
-  // Remove return records before transactions, and user-attributed operational rows before users.
-  const childDeletes = [
-    ["transaction_returns", "tenant_id"],
-    ["customer_returns", "tenant_id"],
-    ["transactions", "tenant_id"],
-    ["operating_expenses", "tenant_id"],
-    ["sales_deposits", "tenant_id"],
-    ["product_import_batches", "tenant_id"]
-  ] as const;
-  for (const [table, column] of childDeletes) {
-    const { error } = await admin.from(table).delete().eq(column, tenantId);
-    if (error) {
-      await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "delete_" + table, code: error.code });
-      return c.json({ success: false, message: "Penghapusan dihentikan saat membersihkan " + table + ". Data usaha belum dinyatakan terhapus.", cleanup_stage: table }, 500);
-    }
+  const { data: cleanup, error: cleanupError } = await admin.rpc("delete_tenant_data_atomic", { p_tenant_id: tenantId });
+  if (cleanupError || !cleanup) {
+    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "atomic_cleanup", code: cleanupError?.code ?? "unknown" });
+    const isProtected = cleanupError?.message?.includes("Superadmin") ?? false;
+    return c.json({ success: false, message: isProtected
+      ? "Usaha ini terhubung dengan akun Superadmin. Penghapusan ditolak."
+      : "Penghapusan usaha gagal pada proses pembersihan atomik. Tidak ada data yang dinyatakan terhapus." }, isProtected ? 409 : 500);
   }
-
-  const { error: tenantDeleteError } = await admin.from("tenants").delete().eq("id", tenantId);
-  if (tenantDeleteError) {
-    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "delete_tenant", code: tenantDeleteError.code });
-    return c.json({ success: false, message: "Data usaha gagal dihapus. Sebagian data anak mungkin sudah dibersihkan; periksa audit sebelum mencoba ulang." }, 500);
+  const cleanupResult = cleanup as { deleted_tenant_id?: string; deleted_user_ids?: unknown };
+  if (cleanupResult.deleted_tenant_id !== tenantId) {
+    await audit(c, "DELETE_TENANT_PARTIAL_FAILED", tenantId, { stage: "atomic_cleanup_result_invalid" });
+    return c.json({ success: false, message: "Hasil penghapusan usaha tidak valid. Periksa audit keamanan." }, 500);
   }
+  const userIds = Array.isArray(cleanupResult.deleted_user_ids)
+    ? cleanupResult.deleted_user_ids.filter((id): id is string => typeof id === "string")
+    : [];
 
   const failedAuthDeletes: string[] = [];
   for (const userId of userIds) {

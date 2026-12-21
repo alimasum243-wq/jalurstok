@@ -59,6 +59,12 @@ routes.patch("/name", async (c) => {
     return c.json({ success: false, message: "Gagal menyimpan nama usaha." }, 500);
   }
   if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_NAME_UPDATED",
+    entityType: "tenant", entityId: user.tenant_id, summary: "Nama usaha diperbarui.",
+    metadata: { business_name_updated: true }
+  });
+  if (!audited) return c.json({ success: false, message: "Nama usaha diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
 
   return c.json({ success: true, data: { business_name: data.business_name } });
 });
@@ -143,6 +149,12 @@ routes.post("/logo", async (c) => {
     if (error) console.error("Previous business logo cleanup failed", { operation: "business.logo.cleanup_previous", code: "unknown", status: 200 });
   }
 
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_LOGO_UPDATED",
+    entityType: "tenant", entityId: user.tenant_id, summary: "Logo usaha diperbarui.",
+    metadata: { logo_updated: true }
+  });
+  if (!audited) return c.json({ success: false, message: "Logo diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
   return c.json({ success: true, data: { logo_url: updated.logo_url } });
 });
 
@@ -164,6 +176,12 @@ routes.delete("/logo", async (c) => {
     const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
     if (error) console.error("Business logo storage cleanup failed", { operation: "business.logo.cleanup", code: "unknown", status: 200 });
   }
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_LOGO_DELETED",
+    entityType: "tenant", entityId: user.tenant_id, summary: "Logo usaha dihapus.",
+    metadata: { logo_removed: true }
+  });
+  if (!audited) return c.json({ success: false, message: "Logo dihapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
   return c.json({ success: true, data: { logo_url: null } });
 });
 
