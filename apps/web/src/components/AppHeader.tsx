@@ -8,19 +8,19 @@ type AppHeaderProps = {
 };
 
 export default function AppHeader({ businessName, logoUrl, locationName, isOnline }: AppHeaderProps) {
-  return <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3 sm:px-4">
+  return <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3 sm:px-4">
     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
       <img
         src="/logo/jalurstok-logo.svg"
         alt="JalurStok"
-        className="h-8 w-auto max-w-[112px] shrink-0 object-contain sm:h-9 sm:max-w-[140px]"
+        className="h-10 w-auto max-w-[160px] shrink-0 object-contain sm:h-11 sm:max-w-[190px]"
       />
       {logoUrl && <>
-        <span aria-hidden="true" className="h-7 w-px shrink-0 bg-slate-200" />
+        <span aria-hidden="true" className="h-8 w-px shrink-0 bg-slate-200" />
         <img
           src={logoUrl}
           alt={businessName ? `Logo ${businessName}` : "Logo usaha"}
-          className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
+          className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
         />
       </>}
       <div className="flex min-w-0 flex-col leading-tight">
