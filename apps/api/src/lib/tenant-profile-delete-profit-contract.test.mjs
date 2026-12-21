@@ -16,7 +16,6 @@ test("tenant registration requires and persists a normalized Indonesian phone nu
   assert.match(authPage, /required[^>]*placeholder="08xxxxxxxxxx"/);
   assert.match(authPage, /phone:normalizedPhone/);
   assert.match(authPage, /captchaToken:token/);
-  assert.ok(authRoute.includes("captchaToken: z.string().trim().min(1)"));
   assert.ok(authRoute.includes("options: { data: { full_name }, captchaToken }"));
   assert.match(authRoute, /phone: z\.string\(\)/);
   assert.match(authRoute, /function normalizePhone/);
@@ -119,6 +118,6 @@ test("Cloudflare Turnstile protects tenant, user, Superadmin, and password recov
   assert.match(adminPage, /TurnstileWidget/);
   assert.match(adminPage, /signInWithPassword\(\{email:email\.trim\(\),password,options:\{captchaToken:token\|\|undefined\}\}\)/);
   assert.match(adminPage, /resetPasswordForEmail\([\s\S]*?captchaToken:token\|\|undefined/);
-  assert.match(authRoute, /captchaToken: z\.string\(\)\.trim\(\)\.max\(4096\)\.optional\(\)/);
+  assert.match(authRoute, /captchaToken: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(4096\)\.optional\(\)/);
   assert.match(authRoute, /options: \{ data: \{ full_name \}, captchaToken \}/);
 });
