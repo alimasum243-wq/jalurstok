@@ -55,7 +55,9 @@ jalurstok/
 │   ├── api/              # Backend API berbasis Cloudflare Workers
 │   └── web/              # Aplikasi web React
 ├── docs/
-│   └── SUPERADMIN.md     # Panduan akses platform superadmin
+│   ├── README.md         # Indeks dokumentasi operasional dan audit
+│   ├── SECURITY_ACCESS_AUDIT.md
+│   └── ...                # Runbook, verifikasi, dan roadmap
 ├── supabase/
 │   └── migrations/       # Skema dan perubahan database
 ├── package.json          # Workspace dan perintah utama
