@@ -12,10 +12,18 @@ interface RegisterResponse {
   session?: { access_token?: string; refresh_token?: string } | null;
 }
 
-interface AuthPageProps { initialMode?: "login" | "register"; onBack?: () => void; }
+type PlanId = "STARTER" | "SALES_PRO" | "WHOLESALE";
+interface AuthPageProps { initialMode?: "login" | "register"; initialPlan?: PlanId; onBack?: () => void; }
 
-export default function AuthPage({ initialMode = "login", onBack }: AuthPageProps) {
+const registerPlans: Array<{ id: PlanId; name: string; price: string; recommended?: boolean }> = [
+  { id: "STARTER", name: "Starter Toko", price: "Rp99.000" },
+  { id: "SALES_PRO", name: "Bisnis & Sales Kanvas", price: "Rp229.000", recommended: true },
+  { id: "WHOLESALE", name: "Grosir Multi-Gudang", price: "Rp449.000" }
+];
+
+export default function AuthPage({ initialMode = "login", initialPlan = "SALES_PRO", onBack }: AuthPageProps) {
   const [isReg, setIsReg] = useState(initialMode === "register");
+  const [planId, setPlanId] = useState<PlanId>(initialPlan);
   const [forgot, setForgot] = useState(false);
   const [verificationPending, setVerificationPending] = useState(false);
   const [company, setCompany] = useState("");
@@ -156,7 +164,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
       const response = await fetch(`${API_URL}/api/auth/register-tenant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({company_name:company,full_name:name,email:email.trim(),password,phone:normalizedPhone,captchaToken:token})
+        body: JSON.stringify({company_name:company,full_name:name,email:email.trim(),password,phone:normalizedPhone,plan_id:planId,captchaToken:token})
       });
       const json = await response.json().catch(() => ({})) as RegisterResponse;
       if (!response.ok) {
@@ -210,6 +218,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
           <h1 className="text-xl font-bold text-slate-900">{forgot ? "Atur ulang kata sandi" : isReg ? "Mulai kelola usaha Anda" : "Selamat datang kembali"}</h1>
           <p className="mt-1 text-sm text-slate-500">{forgot ? "Masukkan email akun Anda untuk menerima tautan pengaturan kata sandi baru." : isReg ? "Buat akun usaha dan coba JalurStok selama 14 hari." : "Masuk untuk melanjutkan ke kasir dan gudang."}</p>
         </div>
+        {!forgot && isReg && <fieldset className="space-y-2"><legend className="text-sm font-semibold text-slate-700">Pilih paket awal</legend><div className="grid gap-2">{registerPlans.map(plan=><button key={plan.id} type="button" aria-pressed={planId===plan.id} onClick={()=>setPlanId(plan.id)} className={"relative flex min-h-16 items-center justify-between gap-3 rounded-xl border p-3 text-left "+(planId===plan.id?"border-[#0D9488] bg-teal-50 ring-1 ring-[#0D9488]":"border-slate-200 bg-white")}><span className="min-w-0"><span className="block text-sm font-bold text-[#102b5c]">{plan.name}</span><span className="text-xs text-slate-500">{plan.price} / bulan</span></span>{plan.recommended&&<span className="shrink-0 rounded-full bg-[#0D9488] px-2 py-1 text-[10px] font-bold text-white">Rekomendasi</span>}</button>)}</div></fieldset>}
         {!forgot && isReg && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Usaha</span><input required minLength={2} maxLength={120} value={company} onChange={event => setCompany(event.target.value)} className={field} /></label>}
         {!forgot && isReg && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nomor Telepon / WhatsApp</span><input required type="tel" inputMode="tel" autoComplete="tel" minLength={9} maxLength={20} placeholder="08xxxxxxxxxx" value={phone} onChange={event => setPhone(event.target.value)} className={field} /><span className="text-xs text-slate-500">Gunakan nomor aktif untuk kontak usaha dan nota.</span></label>}
         {!forgot && isReg && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Lengkap</span><input required minLength={2} maxLength={120} value={name} onChange={event => setName(event.target.value)} className={field} /></label>}
