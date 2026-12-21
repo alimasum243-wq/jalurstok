@@ -122,7 +122,7 @@ routes.post("/logo", async (c) => {
     upsert: false
   });
   if (uploadError) {
-    console.error("Business logo upload failed", { operation: "business.logo.upload", code: uploadError.code ?? "unknown", status: 500 });
+    console.error("Business logo upload failed", { operation: "business.logo.upload", code: "unknown", status: 500 });
     return c.json({ success: false, message: "Gagal mengunggah logo. Coba kembali." }, 500);
   }
 
@@ -140,7 +140,7 @@ routes.post("/logo", async (c) => {
   const oldPath = previousObjectPath(current.logo_url, user.tenant_id);
   if (oldPath && oldPath !== objectPath) {
     const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
-    if (error) console.error("Previous business logo cleanup failed", { operation: "business.logo.cleanup_previous", code: error.code ?? "unknown", status: 200 });
+    if (error) console.error("Previous business logo cleanup failed", { operation: "business.logo.cleanup_previous", code: "unknown", status: 200 });
   }
 
   return c.json({ success: true, data: { logo_url: updated.logo_url } });
