@@ -264,7 +264,7 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("sales_deposits").update({ status: parsed.data.status, review_note: parsed.data.review_note ?? null, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-    .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id).eq("status", "PENDING").select("*").maybeSingle();
+    .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id).eq("status", "PENDING").select("id,tenant_id,sales_user_id,sales_location_id,deposit_date,deposit_amount,status,review_note,reviewed_by,reviewed_at,created_at").maybeSingle();
   if (error || !data) return c.json({ success: false, message: "Setoran tidak ditemukan atau sudah diperiksa." }, 404);
   const { writeTenantAuditLog } = await import("../lib/tenant-audit");
   const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "SALES_DEPOSIT_REVIEWED", entityType: "sales_deposit", entityId: data.id, summary: "Setoran Sales diperiksa: " + data.status, metadata: { status: data.status, review_note: data.review_note } });

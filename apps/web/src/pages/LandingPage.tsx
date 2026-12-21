@@ -45,7 +45,7 @@ const plans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri. Termasuk akses trial 14 hari.",
+    description: "Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri.",
     points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
     featured: true,
   },
@@ -65,7 +65,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <nav aria-label="Navigasi utama" className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <a href="/" aria-label="JalurStok, beranda" className="shrink-0">
-            <img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-10 w-auto max-w-[175px] object-contain sm:h-12 sm:max-w-[210px]" />
+            <img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-7 w-auto max-w-[140px] object-contain sm:h-8 sm:max-w-[165px]" />
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
@@ -143,7 +143,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             </div>
             <div className="mt-10 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
-                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-[11px] font-extrabold text-white">Untuk tim Sales</span>}
+                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
                 <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
@@ -162,7 +162,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
 
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-10 w-auto max-w-[180px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
+          <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-9 w-auto max-w-[160px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
           <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={onRegister} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a></nav>
         </div>
       </footer>

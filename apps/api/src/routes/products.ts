@@ -89,7 +89,7 @@ productRoutes.get("/", async (c) => {
   const includeInactive = canViewAllLocations && c.req.query("include_inactive") === "true";
   let query = admin
     .from("products")
-    .select("*")
+    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at")
     .eq("tenant_id", user.tenant_id)
     .order("name");
   if (!includeInactive) query = query.eq("is_active", true);
@@ -156,7 +156,7 @@ productRoutes.post("/", async (c) => {
   const { data, error } = await admin
     .from("products")
     .insert({ ...parsed.data, tenant_id: user.tenant_id })
-    .select("*")
+    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at")
     .single();
 
   if (error) {
@@ -195,7 +195,7 @@ productRoutes.patch("/:id", async (c) => {
   const admin = createAdminClient(c.env);
   const { data: current, error: currentError } = await admin
     .from("products")
-    .select("*")
+    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at")
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
     .maybeSingle();
@@ -231,7 +231,7 @@ productRoutes.patch("/:id", async (c) => {
     .update(patch)
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
-    .select("*")
+    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at")
     .single();
 
   if (error?.code === "23505") {
