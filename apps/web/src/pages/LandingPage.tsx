@@ -45,7 +45,7 @@ const plans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Paket Bisnis & Sales Kanvas untuk usaha dengan tim Sales dan beberapa titik penjualan. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri. Termasuk akses trial 14 hari.",
+    description: "Untuk usaha dengan tim Sales dan beberapa titik penjualan. Termasuk akses trial 14 hari.",
     points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
     featured: true,
   },
@@ -143,7 +143,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             </div>
             <div className="mt-10 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
-                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-[11px] font-extrabold text-white">Untuk tim Sales</span>}
+                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
                 <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
