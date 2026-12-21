@@ -12,7 +12,7 @@ test("all non-owner roles retain access to the shared sign-out handler and heade
   const header = await read("apps/web/src/components/AppHeader.tsx");
 
   for (const role of ["CASHIER", "SALES", "WAREHOUSE_ADMIN"]) {
-    assert.match(app, new RegExp('role === "' + role + '"'));
+    assert.match(app, new RegExp('role\\s*===\\s*"' + role + '"'));
   }
   assert.match(app, /const handleSignOut = useCallback\(async\(\)=>/);
   assert.match(app, /onSignOut=\{\(\)=>void handleSignOut\(\)\}/);
