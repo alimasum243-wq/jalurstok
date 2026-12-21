@@ -43,7 +43,7 @@ locationRoutes.get("/", async (c) => {
 
   const { data, error } = await admin
     .from("locations")
-    .select("*")
+    .select("id,tenant_id,name,type,is_locked,created_at")
     .eq("tenant_id", user.tenant_id)
     .order("created_at");
 
@@ -68,7 +68,7 @@ locationRoutes.post("/", async (c) => {
   const admin = createAdminClient(c.env);
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
-    .select("*")
+    .select("id,tenant_id,name,type,is_locked,created_at")
     .eq("id", subscription.plan_id)
     .single();
   const { data: subRow, error: subError } = await admin
@@ -101,7 +101,7 @@ locationRoutes.post("/", async (c) => {
   const { data, error } = await admin
     .from("locations")
     .insert({ ...parsed.data, tenant_id: user.tenant_id })
-    .select("*")
+    .select("id,tenant_id,name,type,is_locked,created_at")
     .single();
 
   if (error) {
@@ -126,7 +126,7 @@ locationRoutes.patch("/:id", async (c) => {
   if (parsed.data.type === "SALES_AGENT" && subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan lokasi Stok Sales." }, 403);
   if (parsed.data.type && parsed.data.type !== current.type) {
     const [{ data: plan, error: planError }, { data: subRow, error: subError }, { data: locs, error: locationsError }] = await Promise.all([
-      admin.from("subscription_plans").select("*").eq("id", subscription.plan_id).single(),
+      admin.from("subscription_plans").select("id,tenant_id,name,type,is_locked,created_at").eq("id", subscription.plan_id).single(),
       admin.from("tenant_subscriptions").select("extra_sales_slots").eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(1).single(),
       admin.from("locations").select("id,type").eq("tenant_id", user.tenant_id)
     ]);
@@ -139,7 +139,7 @@ locationRoutes.patch("/:id", async (c) => {
   }
 
   const { data, error } = await admin.from("locations").update(parsed.data)
-    .eq("id", id.data).eq("tenant_id", user.tenant_id).select("*").single();
+    .eq("id", id.data).eq("tenant_id", user.tenant_id).select("id,tenant_id,name,type,is_locked,created_at").single();
   if (error || !data) return c.json({ success: false, message: "Gagal memperbarui lokasi." }, 500);
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "LOCATION_UPDATED", entityType: "location", entityId: data.id, summary: "Lokasi diperbarui: " + data.name, metadata: { name_changed: parsed.data.name !== undefined && parsed.data.name !== current.name, type_changed: parsed.data.type !== undefined && parsed.data.type !== current.type } }))) return c.json({ success: false, message: "Lokasi diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
@@ -189,7 +189,7 @@ locationRoutes.patch("/:id/lock", async (c) => {
     .update({ is_locked: body.is_locked })
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
-    .select("*")
+    .select("id,tenant_id,name,type,is_locked,created_at")
     .single();
 
   if (error || !data) {
