@@ -6,6 +6,7 @@ import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
 import AdminInsights from "./AdminInsights";
 import { Modal } from "../components/ui";
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
 
 interface AdminProfile { id:string; name:string; email:string; role:"PLATFORM_ADMIN"; }
 interface TenantSubscription { id:string; plan_id:string; status:string; current_period_end:string; billing_cycle?:string; created_at?:string; }
@@ -33,6 +34,8 @@ export default function AdminPage(){
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const [checking,setChecking]=useState(true);
+  const [captchaToken,setCaptchaToken]=useState("");
+  const [captchaKey,setCaptchaKey]=useState(0);
   const [tenantQuery,setTenantQuery]=useState("");
   const [activeTab,setActiveTab]=useState<AdminTab>("analytics");
   const [manageTenantId,setManageTenantId]=useState<string|null>(null);
@@ -78,14 +81,19 @@ export default function AdminPage(){
   const visibleTenants=useMemo(()=>tenants.filter(tenant=>[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")))),[tenants,tenantQuery]);
 
   async function handleResetRequest(){
+    if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
     setLoading(true);setError("");setNotice("");
-    try{const {error:resetError}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/admin`});if(resetError)throw resetError;setNotice("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam.");}
+    try{const {error:resetError}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/admin`,captchaToken:token||undefined});if(resetError)throw resetError;setNotice("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam.");}
     catch(cause){setError(cause instanceof Error?cause.message:"Gagal mengirim tautan reset.");}
     finally{setLoading(false);}
   }
   async function handleLogin(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();setLoading(true);setError("");
-    try{const {error:loginError}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(loginError)throw new Error("Email atau kata sandi tidak valid.");await verifyAdmin();}
+    event.preventDefault();
+    if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
+    setLoading(true);setError("");
+    try{const {error:loginError}=await supabase.auth.signInWithPassword({email:email.trim(),password},{captchaToken:token||undefined});if(loginError)throw new Error("Email atau kata sandi tidak valid.");await verifyAdmin();}
     catch(cause){setAdmin(null);setTenants([]);setError(cause instanceof Error?cause.message:"Login Superadmin gagal.");}
     finally{setLoading(false);}
   }
@@ -150,7 +158,8 @@ export default function AdminPage(){
     <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Email</span><input autoComplete="username" required type="email" value={email} onChange={event=>setEmail(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100" placeholder="admin@jalurstok.my.id"/></label>
     {!forgot&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Kata sandi</span><span className="relative block"><input autoComplete="current-password" required minLength={6} type={showPassword?"text":"password"} value={password} onChange={event=>setPassword(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-12 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(value=>!value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>}
     {!forgot&&<button type="button" onClick={()=>{setForgot(true);setError("");setNotice("");}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
-    {forgot&&<div className="space-y-2"><button type="button" disabled={loading||!email.trim()} onClick={()=>void handleResetRequest()} className="min-h-11 w-full rounded-xl border border-[#102b5c] text-sm font-semibold text-[#102b5c] disabled:opacity-50">{loading?"Mengirim...":"Kirim tautan reset kata sandi"}</button><button type="button" onClick={()=>{setForgot(false);setNotice("");setError("");}} className="w-full text-xs text-slate-600 underline">Kembali ke login</button></div>}
+    {forgot&&<div className="space-y-2"><button type="button" disabled={loading||!email.trim()} onClick={()=>void handleResetRequest()} className="min-h-11 w-full rounded-xl border border-[#102b5c] text-sm font-semibold text-[#102b5c] disabled:opacity-50">{loading?"Mengirim...":"Kirim tautan reset kata sandi"}</button><button type="button" onClick={()=>{setForgot(false);setCaptchaToken("");setCaptchaKey(value=>value+1);setNotice("");setError("");}} className="w-full text-xs text-slate-600 underline">Kembali ke login</button></div>}
+    {TURNSTILE_SITE_KEY&&<TurnstileWidget key={captchaKey} onToken={setCaptchaToken}/>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}{error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!forgot&&<button disabled={loading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#1b477f] disabled:opacity-50">{loading?"Memeriksa akses...":"Masuk sebagai Superadmin"}</button>}
     <a href="/" className="block pt-1 text-center text-xs font-medium text-slate-500 underline">Kembali ke aplikasi usaha</a>
