@@ -119,6 +119,6 @@ test("Cloudflare Turnstile protects tenant, user, Superadmin, and password recov
   assert.match(adminPage, /TurnstileWidget/);
   assert.match(adminPage, /signInWithPassword\(\{email:email\.trim\(\),password,options:\{captchaToken:token\|\|undefined\}\}\)/);
   assert.match(adminPage, /resetPasswordForEmail\([\s\S]*?captchaToken:token\|\|undefined/);
-  assert.match(authRoute, /captchaToken: z\.string\(\)\.trim\(\)\.min\(1\)/);
+  assert.match(authRoute, /captchaToken: z\.string\(\)\.trim\(\)\.max\(4096\)\.optional\(\)/);
   assert.match(authRoute, /options: \{ data: \{ full_name \}, captchaToken \}/);
 });
