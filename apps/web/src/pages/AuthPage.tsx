@@ -185,7 +185,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
   return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 p-4">
     <form onSubmit={forgot ? (event) => { event.preventDefault(); void handleResetRequest(); } : handleSubmit} className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
       {onBack && !forgot && !verificationPending && <button type="button" onClick={onBack} className="mb-1 text-sm font-semibold text-[#102b5c] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
-      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto h-auto w-full max-w-[300px]" />
+      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto h-auto w-full max-w-[200px] sm:max-w-[220px]" />
 
       {verificationPending ? <>
         <div className="space-y-2 text-center">
