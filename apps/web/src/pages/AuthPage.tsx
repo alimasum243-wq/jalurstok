@@ -131,11 +131,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
     setIsError(false);
     try {
       if (!isReg) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-          options: { captchaToken: token || undefined }
-        });
+        const { error } = await supabase.auth.signInWithPassword({email:email.trim(),password,options:{captchaToken:token||undefined}});
         if (error) {
           const lower = error.message.toLowerCase();
           setIsError(true);
@@ -160,14 +156,7 @@ export default function AuthPage({ initialMode = "login", onBack }: AuthPageProp
       const response = await fetch(`${API_URL}/api/auth/register-tenant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_name: company,
-          full_name: name,
-          email: email.trim(),
-          password,
-          phone: normalizedPhone,
-          captchaToken: token
-        })
+        body: JSON.stringify({company_name:company,full_name:name,email:email.trim(),password,phone:normalizedPhone,captchaToken:token})
       });
       const json = await response.json().catch(() => ({})) as RegisterResponse;
       if (!response.ok) {
