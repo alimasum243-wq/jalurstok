@@ -154,7 +154,7 @@ export default function AdminPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:"Gagal mengubah akses usaha.");}
     finally{setLoading(false);}
   }
-  if(checking)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="relative grid h-16 w-16 place-items-center" role="status" aria-label="Memuat Control Panel"><div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D9488]"/><img src="/favicon.svg" alt="" className="h-9 w-9 object-contain"/></div></main>;
+  if(checking)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="relative grid h-16 w-16 place-items-center" role="status" aria-label="Memuat Control Panel"><div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-9 w-9 object-contain"/></div></main>;
 
   if(!admin)return <main className="relative grid min-h-screen place-items-center overflow-hidden bg-slate-50 p-4"><div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-br from-[#102b5c] to-[#0D9488]"/><form onSubmit={handleLogin} className="relative w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
     <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto mb-5 h-auto w-full max-w-[180px]"/>
