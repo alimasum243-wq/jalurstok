@@ -63,7 +63,6 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   centered(data.businessName,12,true,"#102b5c",2);centered("NOTA PENJUALAN",8,true,"#475569",2);
   if(data.businessAddress)centered(data.businessAddress,7,false,"#475569",1);
   if(data.businessPhone)centered("Telp/WA: "+data.businessPhone,7,false,"#475569",2);
-  if(data.isTrial)centered("SALINAN UJI COBA · TRIAL",7,true,"#94a3b8",2);
   divider(4);centered(data.status||"LUNAS",9,true,data.status==="DIBATALKAN"?"#b91c1c":"#166534",2);
   pair("No. Nota",data.invoice,8);pair("Tanggal",dateWib(data.createdAt));if(data.customerName)pair("Pembeli",data.customerName);
   divider(4);
@@ -126,7 +125,7 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   '.trial{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:#64748b;font-size:9px}.trial img{width:18px;height:18px;object-fit:contain}.paid,.cancelled{display:inline-block;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.paid{background:#dcfce7;color:#166534}.cancelled{background:#fee2e2;color:#991b1b}'+
   '.trial-badge{display:block;margin:8px auto 0}.trial-badge svg{display:block;width:42mm;height:auto;margin:0 auto}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}@media print{html,body{width:80mm;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
   '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":"paid")+'">'+status+'</span></header>'+
-  '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+(data.isTrial?'<div class="muted"><strong>SALINAN UJI COBA · TRIAL</strong></div>':"")+'</div>'+
+  '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+'</div>'+
   rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(data.payment==="CASH"?"Tunai":"Non-Tunai")+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
   '<footer>Terima kasih atas kepercayaan Anda.<div class="brand-footer">Dicatat rapi dengan JalurStok · jalurstok.my.id</div>'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
