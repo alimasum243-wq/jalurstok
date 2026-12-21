@@ -28,7 +28,7 @@ test("staging tenant-isolation verification is opt-in, read-only, and hard-pinne
   assert.match(script, /GET/);
   assert.match(script, /\/api\/products/);
   assert.match(script, /\/api\/superadmin\/tenants/);
-  assert.match(script, /response\.status !== 403/);
+  assert.match(script, /roleGate\.status !== 403/);
   assert.doesNotMatch(script, /method:\s*["'](?:POST|PUT|PATCH|DELETE)["']/);
   assert.doesNotMatch(script, /jalurstok\.my\.id|jalurstok-api\.workers\.dev/);
 });
