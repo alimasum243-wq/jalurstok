@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState } from "react";
+
+type TurnstileApi = {
+  render: (container: HTMLElement, options: {
+    sitekey: string;
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "error-callback": () => void;
+    theme: "light" | "dark" | "auto";
+  }) => string;
+  remove: (widgetId: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
+
+let scriptPromise: Promise<void> | null = null;
+
+function loadTurnstile(): Promise<void> {
+  if (window.turnstile) return Promise.resolve();
+  if (scriptPromise) return scriptPromise;
+
+  scriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => window.turnstile ? resolve() : reject(new Error("Turnstile tidak tersedia."));
+    script.onerror = () => reject(new Error("Gagal memuat verifikasi keamanan."));
+    document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    scriptPromise = null;
+    throw error;
+  });
+
+  return scriptPromise;
+}
+
+interface TurnstileWidgetProps {
+  onToken: (token: string) => void;
+}
+
+export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || !containerRef.current) return;
+    let active = true;
+    let widgetId: string | null = null;
+
+    void loadTurnstile().then(() => {
+      if (!active || !containerRef.current || !window.turnstile) return;
+      widgetId = window.turnstile.render(containerRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token) => {
+          if (active) {
+            setError("");
+            onToken(token);
+          }
+        },
+        "expired-callback": () => {
+          if (active) onToken("");
+        },
+        "error-callback": () => {
+          if (active) {
+            onToken("");
+            setError("Verifikasi gagal dimuat. Muat ulang halaman lalu coba kembali.");
+          }
+        },
+        theme: "light"
+      });
+    }).catch(() => {
+      if (active) {
+        onToken("");
+        setError("Verifikasi keamanan tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.");
+      }
+    });
+
+    return () => {
+      active = false;
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+    };
+  }, [onToken]);
+
+  if (!TURNSTILE_SITE_KEY) return null;
+
+  return <div className="space-y-1">
+    <div ref={containerRef} className="flex min-h-[66px] justify-center" />
+    {error && <p role="alert" className="text-center text-xs text-rose-700">{error}</p>}
+  </div>;
+}
