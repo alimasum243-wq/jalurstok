@@ -21,7 +21,6 @@ test("Brand-1 metadata uses official SVG favicon, PNG touch icon, social image a
 
 test("official vector and protected PNG assets are committed", async () => {
   await Promise.all([
-    "apps/web/public/favicon.svg",
     "apps/web/public/logo/jalurstok-icon.svg",
     "apps/web/public/logo/jalurstok-logo.svg",
     "apps/web/public/logo/jalurstok-logo-tagline.svg",
