@@ -130,7 +130,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
     setSelectedTrendDay(latestTransactionDay);
   }, [lastSevenDays, today]);
 
-  if (loading && !summary) return <section className="animate-pulse space-y-4" aria-label="Memuat dasbor pemilik">
+  if (loading && !summary) return <section className="animate-pulse motion-reduce:animate-none space-y-4" aria-label="Memuat dasbor pemilik">
     <div className="h-9 w-56 rounded-xl bg-slate-200"/>
     <div className="h-11 rounded-xl bg-slate-100"/>
     <div className="h-40 rounded-2xl bg-slate-200"/>
@@ -211,7 +211,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
       <div className="flex shrink-0 items-center gap-2">
         <button type="button" onClick={()=>exportCsv("jalurstok-laba-rugi-"+from+"-"+to,["Jenis","Periode","Nominal Rp","Keterangan"],[["Omzet",periodLabel,summary?.revenue??0,"Transaksi penjualan aktif"],["HPP",periodLabel,summary?.cogs??0,"Harga pokok penjualan"],["Laba kotor",periodLabel,summary?.gross_profit??0,"Omzet dikurangi HPP"],["Pengeluaran operasional",periodLabel,summary?.operating_expenses??0,"Total beban operasional"],["Laba usaha",periodLabel,summary?.operating_profit??0,"Laba kotor dikurangi pengeluaran"],...expenses.map(expense=>["Pengeluaran",expense.expense_date,expense.amount,categoryLabels[expense.category]+" - "+expense.description])])} className="min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Ekspor CSV</button>
-        <button type="button" aria-label="Muat ulang dasbor" title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""}/></button>
+        <button type="button" aria-label="Muat ulang dasbor" aria-busy={loading} title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin motion-reduce:animate-none" : ""}/></button>
       </div>
     </div>
 
