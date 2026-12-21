@@ -92,7 +92,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={onRegister} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
+                <button type="button" onClick={() => onRegister()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
                   Mulai Trial Gratis 14 Hari <ArrowRight size={18} />
                 </button>
                 <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#102b5c] transition hover:border-[#102b5c] hover:bg-slate-50">
@@ -157,7 +157,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-center">
               <p className="text-base font-extrabold text-[#065f46]">14 hari gratis penuh. Tanpa kartu kredit.</p>
               <p className="mt-1 text-sm text-emerald-800">Daftar dan kenali alur JalurStok sebelum menentukan paket berlangganan.</p>
-              <button type="button" onClick={onRegister} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D9488] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f766e]">Daftar Trial Gratis <ArrowRight size={17}/></button>
+              <button type="button" onClick={() => onRegister()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D9488] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f766e]">Daftar Trial Gratis <ArrowRight size={17}/></button>
             </div>
           </div>
         </section>
@@ -176,7 +176,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-9 w-auto max-w-[160px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
-          <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={onRegister} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
+          <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
         </div>
       </footer>
     </div>
