@@ -13,7 +13,7 @@ export default function AppHeader({ businessName, logoUrl, locationName, isOnlin
       <img
         src="/logo/jalurstok-logo.svg"
         alt="JalurStok"
-        className="h-10 w-auto max-w-[160px] shrink-0 object-contain sm:h-11 sm:max-w-[190px]"
+        className="h-7 w-auto max-w-[135px] shrink-0 object-contain sm:h-8 sm:max-w-[155px]"
       />
       {logoUrl && <>
         <span aria-hidden="true" className="h-8 w-px shrink-0 bg-slate-200" />
