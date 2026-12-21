@@ -91,7 +91,7 @@ test("shop address and phone are owner-managed and passed to official document h
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/lib/catalog-pdf.ts")
   ]);
-  assert.match(auth, /phone, address/);
+  assert.match(auth, /get_auth_context_v1/);
   assert.match(types, /phone: string \| null; address: string \| null/);
   assert.match(profile, /routes\.patch\("\/contact"/);
   assert.match(profile, /user\.role !== "OWNER"/);

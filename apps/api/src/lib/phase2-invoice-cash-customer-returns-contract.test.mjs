@@ -76,13 +76,13 @@ test("partial customer returns enforce settlement consistency and atomic stock/a
   assert.match(history, /SUDAH DIRETUR/);
 });
 
-test("tenant deletion removes customer return headers before transactions", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
-  const start = source.indexOf("const childDeletes = [");
-  const end = source.indexOf("] as const;", start);
-  const cleanup = source.slice(start, end);
-  assert.ok(cleanup.indexOf('"customer_returns"') >= 0);
-  assert.ok(cleanup.indexOf('"customer_returns"') < cleanup.indexOf('"transactions"'));
+test("tenant deletion removes customer return headers before transactions atomically", async () => {
+  const [source, migration] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
+  ]);
+  assert.match(source, /delete_tenant_data_atomic/);
+  assert.ok(migration.indexOf("DELETE FROM public.customer_returns") < migration.indexOf("DELETE FROM public.transactions"));
 });
 
 test("non-cash returns use the NON_CASH method and preserve full profit analytics", async () => {
@@ -107,7 +107,9 @@ test("non-cash returns use the NON_CASH method and preserve full profit analytic
   const summaryStart = api.indexOf('txRoutes.get("/summary"');
   const summaryEnd = api.indexOf('txRoutes.post("/:id/returns"', summaryStart);
   const summary = api.slice(summaryStart, summaryEnd);
-  assert.match(summary, /from\("customer_returns"\)/);
-  assert.match(summary, /return_location_id/);
-  assert.ok(summary.includes("total: rows.reduce") && summary.includes("- returnedTotal"));
+  assert.match(summary, /rpc\("transactions_daily_summary_v1"/);
+  assert.match(summary, /p_location_id: locationId/);
+  const dailySummary = await read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql");
+  assert.match(dailySummary, /sum\(cri\.refund_subtotal\)/);
+  assert.match(dailySummary, /tx\.voided_at IS NULL/);
 });

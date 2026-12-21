@@ -37,10 +37,10 @@ No production schema, data, privilege, or Auth setting was changed during this a
 
 ## Rate limiting and authentication abuse controls
 
-- Tenant registration calls Supabase Auth `signUp()`; login and ordinary password recovery are handled directly by Supabase Auth from the browser. These flows therefore depend on Supabase Auth's project-level rate limits and CAPTCHA/anti-abuse settings.
-- This repository does not contain a shared, durable API rate-limit store. An in-memory Worker counter would not be a reliable security boundary across isolates or locations and is intentionally not used.
-- Configure and verify Supabase Auth rate limits and CAPTCHA/Turnstile in the Supabase Auth settings. Add a Cloudflare rate-limiting rule for `POST /api/auth/register-tenant` at the JalurStok zone as an additional edge control. Apply limits conservatively and monitor legitimate signup traffic before tightening them.
-- These dashboard controls are operational settings, not source-code changes. They are not claimed as completed by this PR.
+- API rate limits implemented by `consumeRateLimit` are in-memory Worker counters. They are best-effort per isolate and are not a globally shared or durable quota; they must not be treated as the only security boundary.
+- Cloudflare Free WAF provides an additional edge layer. The JalurStok zone has a custom block rule for common non-API probes (`/.env`, `/.git`, WordPress administration/login, and phpMyAdmin); the existing POS rate-limit configuration is maintained separately and is not changed by this PR.
+- Tenant registration, user authentication and Superadmin auth flows are protected by Cloudflare Turnstile (PR #88), in addition to Supabase Auth's project-level rate limits and CAPTCHA settings. Dashboard settings remain operational configuration and should be rechecked after environment changes.
+- Cloudflare security headers include HTTPS enforcement, TLS 1.2 minimum and HSTS. The web app's CSP is currently `Content-Security-Policy-Report-Only`; it reports policy violations but does not yet enforce CSP blocking.
 
 ## Verification boundaries
 
@@ -69,3 +69,17 @@ Supabase Auth's Leaked Password Protection remains a dashboard-level setting and
 - The browser no longer posts automatic runtime errors to `/api/support/events`; the Superadmin UI no longer exposes technical Error API logs. The underlying historical `system_error_events` table is retained for compatibility and is not exposed in the Control Panel.
 - Platform omzet analytics exclude voided transactions at the database function level. The Control Panel presents three separated work areas: Ringkasan & Omzet, Daftar Usaha, and Masukan & Saran.
 - The migration is committed to the repository only. It has **not** been applied to Supabase Production; production deployment must apply this migration before categorized feedback submissions can be stored.
+
+## Database integrity and Free-tier request optimization (2026-12-21)
+
+- Migration `20261221010000_db_integrity_and_free_tier_rpcs.sql` is additive and idempotent. It adds service-role-only RPCs for atomic tenant cleanup, consolidated authentication context, PostgreSQL daily transaction summaries, and bounded cleanup of operational logs.
+- Tenant deletion now removes the restrictive child rows (`cash_reconciliations`, `team_activities`, `inventory_cost_adjustments`, `transaction_returns`, `customer_returns`, `transactions`, `operating_expenses`, `sales_deposits`, and `product_import_batches`) and the tenant in one database transaction. The RPC refuses deletion if any tenant user is linked to `platform_admins`; Auth users are removed by the API only after the database RPC succeeds.
+- The customer-return RPC preserves the P1-B SELLABLE/DAMAGED behavior and locks all affected product rows in ascending `product_id` order before item processing, matching the purchase-receiving lock order.
+- The API loads profile, tenant, latest subscription, plan and assigned location through one `get_auth_context_v1` RPC. Daily summary totals and counts are calculated in PostgreSQL rather than loading up to 10,000 sales and return rows into Worker memory.
+- `cleanup_old_operational_logs_v1` removes completed idempotency keys and old system error events using a minimum retention of seven days. It is an explicit service-role RPC; scheduling and invocation remain a separate operational decision.
+- Tenant business name and logo changes now create tenant audit events. Superadmin tenant listing supports `limit` (default 100, maximum 500) and `offset` (default 0).
+- Contract tests verify RPC privilege/search-path declarations, deterministic product locking, trigger ACL, RPC usage, audit events and pagination.
+- This migration is committed to the PR branch only. It has **not** been applied to Staging or Production. Required release order:
+  1. Apply the migration to Staging and complete the verification suite.
+  2. Apply the migration to Production only after explicit approval.
+  3. Only then merge this PR and deploy the Production Worker.

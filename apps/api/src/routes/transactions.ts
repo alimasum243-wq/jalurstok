@@ -76,31 +76,19 @@ txRoutes.get("/summary", async (c) => {
   const jakartaOffsetMs = 7 * 60 * 60 * 1000;
   const jakartaNow = new Date(Date.now() + jakartaOffsetMs);
   const start = new Date(Date.UTC(jakartaNow.getUTCFullYear(), jakartaNow.getUTCMonth(), jakartaNow.getUTCDate()) - jakartaOffsetMs);
-  let query = createAdminClient(c.env).from("transactions").select("total_amount")
-    .eq("tenant_id", user.tenant_id).is("voided_at", null).gte("created_at", start.toISOString());
+  let locationId: string | null = null;
   if (["CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: { total: 0, count: 0 } });
-    query = query.eq("location_id", user.assigned_location_id);
+    locationId = user.assigned_location_id;
   }
-  const { data, error } = await query.limit(10000);
-  if (error) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
-  const rows = data ?? [];
-  let returnQuery = createAdminClient(c.env).from("customer_returns")
-    .select("customer_return_items(refund_subtotal),transaction:transactions!customer_returns_transaction_id_fkey!inner(location_id,voided_at)")
-    .eq("tenant_id", user.tenant_id).gte("created_at", start.toISOString())
-    .is("transaction.voided_at", null);
-  if (["CASHIER", "SALES"].includes(user.role)) {
-    returnQuery = returnQuery.eq("transaction.location_id", user.assigned_location_id);
-  }
-  const { data: returnRows, error: returnError } = await returnQuery.limit(10000);
-  if (returnError) return c.json({ success: false, message: "Gagal memuat ringkasan retur." }, 500);
-  const returnedTotal = (returnRows ?? []).reduce((sum, row) =>
-    sum + (row.customer_return_items ?? []).reduce((itemSum: number, item: { refund_subtotal: number | string }) =>
-      itemSum + Number(item.refund_subtotal || 0), 0), 0);
-  return c.json({ success: true, data: {
-    total: rows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0) - returnedTotal,
-    count: rows.length
-  } });
+  const { data, error } = await createAdminClient(c.env).rpc("transactions_daily_summary_v1", {
+    p_tenant_id: user.tenant_id,
+    p_start: start.toISOString(),
+    p_location_id: locationId
+  });
+  if (error || !data) return c.json({ success: false, message: "Gagal memuat ringkasan omzet." }, 500);
+  const summary = data as { total?: number | string; count?: number | string };
+  return c.json({ success: true, data: { total: Number(summary.total ?? 0), count: Number(summary.count ?? 0) } });
 });
 
 

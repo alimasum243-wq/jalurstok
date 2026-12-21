@@ -19,9 +19,9 @@ test("sensitive operational tables cannot be read directly by browser roles", as
 test("auth middleware derives tenant and assigned location only from the database profile", async () => {
   const source = await read("apps/api/src/middleware/auth.ts");
   assert.match(source, /authClient\.auth\.getUser\(\)/);
-  assert.match(source, /\.from\("users"\)[\s\S]*?\.eq\("id", authData\.user\.id\)/);
-  assert.match(source, /\.from\("tenants"\)[\s\S]*?\.eq\("id", profile\.tenant_id\)/);
-  assert.match(source, /\.from\("locations"\)[\s\S]*?\.eq\("tenant_id", profile\.tenant_id\)/);
+  assert.match(source, /rpc\("get_auth_context_v1", \{ p_user_id: authData\.user\.id \}\)/);
+  assert.match(source, /profile\.assigned_location_id && !assignedLocation/);
+  assert.doesNotMatch(source, /\.from\("(users|tenants|locations|tenant_subscriptions|subscription_plans)"\)/);
   assert.doesNotMatch(source, /c\.req\.(query|param)\(["']tenant_id/);
 });
 
@@ -180,14 +180,16 @@ test("transaction void route requires owner and a mandatory bounded reason", asy
 });
 
 test("owner financial aggregates and cashier deposit totals exclude voided transactions", async () => {
-  const [tx, operations, analytics] = await Promise.all([
+  const [tx, operations, analytics, dailySummary] = await Promise.all([
     read("apps/api/src/routes/transactions.ts"),
     read("apps/api/src/routes/operations.ts"),
-    read("supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql")
+    read("supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql"),
+    read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
   ]);
-  assert.match(tx, /\.is\("voided_at", null\)/);
+  assert.match(tx, /rpc\("transactions_daily_summary_v1"/);
   assert.match(operations, /\.is\("voided_at", null\)/);
   assert.match(analytics, /tx\.voided_at IS NULL/);
+  assert.match(dailySummary, /tx\.voided_at IS NULL/);
 });
 
 test("tenant audit log endpoint is owner-only and capped at 100 newest records", async () => {
