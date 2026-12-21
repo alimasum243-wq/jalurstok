@@ -55,7 +55,7 @@ export async function runIdempotent(
   }
   try {
     const result = await execute();
-    if (result.status >= 500 || result.status >= 400) {
+    if (result.status >= 400) {
       await admin.rpc("release_inventory_idempotency", { p_tenant_id: user.tenant_id, p_operation: operation, p_key: key });
       return result;
     }
