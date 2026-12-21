@@ -31,6 +31,8 @@ test("employee deletion history checks include sales deposit reviewer foreign ke
 test("security headers retain cache rules and permit required browser capabilities and origins", async () => {
   const headers = await read("apps/web/public/_headers");
   assert.match(headers, /^\/\*\n/m);
+  assert.match(headers, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(headers, /frame-src https:\/\/challenges\.cloudflare\.com/);
   for (const header of [
     "X-Frame-Options: DENY",
     "X-Content-Type-Options: nosniff",
