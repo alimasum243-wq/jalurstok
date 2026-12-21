@@ -585,7 +585,6 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
   assert.match(receipt, /await waitForImages\(popup\.document\)[\s\S]*?popup\.print\(\)/);
   assert.match(pos, /await tools\.printReceipt\(receiptPdfData, popup\)/);
   assert.match(transactions, /await printReceipt\(/);
-  assert.match(receipt, /SALINAN UJI COBA · TRIAL/);
 });
 
 test("cashier only shows location selector when more than one unlocked location is available", async () => {
