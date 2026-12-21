@@ -54,7 +54,7 @@ test("product API accepts replenishment fields without allowing cost_price updat
   assert.match(source, /min_stock: z\.number\(\)\.int\(\)\.min\(0\)/);
   assert.match(source, /reorder_qty: z\.number\(\)\.int\(\)\.min\(1\)/);
   assert.match(source, /filter\(\(\[key\]\) => key !== "cost_price"\)/);
-  assert.match(source, /\.select\("\*"\)/);
+  assert.match(source, /\.select\("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at"\)/);
 });
 
 test("replenishment API is tenant-scoped, role guarded and hides Sales locations when disabled", async () => {
@@ -64,7 +64,7 @@ test("replenishment API is tenant-scoped, role guarded and hides Sales locations
   assert.match(endpoint, /\.eq\("tenant_id",user\.tenant_id\)/);
   assert.match(endpoint, /\.gt\("min_stock",0\)/);
   assert.match(endpoint, /subscription\.plan\?\.allow_stock_transfer===true/);
-  assert.match(endpoint, /location\.type!=="SALES_AGENT"/);
+  assert.match(endpoint, /location\.type!==\"SALES_AGENT\"/);
   assert.match(endpoint, /suggested_qty/);
   assert.match(endpoint, /total_stock<=product\.min_stock/);
 });
