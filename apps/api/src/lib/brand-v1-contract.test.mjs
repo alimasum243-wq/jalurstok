@@ -10,7 +10,7 @@ const exists = path => access(join(root, path));
 
 test("Brand-1 metadata uses official SVG favicon, PNG touch icon, social image and manifest", async () => {
   const html = await read("apps/web/index.html");
-  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"\s*\/>/);
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/logo\/jalurstok-icon\.svg"\s*\/>/);
   assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"\s*\/>/);
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>/);
   assert.match(html, /JalurStok — Stok Terlacak, Usaha Tenang\./);
