@@ -22,4 +22,15 @@ test("all non-owner roles retain access to the shared sign-out handler and heade
   assert.match(header, /showSignOut && onSignOut/);
   assert.match(header, /aria-label="Keluar dari JalurStok"/);
   assert.match(header, /disabled=\{signOutLoading\}/);
+  assert.match(header, /userName\?: string \| null/);
+  assert.match(header, /roleLabel\?: string \| null/);
+  assert.match(header, /BugReportButton compact iconOnly/);
+
+  const transactions = await read("apps/web/src/components/TransactionsView.tsx");
+  assert.match(app, /<TransactionsView[^>]*readOnly=\{me\.access\.read_only\}/);
+  assert.match(transactions, /readOnly = false/);
+  assert.match(transactions, /if \(readOnly \|\| !returnReason\.trim\(\)/);
+  assert.match(transactions, /if \(readOnly \|\| !voidReason\.trim\(\)/);
+  assert.match(transactions, /!readOnly&&role===\"OWNER\"/);
+  assert.match(transactions, /!readOnly&&!tx\.voided_at/);
 });
