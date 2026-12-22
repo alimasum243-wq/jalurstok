@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
+const read=async p=>readFile(path.join(root,p),"utf8");
+test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
+ const sql=await read("supabase/migrations/20261222120000_saas_control_center_phase2.sql");
+ for(const table of ["platform_billing_records","platform_announcements","platform_settings"]) {
+  assert.match(sql,new RegExp("CREATE TABLE IF NOT EXISTS public\\."+table));
+  assert.match(sql,new RegExp("ALTER TABLE public\\."+table+" ENABLE ROW LEVEL SECURITY"));
+  assert.match(sql,new RegExp("REVOKE ALL ON TABLE public\\."+table+" FROM PUBLIC, anon, authenticated"));
+  assert.match(sql,new RegExp("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\\."+table+" TO service_role"));
+ }
+ assert.match(sql,/platform_settings_singleton_uidx/);assert.match(sql,/WHERE NOT EXISTS \(SELECT 1 FROM public\.platform_settings\)/);
+});
+test("public endpoints and signup gate are present",async()=>{
+ const index=await read("apps/api/src/index.ts"),auth=await read("apps/api/src/routes/auth.ts");
+ assert.match(index,/\/api\/public\/plans/);assert.match(index,/\/api\/public\/platform-meta/);
+ assert.match(auth,/allow_public_signup/);assert.match(auth,/}, 403\)/);
+});
+test("superadmin phase 2 endpoints validate input and audit operations",async()=>{
+ const source=await read("apps/api/src/routes/superadmin.ts");
+ for(const route of ['"/plans"','"/plans/:id"','"/billing"','"/billing/:id"','"/users"','"/announcements"','"/announcements/:id"','"/settings"'])assert.ok(source.includes(route),route);
+ assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c, "VIEW_PLATFORM_BILLING_REQUESTED"/);
+});
