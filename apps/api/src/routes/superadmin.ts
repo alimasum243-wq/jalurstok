@@ -442,19 +442,26 @@ const planPatchSchema = z.object({
   max_sales_or_stores: z.number().int().min(1).max(100000).optional(),
   allow_stock_transfer: z.boolean().optional()
 }).strict().refine(v => Object.keys(v).length > 0);
-const billingCreateSchema = z.object({
+const billingBaseSchema = z.object({
   tenant_id: uuidParam, plan_id: z.string().min(1).max(80), billing_cycle: z.enum(["MONTHLY","YEARLY"]),
   amount: z.number().finite().min(0).max(1_000_000_000_000), status: z.enum(["UNPAID","PAID","VOID"]).default("UNPAID"),
   payment_method: z.enum(["TRANSFER","QRIS","CASH","OTHER"]).optional(), reference_note: z.string().trim().max(500).nullable().optional(),
   period_start: z.string().datetime({ offset: true }).optional(), period_end: z.string().datetime({ offset: true }).optional(),
   paid_at: z.string().datetime({ offset: true }).nullable().optional()
-}).strict().refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
-const billingPatchSchema = billingCreateSchema.partial().omit({tenant_id:true}).strict().refine(v => Object.keys(v).length > 0);
-const announcementSchema = z.object({
+}).strict();
+const billingCreateSchema = billingBaseSchema.refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
+const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).partial().strict()
+  .refine(v => Object.keys(v).length > 0)
+  .refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
+const announcementBaseSchema = z.object({
   title: z.string().trim().min(2).max(160), body: z.string().trim().min(1).max(10000),
   severity: z.enum(["INFO","WARNING","MAINTENANCE"]), is_active: z.boolean().default(true),
   starts_at: z.string().datetime({ offset: true }).nullable().optional(), ends_at: z.string().datetime({ offset: true }).nullable().optional()
-}).strict().refine(v => !v.starts_at || !v.ends_at || Date.parse(v.starts_at) <= Date.parse(v.ends_at));
+}).strict();
+const announcementSchema = announcementBaseSchema.refine(v => !v.starts_at || !v.ends_at || Date.parse(v.starts_at) <= Date.parse(v.ends_at));
+const announcementPatchSchema = announcementBaseSchema.partial().strict()
+  .refine(v => Object.keys(v).length > 0)
+  .refine(v => !v.starts_at || !v.ends_at || Date.parse(v.starts_at) <= Date.parse(v.ends_at));
 const settingsPatchSchema = z.object({
   brand_name: z.string().trim().min(1).max(100).optional(),
   support_whatsapp: z.string().trim().max(30).nullable().optional(),
@@ -570,7 +577,7 @@ superRoutes.post("/announcements",async c=>{
   return c.json({success:true,data},201);
 });
 superRoutes.patch("/announcements/:id",async c=>{
-  const id=uuidParam.safeParse(c.req.param("id")),parsed=announcementSchema.partial().strict().refine(v=>Object.keys(v).length>0).safeParse(await c.req.json().catch(()=>null));
+  const id=uuidParam.safeParse(c.req.param("id")),parsed=announcementPatchSchema.safeParse(await c.req.json().catch(()=>null));
   if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan pengumuman tidak valid."},400);
   const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{announcement_id:id.data});if(auditFailure)return auditFailure;
   const {data,error}=await createAdminClient(c.env).from("platform_announcements").update({...parsed.data,updated_at:new Date().toISOString()}).eq("id",id.data).select("*").maybeSingle();
