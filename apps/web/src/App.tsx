@@ -341,7 +341,7 @@ export default function App() {
   const receiptVerificationMatch = window.location.pathname.match(/^\/cek-nota\/([^/]+)\/?$/);
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
-  if(isAdminPath)return <div className="min-h-screen bg-slate-50">{platformBanner}<Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><AdminPage/></Suspense></div>;
+  if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><div className="min-h-screen bg-slate-50">{platformBanner}<AdminPage/></div></Suspense>;
   if(!session&&!isAdminPath&&authMode===null)return <div>{platformBanner}<LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/></div>;
   if(!session)return <div>{platformBanner}<AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/></div>;
   if(profileLoading&&!me)return <BrandedLoading label="Menyiapkan ruang kerja..."/>;
