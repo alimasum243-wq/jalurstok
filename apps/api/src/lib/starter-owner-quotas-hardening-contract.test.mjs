@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const read = path => readFile(path.join(root, path), "utf8");
+const read = filePath => readFile(path.join(root, filePath), "utf8");
 
 test("Starter Owner opens profile by default and locks staff creation", async () => {
   const [team, app, dashboard] = await Promise.all([
