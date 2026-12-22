@@ -50,12 +50,13 @@ test("phase 2B frontend panels connect to platform API endpoints",async()=>{
 });
 
 test("plan entitlements, safe settings patch, and billing extension contracts are present",async()=>{
- const [settings,index,superadmin,users,products,quotaMigration]=await Promise.all([
+ const [settings,index,superadmin,users,products,teamView,quotaMigration]=await Promise.all([
   read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
   read("apps/api/src/index.ts"),
   read("apps/api/src/routes/superadmin.ts"),
   read("apps/api/src/routes/users.ts"),
   read("apps/api/src/routes/products.ts"),
+  read("apps/web/src/components/TeamLocationsView.tsx"),
   read("supabase/migrations/20261222150000_plan_staff_product_limits.sql")
  ]);
  assert.doesNotMatch(settings,/JSON\.stringify\(\{\.\.\.value/);
@@ -66,6 +67,7 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
  assert.match(superadmin,/extend_subscription/);
  assert.match(superadmin,/tenant_subscriptions/);
  assert.match(users,/max_staff/);assert.match(users,/Paket Starter dirancang/);
+ assert.match(teamView,/setError\(e instanceof Error\?e\.message/);assert.match(teamView,/role="alert"/);
  assert.match(products,/max_products/);assert.match(products,/rpcRows\.filter\(row => row\.action === "INSERT" && row\.data\?\.is_active !== false\)/);
  for(const id of ["STARTER","SALES_PRO","WHOLESALE"])assert.ok(quotaMigration.includes("WHEN '"+id+"'"));
  assert.match(quotaMigration,/max_staff INTEGER NOT NULL DEFAULT 8 CHECK \(max_staff >= 0\)/);
