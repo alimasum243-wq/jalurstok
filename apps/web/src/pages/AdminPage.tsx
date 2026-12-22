@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Eye, EyeOff, X, LogOut, MessageCircle, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText } from "lucide-react";
+import { Eye, EyeOff, X, LogOut, MessageCircle, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText, CreditCard, Users, Megaphone, Settings } from "lucide-react";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
@@ -7,6 +7,11 @@ import { labelPlan, labelSubscription } from "../lib/labels";
 import AdminInsights from "./AdminInsights";
 import { Modal } from "../components/ui";
 import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
+import PlansPanel from "../components/admin/PlansPanel";
+import BillingPanel from "../components/admin/BillingPanel";
+import GlobalUsersPanel from "../components/admin/GlobalUsersPanel";
+import AnnouncementsPanel from "../components/admin/AnnouncementsPanel";
+import PlatformSettingsPanel from "../components/admin/PlatformSettingsPanel";
 
 interface AdminProfile { id:string; name:string; email:string; role:"PLATFORM_ADMIN"; }
 interface TenantSubscription { id:string; plan_id:string; status:string; current_period_end:string; billing_cycle?:string; created_at?:string; }
@@ -18,13 +23,12 @@ interface AdminTenant {
 interface AdminTenantUser { id:string; name:string; email:string; role:string; is_active:boolean; }
 interface AdminFeedbackCount { status:string; }
 interface ApiResponse<T> { success:boolean; data:T; message?:string; error?:string; failed_auth_user_ids?:string[]; }
-type AdminTab="dashboard"|"tenants"|"analytics"|"system"|"audit"|"feedback";
+type AdminTab="dashboard"|"tenants"|"plans"|"billing"|"analytics"|"users"|"system"|"audit"|"announcements"|"settings"|"feedback";
 interface SystemData { errors:Array<{created_at:string;request_path:string;request_method:string;error_code:string;message:string}>; admin_actions:Array<{created_at:string;action:string}>; owner_devices:{HP:number;TABLET:number;PC:number;UNKNOWN:number}; }
 interface DashboardData { total:number; trial:number; trial_expiring:number; active:number; expired:number; suspended:number; estimated_mrr:number; }
 interface AuditLog { id:string; created_at:string; action:string; target_tenant_id:string|null; metadata:Record<string,unknown>|null; }
 interface AuditResponse { rows:AuditLog[]; total:number; limit:number; offset:number; }
 const TENANT_PAGE_SIZE=50;
-const PLAN_PRICES:Record<string,number>={STARTER:99000,SALES_PRO:229000,WHOLESALE:449000};
 type TenantStatusFilter="ALL"|"TRIAL"|"TRIAL_EXPIRING"|"ACTIVE"|"EXPIRED"|"SUSPENDED";
 type SubscriptionDraft={plan_id:string;status:string;billing_cycle:string;end_date:string};
 const statusStyle:Record<string,string>={ACTIVE:"bg-emerald-50 text-emerald-700",TRIALING:"bg-sky-50 text-sky-700",PAST_DUE:"bg-amber-50 text-amber-800",CANCELED:"bg-slate-100 text-slate-600"};
@@ -122,7 +126,6 @@ export default function AdminPage(){
 
   const selectedTenant=tenants.find(tenant=>tenant.id===manageTenantId)??null;
   const tenantCounts=useMemo(()=>({total:tenants.length,trial:tenants.filter(tenant=>tenantStatusGroup(tenant)==="TRIAL").length,active:tenants.filter(tenant=>tenantStatusGroup(tenant)==="ACTIVE").length,other:tenants.filter(tenant=>["EXPIRED","SUSPENDED"].includes(tenantStatusGroup(tenant))).length}),[tenants]);
-  const estimatedMrr=tenants.filter(tenant=>tenantStatusGroup(tenant)==="ACTIVE").reduce((sum,tenant)=>sum+(PLAN_PRICES[tenant.tenant_subscriptions?.[0]?.plan_id??""]??0),0);
   const expiringTrials=tenants.filter(tenant=>tenantStatusGroup(tenant)==="TRIAL"&&tenant.tenant_subscriptions?.[0]?.current_period_end&&new Date(tenant.tenant_subscriptions[0].current_period_end).getTime()>=Date.now()&&new Date(tenant.tenant_subscriptions[0].current_period_end).getTime()<=Date.now()+3*86400000);
   const deviceCounts=tenants.reduce((counts,tenant)=>{const type=tenant.owner?.last_device_type;if(type==="HP"||type==="TABLET"||type==="PC")counts[type]++;return counts;},{HP:0,TABLET:0,PC:0});
   const visibleTenants=useMemo(()=>tenants.filter(tenant=>{const end=Date.parse(tenant.tenant_subscriptions?.[0]?.current_period_end??"");const expiring=tenantStatusGroup(tenant)==="TRIAL"&&Number.isFinite(end)&&end>=Date.now()&&end<=Date.now()+3*86400000;const statusMatch=tenantStatusFilter==="ALL"||(tenantStatusFilter==="TRIAL_EXPIRING"?expiring:tenantStatusGroup(tenant)===tenantStatusFilter);return statusMatch&&[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")));}),[tenants,tenantQuery,tenantStatusFilter]);
@@ -145,7 +148,7 @@ export default function AdminPage(){
     finally{setLoading(false);}
   }
   async function handleLogout(){
-    await supabase.auth.signOut();setAdmin(null);setTenants([]);setPassword("");setManageTenantId(null);setActiveTab("dashboard");
+    await supabase.auth.signOut();setAdmin(null);setTenants([]);setDashboardData(null);setAuditRows([]);setAuditTotal(0);setSystemData(null);setPassword("");setManageTenantId(null);setActiveTab("dashboard");
   }
   async function openManage(tenant:AdminTenant){
     setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");
@@ -227,9 +230,14 @@ export default function AdminPage(){
   const tabs:[AdminTab,string,typeof LayoutDashboard][]=[
     ["dashboard","Dashboard",LayoutDashboard],
     ["tenants","Tenant Management",Building2],
+    ["plans","Subscription & Plans",CreditCard],
+    ["billing","Billing & Payments",CreditCard],
     ["analytics","Revenue Analytics",BarChart3],
+    ["users","User Management",Users],
     ["system","System Monitoring",Activity],
     ["audit","Security & Audit Logs",ShieldCheck],
+    ["announcements","Announcements",Megaphone],
+    ["settings","Platform Settings",Settings],
     ["feedback","Masukan & Saran",MessageSquareText]
   ];
   return <main className="min-h-screen bg-slate-50">
@@ -256,6 +264,11 @@ export default function AdminPage(){
       </section>}
       {activeTab==="analytics"&&<><span className="sr-only">Ringkasan & Laba</span><AdminInsights activeTab="analytics" onNewCount={handleNewCount}/></>}
       {activeTab==="feedback"&&<AdminInsights activeTab="feedback" onNewCount={handleNewCount}/>}
+      {activeTab==="plans"&&<PlansPanel/>}
+      {activeTab==="billing"&&<BillingPanel/>}
+      {activeTab==="users"&&<GlobalUsersPanel/>}
+      {activeTab==="announcements"&&<AnnouncementsPanel/>}
+      {activeTab==="settings"&&<PlatformSettingsPanel/>}
       {activeTab==="system"&&<SystemPanel data={systemData} loading={systemLoading} onRefresh={()=>void loadSystem()} onCleanup={()=>setCleanupConfirm(true)}/>}
       {activeTab==="audit"&&<section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Jejak aktivitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">Security & Audit Logs</h2><p className="text-sm text-slate-600">Catatan tindakan administrator yang telah disimpan oleh API.</p></div><button type="button" disabled={auditLoading} onClick={()=>void loadAuditLogs(auditOffset)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button></div>
@@ -265,7 +278,7 @@ export default function AdminPage(){
       </section>}
       {activeTab==="tenants"&&<section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Administrasi tenant</p><h2 className="text-xl font-bold text-[#102b5c]">Daftar Usaha</h2><p className="text-sm text-slate-600">Kelola paket, masa aktif, akses, dan akun staf per usaha.</p></div><button type="button" disabled={loading} onClick={()=>void loadTenants().catch(cause=>setError(cause instanceof Error?cause.message:"Gagal memuat usaha."))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 disabled:opacity-50">Muat ulang</button></div>
-        <div className="grid gap-3 sm:grid-cols-3"><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Estimasi MRR · halaman ini</p><p className="mt-1 text-xl font-extrabold text-[#102b5c]">{money(estimatedMrr)}</p></article><button type="button" onClick={()=>setTenantStatusFilter("TRIAL_EXPIRING")} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left"><p className="text-xs font-semibold text-amber-800">Trial Habis ≤ 3 Hari</p><p className="mt-1 text-xl font-extrabold text-amber-900">{expiringTrials.length}</p><span className="text-xs text-amber-800">Filter follow-up</span></button><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Perangkat Owner · halaman ini</p><p className="mt-1 text-sm font-bold text-[#102b5c]">HP {deviceCounts.HP} · Tablet {deviceCounts.TABLET} · PC {deviceCounts.PC}</p></article></div>
+        <div className="grid gap-3 sm:grid-cols-3"><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Estimasi MRR · halaman ini</p><p className="mt-1 text-xl font-extrabold text-[#102b5c]">{money(dashboardData?.estimated_mrr??0)}</p></article><button type="button" onClick={()=>setTenantStatusFilter("TRIAL_EXPIRING")} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left"><p className="text-xs font-semibold text-amber-800">Trial Habis ≤ 3 Hari</p><p className="mt-1 text-xl font-extrabold text-amber-900">{expiringTrials.length}</p><span className="text-xs text-amber-800">Filter follow-up</span></button><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Perangkat Owner · halaman ini</p><p className="mt-1 text-sm font-bold text-[#102b5c]">HP {deviceCounts.HP} · Tablet {deviceCounts.TABLET} · PC {deviceCounts.PC}</p></article></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs font-semibold text-slate-500">Total Usaha</p><p className="mt-1 text-2xl font-bold tabular-nums text-[#102b5c]">{tenantCounts.total.toLocaleString("id-ID")}</p></article><article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs font-semibold text-slate-500">Trial</p><p className="mt-1 text-2xl font-bold tabular-nums text-sky-700">{tenantCounts.trial.toLocaleString("id-ID")}</p></article><article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs font-semibold text-slate-500">Aktif</p><p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">{tenantCounts.active.toLocaleString("id-ID")}</p></article><article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs font-semibold text-slate-500">Lainnya / Nonaktif</p><p className="mt-1 text-2xl font-bold tabular-nums text-slate-700">{tenantCounts.other.toLocaleString("id-ID")}</p></article></div>
         <div className="flex flex-wrap gap-2" aria-label="Filter status langganan">{([["ALL","Semua"],["TRIAL","Trial"],["ACTIVE","Aktif"],["EXPIRED","Kedaluwarsa"],["SUSPENDED","Ditangguhkan"]] as [TenantStatusFilter,string][]).map(([value,label])=><button key={value} type="button" aria-pressed={tenantStatusFilter===value} onClick={()=>setTenantStatusFilter(value)} className={"min-h-10 rounded-full border px-3 text-xs font-bold transition "+(tenantStatusFilter===value?"border-[#102b5c] bg-[#102b5c] text-white":"border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{label}</button>)}</div>
         <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari usaha atau pemilik</span><input value={tenantQuery} onChange={event=>setTenantQuery(event.target.value)} placeholder="Nama usaha, nama pemilik, atau email..." className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm shadow-sm"/></label>
