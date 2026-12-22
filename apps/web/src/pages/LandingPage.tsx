@@ -40,8 +40,8 @@ const fallbackPlans = [
     name: "Starter Toko",
     price: "Rp99.000",
     period: "/ bulan",
-    description: "Untuk toko yang ingin kasir dan stok lebih tertata.",
-    points: ["1 gudang atau toko", "Kasir dan transaksi", "Pengelolaan stok dasar"],
+    description: "Kelola sendiri",
+    points: ["Owner saja (tanpa staf tambahan)", "1 gudang, 1 toko", "S.d. 500 produk"],
     featured: false,
   },
   {
@@ -49,8 +49,8 @@ const fallbackPlans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri.",
-    points: ["Hingga 3 toko atau Sales", "Transfer stok antar tim", "Pemantauan aktivitas Sales"],
+    description: "Mulai punya tim",
+    points: ["Hingga 8 staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. 2.500 produk"],
     featured: true,
   },
   {
@@ -58,13 +58,13 @@ const fallbackPlans = [
     name: "Grosir Multi-Gudang",
     price: "Rp449.000",
     period: "/ bulan",
-    description: "Untuk grosir dengan kebutuhan banyak gudang dan lokasi.",
-    points: ["Hingga 3 gudang", "Hingga 10 toko atau Sales", "Transfer stok antar lokasi"],
+    description: "Grosir multi-gudang",
+    points: ["Hingga 25 staf", "3 gudang, 10 toko/Sales", "S.d. 10.000 produk"],
     featured: false,
   },
 ];
 
-type PublicPlan = { id: "STARTER" | "SALES_PRO" | "WHOLESALE"; name: string; price_monthly: number; price_yearly: number; max_warehouses: number; max_sales_or_stores: number; allow_stock_transfer: boolean };
+type PublicPlan = { id: "STARTER" | "SALES_PRO" | "WHOLESALE"; name: string; price_monthly: number; price_yearly: number; max_warehouses: number; max_sales_or_stores: number; max_staff?: number; max_products?: number; allow_stock_transfer: boolean };
 type LandingPlan = (typeof fallbackPlans)[number];
 type PublicPlansResponse = { success: boolean; data: PublicPlan[]; message?: string };
 
@@ -77,10 +77,15 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       const dynamic = result.data.data.flatMap(plan => {
         const fallback = fallbackPlans.find(item => item.id === plan.id);
         if (!fallback) return [];
+        const staff = plan.max_staff ?? ({ STARTER: 0, SALES_PRO: 8, WHOLESALE: 25 }[plan.id]);
+        const products = plan.max_products ?? ({ STARTER: 500, SALES_PRO: 2500, WHOLESALE: 10000 }[plan.id]);
+        const details: Record<PublicPlan["id"], { description: string; points: string[] }> = {
+          STARTER: { description: "Kelola sendiri", points: ["Owner saja (tanpa staf tambahan)", "1 gudang, 1 toko", "S.d. " + products.toLocaleString("id-ID") + " produk"] },
+          SALES_PRO: { description: "Mulai punya tim", points: ["Hingga " + staff + " staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. " + products.toLocaleString("id-ID") + " produk"] },
+          WHOLESALE: { description: "Grosir multi-gudang", points: ["Hingga " + staff + " staf", "3 gudang, 10 toko/Sales", "S.d. " + products.toLocaleString("id-ID") + " produk"] }
+        };
         return [{ ...fallback, name: plan.name, price: "Rp" + Number(plan.price_monthly).toLocaleString("id-ID"),
-          points: [plan.max_warehouses >= 999 ? "Gudang tanpa batas" : "Hingga " + plan.max_warehouses + " gudang",
-            "Hingga " + plan.max_sales_or_stores + " toko atau Sales",
-            plan.allow_stock_transfer ? "Transfer stok antar lokasi" : "Transfer stok tidak termasuk"] }];
+          description: details[plan.id].description, points: details[plan.id].points }];
       });
       if (active && dynamic.length) setPlans(dynamic);
     }).catch(() => undefined);
