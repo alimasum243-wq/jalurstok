@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+const read = path => readFile(path.join(root, path), "utf8");
+
+test("Starter Owner opens profile by default and locks staff creation", async () => {
+  const [team, app, dashboard] = await Promise.all([
+    read("apps/web/src/components/TeamLocationsView.tsx"),
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/OwnerDashboard.tsx")
+  ]);
+  assert.match(team, /starterSoloMode\s*=\s*!salesFeaturesEnabled\s*\|\|\s*maxStaff\s*===\s*0/);
+  assert.match(team, /useState<"team"\|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
+  assert.match(team, /Paket Starter dirancang untuk usaha yang dikelola langsung oleh Owner/);
+  assert.match(team, /openWhatsAppRenewal\(/);
+  assert.match(team, /starterSoloMode\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp/);
+  assert.match(team, /salesFeaturesEnabled&&<option value="SALES_AGENT">Stok Sales<\/option>/);
+  assert.match(team, /maxWarehouses/);
+  assert.match(team, /maxSalesOrStores/);
+  assert.match(app, /max_staff\?: number \| null/);
+  assert.match(app, /max_warehouses\?: number \| null/);
+  assert.match(app, /max_sales_or_stores\?: number \| null/);
+  assert.match(dashboard, /showSalesFeatures\?"Karyawan":"Identitas Usaha"/);
+  assert.match(dashboard, /showSalesFeatures\?"Tim":"Profil & Logo"/);
+  assert.match(dashboard, /Katalog: \{products\.length\} \/ \{maxProducts\} produk/);
+});
+
+test("Superadmin platform table queries use schema-verified explicit columns", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  assert.doesNotMatch(source, /\.select\(\s*["']\*["']\s*\)/);
+  for (const column of [
+    "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at",
+    "id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at",
+    "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"
+  ]) assert.ok(source.includes(column), "missing explicit projection: " + column);
+});
+
+test("platform admin middleware never returns database error codes to clients", async () => {
+  const source = await read("apps/api/src/middleware/platform-admin.ts");
+  assert.match(source, /console\.error\("Superadmin access lookup failed"/);
+  assert.match(source, /Gagal memeriksa akses administrator\. Silakan coba kembali\./);
+  assert.doesNotMatch(source, /return c\.json\(\{\s*error:[^}]*error\.code/);
+  assert.doesNotMatch(source, /Database menolak akses baca/);
+  assert.doesNotMatch(source, /Database gagal memeriksa data administrator/);
+});
+
+test("auth context quota migration preserves service-role-only RPC and safe optional-field fallback", async () => {
+  const sql = await read("supabase/migrations/20261222200000_auth_context_plan_quotas.sql");
+  for (const key of ["max_staff", "max_products", "max_warehouses", "max_sales_or_stores", "extra_sales_slots"]) {
+    assert.ok(sql.includes("'" + key + "'"), "missing quota field " + key);
+  }
+  assert.match(sql, /pg_catalog\.to_jsonb\(p\)->>'max_staff'/);
+  assert.match(sql, /pg_catalog\.to_jsonb\(p\)->>'max_products'/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.get_auth_context_v1\(UUID\) FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.get_auth_context_v1\(UUID\) TO service_role/);
+});
