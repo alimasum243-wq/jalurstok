@@ -227,7 +227,7 @@ export default function AdminPage(){
   const tabs:[AdminTab,string,typeof LayoutDashboard][]=[
     ["dashboard","Dashboard",LayoutDashboard],
     ["tenants","Tenant Management",Building2],
-    ["analytics","Revenue Analytics",ChartNoAxesCombined],
+    ["analytics","Revenue Analytics",BarChart3],
     ["system","System Monitoring",Activity],
     ["audit","Security & Audit Logs",ShieldCheck],
     ["feedback","Masukan & Saran",MessageSquareText]
