@@ -145,7 +145,7 @@ superRoutes.get("/audit-logs", async (c) => {
   const rawLimit = c.req.query("limit");
   const rawOffset = c.req.query("offset");
   const rawAction = c.req.query("action");
-  if ((rawLimit !== undefined && !/^\\d+$/.test(rawLimit)) ||
+  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
       (rawOffset !== undefined && !/^\\d+$/.test(rawOffset)) ||
       (rawAction !== undefined && rawAction.length > 100)) {
     return c.json({ success: false, message: "Filter audit log tidak valid." }, 400);
@@ -187,7 +187,7 @@ superRoutes.get("/tenants", async (c) => {
 
   const rawLimit = c.req.query("limit");
   const rawOffset = c.req.query("offset");
-  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) || (rawOffset !== undefined && !/^\d+$/.test(rawOffset)) ||
+  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
     return c.json({ success: false, message: "Pagination tidak valid." }, 400);
   }
   const requestedLimit = rawLimit === undefined ? 100 : Number(rawLimit);
