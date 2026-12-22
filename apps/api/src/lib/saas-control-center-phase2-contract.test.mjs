@@ -25,3 +25,24 @@ test("superadmin phase 2 endpoints validate input and audit operations",async()=
  for(const route of ['"/plans"','"/plans/:id"','"/billing"','"/billing/:id"','"/users"','"/announcements"','"/announcements/:id"','"/settings"'])assert.ok(source.includes(route),route);
  assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c,\s*"VIEW_PLATFORM_BILLING_REQUESTED"/);
 });
+
+test("phase 2B frontend panels connect to platform API endpoints",async()=>{
+ const [plans,billing,users,announcements,settings,admin,landing,app]=await Promise.all([
+  read("apps/web/src/components/admin/PlansPanel.tsx"),
+  read("apps/web/src/components/admin/BillingPanel.tsx"),
+  read("apps/web/src/components/admin/GlobalUsersPanel.tsx"),
+  read("apps/web/src/components/admin/AnnouncementsPanel.tsx"),
+  read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
+  read("apps/web/src/pages/AdminPage.tsx"),
+  read("apps/web/src/pages/LandingPage.tsx"),
+  read("apps/web/src/App.tsx")
+ ]);
+ assert.match(plans,/\/api\/superadmin\/plans/);assert.match(plans,/method:"PATCH"/);
+ assert.match(billing,/\/api\/superadmin\/billing/);assert.match(billing,/method:editing\?"PATCH":"POST"/);
+ assert.match(users,/\/api\/superadmin\/users/);
+ assert.match(announcements,/\/api\/superadmin\/announcements/);assert.match(announcements,/role="alertdialog"/);
+ assert.match(settings,/\/api\/superadmin\/settings/);
+ for(const label of ["Dashboard","Tenant Management","Subscription & Plans","Billing & Payments","Revenue Analytics","User Management","System Monitoring","Security & Audit Logs","Announcements","Platform Settings","Masukan & Saran"])assert.ok(admin.includes(label),"Missing sidebar menu: "+label);
+ assert.match(landing,/\/api\/public\/plans/);
+ assert.match(app,/\/api\/public\/platform-meta/);assert.match(app,/sessionStorage\.setItem\("jalurstok:platform-notice:/);
+});
