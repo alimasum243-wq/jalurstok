@@ -16,6 +16,7 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
   assert.match(team, /starterSoloMode\s*=\s*!salesFeaturesEnabled\s*\|\|\s*maxStaff\s*===\s*0/);
   assert.match(team, /useState<"team"\|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
   assert.match(team, /Paket Starter dirancang untuk usaha yang dikelola langsung oleh Owner/);
+  assert.match(team, /const locationTypeHelp = salesFeaturesEnabled \? "Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales\."/);
   assert.match(team, /openWhatsAppRenewal\(/);
   assert.match(team, /starterSoloMode\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp/);
   assert.match(team, /salesFeaturesEnabled&&<option value="SALES_AGENT">Stok Sales<\/option>/);
