@@ -23,5 +23,5 @@ test("public endpoints and signup gate are present",async()=>{
 test("superadmin phase 2 endpoints validate input and audit operations",async()=>{
  const source=await read("apps/api/src/routes/superadmin.ts");
  for(const route of ['"/plans"','"/plans/:id"','"/billing"','"/billing/:id"','"/users"','"/announcements"','"/announcements/:id"','"/settings"'])assert.ok(source.includes(route),route);
- assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c, "VIEW_PLATFORM_BILLING_REQUESTED"/);
+ assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c,\s*"VIEW_PLATFORM_BILLING_REQUESTED"/);
 });
