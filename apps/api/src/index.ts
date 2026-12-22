@@ -51,11 +51,40 @@ app.use("/api/*", cors({
 app.get("/", (c) => c.json({ name: "JalurStok API", status: "online", version: "2.0.0" }));
 app.get("/health", (c) => c.json({ success: true, status: "healthy" }));
 
+
+app.get("/api/public/plans", async (c) => {
+  const { data, error } = await createAdminClient(c.env).from("subscription_plans")
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer")
+    .order("price_monthly", { ascending: true });
+  if (error) return c.json({ success: false, message: "Paket belum dapat dimuat." }, 500);
+  return c.json({ success: true, data: data ?? [] });
+});
+
+app.get("/api/public/platform-meta", async (c) => {
+  const admin = createAdminClient(c.env);
+  const [{ data: settings, error: settingsError }, { data: announcements, error: announcementsError }] = await Promise.all([
+    admin.from("platform_settings").select("brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup").limit(1).maybeSingle(),
+    admin.from("platform_announcements").select("id,title,body,severity,starts_at,ends_at,created_at")
+      .eq("is_active", true).or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
+      .or("ends_at.is.null,ends_at.gte." + new Date().toISOString()).order("created_at", { ascending: false }).limit(20)
+  ]);
+  if (settingsError || announcementsError) return c.json({ success: false, message: "Informasi platform belum dapat dimuat." }, 500);
+  return c.json({ success: true, data: {
+    brand_name: settings?.brand_name ?? "JalurStok",
+    support_whatsapp: settings?.support_whatsapp ?? null,
+    default_trial_days: settings?.default_trial_days ?? 14,
+    maintenance_notice: settings?.maintenance_notice ?? null,
+    allow_public_signup: settings?.allow_public_signup ?? true,
+    announcements: announcements ?? []
+  } });
+});
+
 app.route("/api/auth", authRoutes);
 
 app.use("/api/*", async (c, next) => {
   if (
     (c.req.path === "/api/auth/register-tenant" && c.req.method === "POST") ||
+    (c.req.method === "GET" && ["/api/public/plans", "/api/public/platform-meta"].includes(c.req.path)) ||
     c.req.path === "/api/superadmin" ||
     c.req.path.startsWith("/api/superadmin/") ||
     (c.req.method === "GET" && /^\/api\/transactions\/verify\/[0-9a-f-]{36}$/i.test(c.req.path))

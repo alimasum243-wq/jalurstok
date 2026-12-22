@@ -39,6 +39,12 @@ authRoutes.post("/register-tenant", async (c) => {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
   });
   const admin = createAdminClient(c.env);
+  const { data: platformSettings, error: platformSettingsError } = await admin.from("platform_settings")
+    .select("allow_public_signup").limit(1).maybeSingle();
+  if (platformSettingsError) return c.json({ success: false, message: "Pendaftaran sedang tidak tersedia. Silakan coba kembali nanti." }, 503);
+  if (platformSettings && platformSettings.allow_public_signup === false) {
+    return c.json({ success: false, message: "Pendaftaran akun baru sedang ditutup sementara. Silakan hubungi dukungan JalurStok." }, 403);
+  }
 
   const { data: signUpData, error: signUpError } = await publicClient.auth.signUp({
     email,

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { ArrowRight, Barcode, Check, FileText, Package, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -32,7 +34,7 @@ const features = [
   },
 ];
 
-const plans = [
+const fallbackPlans = [
   {
     id: "STARTER" as const,
     name: "Starter Toko",
@@ -62,7 +64,28 @@ const plans = [
   },
 ];
 
+type PublicPlan = { id: "STARTER" | "SALES_PRO" | "WHOLESALE"; name: string; price_monthly: number; price_yearly: number; max_warehouses: number; max_sales_or_stores: number; allow_stock_transfer: boolean };
+type LandingPlan = (typeof fallbackPlans)[number];
+type PublicPlansResponse = { success: boolean; data: PublicPlan[]; message?: string };
+
 export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
+  const [plans, setPlans] = useState<LandingPlan[]>(fallbackPlans);
+  useEffect(() => {
+    let active = true;
+    void apiFetch<PublicPlansResponse>("/api/public/plans").then(result => {
+      if (!active || !result.ok || !Array.isArray(result.data.data) || result.data.data.length === 0) return;
+      const dynamic = result.data.data.flatMap(plan => {
+        const fallback = fallbackPlans.find(item => item.id === plan.id);
+        if (!fallback) return [];
+        return [{ ...fallback, name: plan.name, price: "Rp" + Number(plan.price_monthly).toLocaleString("id-ID"),
+          points: [plan.max_warehouses >= 999 ? "Gudang tanpa batas" : "Hingga " + plan.max_warehouses + " gudang",
+            "Hingga " + plan.max_sales_or_stores + " toko atau Sales",
+            plan.allow_stock_transfer ? "Transfer stok antar lokasi" : "Transfer stok tidak termasuk"] }];
+      });
+      if (active && dynamic.length) setPlans(dynamic);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   return (
     <div className="min-h-screen overflow-hidden bg-white text-slate-800">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">

@@ -171,7 +171,7 @@ superRoutes.get("/audit-logs", async (c) => {
     .select("id,created_at,action,target_tenant_id,metadata", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (action) query = query.ilike("action", "%" + action + "%");
+  if (action) query = query.ilike("action", "%" + escapedIlike(action) + "%");
   const { data, error, count } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat audit keamanan." }, 500);
   const rows = (data ?? []).map(row => ({
@@ -427,5 +427,182 @@ superRoutes.patch("/tenants/:id/suspend", async (c) => {
   }
   return c.json({ success: true, data });
 });
+
+
+const uuidParam = z.string().uuid();
+const paginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0)
+}).strict();
+const planPatchSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  price_monthly: z.number().finite().min(0).max(1_000_000_000).optional(),
+  price_yearly: z.number().finite().min(0).max(10_000_000_000).optional(),
+  max_warehouses: z.number().int().min(1).max(10000).optional(),
+  max_sales_or_stores: z.number().int().min(1).max(100000).optional(),
+  allow_stock_transfer: z.boolean().optional()
+}).strict().refine(v => Object.keys(v).length > 0);
+const billingCreateSchema = z.object({
+  tenant_id: uuidParam, plan_id: z.string().min(1).max(80), billing_cycle: z.enum(["MONTHLY","YEARLY"]),
+  amount: z.number().finite().min(0).max(1_000_000_000_000), status: z.enum(["UNPAID","PAID","VOID"]).default("UNPAID"),
+  payment_method: z.enum(["TRANSFER","QRIS","CASH","OTHER"]).optional(), reference_note: z.string().trim().max(500).nullable().optional(),
+  period_start: z.string().datetime({ offset: true }).optional(), period_end: z.string().datetime({ offset: true }).optional(),
+  paid_at: z.string().datetime({ offset: true }).nullable().optional()
+}).strict().refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
+const billingPatchSchema = billingCreateSchema.partial().omit({tenant_id:true}).strict().refine(v => Object.keys(v).length > 0);
+const announcementSchema = z.object({
+  title: z.string().trim().min(2).max(160), body: z.string().trim().min(1).max(10000),
+  severity: z.enum(["INFO","WARNING","MAINTENANCE"]), is_active: z.boolean().default(true),
+  starts_at: z.string().datetime({ offset: true }).nullable().optional(), ends_at: z.string().datetime({ offset: true }).nullable().optional()
+}).strict().refine(v => !v.starts_at || !v.ends_at || Date.parse(v.starts_at) <= Date.parse(v.ends_at));
+const settingsPatchSchema = z.object({
+  brand_name: z.string().trim().min(1).max(100).optional(),
+  support_whatsapp: z.string().trim().max(30).nullable().optional(),
+  default_trial_days: z.number().int().min(1).max(90).optional(),
+  maintenance_notice: z.string().trim().max(2000).nullable().optional(),
+  allow_public_signup: z.boolean().optional()
+}).strict().refine(v => Object.keys(v).length > 0);
+const escapedIlike = (value: string) =>
+  value.replace(/[\\%_]/g, "\\$&");
+
+superRoutes.get("/plans", async c => {
+  const auditFailure = await requireAudit(c, "VIEW_SUBSCRIPTION_PLANS_REQUESTED");
+  if (auditFailure) return auditFailure;
+  const { data, error } = await createAdminClient(c.env).from("subscription_plans")
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer").order("price_monthly");
+  if (error) return c.json({success:false,message:"Gagal memuat paket."},500);
+  return c.json({success:true,data:data ?? []});
+});
+superRoutes.patch("/plans/:id", async c => {
+  const id = z.string().min(1).max(80).safeParse(c.req.param("id"));
+  const parsed = planPatchSchema.safeParse(await c.req.json().catch(()=>null));
+  if (!id.success || !parsed.success) return c.json({success:false,message:"Perubahan paket tidak valid."},400);
+  const auditFailure = await requireAudit(c,"UPDATE_SUBSCRIPTION_PLAN_REQUESTED",undefined,{plan_id:id.data,changes:parsed.data});
+  if (auditFailure) return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("subscription_plans").update(parsed.data).eq("id",id.data)
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer").maybeSingle();
+  if(error)return c.json({success:false,message:"Gagal memperbarui paket."},500);
+  if(!data)return c.json({success:false,message:"Paket tidak ditemukan."},404);
+  if(!(await audit(c,"UPDATE_SUBSCRIPTION_PLAN_SUCCEEDED",undefined,{plan_id:id.data})))return c.json({success:false,message:"Paket berubah tetapi audit gagal."},503);
+  return c.json({success:true,data});
+});
+superRoutes.get("/billing", async c => {
+  const parsed=paginationSchema.extend({status:z.enum(["UNPAID","PAID","VOID"]).optional(),tenant_id:uuidParam.optional()}).strict().safeParse({
+    limit:c.req.query("limit")??"50",offset:c.req.query("offset")??"0",status:c.req.query("status"),tenant_id:c.req.query("tenant_id")
+  });
+  if(!parsed.success)return c.json({success:false,message:"Filter tagihan tidak valid."},400);
+  const auditFailure=await requireAudit(c,"VIEW_PLATFORM_BILLING_REQUESTED",parsed.data.tenant_id,{status:parsed.data.status??null,limit:parsed.data.limit,offset:parsed.data.offset});
+  if(auditFailure)return auditFailure;
+  const admin=createAdminClient(c.env);
+  let query=admin.from("platform_billing_records").select("id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_at,updated_at,tenants(business_name),subscription_plans(name)",{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  if(parsed.data.status)query=query.eq("status",parsed.data.status);
+  if(parsed.data.tenant_id)query=query.eq("tenant_id",parsed.data.tenant_id);
+  const [{data,error,count},{data:paid,error:paidError},{data:unpaid,error:unpaidError}]=await Promise.all([
+    query,
+    admin.from("platform_billing_records").select("amount").eq("status","PAID"),
+    admin.from("platform_billing_records").select("amount").eq("status","UNPAID")
+  ]);
+  if(error||paidError||unpaidError)return c.json({success:false,message:"Gagal memuat tagihan."},500);
+  return c.json({success:true,data:{rows:data??[],total:count??0,limit:parsed.data.limit,offset:parsed.data.offset,summary:{
+    total_paid:(paid??[]).reduce((s,r)=>s+Number(r.amount),0),total_unpaid:(unpaid??[]).reduce((s,r)=>s+Number(r.amount),0)
+  }}});
+});
+superRoutes.post("/billing", async c => {
+  const parsed=billingCreateSchema.safeParse(await c.req.json().catch(()=>null));
+  if(!parsed.success)return c.json({success:false,message:"Data tagihan tidak valid."},400);
+  const auditFailure=await requireAudit(c,"CREATE_PLATFORM_BILLING_REQUESTED",parsed.data.tenant_id,{billing_cycle:parsed.data.billing_cycle,amount:parsed.data.amount,status:parsed.data.status});
+  if(auditFailure)return auditFailure;
+  const admin=createAdminClient(c.env);
+  const {data:tenant,error:tenantError}=await admin.from("tenants").select("id").eq("id",parsed.data.tenant_id).maybeSingle();
+  if(tenantError)return c.json({success:false,message:"Gagal memeriksa usaha."},500);
+  if(!tenant)return c.json({success:false,message:"Usaha tidak ditemukan."},404);
+  const {data:plan,error:planError}=await admin.from("subscription_plans").select("id").eq("id",parsed.data.plan_id).maybeSingle();
+  if(planError)return c.json({success:false,message:"Gagal memeriksa paket."},500);
+  if(!plan)return c.json({success:false,message:"Paket tidak ditemukan."},404);
+  const adminUser=c.get("platformAdmin");
+  const values={...parsed.data,created_by:adminUser.id,paid_at:parsed.data.paid_at??(parsed.data.status==="PAID"?new Date().toISOString():null)};
+  const {data,error}=await admin.from("platform_billing_records").insert(values).select("*").single();
+  if(error)return c.json({success:false,message:"Gagal membuat tagihan."},500);
+  if(!(await audit(c,"CREATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id})))return c.json({success:false,message:"Tagihan dibuat tetapi audit gagal."},503);
+  return c.json({success:true,data},201);
+});
+superRoutes.patch("/billing/:id", async c => {
+  const id=uuidParam.safeParse(c.req.param("id")), parsed=billingPatchSchema.safeParse(await c.req.json().catch(()=>null));
+  if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan tagihan tidak valid."},400);
+  const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_BILLING_REQUESTED",undefined,{billing_id:id.data,changes:parsed.data});
+  if(auditFailure)return auditFailure;
+  const update={...parsed.data,updated_at:new Date().toISOString()};
+  if(update.status==="PAID"&&!update.paid_at)Object.assign(update,{paid_at:new Date().toISOString()});
+  const {data,error}=await createAdminClient(c.env).from("platform_billing_records").update(update).eq("id",id.data).select("*").maybeSingle();
+  if(error)return c.json({success:false,message:"Gagal memperbarui tagihan."},500);
+  if(!data)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
+  if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id})))return c.json({success:false,message:"Tagihan berubah tetapi audit gagal."},503);
+  return c.json({success:true,data});
+});
+superRoutes.get("/users", async c => {
+  const parsed=paginationSchema.extend({role:z.enum(["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"]).optional(),status:z.enum(["ACTIVE","INACTIVE"]).optional(),q:z.string().trim().max(120).optional()}).strict().safeParse({
+    limit:c.req.query("limit")??"50",offset:c.req.query("offset")??"0",role:c.req.query("role"),status:c.req.query("status"),q:c.req.query("q")
+  });
+  if(!parsed.success)return c.json({success:false,message:"Filter pengguna tidak valid."},400);
+  const auditFailure=await requireAudit(c,"VIEW_GLOBAL_USERS_REQUESTED",undefined,{role:parsed.data.role??null,status:parsed.data.status??null,q:parsed.data.q? "[filtered]":null,limit:parsed.data.limit,offset:parsed.data.offset});
+  if(auditFailure)return auditFailure;
+  const admin=createAdminClient(c.env);
+  let query=admin.from("users").select("id,name,email,role,is_active,tenant_id,created_at,last_device_type,last_active_at,tenants(business_name)",{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  if(parsed.data.role)query=query.eq("role",parsed.data.role);
+  if(parsed.data.status)query=query.eq("is_active",parsed.data.status==="ACTIVE");
+  const safeQ = parsed.data.q?.replace(/[(),]/g, " ").trim() ?? "";
+  if (safeQ.length > 0) query = query.or("name.ilike.%" + escapedIlike(safeQ) + "%,email.ilike.%" + escapedIlike(safeQ) + "%");
+  const {data,error,count}=await query;
+  if(error)return c.json({success:false,message:"Gagal memuat pengguna platform."},500);
+  return c.json({success:true,data:{rows:(data??[]).map(({tenants,...u})=>({...u,business_name:(tenants as any)?.business_name??null})),total:count??0,limit:parsed.data.limit,offset:parsed.data.offset}});
+});
+superRoutes.get("/announcements",async c=>{
+  const auditFailure=await requireAudit(c,"VIEW_PLATFORM_ANNOUNCEMENTS_REQUESTED");if(auditFailure)return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").select("*").order("created_at",{ascending:false});
+  if(error)return c.json({success:false,message:"Gagal memuat pengumuman."},500);return c.json({success:true,data:data??[]});
+});
+superRoutes.post("/announcements",async c=>{
+  const parsed=announcementSchema.safeParse(await c.req.json().catch(()=>null));if(!parsed.success)return c.json({success:false,message:"Data pengumuman tidak valid."},400);
+  const auditFailure=await requireAudit(c,"CREATE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{severity:parsed.data.severity});if(auditFailure)return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").insert({...parsed.data,created_by:c.get("platformAdmin").id}).select("*").single();
+  if(error)return c.json({success:false,message:"Gagal membuat pengumuman."},500);
+  if(!(await audit(c,"CREATE_PLATFORM_ANNOUNCEMENT_SUCCEEDED",undefined,{announcement_id:data.id})))return c.json({success:false,message:"Pengumuman dibuat tetapi audit gagal."},503);
+  return c.json({success:true,data},201);
+});
+superRoutes.patch("/announcements/:id",async c=>{
+  const id=uuidParam.safeParse(c.req.param("id")),parsed=announcementSchema.partial().strict().refine(v=>Object.keys(v).length>0).safeParse(await c.req.json().catch(()=>null));
+  if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan pengumuman tidak valid."},400);
+  const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{announcement_id:id.data});if(auditFailure)return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").update({...parsed.data,updated_at:new Date().toISOString()}).eq("id",id.data).select("*").maybeSingle();
+  if(error)return c.json({success:false,message:"Gagal memperbarui pengumuman."},500);if(!data)return c.json({success:false,message:"Pengumuman tidak ditemukan."},404);
+  if(!(await audit(c,"UPDATE_PLATFORM_ANNOUNCEMENT_SUCCEEDED",undefined,{announcement_id:id.data})))return c.json({success:false,message:"Pengumuman berubah tetapi audit gagal."},503);
+  return c.json({success:true,data});
+});
+superRoutes.delete("/announcements/:id",async c=>{
+  const id=uuidParam.safeParse(c.req.param("id"));if(!id.success)return c.json({success:false,message:"ID pengumuman tidak valid."},400);
+  const auditFailure=await requireAudit(c,"DELETE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{announcement_id:id.data});if(auditFailure)return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").delete().eq("id",id.data).select("id").maybeSingle();
+  if(error)return c.json({success:false,message:"Gagal menghapus pengumuman."},500);if(!data)return c.json({success:false,message:"Pengumuman tidak ditemukan."},404);
+  if(!(await audit(c,"DELETE_PLATFORM_ANNOUNCEMENT_SUCCEEDED",undefined,{announcement_id:id.data})))return c.json({success:false,message:"Pengumuman dihapus tetapi audit gagal."},503);
+  return c.json({success:true,data});
+});
+superRoutes.get("/settings",async c=>{
+  const auditFailure=await requireAudit(c,"VIEW_PLATFORM_SETTINGS_REQUESTED");if(auditFailure)return auditFailure;
+  const {data,error}=await createAdminClient(c.env).from("platform_settings").select("*").limit(1).maybeSingle();
+  if(error)return c.json({success:false,message:"Gagal memuat pengaturan platform."},500);return c.json({success:true,data});
+});
+superRoutes.patch("/settings",async c=>{
+  const parsed=settingsPatchSchema.safeParse(await c.req.json().catch(()=>null));if(!parsed.success)return c.json({success:false,message:"Pengaturan platform tidak valid."},400);
+  const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_SETTINGS_REQUESTED",undefined,{fields:Object.keys(parsed.data)});if(auditFailure)return auditFailure;
+  const admin=createAdminClient(c.env),actor=c.get("platformAdmin").id;
+  const {data:existing,error:readError}=await admin.from("platform_settings").select("id").limit(1).maybeSingle();
+  if(readError)return c.json({success:false,message:"Gagal membaca pengaturan platform."},500);
+  const result=existing?await admin.from("platform_settings").update({...parsed.data,updated_by:actor,updated_at:new Date().toISOString()}).eq("id",existing.id).select("*").single()
+    :await admin.from("platform_settings").insert({...parsed.data,updated_by:actor}).select("*").single();
+  if(result.error)return c.json({success:false,message:"Gagal menyimpan pengaturan platform."},500);
+  if(!(await audit(c,"UPDATE_PLATFORM_SETTINGS_SUCCEEDED",undefined,{fields:Object.keys(parsed.data)})))return c.json({success:false,message:"Pengaturan tersimpan tetapi audit gagal."},503);
+  return c.json({success:true,data:result.data});
+});
+
 
 export default superRoutes;
