@@ -50,23 +50,13 @@ test("superadmin system endpoint exposes only safe diagnostics and owner device 
 });
 
 
-test("GET /api/superadmin/system redacts bearer tokens, email addresses and phone numbers", async () => {
+test("GET /api/superadmin/system uses the shared error redaction helper", async () => {
   const source = await read("apps/api/src/routes/superadmin.ts");
   const endpoint = source.slice(source.indexOf('superRoutes.get("/system"'), source.indexOf('superRoutes.get("/me"'));
-  assert.ok(endpoint.includes(".replace(/Bearer\\s+[^\\s]+/gi, \"[redacted]\")"));
-  assert.ok(endpoint.includes(".replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, \"[email]\")"));
-  assert.ok(endpoint.includes(".replace(/\\b(?:62|0)\\d{8,13}\\b/g, \"[nomor]\")"));
-
-  const sample = "Bearer eyJhbGciOiJIUzI1NiJ9 user@example.com +6281234567890";
-  const redacted = sample
-    .replace(/Bearer\s+[^\s]+/gi, "[redacted]")
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
-    .replace(/\b(?:62|0)\d{8,13}\b/g, "[nomor]");
-  assert.equal(redacted, "[redacted] [email] +[nomor]");
-  assert.doesNotMatch(redacted, /eyJhbGci|user@example\.com|6281234567890/);
+  assert.match(source, /from "\.\.\/lib\/error-redaction\.mjs"/);
+  assert.match(endpoint, /redactErrorPath\(row\.request_path, 160\)/);
+  assert.match(endpoint, /redactSensitiveText\(row\.message/);
 });
-
-
 
 test("shared error redaction removes bearer tokens, emails, Indonesian phone numbers and path queries", () => {
   const message = "Bearer eyJhbGciOiJIUzI1NiJ9 user@example.com +6281234567890 081234567890";
