@@ -33,6 +33,7 @@ test("device telemetry is rate-limited and cannot block GET /api/me", async () =
   const device = await read("apps/api/src/lib/device-type.ts");
   assert.match(device, /export type DeviceType = "HP" \| "TABLET" \| "PC"/);
   assert.match(device, /Sec-CH-UA-Mobile|secChUaMobile/);
+  assert.ok(device.indexOf("if (/ipad|tablet") < device.indexOf("if (secChUaMobile"));
   assert.match(api, /Date\.now\(\) - lastActive > 6 \* 60 \* 60 \* 1000/);
   assert.match(api, /catch \{\s*\/\/ Device telemetry is best-effort/);
   assert.match(api, /last_device_type: deviceType, last_active_at:/);
@@ -51,9 +52,9 @@ test("superadmin system endpoint exposes only safe diagnostics and owner device 
 test("GET /api/superadmin/system redacts bearer tokens, email addresses and phone numbers", async () => {
   const source = await read("apps/api/src/routes/superadmin.ts");
   const endpoint = source.slice(source.indexOf('superRoutes.get("/system"'), source.indexOf('superRoutes.get("/me"'));
-  assert.match(endpoint, /\.replace\(\/Bearer\\s\+\[\^\\s\]\+\/gi, "\[redacted\]"\)/);
-  assert.match(endpoint, /\.replace\(\/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\\.[A-Z]{2,}\/gi, "\[email\]"\)/);
-  assert.match(endpoint, /\.replace\(\/\\\\b\(\?:62\|0\)\\\\d\{8,13\}\\\\b\/g, "\[nomor\]"\)/);
+  assert.ok(endpoint.includes(".replace(/Bearer\\s+[^\\s]+/gi, \"[redacted]\")"));
+  assert.ok(endpoint.includes(".replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}/gi, \"[email]\")"));
+  assert.ok(endpoint.includes(".replace(/\\\\b(?:62|0)\\\\d{8,13}\\\\b/g, \"[nomor]\")"));
 
   const sample = "Bearer eyJhbGciOiJIUzI1NiJ9 user@example.com +6281234567890";
   const redacted = sample
