@@ -48,3 +48,26 @@ test("phase 2B frontend panels connect to platform API endpoints",async()=>{
  assert.match(landing,/\/api\/public\/plans/);
  assert.match(app,/\/api\/public\/platform-meta/);assert.match(app,/sessionStorage\.setItem\("jalurstok:platform-notice:/);
 });
+
+test("plan entitlements, safe settings patch, and billing extension contracts are present",async()=>{
+ const [settings,index,superadmin,users,products,quotaMigration]=await Promise.all([
+  read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
+  read("apps/api/src/index.ts"),
+  read("apps/api/src/routes/superadmin.ts"),
+  read("apps/api/src/routes/users.ts"),
+  read("apps/api/src/routes/products.ts"),
+  read("supabase/migrations/20261222150000_plan_staff_product_limits.sql")
+ ]);
+ assert.doesNotMatch(settings,/JSON\.stringify\(\{\.\.\.value/);
+ for(const field of ["brand_name","support_whatsapp","default_trial_days","maintenance_notice","allow_public_signup"])assert.ok(settings.includes(field));
+ assert.match(index,/max_staff,max_products/);
+ assert.match(superadmin,/max_staff: z\.number\(\)\.int\(\)\.min\(0\)\.max\(10000\)/);
+ assert.match(superadmin,/max_products: z\.number\(\)\.int\(\)\.min\(1\)\.max\(1000000\)/);
+ assert.match(superadmin,/extend_subscription/);
+ assert.match(superadmin,/tenant_subscriptions/);
+ assert.match(users,/max_staff/);assert.match(users,/Paket Starter dirancang/);
+ assert.match(products,/max_products/);assert.match(products,/rpcRows\.filter\(row => row\.action === "INSERT"\)/);
+ for(const id of ["STARTER","SALES_PRO","WHOLESALE"])assert.ok(quotaMigration.includes("WHEN '"+id+"'"));
+ assert.match(quotaMigration,/max_staff INTEGER NOT NULL DEFAULT 8 CHECK \(max_staff >= 0\)/);
+ assert.match(quotaMigration,/max_products INTEGER NOT NULL DEFAULT 2500 CHECK \(max_products >= 1\)/);
+});
