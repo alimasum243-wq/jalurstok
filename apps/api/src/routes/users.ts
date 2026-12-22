@@ -44,6 +44,13 @@ routes.post("/", async (c) => {
   if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const input = parsed.data;
   const admin = createAdminClient(c.env);
+  const planId = auth.subscription.plan_id;
+  const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id",planId).maybeSingle();
+  if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
+  if (planLimit.max_staff === 0) return c.json({ success: false, message: "Paket Starter dirancang untuk Owner yang mengelola usaha sendiri. Upgrade ke Pro untuk mulai menambahkan tim." }, 403);
+  const { count: activeStaff, error: staffCountError } = await admin.from("users").select("id", { count: "exact", head: true }).eq("tenant_id", auth.user.tenant_id).eq("is_active", true).neq("role", "OWNER");
+  if (staffCountError) return c.json({ success: false, message: "Kuota staf aktif belum dapat diperiksa." }, 500);
+  if ((activeStaff ?? 0) >= planLimit.max_staff) return c.json({ success: false, message: "Kuota paket saat ini maksimal " + planLimit.max_staff + " staf aktif. Upgrade paket untuk menambah tim." }, 403);
   if (input.assigned_location_id) {
     const { data: location, error } = await admin.from("locations").select("id")
       .eq("id", input.assigned_location_id).eq("tenant_id", auth.user.tenant_id).maybeSingle();
@@ -171,6 +178,15 @@ routes.patch("/:id", async (c) => {
   const changesEmail = parsed.data.email !== undefined && parsed.data.email !== target.email;
   const changesStatus = parsed.data.is_active !== undefined && parsed.data.is_active !== target.is_active;
   const deactivating = parsed.data.is_active === false && target.is_active;
+  const reactivating = parsed.data.is_active === true && !target.is_active;
+  if (reactivating && target.role !== "OWNER") {
+    const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id", auth.subscription.plan_id).maybeSingle();
+    if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
+    if (planLimit.max_staff === 0) return c.json({ success: false, message: "Paket Starter dirancang untuk Owner yang mengelola usaha sendiri. Upgrade ke Pro untuk mulai menambahkan tim." }, 403);
+    const { count: activeStaff, error: staffCountError } = await admin.from("users").select("id", { count: "exact", head: true }).eq("tenant_id", auth.user.tenant_id).eq("is_active", true).neq("role", "OWNER");
+    if (staffCountError) return c.json({ success: false, message: "Kuota staf aktif belum dapat diperiksa." }, 500);
+    if ((activeStaff ?? 0) >= planLimit.max_staff) return c.json({ success: false, message: "Kuota paket saat ini maksimal " + planLimit.max_staff + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." }, 403);
+  }
   const changesLocation = parsed.data.assigned_location_id !== undefined && parsed.data.assigned_location_id !== target.assigned_location_id;
   const resettingPassword = typeof parsed.data.password === "string";
   if (target.role === "OWNER" && (
