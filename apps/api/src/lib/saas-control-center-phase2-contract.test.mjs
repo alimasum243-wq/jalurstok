@@ -24,6 +24,8 @@ test("superadmin phase 2 endpoints validate input and audit operations",async()=
  const source=await read("apps/api/src/routes/superadmin.ts");
  for(const route of ['"/plans"','"/plans/:id"','"/billing"','"/billing/:id"','"/users"','"/announcements"','"/announcements/:id"','"/settings"'])assert.ok(source.includes(route),route);
  assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c,\s*"VIEW_PLATFORM_BILLING_REQUESTED"/);
+ assert.doesNotMatch(source,/billingCreateSchema\.partial\(/);
+ assert.doesNotMatch(source,/announcementSchema\.partial\(/);
 });
 
 test("phase 2B frontend panels connect to platform API endpoints",async()=>{
