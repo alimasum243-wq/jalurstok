@@ -341,7 +341,7 @@ export default function App() {
   const receiptVerificationMatch = window.location.pathname.match(/^\/cek-nota\/([^/]+)\/?$/);
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
-  if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><div className="min-h-screen bg-slate-50">{platformBanner}<AdminPage/></div></Suspense>;
+  if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><div className="min-h-[100svh] bg-slate-50">{platformBanner}<AdminPage/></div></Suspense>;
   if(!session&&!isAdminPath&&authMode===null)return <div>{platformBanner}<LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/></div>;
   if(!session)return <div>{platformBanner}<AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/></div>;
   if(profileLoading&&!me)return <BrandedLoading label="Menyiapkan ruang kerja..."/>;
@@ -381,7 +381,7 @@ export default function App() {
       {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[])
   ];
-  return <div className="min-h-screen bg-[var(--color-js-canvas)] pb-24 md:pb-6">{platformBanner}
+  return <div className="min-h-[100svh] bg-[var(--color-js-canvas)] pb-24 md:pb-6">{platformBanner}
     {idleWarningSeconds!==null&&<section role="alert" aria-live="assertive" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-lg"><div className="min-w-0"><p className="text-sm font-bold text-amber-950">Sesi akan berakhir karena tidak ada aktivitas</p><p className="text-sm text-amber-900">Otomatis keluar dalam {Math.floor(idleWarningSeconds/60)} menit {idleWarningSeconds%60} detik.</p></div><button type="button" onClick={()=>{const now=Date.now();lastActivityRef.current=now;try{localStorage.setItem("jalurstok:last-activity",String(now));}catch{/* Ignore unavailable storage. */}setIdleWarningSeconds(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Tetap Masuk</button></section>}
     <header ref={menuContainerRef} className="js-flow-surface sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div aria-hidden="true" className="h-[3px] bg-gradient-to-r from-[#102b5c] via-[#0D9488] to-[#10B981]"/>
