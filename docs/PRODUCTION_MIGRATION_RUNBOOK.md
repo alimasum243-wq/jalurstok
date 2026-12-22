@@ -36,6 +36,16 @@ In **Settings → Environments → production**, configure at least one required
 The workflow does not perform schema introspection to prove a migration's effects. The operator is responsible for verifying every version supplied for history repair. `migration repair` changes migration tracking only; it does not execute the migration SQL. Pending migrations are executed by `db push`. No production migration is run by creating or merging this PR.
 
 
+## Production migration-history reconciliation note
+
+The Production migration history contains four verified timestamp/name differences:
+- `db_hardening_and_indexes`
+- `revoke_direct_authenticated_sensitive_select`
+- `reconcile_db_hardening_safe`
+- `owner_analytics_stock_forecast` → `owner_insights_forecast_v1`
+
+The effects associated with these entries have already been verified in the Production schema/function/privilege state. Because the recorded migration timestamps or names differ from repository filenames, always run and review `preview` before any `apply`; never infer that a migration is safe to repair or execute from its name alone.
+
 ## Migration 20261217220000 — sales voids and tenant audit
 
 **Required before deploying the matching API/web commit.** Apply `supabase/migrations/20261217220000_sales_void_and_tenant_audit.sql` through the repository's approved Supabase migration workflow. Do not run this against production by pasting ad-hoc statements or by editing historical migrations.

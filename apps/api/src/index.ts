@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
 import { createAdminClient } from "./lib/supabase";
 import { detectDeviceType } from "./lib/device-type";
+import { redactErrorPath, redactSensitiveText } from "./lib/error-redaction.mjs";
 import authRoutes from "./routes/auth";
 import productRoutes from "./routes/products";
 import locationRoutes from "./routes/locations";
@@ -110,15 +111,16 @@ app.route("/api/purchases", purchaseRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError(async (err, c) => {
-  console.error("API request failed", { name: err.name, path: c.req.path, method: c.req.method });
+  console.error("API request failed", { name: err.name, path: redactErrorPath(c.req.path, 500), method: c.req.method });
   try {
     const auth = c.get("auth");
     const admin = createAdminClient(c.env);
-    const safeMessage = (err.message || err.name || "Unhandled API error").replace(/Bearer\s+[^\s]+/gi, "[redacted]").slice(0, 500);
+    const safeMessage = redactSensitiveText(err.message || err.name || "Unhandled API error", 500);
+    const safePath = redactErrorPath(c.req.path, 500);
     await admin.from("system_error_events").insert({
       tenant_id: auth?.user?.tenant_id ?? null,
       user_id: auth?.user?.id ?? null,
-      request_path: c.req.path.slice(0, 500),
+      request_path: safePath,
       request_method: c.req.method.slice(0, 12),
       error_code: err.name.slice(0, 100),
       message: safeMessage

@@ -4,6 +4,7 @@ import { platformAdminMiddleware } from "../middleware/platform-admin";
 import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { redactErrorPath, redactSensitiveText } from "../lib/error-redaction.mjs";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 superRoutes.use("*", platformAdminMiddleware);
@@ -83,14 +84,10 @@ superRoutes.get("/system", async (c) => {
   }
   const errors = (errorsResult.data ?? []).map(row => ({
     created_at: row.created_at,
-    request_path: String(row.request_path ?? "").replace(/[?].*$/, "").slice(0, 160),
+    request_path: redactErrorPath(row.request_path, 160),
     request_method: row.request_method,
     error_code: row.error_code,
-    message: String(row.message ?? "Kesalahan tidak diketahui")
-      .replace(/Bearer\s+[^\s]+/gi, "[redacted]")
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
-      .replace(/\b(?:62|0)\d{8,13}\b/g, "[nomor]")
-      .slice(0, 240)
+    message: redactSensitiveText(row.message ?? "Kesalahan tidak diketahui", 240)
   }));
   const devices = { HP: 0, TABLET: 0, PC: 0, UNKNOWN: 0 };
   for (const owner of ownersResult.data ?? []) {
