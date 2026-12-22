@@ -32,10 +32,7 @@ export const platformAdminMiddleware: MiddlewareHandler<{
       code: error.code ?? "unknown",
       status: 500
     });
-    const detail = error.code === "42501"
-      ? "Database menolak akses baca ke data administrator (42501)."
-      : `Database gagal memeriksa data administrator${error.code ? ` (${error.code})` : ""}.`;
-    return c.json({ error: detail }, 500);
+    return c.json({ error: "Gagal memeriksa akses administrator. Silakan coba kembali." }, 500);
   }
 
   if (!adminRow) {
