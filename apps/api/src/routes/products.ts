@@ -517,7 +517,7 @@ productRoutes.post("/import/commit", async (c) => {
   }
 
   const admin = createAdminClient(c.env);
-  const newProducts = rpcRows.filter(row => row.action === "INSERT").length;
+  const newProducts = rpcRows.filter(row => row.action === "INSERT" && row.data?.is_active !== false).length;
   if (newProducts > 0) {
     const quota = await checkProductQuota(admin, user.tenant_id, c.get("auth").subscription.plan_id, newProducts);
     if (quota.error) return c.json({ success: false, message: "Kuota produk paket belum dapat diverifikasi." }, 500);
