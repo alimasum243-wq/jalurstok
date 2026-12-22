@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../../..");
 const read=async p=>readFile(path.join(root,p),"utf8");
 test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
  const sql=await read("supabase/migrations/20261222120000_saas_control_center_phase2.sql");
