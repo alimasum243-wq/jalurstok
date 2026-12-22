@@ -449,11 +449,10 @@ const billingBaseSchema = z.object({
   amount: z.number().finite().min(0).max(1_000_000_000_000), status: z.enum(["UNPAID","PAID","VOID"]).default("UNPAID"),
   payment_method: z.enum(["TRANSFER","QRIS","CASH","OTHER"]).optional(), reference_note: z.string().trim().max(500).nullable().optional(),
   period_start: z.string().datetime({ offset: true }).optional(), period_end: z.string().datetime({ offset: true }).optional(),
-  paid_at: z.string().datetime({ offset: true }).nullable().optional(),
-  extend_subscription: z.boolean().optional()
+  paid_at: z.string().datetime({ offset: true }).nullable().optional()
 }).strict();
 const billingCreateSchema = billingBaseSchema.refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
-const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).partial().strict()
+const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).extend({ extend_subscription: z.boolean().optional() }).partial().strict()
   .refine(v => Object.keys(v).length > 0)
   .refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
 const announcementBaseSchema = z.object({
