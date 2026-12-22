@@ -30,7 +30,7 @@ const shiftDate = (date: string, days: number) => {
 };
 const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "Gaji", UTILITIES: "Listrik, air, internet", TRANSPORT: "Transportasi", PACKAGING: "Kemasan", MARKETING: "Promosi", MAINTENANCE: "Perawatan", OTHER: "Lainnya" };
 
-export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
+export default function OwnerDashboard({ showSalesFeatures = false, maxProducts = null, onNavigate, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; maxProducts?: number | null; tenantId: string; onNavigate: (tab: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT") => void; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
   const today = dateKey(new Date());
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
@@ -316,7 +316,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
 
     <div className="grid gap-3 lg:grid-cols-2">
     <Card className="p-4">
-      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Produk Terlaris</h2><p className="text-xs text-slate-500">3 produk dengan jumlah terjual terbanyak</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{periodLabel}</span></div>
+      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Produk Terlaris</h2><p className="text-xs text-slate-500">3 produk dengan jumlah terjual terbanyak</p>{maxProducts != null && <p className="mt-1 text-xs font-semibold text-[#0D9488]">Katalog: {products.length} / {maxProducts} produk</p>}</div><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{periodLabel}</span></div>
       {(summary?.top_products ?? []).length ? <div className="mt-3 divide-y divide-slate-100">{summary!.top_products.map((product,index)=><div key={product.product_id} className="flex items-center justify-between gap-3 py-2"><div className="flex min-w-0 items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{index+1}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{product.name}</p><p className="text-xs text-slate-500">{product.qty_sold.toLocaleString("id-ID")} terjual</p></div></div><strong className="shrink-0 text-sm tabular-nums text-slate-900">{displayMoney(product.total_sales)}</strong></div>)}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Belum ada penjualan pada periode ini. Produk yang terjual akan tampil di sini.</p>}
     </Card>
 
@@ -344,7 +344,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
     <div className="grid grid-cols-3 gap-2">
       <button type="button" onClick={()=>onNavigate("WOPS")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Stok</span><span className="mt-1 block text-sm font-bold text-slate-900">Semua Lokasi</span></button>
       <button type="button" onClick={()=>onNavigate("TX")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Laporan</span><span className="mt-1 block text-sm font-bold text-slate-900">Penjualan</span></button>
-      <button type="button" onClick={()=>onNavigate("TEAM")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Tim</span><span className="mt-1 block text-sm font-bold text-slate-900">Karyawan</span></button>
+      <button type="button" onClick={()=>onNavigate("TEAM")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">{showSalesFeatures?"Tim":"Profil & Logo"}</span><span className="mt-1 block text-sm font-bold text-slate-900">{showSalesFeatures?"Karyawan":"Identitas Usaha"}</span></button>
     </div>
   </section>;
 }
