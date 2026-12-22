@@ -53,8 +53,8 @@ test("GET /api/superadmin/system redacts bearer tokens, email addresses and phon
   const source = await read("apps/api/src/routes/superadmin.ts");
   const endpoint = source.slice(source.indexOf('superRoutes.get("/system"'), source.indexOf('superRoutes.get("/me"'));
   assert.ok(endpoint.includes(".replace(/Bearer\\s+[^\\s]+/gi, \"[redacted]\")"));
-  assert.ok(endpoint.includes(".replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}/gi, \"[email]\")"));
-  assert.ok(endpoint.includes(".replace(/\\\\b(?:62|0)\\\\d{8,13}\\\\b/g, \"[nomor]\")"));
+  assert.ok(endpoint.includes(".replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, \"[email]\")"));
+  assert.ok(endpoint.includes(".replace(/\\b(?:62|0)\\d{8,13}\\b/g, \"[nomor]\")"));
 
   const sample = "Bearer eyJhbGciOiJIUzI1NiJ9 user@example.com +6281234567890";
   const redacted = sample
