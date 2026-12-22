@@ -198,7 +198,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, onNavigate, 
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit)));
   const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
-  const quickStartProductsReady = summary?.has_any_products === true || products.length > 0;
+  const quickStartProductsReady = summary?.has_any_products === true;
   const quickStartStockReady = products.some(product => Number(product.stock_qty ?? 0) > 0) || (summary?.transaction_count ?? 0) > 0;
   const quickStartTransactionReady = summary?.has_any_transactions === true || (summary?.transaction_count ?? 0) > 0;
   const showQuickStart = (!quickStartProductsReady || !quickStartTransactionReady) && !(quickStartProductsReady && quickStartStockReady && quickStartTransactionReady);
