@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Eye, EyeOff, X, LogOut, MessageCircle } from "lucide-react";
+import { Eye, EyeOff, X, LogOut, MessageCircle, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText } from "lucide-react";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
@@ -18,8 +18,11 @@ interface AdminTenant {
 interface AdminTenantUser { id:string; name:string; email:string; role:string; is_active:boolean; }
 interface AdminFeedbackCount { status:string; }
 interface ApiResponse<T> { success:boolean; data:T; message?:string; error?:string; failed_auth_user_ids?:string[]; }
-type AdminTab="analytics"|"tenants"|"feedback"|"system";
+type AdminTab="dashboard"|"tenants"|"analytics"|"system"|"audit"|"feedback";
 interface SystemData { errors:Array<{created_at:string;request_path:string;request_method:string;error_code:string;message:string}>; admin_actions:Array<{created_at:string;action:string}>; owner_devices:{HP:number;TABLET:number;PC:number;UNKNOWN:number}; }
+interface DashboardData { total:number; trial:number; trial_expiring:number; active:number; expired:number; suspended:number; estimated_mrr:number; }
+interface AuditLog { id:string; created_at:string; action:string; target_tenant_id:string|null; metadata:Record<string,unknown>|null; }
+interface AuditResponse { rows:AuditLog[]; total:number; limit:number; offset:number; }
 const TENANT_PAGE_SIZE=50;
 const PLAN_PRICES:Record<string,number>={STARTER:99000,SALES_PRO:229000,WHOLESALE:449000};
 type TenantStatusFilter="ALL"|"TRIAL"|"TRIAL_EXPIRING"|"ACTIVE"|"EXPIRED"|"SUSPENDED";
@@ -49,7 +52,14 @@ export default function AdminPage(){
   const [captchaKey,setCaptchaKey]=useState(0);
   const [tenantQuery,setTenantQuery]=useState("");
   const [tenantStatusFilter,setTenantStatusFilter]=useState<TenantStatusFilter>("ALL");
-  const [activeTab,setActiveTab]=useState<AdminTab>("analytics");
+  const [activeTab,setActiveTab]=useState<AdminTab>("dashboard");
+  const [sidebarOpen,setSidebarOpen]=useState(false);
+  const [dashboardData,setDashboardData]=useState<DashboardData|null>(null);
+  const [auditRows,setAuditRows]=useState<AuditLog[]>([]);
+  const [auditAction,setAuditAction]=useState("");
+  const [auditOffset,setAuditOffset]=useState(0);
+  const [auditTotal,setAuditTotal]=useState(0);
+  const [auditLoading,setAuditLoading]=useState(false);
   const [manageTenantId,setManageTenantId]=useState<string|null>(null);
   const [tenantUsers,setTenantUsers]=useState<AdminTenantUser[]>([]);
   const [usersLoading,setUsersLoading]=useState(false);
@@ -65,12 +75,17 @@ export default function AdminPage(){
     setTenantOffset(offset);
     setTenantHasMore(rows.length===TENANT_PAGE_SIZE);
   },[]);
+  const loadDashboard=useCallback(async()=>{
+    const result=await apiFetch<ApiResponse<DashboardData>>("/api/superadmin/dashboard");
+    if(!result.ok)throw new Error(result.data?.message||"Gagal memuat ringkasan platform.");
+    setDashboardData(result.data.data);
+  },[]);
   const verifyAdmin=useCallback(async()=>{
     const result=await apiFetch<ApiResponse<AdminProfile>>("/api/superadmin/me");
     if(!result.ok){await supabase.auth.signOut();throw new Error(result.data?.message||"Akun ini tidak memiliki akses Superadmin.");}
     setAdmin(result.data.data);
-    await loadTenants();
-  },[loadTenants]);
+    await Promise.all([loadTenants(),loadDashboard()]);
+  },[loadTenants,loadDashboard]);
   useEffect(()=>{
     let active=true;
     async function initialize(){
@@ -82,6 +97,19 @@ export default function AdminPage(){
     return()=>{active=false;};
   },[verifyAdmin]);
 
+  const loadAuditLogs=useCallback(async(offset=0,action=auditAction)=>{
+    setAuditLoading(true);setError("");
+    try{
+      const params=new URLSearchParams({limit:"25",offset:String(offset)});
+      if(action.trim())params.set("action",action.trim());
+      const result=await apiFetch<ApiResponse<AuditResponse>>("/api/superadmin/audit-logs?"+params.toString());
+      if(!result.ok)throw new Error(result.data?.message||"Gagal memuat audit keamanan.");
+      setAuditRows(result.data.data.rows??[]);
+      setAuditTotal(result.data.data.total??0);
+      setAuditOffset(offset);
+    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat audit keamanan.");}
+    finally{setAuditLoading(false);}
+  },[auditAction]);
   const handleNewCount=useCallback((count:number)=>setNewFeedbackCount(count),[]);
   useEffect(()=>{
     if(!admin)return;
@@ -117,7 +145,7 @@ export default function AdminPage(){
     finally{setLoading(false);}
   }
   async function handleLogout(){
-    await supabase.auth.signOut();setAdmin(null);setTenants([]);setPassword("");setManageTenantId(null);setActiveTab("analytics");
+    await supabase.auth.signOut();setAdmin(null);setTenants([]);setPassword("");setManageTenantId(null);setActiveTab("dashboard");
   }
   async function openManage(tenant:AdminTenant){
     setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");
@@ -185,7 +213,7 @@ export default function AdminPage(){
 
   if(!admin)return <main className="relative grid min-h-screen place-items-center overflow-hidden bg-slate-50 p-4"><div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-br from-[#102b5c] to-[#0D9488]"/><form onSubmit={handleLogin} className="relative w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
     <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto mb-5 h-auto w-full max-w-[180px]"/>
-    <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#0D9488]">Control Panel</p><h1 className="mt-1 text-2xl font-bold text-[#102b5c]">Login Superadmin</h1><p className="mt-1 text-sm leading-6 text-slate-600">Masuk menggunakan akun administrator platform yang terdaftar.</p></div>
+    <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#0D9488]">SaaS Control Center</p><h1 className="mt-1 text-2xl font-bold text-[#102b5c]">Login Superadmin</h1><p className="mt-1 text-sm leading-6 text-slate-600">Masuk menggunakan akun administrator platform yang terdaftar.</p></div>
     <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Email</span><input autoComplete="username" required type="email" value={email} onChange={event=>setEmail(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100" placeholder="admin@jalurstok.my.id"/></label>
     {!forgot&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Kata sandi</span><span className="relative block"><input autoComplete="current-password" required minLength={6} type={showPassword?"text":"password"} value={password} onChange={event=>setPassword(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-12 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(value=>!value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>}
     {!forgot&&<button type="button" onClick={()=>{setForgot(true);setError("");setNotice("");}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
@@ -196,18 +224,45 @@ export default function AdminPage(){
     <a href="/" className="block pt-1 text-center text-xs font-medium text-slate-500 underline">Kembali ke aplikasi usaha</a>
   </form></main>;
 
-  const tabs:[AdminTab,string][]=[["analytics","Ringkasan & Laba"],["tenants","Daftar Usaha"],["feedback","Masukan & Saran"],["system","Sistem"]];
+  const tabs:[AdminTab,string,typeof LayoutDashboard][]=[
+    ["dashboard","Dashboard",LayoutDashboard],
+    ["tenants","Tenant Management",Building2],
+    ["analytics","Revenue Analytics",BarChart3],
+    ["system","System Monitoring",Activity],
+    ["audit","Security & Audit Logs",ShieldCheck],
+    ["feedback","Masukan & Saran",MessageSquareText]
+  ];
   return <main className="min-h-screen bg-slate-50">
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6"><div className="flex min-w-0 items-center gap-3"><img src="/favicon.svg" alt="JalurStok" className="h-9 w-9 shrink-0 object-contain"/><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">JalurStok</p><h1 className="text-xl font-bold text-[#102b5c]">Control Panel</h1><p className="truncate text-xs text-slate-500">{admin.name} · {admin.email}</p></div></div><button type="button" onClick={()=>void handleLogout()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><LogOut size={16}/>Keluar</button></div></header>
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6"><div className="flex min-w-0 items-center gap-3"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-9 w-auto max-w-[150px] shrink-0 object-contain"/><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">JalurStok</p><h1 className="text-xl font-bold text-[#102b5c]">SaaS Control Center</h1><p className="truncate text-xs text-slate-500">Administrator platform</p></div></div><button type="button" onClick={()=>void handleLogout()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><LogOut size={16}/>Keluar</button></div></header>
     <section className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
       {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-      <nav aria-label="Navigasi Control Panel" className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:inline-flex sm:gap-2">
-        {tabs.map(([id,label])=><button key={id} type="button" onClick={()=>{setActiveTab(id);if(id==="system")void loadSystem();}} aria-current={activeTab===id?"page":undefined} className={"relative min-h-11 rounded-xl px-2 text-xs font-bold sm:px-5 sm:text-sm "+(activeTab===id?"bg-[#102b5c] text-white shadow-sm":"text-slate-600 hover:bg-slate-50")}>{label}{id==="feedback"&&newFeedbackCount>0&&<span className={"ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs "+(activeTab===id?"bg-white text-[#102b5c]":"bg-rose-100 text-rose-700")}>{newFeedbackCount}</span>}</button>)}
-      </nav>
-      {activeTab==="analytics"&&<AdminInsights activeTab="analytics" onNewCount={handleNewCount}/>}
+      <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="min-w-0 lg:w-64">
+          <button type="button" aria-label="Buka menu navigasi" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(value=>!value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-[#102b5c] shadow-sm lg:hidden"><span className="inline-flex items-center gap-2"><Menu size={18}/>Menu SaaS</span>{sidebarOpen?<X size={18}/>:null}</button>
+          <nav aria-label="Navigasi SaaS Control Center" className={(sidebarOpen?"mt-2 grid":"hidden")+" gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:mt-0 lg:grid lg:sticky lg:top-24"}>
+            {tabs.map(([id,label,Icon])=><button key={id} type="button" onClick={()=>{setActiveTab(id);setSidebarOpen(false);if(id==="system")void loadSystem();if(id==="audit")void loadAuditLogs(0);}} aria-current={activeTab===id?"page":undefined} className={"flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-bold "+(activeTab===id?"bg-[#102b5c] text-white shadow-sm":"text-slate-600 hover:bg-slate-50")}><Icon size={18} className="shrink-0"/><span className="min-w-0 flex-1">{label}</span>{id==="feedback"&&newFeedbackCount>0&&<span className={"inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs "+(activeTab===id?"bg-white text-[#102b5c]":"bg-rose-100 text-rose-700")}>{newFeedbackCount}</span>}</button>)}
+          </nav>
+        </aside>
+        <div className="min-w-0 space-y-4">
+      {activeTab==="dashboard"&&<section className="space-y-4">
+        <div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Ikhtisar platform</p><h2 className="text-xl font-bold text-[#102b5c]">Dashboard</h2><p className="text-sm text-slate-600">Ringkasan tenant dan estimasi pendapatan berdasarkan data langganan aktual.</p></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {([["Total Tenant",dashboardData?.total??0,"text-[#102b5c]"],["Trial",dashboardData?.trial??0,"text-sky-700"],["Trial Segera Habis",dashboardData?.trial_expiring??0,"text-amber-700"],["Aktif",dashboardData?.active??0,"text-emerald-700"],["Expired",dashboardData?.expired??0,"text-slate-700"],["Suspended",dashboardData?.suspended??0,"text-rose-700"]] as [string,number,string][]).map(([label,value,color])=><article key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold text-slate-500">{label}</p><p className={"mt-2 text-2xl font-bold tabular-nums "+color}>{value.toLocaleString("id-ID")}</p></article>)}
+        </div>
+        <article className="rounded-2xl bg-gradient-to-br from-[#102b5c] to-[#1b477f] p-5 text-white shadow-sm"><p className="text-sm font-semibold text-blue-100">Estimasi MRR Bulanan</p><p className="mt-2 text-3xl font-bold tabular-nums">{money(dashboardData?.estimated_mrr??0)}</p><p className="mt-1 text-xs text-blue-100">Estimasi dari paket tenant berstatus aktif, bukan angka pembayaran aktual.</p></article>
+        <div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={()=>setActiveTab("tenants")} className="flex min-h-16 items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left font-bold text-[#102b5c] shadow-sm">Tenant Management <Building2 size={18}/></button><button type="button" onClick={()=>{setActiveTab("system");void loadSystem();}} className="flex min-h-16 items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left font-bold text-[#102b5c] shadow-sm">System Monitoring <Activity size={18}/></button></div>
+        <button type="button" disabled={loading} onClick={()=>void loadDashboard()} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">Muat ulang ringkasan</button>
+      </section>}
+      {activeTab==="analytics"&&<><span className="sr-only">Ringkasan & Laba</span><AdminInsights activeTab="analytics" onNewCount={handleNewCount}/></>}
       {activeTab==="feedback"&&<AdminInsights activeTab="feedback" onNewCount={handleNewCount}/>}
       {activeTab==="system"&&<SystemPanel data={systemData} loading={systemLoading} onRefresh={()=>void loadSystem()} onCleanup={()=>setCleanupConfirm(true)}/>}
+      {activeTab==="audit"&&<section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Jejak aktivitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">Security & Audit Logs</h2><p className="text-sm text-slate-600">Catatan tindakan administrator yang telah disimpan oleh API.</p></div><button type="button" disabled={auditLoading} onClick={()=>void loadAuditLogs(auditOffset)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button></div>
+        <form className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row" onSubmit={event=>{event.preventDefault();void loadAuditLogs(0,auditAction);}}><label className="min-w-0 flex-1 space-y-1 text-xs font-semibold text-slate-600">Filter action<input value={auditAction} maxLength={100} onChange={event=>setAuditAction(event.target.value)} placeholder="Contoh: UPDATE_TENANT" className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"/></label><button disabled={auditLoading} className="min-h-11 rounded-xl bg-[#102b5c] px-5 text-sm font-bold text-white">Terapkan</button></form>
+        {auditLoading?<p role="status" className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Memuat audit log...</p>:<div className="space-y-2">{auditRows.map(row=><article key={row.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="break-all text-sm text-[#102b5c]">{row.action}</strong><time className="text-xs text-slate-500">{formatDate(row.created_at)}</time></div><p className="text-xs text-slate-500">Tenant target: {row.target_tenant_id??"—"}</p>{row.metadata&&Object.keys(row.metadata).length>0&&<pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{JSON.stringify(row.metadata,null,2)}</pre>}</article>)}{auditRows.length===0&&<p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Tidak ada audit log untuk filter ini.</p>}</div>}
+        <div className="flex items-center justify-between gap-3"><span className="text-xs text-slate-500">{auditTotal.toLocaleString("id-ID")} catatan · halaman {Math.floor(auditOffset/25)+1}</span><div className="flex gap-2"><button type="button" disabled={auditLoading||auditOffset===0} onClick={()=>void loadAuditLogs(Math.max(0,auditOffset-25))} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold disabled:opacity-40">Sebelumnya</button><button type="button" disabled={auditLoading||auditOffset+25>=auditTotal} onClick={()=>void loadAuditLogs(auditOffset+25)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold disabled:opacity-40">Berikutnya</button></div></div>
+      </section>}
       {activeTab==="tenants"&&<section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Administrasi tenant</p><h2 className="text-xl font-bold text-[#102b5c]">Daftar Usaha</h2><p className="text-sm text-slate-600">Kelola paket, masa aktif, akses, dan akun staf per usaha.</p></div><button type="button" disabled={loading} onClick={()=>void loadTenants().catch(cause=>setError(cause instanceof Error?cause.message:"Gagal memuat usaha."))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 disabled:opacity-50">Muat ulang</button></div>
         <div className="grid gap-3 sm:grid-cols-3"><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Estimasi MRR · halaman ini</p><p className="mt-1 text-xl font-extrabold text-[#102b5c]">{money(estimatedMrr)}</p></article><button type="button" onClick={()=>setTenantStatusFilter("TRIAL_EXPIRING")} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left"><p className="text-xs font-semibold text-amber-800">Trial Habis ≤ 3 Hari</p><p className="mt-1 text-xl font-extrabold text-amber-900">{expiringTrials.length}</p><span className="text-xs text-amber-800">Filter follow-up</span></button><article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">Perangkat Owner · halaman ini</p><p className="mt-1 text-sm font-bold text-[#102b5c]">HP {deviceCounts.HP} · Tablet {deviceCounts.TABLET} · PC {deviceCounts.PC}</p></article></div>
@@ -218,6 +273,8 @@ export default function AdminPage(){
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:block"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Nama Usaha & Pemilik</th><th className="px-4 py-3">Paket</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Masa Aktif</th><th className="px-4 py-3">Staf</th><th className="px-4 py-3">Akses</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody className="divide-y divide-slate-100">{visibleTenants.map(tenant=>{const sub=tenant.tenant_subscriptions?.[0];return <tr key={tenant.id} className="hover:bg-slate-50/70"><td className="px-4 py-3"><p className="font-bold text-slate-900">{tenant.business_name}</p><p className="text-xs text-slate-500">{tenant.owner?.name??"Pemilik belum tersedia"} · {tenant.owner?.email??"—"}</p><p className="text-[11px] text-slate-500">Perangkat: {tenant.owner?.last_device_type==="HP"?"HP":tenant.owner?.last_device_type==="TABLET"?"Tablet":tenant.owner?.last_device_type==="PC"?"PC":"Belum tercatat"}</p>{buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone)&&<p className="mt-1 text-xs text-slate-600">{tenant.phone??tenant.owner?.phone}</p>}{buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone,`Halo pemilik ${tenant.business_name}, saya dari tim JalurStok.`)?<a href={buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone,`Halo pemilik ${tenant.business_name}, saya dari tim JalurStok.`)!} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3 text-xs font-bold text-white hover:bg-[#0f766e]"><MessageCircle size={14}/>Hubungi WA</a>:<p className="mt-1 text-xs text-slate-500">Nomor telepon belum diisi</p>}</td><td className="px-4 py-3 font-medium text-slate-700">{labelPlan(sub?.plan_id)}</td><td className="px-4 py-3"><span className={"rounded-full px-2.5 py-1 text-xs font-bold "+(statusStyle[sub?.status??""]??"bg-slate-100 text-slate-600")}>{sub?.status?labelSubscription(sub.status):"Belum ada"}</span></td><td className="px-4 py-3 text-slate-600">{formatDate(sub?.current_period_end)}</td><td className="px-4 py-3 text-slate-700">{tenant.active_users_count}/{tenant.users_count} aktif</td><td className="px-4 py-3"><span className={"rounded-full px-2.5 py-1 text-xs font-bold "+(tenant.is_suspended?"bg-rose-50 text-rose-700":"bg-emerald-50 text-emerald-700")}>{tenant.is_suspended?"Ditangguhkan":"Aktif"}</span></td><td className="px-4 py-3 text-right"><button type="button" onClick={()=>void openManage(tenant)} className="min-h-10 rounded-xl bg-[#102b5c] px-4 text-xs font-bold text-white">Kelola</button></td></tr>;})}</tbody></table>{visibleTenants.length===0&&<p className="p-8 text-center text-sm text-slate-500">Usaha tidak ditemukan.</p>}</div>
         <div className="space-y-3 lg:hidden">{visibleTenants.map(tenant=>{const sub=tenant.tenant_subscriptions?.[0];return <article key={tenant.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-bold text-slate-900">{tenant.business_name}</h3><p className="mt-1 text-xs text-slate-500">{tenant.owner?.name??"Pemilik belum tersedia"}</p><p className="break-all text-xs text-slate-500">{tenant.owner?.email??"—"}</p><p className="text-[11px] text-slate-500">Perangkat: {tenant.owner?.last_device_type==="HP"?"HP":tenant.owner?.last_device_type==="TABLET"?"Tablet":tenant.owner?.last_device_type==="PC"?"PC":"Belum tercatat"}</p>{buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone)&&<p className="mt-1 text-xs text-slate-600">{tenant.phone??tenant.owner?.phone}</p>}{buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone,`Halo pemilik ${tenant.business_name}, saya dari tim JalurStok.`)?<a href={buildWhatsAppContactUrl(tenant.phone??tenant.owner?.phone,`Halo pemilik ${tenant.business_name}, saya dari tim JalurStok.`)!} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3 text-xs font-bold text-white"><MessageCircle size={14}/>Hubungi WA</a>:<p className="mt-1 text-xs text-slate-500">Nomor telepon belum diisi</p>}</div><span className={"shrink-0 rounded-full px-2 py-1 text-xs font-bold "+(tenant.is_suspended?"bg-rose-50 text-rose-700":"bg-emerald-50 text-emerald-700")}>{tenant.is_suspended?"Ditangguhkan":"Aktif"}</span></div><div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs"><div><p className="text-slate-500">Paket</p><p className="mt-1 font-bold text-slate-800">{labelPlan(sub?.plan_id)}</p></div><div><p className="text-slate-500">Status langganan</p><p className="mt-1 font-bold text-slate-800">{sub?.status?labelSubscription(sub.status):"Belum ada"}</p></div><div><p className="text-slate-500">Masa aktif</p><p className="mt-1 font-bold text-slate-800">{formatDate(sub?.current_period_end)}</p></div><div><p className="text-slate-500">Staf aktif</p><p className="mt-1 font-bold text-slate-800">{tenant.active_users_count}/{tenant.users_count}</p></div></div><button type="button" onClick={()=>void openManage(tenant)} className="min-h-11 w-full rounded-xl bg-[#102b5c] text-sm font-bold text-white">Kelola Usaha</button></article>;})}{visibleTenants.length===0&&<p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Usaha tidak ditemukan.</p>}</div>
       </section>}
+        </div>
+      </div>
     </section>
     {cleanupConfirm&&<Modal open={cleanupConfirm} onClose={()=>setCleanupConfirm(false)} title="Konfirmasi pembersihan log"><p className="text-sm leading-6 text-slate-600">Hapus log sistem yang berusia lebih dari 30 hari? Data audit penting yang masih dalam rentang tersebut tetap dipertahankan.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setCleanupConfirm(false)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold">Batal</button><button type="button" disabled={loading} onClick={()=>void cleanupLogs()} className="min-h-11 rounded-xl bg-rose-700 px-4 text-sm font-bold text-white disabled:opacity-50">{loading?"Membersihkan...":"Bersihkan Log"}</button></div></Modal>}
     {selectedTenant&&<Modal open={!!selectedTenant} onClose={()=>setManageTenantId(null)} title="Kelola Usaha" className="max-w-2xl">
@@ -239,7 +296,7 @@ export default function AdminPage(){
 
 function SystemPanel({data,loading,onRefresh,onCleanup}:{data:SystemData|null;loading:boolean;onRefresh:()=>void;onCleanup:()=>void}){
   return <section className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Observabilitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">Sistem</h2><p className="text-sm text-slate-600">Ringkasan error terbaru, aktivitas administrator, dan perangkat owner.</p></div><div className="flex gap-2"><button type="button" onClick={onRefresh} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button><button type="button" onClick={onCleanup} className="min-h-11 rounded-xl bg-rose-700 px-3 text-sm font-bold text-white">Bersihkan Log &gt; 30 Hari</button></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Observabilitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">System Monitoring</h2><p className="text-sm text-slate-600">Ringkasan error terbaru, aktivitas administrator, dan perangkat owner.</p></div><div className="flex gap-2"><button type="button" onClick={onRefresh} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button><button type="button" onClick={onCleanup} className="min-h-11 rounded-xl bg-rose-700 px-3 text-sm font-bold text-white">Bersihkan Log &gt; 30 Hari</button></div></div>
     {loading?<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat data sistem...</div>:<>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{(["HP","TABLET","PC","UNKNOWN"] as const).map(type=><article key={type} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{type==="UNKNOWN"?"Belum tercatat":type==="TABLET"?"Tablet":type}</p><p className="mt-1 text-2xl font-extrabold text-[#102b5c]">{data?.owner_devices[type]??0}</p></article>)}</div>
       <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4"><h3 className="font-bold text-[#102b5c]">Error terbaru</h3>{data?.errors.map((item,index)=><article key={item.created_at+item.error_code+index} className="rounded-xl border border-slate-100 p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm text-rose-700">{item.error_code}</strong><span className="text-xs text-slate-500">{formatDate(item.created_at)}</span></div><p className="mt-1 break-all text-xs text-slate-600">{item.request_method} {item.request_path}</p><p className="mt-1 text-sm text-slate-700">{item.message}</p></article>)}{!data?.errors.length&&<p className="text-sm text-slate-500">Tidak ada error terbaru.</p>}</section>

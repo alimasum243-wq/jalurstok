@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("single Super Admin migration adds a singleton index and removes the platform role from tenant users", async () => {
+  const sql = await read("supabase/migrations/20261222100000_single_super_admin_lock.sql");
+  assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS platform_admins_singleton_uidx[\s\S]*ON public\.platform_admins \(\(true\)\)/);
+  assert.match(sql, /DROP CONSTRAINT IF EXISTS users_role_check/);
+  assert.match(sql, /CHECK \(role IN \('OWNER', 'WAREHOUSE_ADMIN', 'CASHIER', 'SALES'\)\)/);
+  assert.doesNotMatch(sql, /GRANT\s+/i);
+});
+
+test("AppRole excludes SUPER_ADMIN and audit logs validate inputs and redact metadata", async () => {
+  const [types, api] = await Promise.all([read("apps/api/src/types.ts"), read("apps/api/src/routes/superadmin.ts")]);
+  assert.match(types, /export type AppRole = "OWNER" \| "WAREHOUSE_ADMIN" \| "CASHIER" \| "SALES"/);
+  assert.doesNotMatch(types, /SUPER_ADMIN/);
+  const endpoint = api.slice(api.indexOf('superRoutes.get("/audit-logs"'), api.indexOf('superRoutes.get("/me"'));
+  assert.match(endpoint, /rawLimit/);
+  assert.match(endpoint, /limit > 100/);
+  assert.match(endpoint, /offset < 0/);
+  assert.match(endpoint, /rawAction\.length > 100/);
+  assert.match(api, /function redactAuditMetadata/);
+  assert.match(endpoint, /metadata: redactAuditMetadata\(row\.metadata\)/);
+  assert.match(endpoint, /select\("id,created_at,action,target_tenant_id,metadata"/);
+});
+
+test("SaaS Control Center renders responsive sidebar and real-data sections", async () => {
+  const page = await read("apps/web/src/pages/AdminPage.tsx");
+  assert.match(page, /SaaS Control Center/);
+  assert.match(page, /lg:w-64/);
+  assert.match(page, /aria-label="Buka menu navigasi"/);
+  for (const label of ["Dashboard", "Tenant Management", "Revenue Analytics", "System Monitoring", "Security & Audit Logs", "Masukan & Saran"]) assert.ok(page.includes(label), "missing " + label);
+  assert.match(page, /\/api\/superadmin\/audit-logs/);
+  assert.match(page, /\/api\/superadmin\/dashboard/);
+});
