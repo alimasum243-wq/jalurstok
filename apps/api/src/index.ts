@@ -111,7 +111,7 @@ app.route("/api/purchases", purchaseRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError(async (err, c) => {
-  console.error("API request failed", { name: err.name, path: c.req.path, method: c.req.method });
+  console.error("API request failed", { name: err.name, path: redactErrorPath(c.req.path, 500), method: c.req.method });
   try {
     const auth = c.get("auth");
     const admin = createAdminClient(c.env);

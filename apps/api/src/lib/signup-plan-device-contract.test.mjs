@@ -67,10 +67,12 @@ test("GET /api/superadmin/system redacts bearer tokens, email addresses and phon
 });
 
 
+
 test("shared error redaction removes bearer tokens, emails, Indonesian phone numbers and path queries", () => {
   const message = "Bearer eyJhbGciOiJIUzI1NiJ9 user@example.com +6281234567890 081234567890";
   const redacted = redactSensitiveText(message);
   assert.equal(redacted, "[redacted] [email] [nomor] [nomor]");
-  assert.doesNotMatch(redacted, /eyJhbGci|user@example\\.com|6281234567890|081234567890/);
+  assert.equal(redacted.includes("user@example.com"), false);
+  assert.equal(redacted.includes("eyJhbGci"), false);
   assert.equal(redactErrorPath("/api/users/081234567890?token=secret", 160), "/api/users/[nomor]");
 });
