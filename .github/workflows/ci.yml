@@ -4,18 +4,9 @@ on:
   push:
     branches:
       - main
-      - feat/platform-superadmin-control-panel
-      - fix/performance-stability-import-products-batch-1
-      - feat/product-excel-import-batch-1
-      - feat/operations-ux-receipts-stock-initial
-      - fix/thermal-receipt-verification-barcode-pos-location
-      - feat/lightweight-purchases-avco
-      - feat/modular-package-sales-performance
-      - feat/inventory-p0-integrity-idempotency
   pull_request:
     branches:
       - main
-      - fix/performance-stability-import-products-batch-1
 
 permissions:
   contents: read
