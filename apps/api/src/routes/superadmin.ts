@@ -187,7 +187,7 @@ superRoutes.get("/tenants", async (c) => {
 
   const rawLimit = c.req.query("limit");
   const rawOffset = c.req.query("offset");
-  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
+  if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) || (rawOffset !== undefined && !/^\d+$/.test(rawOffset))) {
     return c.json({ success: false, message: "Pagination tidak valid." }, 400);
   }
   const requestedLimit = rawLimit === undefined ? 100 : Number(rawLimit);
