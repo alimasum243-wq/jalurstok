@@ -66,7 +66,7 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
  assert.match(superadmin,/extend_subscription/);
  assert.match(superadmin,/tenant_subscriptions/);
  assert.match(users,/max_staff/);assert.match(users,/Paket Starter dirancang/);
- assert.match(products,/max_products/);assert.match(products,/rpcRows\.filter\(row => row\.action === "INSERT"\)/);
+ assert.match(products,/max_products/);assert.match(products,/rpcRows\.filter\(row => row\.action === "INSERT" && row\.data\?\.is_active !== false\)/);
  for(const id of ["STARTER","SALES_PRO","WHOLESALE"])assert.ok(quotaMigration.includes("WHEN '"+id+"'"));
  assert.match(quotaMigration,/max_staff INTEGER NOT NULL DEFAULT 8 CHECK \(max_staff >= 0\)/);
  assert.match(quotaMigration,/max_products INTEGER NOT NULL DEFAULT 2500 CHECK \(max_products >= 1\)/);
