@@ -54,7 +54,7 @@ app.get("/health", (c) => c.json({ success: true, status: "healthy" }));
 
 app.get("/api/public/plans", async (c) => {
   const { data, error } = await createAdminClient(c.env).from("subscription_plans")
-    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer")
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,max_staff,max_products,allow_stock_transfer")
     .order("price_monthly", { ascending: true });
   if (error) return c.json({ success: false, message: "Paket belum dapat dimuat." }, 500);
   return c.json({ success: true, data: data ?? [] });
