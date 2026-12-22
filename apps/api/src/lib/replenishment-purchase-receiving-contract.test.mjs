@@ -51,7 +51,7 @@ test("purchase RPCs are definer-isolated and callable only by service_role", asy
 
 test("product API accepts replenishment fields without allowing cost_price updates", async () => {
   const source = await read("apps/api/src/routes/products.ts");
-  assert.doesNotMatch(source, /\\.select\\("[^"]*\\bupdated_at\\b/);
+  assert.doesNotMatch(source, /\.select\("[^"]*\bupdated_at\b/);
   assert.match(source, /min_stock: z\.number\(\)\.int\(\)\.min\(0\)/);
   assert.match(source, /reorder_qty: z\.number\(\)\.int\(\)\.min\(1\)/);
   assert.match(source, /filter\(\(\[key\]\) => key !== "cost_price"\)/);
