@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileDown, MessageCircle, PackagePlus, Upload, ShoppingCart } from "lucide-react";
+import { ChevronDown, FileDown, PackagePlus, Upload, ShoppingCart } from "lucide-react";
 import { Button } from "./ui";
+function MessageCircleIcon({ size = 16 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>;
+}
+
 
 type Props = {
   readOnly: boolean;
@@ -47,7 +51,7 @@ export default function WarehouseActionBar(props: Props) {
           <button role="menuitem" type="button" disabled={props.readOnly} onClick={() => { props.onImport(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><Upload size={16}/>Import Excel</button>
         </div>
         <button role="menuitem" type="button" disabled={props.catalogBusy} onClick={() => { props.onDownloadCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><FileDown size={16}/>Cetak Katalog PDF</button>
-        <button role="menuitem" type="button" disabled={!props.hasProducts} onClick={() => { props.onShareCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><MessageCircle size={16}/>Bagikan Katalog ke WA</button>
+        <button role="menuitem" type="button" disabled={!props.hasProducts} onClick={() => { props.onShareCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><MessageCircleIcon size={16}/>Bagikan Katalog ke WA</button>
       </div>}
     </div>
   </div>;
