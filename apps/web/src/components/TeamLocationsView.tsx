@@ -17,10 +17,10 @@ export default function TeamLocationsView({ readOnly, ownerEmail = "", subscript
  const effectiveSalesQuota = maxSalesOrStores == null ? null : maxSalesOrStores + Math.max(0, extraSalesSlots);
  const warehouseCount = locations.filter(location => location.type === "WAREHOUSE").length;
  const salesStoreCount = locations.filter(location => location.type === "STORE" || location.type === "SALES_AGENT").length;
- const locationQuotaFull = type === "WAREHOUSE" ? maxWarehouses != null && warehouseCount >= maxWarehouses : effectiveSalesQuota != null && salesStoreCount >= effectiveSalesQuota;
  const [teamTab,setTeamTab]=useState<"team"|"locations"|"profile">(()=>starterSoloMode ? "profile" : "team");
  const [deletingUser,setDeletingUser]=useState<Employee|null>(null); const [deactivateUser,setDeactivateUser]=useState<Employee|null>(null); const [deleteConflict,setDeleteConflict]=useState("");
  const [name,setName]=useState(""); const [type,setType]=useState<Location["type"]>("STORE");
+ const locationQuotaFull = type === "WAREHOUSE" ? maxWarehouses != null && warehouseCount >= maxWarehouses : effectiveSalesQuota != null && salesStoreCount >= effectiveSalesQuota;
  const [editingLocation,setEditingLocation]=useState<{id:string;name:string;type:Location["type"];is_locked:boolean}|null>(null); const [deletingLocation,setDeletingLocation]=useState<Location|null>(null);
  const [employee,setEmployee]=useState({name:"",email:"",password:"",role:"CASHIER" as "WAREHOUSE_ADMIN"|"CASHIER"|"SALES",assigned_location_id:""});
  const [showPassword,setShowPassword]=useState(false); const [editingUser,setEditingUser]=useState<EmployeeEdit|null>(null); const [showEditPassword,setShowEditPassword]=useState(false); const [auditLogs,setAuditLogs]=useState<AuditRow[]>([]); const [error,setError]=useState(""); const [success,setSuccess]=useState(""); const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(false);
