@@ -49,7 +49,7 @@ const fallbackPlans = [
     name: "Bisnis & Sales Kanvas",
     price: "Rp229.000",
     period: "/ bulan",
-    description: "Mulai punya tim",
+    description: "Mulai punya tim. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri.",
     points: ["Hingga 8 staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. 2.500 produk"],
     featured: true,
   },
