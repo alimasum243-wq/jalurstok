@@ -134,6 +134,10 @@ export default function AdminPage(){
   const deviceCounts=tenants.reduce((counts,tenant)=>{const type=tenant.owner?.last_device_type;if(type==="HP"||type==="TABLET"||type==="PC")counts[type]++;return counts;},{HP:0,TABLET:0,PC:0});
   const visibleTenants=useMemo(()=>tenants.filter(tenant=>{const end=Date.parse(tenant.tenant_subscriptions?.[0]?.current_period_end??"");const expiring=tenantStatusGroup(tenant)==="TRIAL"&&Number.isFinite(end)&&end>=Date.now()&&end<=Date.now()+3*86400000;const statusMatch=tenantStatusFilter==="ALL"||(tenantStatusFilter==="TRIAL_EXPIRING"?expiring:tenantStatusGroup(tenant)===tenantStatusFilter);return statusMatch&&[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")));}),[tenants,tenantQuery,tenantStatusFilter]);
 
+  function handleCaptchaToken(token:string){
+    setCaptchaToken(token);
+    if(token&&error==="Selesaikan verifikasi keamanan terlebih dahulu.")setError("");
+  }
   async function handleResetRequest(){
     if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
     const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
@@ -216,16 +220,16 @@ export default function AdminPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:"Gagal mengubah akses usaha.");}
     finally{setLoading(false);}
   }
-  if(checking)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><div className="relative grid h-16 w-16 place-items-center" role="status" aria-label="Memuat Control Panel"><div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-9 w-9 object-contain"/></div></main>;
+  if(checking)return <main className="grid min-h-[100svh] place-items-center bg-slate-50 p-4"><div className="relative grid h-16 w-16 place-items-center" role="status" aria-label="Memuat Control Panel"><div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-9 w-9 object-contain"/></div></main>;
 
-  if(!admin)return <main className="relative grid min-h-screen place-items-center overflow-hidden bg-slate-50 p-4"><div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-br from-[#102b5c] to-[#0D9488]"/><form onSubmit={handleLogin} className="relative w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
-    <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto mb-5 h-auto w-full max-w-[180px]"/>
+  if(!admin)return <main className="relative grid min-h-[100svh] items-start justify-items-center overflow-hidden bg-slate-50 px-4 pb-4 pt-5 sm:items-center sm:p-4"><div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-br from-[#102b5c] to-[#0D9488]"/><form onSubmit={handleLogin} className="relative w-full max-w-md space-y-3.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:space-y-4 sm:p-8">
+    <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto mb-6 h-auto w-full max-w-[165px] sm:mb-5 sm:max-w-[180px]"/>
     <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#0D9488]">SaaS Control Center</p><h1 className="mt-1 text-2xl font-bold text-[#102b5c]">Login Superadmin</h1><p className="mt-1 text-sm leading-6 text-slate-600">Masuk menggunakan akun administrator platform yang terdaftar.</p></div>
     <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Email</span><input autoComplete="username" required type="email" value={email} onChange={event=>setEmail(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100" placeholder="admin@jalurstok.my.id"/></label>
     {!forgot&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Kata sandi</span><span className="relative block"><input autoComplete="current-password" required minLength={6} type={showPassword?"text":"password"} value={password} onChange={event=>setPassword(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-12 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(value=>!value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>}
     {!forgot&&<button type="button" onClick={()=>{setForgot(true);setError("");setNotice("");}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
     {forgot&&<div className="space-y-2"><button type="button" disabled={loading||!email.trim()} onClick={()=>void handleResetRequest()} className="min-h-11 w-full rounded-xl border border-[#102b5c] text-sm font-semibold text-[#102b5c] disabled:opacity-50">{loading?"Mengirim...":"Kirim tautan reset kata sandi"}</button><button type="button" onClick={()=>{setForgot(false);setCaptchaToken("");setCaptchaKey(value=>value+1);setNotice("");setError("");}} className="w-full text-xs text-slate-600 underline">Kembali ke login</button></div>}
-    {TURNSTILE_SITE_KEY&&<TurnstileWidget key={captchaKey} onToken={setCaptchaToken}/>}
+    {TURNSTILE_SITE_KEY&&<TurnstileWidget key={captchaKey} onToken={handleCaptchaToken}/>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}{error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!forgot&&<button disabled={loading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#1b477f] disabled:opacity-50">{loading?"Memeriksa akses...":"Masuk sebagai Superadmin"}</button>}
     <a href="/" className="block pt-1 text-center text-xs font-medium text-slate-500 underline">Kembali ke aplikasi usaha</a>
@@ -244,7 +248,7 @@ export default function AdminPage(){
     ["settings","Platform Settings",Settings],
     ["feedback","Masukan & Saran",MessageSquareText]
   ];
-  return <main className="min-h-screen bg-slate-50">
+  return <main className="min-h-[100svh] bg-slate-50">
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4"><div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-8 w-auto max-w-[88px] shrink-0 object-contain sm:h-9 sm:max-w-[150px]"/><div className="min-w-0"><p className="hidden text-xs font-bold uppercase tracking-wide text-[#0D9488] sm:block">JalurStok</p><h1 className="whitespace-nowrap text-sm font-bold leading-tight text-[#102b5c] sm:text-xl">SaaS Control Center</h1><p className="hidden truncate text-xs text-slate-500 sm:block">Administrator platform</p></div></div><button type="button" aria-label="Keluar dari Super Admin" onClick={()=>void handleLogout()} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:gap-2 sm:px-3 sm:text-sm"><LogOut size={15}/><span className="hidden sm:inline">Keluar</span></button></div></header>
     <section className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
       {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}

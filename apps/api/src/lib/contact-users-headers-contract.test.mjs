@@ -43,9 +43,38 @@ test("security headers retain cache rules and permit required browser capabiliti
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
   assert.match(headers, /connect-src[^;]*https:\/\/api\.jalurstok\.my\.id/);
+  assert.match(headers, /\/404\.html\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/sw\.js\n\s+Cache-Control: no-store/);
-  assert.match(headers, /\/index\.html\n\s+Cache-Control: no-cache/);
-  assert.match(headers, /\/assets\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/);
+  assert.match(headers, /\/index\.html\n\s+Cache-Control: no-cache, must-revalidate/);
+  assert.doesNotMatch(headers, /\/assets\/\\*\\s+Cache-Control:[^\\n]*immutable/i, "_headers must not apply immutable caching blanket-wide to assets");
+});
+
+test("Pages middleware serves SPA routes with stable status and cache policy", async () => {
+  const middleware = await read("functions/_middleware.ts");
+  for (const route of [
+    'pathname === "/admin"',
+    'pathname.startsWith("/admin/")',
+    'pathname === "/privasi"',
+    'pathname === "/ketentuan"',
+    'pathname.startsWith("/cek-nota/")'
+  ]) assert.ok(middleware.includes(route), "missing SPA route matcher: " + route);
+
+  assert.match(middleware, /env\.ASSETS\.fetch\(indexRequest\)/);
+  assert.match(middleware, /status:\s*200/);
+  assert.match(middleware, /headers\.set\("Cache-Control",\s*"no-cache, must-revalidate"\)/);
+});
+
+test("Pages middleware marks missing resources and service worker as no-store", async () => {
+  const middleware = await read("functions/_middleware.ts");
+  assert.match(middleware, /pathname === "\/sw\.js"\s*\|\|\s*pathname === "\/404\.html"\s*\|\|\s*response\.status === 404/);
+  assert.match(middleware, /withCacheControl\(response,\s*"no-store"\)/);
+});
+
+test("Pages middleware applies immutable caching only to successful non-HTML assets", async () => {
+  const middleware = await read("functions/_middleware.ts");
+  assert.match(middleware, /pathname\.startsWith\("\/assets\/"\)\s*&&\s*response\.status === 200/);
+  assert.match(middleware, /!contentType\.includes\("text\/html"\)/);
+  assert.match(middleware, /withCacheControl\(response,\s*"public, max-age=31536000, immutable"\)/);
 });
 
 test("API route console errors never log raw external error messages", async () => {

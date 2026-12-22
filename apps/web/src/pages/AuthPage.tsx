@@ -52,6 +52,14 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
     setCaptchaKey(value => value + 1);
   }
 
+  function handleCaptchaToken(token: string) {
+    setCaptchaToken(token);
+    if (token && msg === "Selesaikan verifikasi keamanan terlebih dahulu.") {
+      setMsg("");
+      setIsError(false);
+    }
+  }
+
   async function handleResendVerification() {
     const normalizedEmail = email.trim();
     if (!normalizedEmail) {
@@ -190,10 +198,10 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
     }
   }
 
-  return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 p-4">
-    <form onSubmit={forgot ? (event) => { event.preventDefault(); void handleResetRequest(); } : handleSubmit} className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-      {onBack && !forgot && !verificationPending && <button type="button" onClick={onBack} className="mb-1 text-sm font-semibold text-[#102b5c] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
-      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto h-auto w-full max-w-[200px] sm:max-w-[220px]" />
+  return <main className="grid min-h-[100svh] items-start justify-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 px-4 pb-4 pt-5 sm:items-center sm:p-4">
+    <form onSubmit={forgot ? (event) => { event.preventDefault(); void handleResetRequest(); } : handleSubmit} className="w-full max-w-md space-y-3.5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60 sm:space-y-5 sm:p-8">
+      {onBack && !forgot && !verificationPending && <button type="button" onClick={onBack} className="mb-3 block text-sm font-semibold text-[#102b5c] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
+      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto h-auto w-full max-w-[165px] sm:max-w-[220px]" />
 
       {verificationPending ? <>
         <div className="space-y-2 text-center">
@@ -203,7 +211,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
           <p className="break-all font-semibold text-[#102b5c]">{email}</p>
         </div>
         <p className="text-sm leading-relaxed text-slate-600">Buka tautan verifikasi di kotak masuk email Anda. Jika belum terlihat, periksa folder Spam atau Promosi. Setelah terverifikasi, kembali ke sini untuk masuk.</p>
-        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />}
+        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />}
         {msg && <p role={isError ? "alert" : "status"} aria-live="polite" className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{msg}</p>}
         <button type="button" disabled={loading || resendCooldown > 0} aria-busy={loading} onClick={() => void handleResendVerification()} className="w-full rounded-xl border border-[#102b5c] py-3 text-sm font-bold text-[#102b5c] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "Mengirim..." : resendCooldown > 0 ? `Kirim ulang tersedia dalam ${resendCooldown} detik` : "Kirim ulang email verifikasi"}
@@ -225,7 +233,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
         <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className={field} /></label>
         {!forgot && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={6} maxLength={72} autoComplete={isReg ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} className={field + " pr-12"} /><button type="button" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></label>}
         {!isReg && !forgot && <button type="button" onClick={() => { setForgot(true); resetCaptcha(); setMsg(""); setIsError(false); }} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
-        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />}
+        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />}
         {msg && <div className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} role={isError ? "alert" : "status"} aria-live="polite">
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
