@@ -171,7 +171,7 @@ superRoutes.get("/audit-logs", async (c) => {
     .select("id,created_at,action,target_tenant_id,metadata", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (action) query = query.ilike("action", "%" + action.replace(/[\\%_]/g, "\\  if (action) query = query.ilike("action", "%" + action + "%");") + "%");
+  if (action) query = query.ilike("action", "%" + escapedIlike(action) + "%");
   const { data, error, count } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat audit keamanan." }, 500);
   const rows = (data ?? []).map(row => ({
@@ -462,7 +462,8 @@ const settingsPatchSchema = z.object({
   maintenance_notice: z.string().trim().max(2000).nullable().optional(),
   allow_public_signup: z.boolean().optional()
 }).strict().refine(v => Object.keys(v).length > 0);
-const escapedIlike = (value: string) => value.replace(/[\\%_]/g, "\\export default superRoutes;");
+const escapedIlike = (value: string) =>
+  value.replace(/[\\%_]/g, "\\$&");
 
 superRoutes.get("/plans", async c => {
   const auditFailure = await requireAudit(c, "VIEW_SUBSCRIPTION_PLANS_REQUESTED");
@@ -539,7 +540,7 @@ superRoutes.patch("/billing/:id", async c => {
   return c.json({success:true,data});
 });
 superRoutes.get("/users", async c => {
-  const parsed=paginationSchema.extend({role:z.string().trim().min(1).max(40).optional(),status:z.enum(["ACTIVE","INACTIVE"]).optional(),q:z.string().trim().max(120).optional()}).strict().safeParse({
+  const parsed=paginationSchema.extend({role:z.enum(["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"]).optional(),status:z.enum(["ACTIVE","INACTIVE"]).optional(),q:z.string().trim().max(120).optional()}).strict().safeParse({
     limit:c.req.query("limit")??"50",offset:c.req.query("offset")??"0",role:c.req.query("role"),status:c.req.query("status"),q:c.req.query("q")
   });
   if(!parsed.success)return c.json({success:false,message:"Filter pengguna tidak valid."},400);
@@ -549,7 +550,8 @@ superRoutes.get("/users", async c => {
   let query=admin.from("users").select("id,name,email,role,is_active,tenant_id,created_at,last_device_type,last_active_at,tenants(business_name)",{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
   if(parsed.data.role)query=query.eq("role",parsed.data.role);
   if(parsed.data.status)query=query.eq("is_active",parsed.data.status==="ACTIVE");
-  if(parsed.data.q)query=query.or("name.ilike.%"+escapedIlike(parsed.data.q)+"%,email.ilike.%"+escapedIlike(parsed.data.q)+"%");
+  const safeQ = parsed.data.q?.replace(/[(),]/g, " ").trim() ?? "";
+  if (safeQ.length > 0) query = query.or("name.ilike.%" + escapedIlike(safeQ) + "%,email.ilike.%" + escapedIlike(safeQ) + "%");
   const {data,error,count}=await query;
   if(error)return c.json({success:false,message:"Gagal memuat pengguna platform."},500);
   return c.json({success:true,data:{rows:(data??[]).map(({tenants,...u})=>({...u,business_name:(tenants as any)?.business_name??null})),total:count??0,limit:parsed.data.limit,offset:parsed.data.offset}});
