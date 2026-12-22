@@ -103,12 +103,13 @@ superRoutes.get("/dashboard", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_PLATFORM_DASHBOARD_REQUESTED");
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
-  const [{ count: total, error: tenantError }, { data: tenants, error: tenantsError }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
+  const [{ count: total, error: tenantError }, { data: tenants, error: tenantsError }, { data: subscriptions, error: subscriptionsError }, { data: plans, error: plansError }] = await Promise.all([
     admin.from("tenants").select("id", { count: "exact", head: true }),
     admin.from("tenants").select("id,is_suspended"),
-    admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,current_period_end,created_at").order("created_at", { ascending: false }).limit(10000)
+    admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").order("created_at", { ascending: false }).limit(10000),
+    admin.from("subscription_plans").select("id,price_monthly,price_yearly")
   ]);
-  if (tenantError || tenantsError || subscriptionsError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
+  if (tenantError || tenantsError || subscriptionsError || plansError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
   const latest = new Map<string, NonNullable<typeof subscriptions>[number]>();
   for (const row of subscriptions ?? []) if (!latest.has(row.tenant_id)) latest.set(row.tenant_id, row);
   const now = Date.now();
@@ -117,8 +118,15 @@ superRoutes.get("/dashboard", async (c) => {
   const trialRows = [...latest.values()].filter(row => row.status === "TRIALING" && (!row.current_period_end || Date.parse(row.current_period_end) >= now) && !suspendedIds.has(row.tenant_id));
   const expiring = trialRows.filter(row => row.current_period_end && Date.parse(row.current_period_end) <= now + 3 * 86400000);
   const expired = [...latest.values()].filter(row => !suspendedIds.has(row.tenant_id) && (row.status === "CANCELED" || (row.current_period_end && Date.parse(row.current_period_end) < now))).length;
-  const prices: Record<string, number> = { STARTER: 99000, SALES_PRO: 229000, WHOLESALE: 449000 };
-  const estimatedMrr = activeRows.reduce((sum, row) => sum + (prices[row.plan_id] ?? 0), 0);
+  const planPrices = new Map((plans ?? []).map(plan => [
+    plan.id,
+    { monthly: Number(plan.price_monthly) || 0, yearly: Number(plan.price_yearly) || 0 }
+  ]));
+  const estimatedMrr = activeRows.reduce((sum, row) => {
+    const plan = planPrices.get(row.plan_id);
+    if (!plan) return sum;
+    return sum + (row.billing_cycle === "YEARLY" ? plan.yearly / 12 : plan.monthly);
+  }, 0);
   return c.json({ success: true, data: {
     total: total ?? (tenants ?? []).length,
     trial: trialRows.length,
