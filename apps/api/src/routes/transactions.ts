@@ -125,7 +125,7 @@ txRoutes.post("/:id/returns", async (c) => {
     p_tenant_id:user.tenant_id,p_user_id:user.id,p_transaction_id:id.data,
     p_return_location_id:parsed.data.return_location_id,p_reason:parsed.data.reason,p_items:parsed.data.items,
     p_settlement_type: parsed.data.settlement_type, p_refund_payment_method: parsed.data.refund_payment_method ?? null
-  });if(error)return {status:400,body:{success:false,message:error.message||"Retur gagal diproses."}};return {status:201,body:{success:true,data}};});
+  });if(error)return {status:400,body:{success:false,message:"Retur gagal diproses."}};return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
