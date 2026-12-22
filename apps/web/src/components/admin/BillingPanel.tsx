@@ -5,7 +5,8 @@ type Tenant={id:string;business_name:string};type Plan={id:string;name:string};t
 const field="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm";
 const money=(n:number)=>"Rp"+Number(n||0).toLocaleString("id-ID");
 const date=(v:string)=>new Intl.DateTimeFormat("id-ID",{dateStyle:"medium"}).format(new Date(v));
-const blank={tenant_id:"",plan_id:"",billing_cycle:"MONTHLY" as const,amount:"",status:"UNPAID" as const,payment_method:"TRANSFER" as const,reference_note:""};
+type BillingForm={tenant_id:string;plan_id:string;billing_cycle:"MONTHLY"|"YEARLY";amount:string;status:"UNPAID"|"PAID"|"VOID";payment_method:"TRANSFER"|"QRIS"|"CASH"|"OTHER";reference_note:string};
+const blank:BillingForm={tenant_id:"",plan_id:"",billing_cycle:"MONTHLY",amount:"",status:"UNPAID",payment_method:"TRANSFER",reference_note:""};
 export default function BillingPanel(){
  const [data,setData]=useState<Data|null>(null),[tenants,setTenants]=useState<Tenant[]>([]),[plans,setPlans]=useState<Plan[]>([]),[status,setStatus]=useState(""),[tenantId,setTenantId]=useState(""),[offset,setOffset]=useState(0),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[open,setOpen]=useState(false),[editing,setEditing]=useState<string|null>(null),[form,setForm]=useState(blank);
  const load=useCallback(async(next=offset)=>{setBusy(true);setError("");try{const q=new URLSearchParams({limit:"20",offset:String(next)});if(status)q.set("status",status);if(tenantId)q.set("tenant_id",tenantId);const r=await apiFetch<R<Data>>("/api/superadmin/billing?"+q);if(!r.ok)throw new Error(r.data.message||"Gagal memuat tagihan.");setData(r.data.data);setOffset(next);}catch(e){setError(e instanceof Error?e.message:"Gagal memuat tagihan.");}finally{setBusy(false);}},[offset,status,tenantId]);
