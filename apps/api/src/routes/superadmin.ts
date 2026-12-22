@@ -146,7 +146,7 @@ superRoutes.get("/audit-logs", async (c) => {
   const rawOffset = c.req.query("offset");
   const rawAction = c.req.query("action");
   if ((rawLimit !== undefined && !/^\d+$/.test(rawLimit)) ||
-      (rawOffset !== undefined && !/^\\d+$/.test(rawOffset)) ||
+      (rawOffset !== undefined && !/^\d+$/.test(rawOffset)) ||
       (rawAction !== undefined && rawAction.length > 100)) {
     return c.json({ success: false, message: "Filter audit log tidak valid." }, 400);
   }
