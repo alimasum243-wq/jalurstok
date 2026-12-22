@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Eye, EyeOff, X, LogOut, MessageCircle, Menu, LayoutDashboard, Building2, ChartNoAxesCombined, Activity, ShieldCheck, MessageSquareText } from "lucide-react";
+import { Eye, EyeOff, X, LogOut, MessageCircle, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText } from "lucide-react";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
