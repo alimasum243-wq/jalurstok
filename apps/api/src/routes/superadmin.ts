@@ -87,9 +87,9 @@ superRoutes.get("/system", async (c) => {
     request_method: row.request_method,
     error_code: row.error_code,
     message: String(row.message ?? "Kesalahan tidak diketahui")
-      .replace(/Bearer\\s+[^\\s]+/gi, "[redacted]")
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
-      .replace(/\\b(?:62|0)\\d{8,13}\\b/g, "[nomor]")
+      .replace(/Bearer\s+[^\s]+/gi, "[redacted]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+      .replace(/\b(?:62|0)\d{8,13}\b/g, "[nomor]")
       .slice(0, 240)
   }));
   const devices = { HP: 0, TABLET: 0, PC: 0, UNKNOWN: 0 };
