@@ -6,24 +6,31 @@
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob: https://*.supabase.co https://jalurstok.my.id; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://jalurstok-api.jalurstok.workers.dev https://api.jalurstok.my.id https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none';
 
+/404.html
+  ! Cache-Control
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/*.js
+  ! Cache-Control
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/*.css
+  ! Cache-Control
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/*.svg
+  ! Cache-Control
+  Cache-Control: no-store, no-cache, must-revalidate
+
 /sw.js
+  ! Cache-Control
   Cache-Control: no-store, no-cache, must-revalidate
   Content-Type: application/javascript; charset=utf-8
 
 /index.html
-  Cache-Control: no-store, no-cache, must-revalidate
-
-/404.html
-  Cache-Control: no-store, no-cache, must-revalidate
-
-/assets/*
-  Cache-Control: no-store, no-cache, must-revalidate
-
-/*.js
-  Cache-Control: no-store, no-cache, must-revalidate
-
-/*.css
-  Cache-Control: no-store, no-cache, must-revalidate
-
-/*.svg
+  ! Cache-Control
   Cache-Control: no-store, no-cache, must-revalidate
