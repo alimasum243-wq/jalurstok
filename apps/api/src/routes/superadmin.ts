@@ -163,7 +163,7 @@ superRoutes.get("/audit-logs", async (c) => {
     .select("id,created_at,action,target_tenant_id,metadata", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (action) query = query.eq("action", action);
+  if (action) query = query.ilike("action", "%" + action + "%");
   const { data, error, count } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat audit keamanan." }, 500);
   const rows = (data ?? []).map(row => ({
