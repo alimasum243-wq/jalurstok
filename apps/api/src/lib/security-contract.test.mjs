@@ -434,9 +434,9 @@ test("legacy service worker removes old caches, unregisters itself, and is never
   assert.match(sw, /caches\.delete\(cacheName\)/);
   assert.match(sw, /self\.registration\.unregister\(\)/);
   assert.match(sw, /client\.navigate\(client\.url\)/);
-  assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control: no-store, no-cache, must-revalidate/);
+  assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control: no-store/);
   assert.match(headers, /\/index\.html[\s\S]*?Cache-Control: no-cache, must-revalidate/);
-  assert.match(headers, /\/assets\/\*[\s\S]*?max-age=31536000, immutable/);
+  assert.doesNotMatch(headers, /\/assets\/\*[\s\S]*?Cache-Control:[^\n]*immutable/i);
 });
 
 test("API preflight cache and product catalog limits are bounded and tenant-scoped", async () => {
