@@ -1,5 +1,0 @@
-/admin       /index.html   200
-/admin/*     /index.html   200
-/privasi     /index.html   200
-/ketentuan   /index.html   200
-/cek-nota/*  /index.html   200
