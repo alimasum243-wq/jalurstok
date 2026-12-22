@@ -2,7 +2,8 @@ import { useCallback,useEffect,useState,type FormEvent } from "react";
 import { apiFetch } from "../../lib/api";
 type Item={id:string;title:string;body:string;severity:"INFO"|"WARNING"|"MAINTENANCE";is_active:boolean;starts_at:string|null;ends_at:string|null;created_at:string};
 type R<T>={success:boolean;data:T;message?:string};const field="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm";
-const blank={title:"",body:"",severity:"INFO" as const,is_active:true,starts_at:"",ends_at:""};
+type AnnouncementForm={title:string;body:string;severity:"INFO"|"WARNING"|"MAINTENANCE";is_active:boolean;starts_at:string;ends_at:string};
+const blank:AnnouncementForm={title:"",body:"",severity:"INFO",is_active:true,starts_at:"",ends_at:""};
 const localInput=(v:string|null)=>v?new Date(v).toISOString().slice(0,16):"";
 const iso=(v:string)=>v?new Date(v).toISOString():null;
 export default function AnnouncementsPanel(){
