@@ -54,7 +54,7 @@ test("product API accepts replenishment fields without allowing cost_price updat
   assert.match(source, /min_stock: z\.number\(\)\.int\(\)\.min\(0\)/);
   assert.match(source, /reorder_qty: z\.number\(\)\.int\(\)\.min\(1\)/);
   assert.match(source, /filter\(\(\[key\]\) => key !== "cost_price"\)/);
-  assert.match(source, /\.select\("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at,updated_at"\)/);
+  assert.match(source, /\.select\("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at"\)/);
 });
 
 test("replenishment API is tenant-scoped, role guarded and hides Sales locations when disabled", async () => {
