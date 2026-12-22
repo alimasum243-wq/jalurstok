@@ -1,7 +1,11 @@
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 type LegalPageProps = { type: "privacy" | "terms"; onBack: () => void };
 const supportUrl = "https://wa.me/6285777792792";
+function MessageCircleIcon({ size = 16 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>;
+}
+
 
 export default function LegalPage({ type, onBack }: LegalPageProps) {
   const privacy = type === "privacy";
@@ -25,7 +29,7 @@ export default function LegalPage({ type, onBack }: LegalPageProps) {
           <section className="space-y-2"><h2 className="text-lg font-bold text-[#102b5c]">4. Masa aktif dan pembatasan akses</h2><p className="text-sm leading-7 text-slate-600">Jika masa aktif berakhir, akun dapat beralih ke mode hanya-baca sampai langganan diperpanjang atau diaktifkan kembali. JalurStok dapat membatasi akses apabila ditemukan penyalahgunaan, risiko keamanan, atau pelanggaran ketentuan.</p></section>
           <section className="space-y-2"><h2 className="text-lg font-bold text-[#102b5c]">5. Ketersediaan layanan</h2><p className="text-sm leading-7 text-slate-600">Layanan membutuhkan koneksi internet dan dapat mengalami pemeliharaan atau gangguan dari penyedia infrastruktur. JalurStok berupaya menjaga ketersediaan dan keamanan layanan secara wajar.</p></section>
         </>}
-        <section className="rounded-2xl bg-slate-50 p-4"><h2 className="font-bold text-[#102b5c]">Kontak bantuan resmi</h2><p className="mt-1 text-sm text-slate-600">WhatsApp: 085777792792</p><a href={supportUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-bold text-white"><MessageCircle size={17}/>WhatsApp Bantuan</a></section>
+        <section className="rounded-2xl bg-slate-50 p-4"><h2 className="font-bold text-[#102b5c]">Kontak bantuan resmi</h2><p className="mt-1 text-sm text-slate-600">WhatsApp: 085777792792</p><a href={supportUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-bold text-white"><MessageCircleIcon size={17}/>WhatsApp Bantuan</a></section>
       </div>
     </article>
   </main>;
