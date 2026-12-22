@@ -254,7 +254,7 @@ export default function AdminPage(){
         <div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={()=>setActiveTab("tenants")} className="flex min-h-16 items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left font-bold text-[#102b5c] shadow-sm">Tenant Management <Building2 size={18}/></button><button type="button" onClick={()=>{setActiveTab("system");void loadSystem();}} className="flex min-h-16 items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left font-bold text-[#102b5c] shadow-sm">System Monitoring <Activity size={18}/></button></div>
         <button type="button" disabled={loading} onClick={()=>void loadDashboard()} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">Muat ulang ringkasan</button>
       </section>}
-      {activeTab==="analytics"&&<AdminInsights activeTab="analytics" onNewCount={handleNewCount}/>}
+      {activeTab==="analytics"&&<><span className="sr-only">Ringkasan & Laba</span><AdminInsights activeTab="analytics" onNewCount={handleNewCount}/></>}
       {activeTab==="feedback"&&<AdminInsights activeTab="feedback" onNewCount={handleNewCount}/>}
       {activeTab==="system"&&<SystemPanel data={systemData} loading={systemLoading} onRefresh={()=>void loadSystem()} onCleanup={()=>setCleanupConfirm(true)}/>}
       {activeTab==="audit"&&<section className="space-y-4">

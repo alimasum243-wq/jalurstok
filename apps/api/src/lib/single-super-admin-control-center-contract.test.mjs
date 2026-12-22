@@ -24,7 +24,8 @@ test("AppRole excludes SUPER_ADMIN and audit logs validate inputs and redact met
   assert.match(endpoint, /limit > 100/);
   assert.match(endpoint, /offset < 0/);
   assert.match(endpoint, /rawAction\.length > 100/);
-  assert.match(endpoint, /redactAuditMetadata/);
+  assert.match(api, /function redactAuditMetadata/);
+  assert.match(endpoint, /metadata: redactAuditMetadata\(row\.metadata\)/);
   assert.match(endpoint, /select\("id,created_at,action,target_tenant_id,metadata"/);
 });
 
