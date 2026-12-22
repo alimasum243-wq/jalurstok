@@ -32,7 +32,9 @@ const ReconciliationView = lazy(() => import("./components/ReconciliationView"))
 const ActivitiesView = lazy(() => import("./components/ActivitiesView"));
 const OwnerAnalyticsView = lazy(() => import("./components/OwnerAnalyticsView"));
 
-interface ApiResponse<T> { message?: string; data?: T; }
+interface ApiResponse<T> { message?: string; data?: T; success?: boolean; }
+interface PlatformMetaNotice { id: string; title: string; body: string; severity: "INFO" | "WARNING" | "MAINTENANCE"; starts_at?: string | null; ends_at?: string | null; }
+interface PlatformMeta { maintenance_notice?: string | null; announcements?: PlatformMetaNotice[]; }
 interface MeData {
   tenant: { id: string; business_name: string; logo_url: string | null; phone: string | null; address: string | null };
   user: { id: string; name: string; email?: string; role: string; assigned_location_id?: string | null };
@@ -98,6 +100,8 @@ export default function App() {
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const [warehouseInitialTab,setWarehouseInitialTab] = useState<"products"|"inbound">("products");
   const [isOnline,setIsOnline] = useState(navigator.onLine);
+  const [platformNotices,setPlatformNotices] = useState<Array<{id:string;message:string;severity:string}>>([]);
+  const [dismissedPlatformNotices,setDismissedPlatformNotices] = useState<string[]>([]);
   const [showFullscreenHint,setShowFullscreenHint] = useState(()=>{
     try {
       return !window.matchMedia("(display-mode: standalone)").matches && localStorage.getItem("jalurstok:hide-fullscreen-hint") !== "1";
@@ -177,6 +181,31 @@ export default function App() {
     const url=new URL(window.location.href);
     if(url.searchParams.get("tab")!==tab){url.searchParams.set("tab",tab);window.history.replaceState({},document.title,url.pathname+url.search+url.hash);}
   },[tab,me,sessionUserId,isAdminPath]);
+  useEffect(()=>{
+    let active=true;
+    void apiFetch<ApiResponse<PlatformMeta>>("/api/public/platform-meta").then(result=>{
+      if(!active||!result.ok||!result.data.data)return;
+      const meta=result.data.data;
+      const notices:Array<{id:string;message:string;severity:string}>=[];
+      if(meta.maintenance_notice?.trim())notices.push({id:"maintenance:"+meta.maintenance_notice.trim(),message:meta.maintenance_notice.trim(),severity:"MAINTENANCE"});
+      for(const item of meta.announcements??[]){
+        const now=Date.now();
+        if(item.starts_at&&Date.parse(item.starts_at)>now)continue;
+        if(item.ends_at&&Date.parse(item.ends_at)<now)continue;
+        notices.push({id:item.id,message:item.title+": "+item.body,severity:item.severity});
+      }
+      setPlatformNotices(notices);
+    }).catch(()=>undefined);
+    return()=>{active=false;};
+  },[]);
+  const dismissPlatformNotice=(id:string)=>{
+    try{window.sessionStorage.setItem("jalurstok:platform-notice:"+encodeURIComponent(id),"1");}catch{/* Storage may be unavailable. */}
+    setDismissedPlatformNotices(current=>[...current,id]);
+  };
+  const platformBanner=<div className="mx-auto max-w-7xl space-y-2 px-3 pt-2 sm:px-4">{platformNotices.filter(item=>{
+    if(dismissedPlatformNotices.includes(item.id))return false;
+    try{return window.sessionStorage.getItem("jalurstok:platform-notice:"+encodeURIComponent(item.id))!=="1";}catch{return true;}
+  }).map(item=><aside key={item.id} role="status" className={"flex items-start justify-between gap-3 rounded-xl border px-3 py-2 text-xs leading-5 sm:text-sm "+(item.severity==="MAINTENANCE"?"border-amber-200 bg-amber-50 text-amber-950":item.severity==="WARNING"?"border-orange-200 bg-orange-50 text-orange-950":"border-sky-200 bg-sky-50 text-sky-950")}><p className="min-w-0 whitespace-pre-wrap break-words">{item.message}</p><button type="button" onClick={()=>dismissPlatformNotice(item.id)} aria-label="Tutup pemberitahuan" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-current hover:bg-black/5">Tutup</button></aside>)}</div>;
   useEffect(()=>{
     const onOnline=()=>setIsOnline(true);
     const onOffline=()=>setIsOnline(false);
@@ -312,9 +341,9 @@ export default function App() {
   const receiptVerificationMatch = window.location.pathname.match(/^\/cek-nota\/([^/]+)\/?$/);
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
-  if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><AdminPage/></Suspense>;
-  if(!session&&!isAdminPath&&authMode===null)return <LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/>;
-  if(!session)return <AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/>;
+  if(isAdminPath)return <div className="min-h-screen bg-slate-50">{platformBanner}<Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><AdminPage/></Suspense></div>;
+  if(!session&&!isAdminPath&&authMode===null)return <div>{platformBanner}<LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/></div>;
+  if(!session)return <div>{platformBanner}<AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/></div>;
   if(profileLoading&&!me)return <BrandedLoading label="Menyiapkan ruang kerja..."/>;
   if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><p className="text-sm leading-6 text-slate-600">Sesi akun sudah dikenali, tetapi akun ini belum aktif atau belum terhubung ke profil usaha. Hubungi pemilik usaha atau pengelola JalurStok jika masalah berlanjut.</p>{signOutError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Keluar gagal: {signOutError}</p>}<button type="button" onClick={()=>void loadProfile()} disabled={profileLoading||signOutLoading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{profileLoading?"Memeriksa...":"Coba Lagi"}</button><button type="button" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar dari JalurStok"}</button></section></main>;
 
@@ -352,7 +381,7 @@ export default function App() {
       {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
     ]:[])
   ];
-  return <div className="min-h-screen bg-[var(--color-js-canvas)] pb-24 md:pb-6">
+  return <div className="min-h-screen bg-[var(--color-js-canvas)] pb-24 md:pb-6">{platformBanner}
     {idleWarningSeconds!==null&&<section role="alert" aria-live="assertive" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-lg"><div className="min-w-0"><p className="text-sm font-bold text-amber-950">Sesi akan berakhir karena tidak ada aktivitas</p><p className="text-sm text-amber-900">Otomatis keluar dalam {Math.floor(idleWarningSeconds/60)} menit {idleWarningSeconds%60} detik.</p></div><button type="button" onClick={()=>{const now=Date.now();lastActivityRef.current=now;try{localStorage.setItem("jalurstok:last-activity",String(now));}catch{/* Ignore unavailable storage. */}setIdleWarningSeconds(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Tetap Masuk</button></section>}
     <header ref={menuContainerRef} className="js-flow-surface sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div aria-hidden="true" className="h-[3px] bg-gradient-to-r from-[#102b5c] via-[#0D9488] to-[#10B981]"/>
