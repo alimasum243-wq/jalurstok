@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 
-export type AppRole = "OWNER" | "WAREHOUSE_ADMIN" | "CASHIER" | "SALES" | "SUPER_ADMIN";
+export type AppRole = "OWNER" | "WAREHOUSE_ADMIN" | "CASHIER" | "SALES";
 
 export interface Bindings {
   SUPABASE_URL: string;

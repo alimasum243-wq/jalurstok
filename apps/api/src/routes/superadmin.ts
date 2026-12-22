@@ -98,6 +98,84 @@ superRoutes.get("/system", async (c) => {
   return c.json({ success: true, data: { errors, admin_actions: auditResult.data ?? [], owner_devices: devices } });
 });
 
+
+superRoutes.get("/dashboard", async (c) => {
+  const auditFailure = await requireAudit(c, "VIEW_PLATFORM_DASHBOARD_REQUESTED");
+  if (auditFailure) return auditFailure;
+  const admin = createAdminClient(c.env);
+  const [{ count: total, error: tenantError }, { data: tenants, error: tenantsError }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
+    admin.from("tenants").select("id", { count: "exact", head: true }),
+    admin.from("tenants").select("id,is_suspended"),
+    admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,current_period_end,created_at").order("created_at", { ascending: false }).limit(10000)
+  ]);
+  if (tenantError || tenantsError || subscriptionsError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
+  const latest = new Map<string, NonNullable<typeof subscriptions>[number]>();
+  for (const row of subscriptions ?? []) if (!latest.has(row.tenant_id)) latest.set(row.tenant_id, row);
+  const now = Date.now();
+  const suspendedIds = new Set((tenants ?? []).filter(row => row.is_suspended).map(row => row.id));
+  const activeRows = [...latest.values()].filter(row => row.status === "ACTIVE" && (!row.current_period_end || Date.parse(row.current_period_end) >= now) && !suspendedIds.has(row.tenant_id));
+  const trialRows = [...latest.values()].filter(row => row.status === "TRIALING" && (!row.current_period_end || Date.parse(row.current_period_end) >= now) && !suspendedIds.has(row.tenant_id));
+  const expiring = trialRows.filter(row => row.current_period_end && Date.parse(row.current_period_end) <= now + 3 * 86400000);
+  const expired = [...latest.values()].filter(row => !suspendedIds.has(row.tenant_id) && (row.status === "CANCELED" || (row.current_period_end && Date.parse(row.current_period_end) < now))).length;
+  const prices: Record<string, number> = { STARTER: 99000, SALES_PRO: 229000, WHOLESALE: 449000 };
+  const estimatedMrr = activeRows.reduce((sum, row) => sum + (prices[row.plan_id] ?? 0), 0);
+  return c.json({ success: true, data: {
+    total: total ?? (tenants ?? []).length,
+    trial: trialRows.length,
+    trial_expiring: expiring.length,
+    active: activeRows.length,
+    expired,
+    suspended: suspendedIds.size,
+    estimated_mrr: estimatedMrr
+  } });
+});
+
+function redactAuditMetadata(value: unknown, depth = 0): unknown {
+  if (depth > 5 || value === null || typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value === "string") return redactSensitiveText(value, 240);
+  if (Array.isArray(value)) return value.slice(0, 50).map(item => redactAuditMetadata(item, depth + 1));
+  if (typeof value !== "object") return undefined;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+    .filter(([key]) => !/(?:email|phone|mobile|name|token|secret|password|authorization|cookie|contact)/i.test(key))
+    .slice(0, 50)
+    .map(([key, item]) => [key, redactAuditMetadata(item, depth + 1)]));
+}
+
+superRoutes.get("/audit-logs", async (c) => {
+  const rawLimit = c.req.query("limit");
+  const rawOffset = c.req.query("offset");
+  const rawAction = c.req.query("action");
+  if ((rawLimit !== undefined && !/^\\d+$/.test(rawLimit)) ||
+      (rawOffset !== undefined && !/^\\d+$/.test(rawOffset)) ||
+      (rawAction !== undefined && rawAction.length > 100)) {
+    return c.json({ success: false, message: "Filter audit log tidak valid." }, 400);
+  }
+  const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+  const offset = rawOffset === undefined ? 0 : Number(rawOffset);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+      !Number.isSafeInteger(offset) || offset < 0) {
+    return c.json({ success: false, message: "Pagination audit log tidak valid." }, 400);
+  }
+  const action = rawAction?.trim() ?? "";
+  const auditFailure = await requireAudit(c, "VIEW_PLATFORM_AUDIT_LOGS_REQUESTED", undefined, { action: action || null, limit, offset });
+  if (auditFailure) return auditFailure;
+  let query = createAdminClient(c.env).from("platform_admin_audit_logs")
+    .select("id,created_at,action,target_tenant_id,metadata", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (action) query = query.ilike("action", "%" + action.replace(/[\\%_]/g, "\\superRoutes.get("/me", (c) => {") + "%");
+  const { data, error, count } = await query;
+  if (error) return c.json({ success: false, message: "Gagal memuat audit keamanan." }, 500);
+  const rows = (data ?? []).map(row => ({
+    id: row.id,
+    created_at: row.created_at,
+    action: redactSensitiveText(row.action, 100),
+    target_tenant_id: row.target_tenant_id,
+    metadata: redactAuditMetadata(row.metadata)
+  }));
+  return c.json({ success: true, data: { rows, total: count ?? 0, limit, offset } });
+});
+
 superRoutes.get("/me", (c) => {
   const admin = c.get("platformAdmin");
   return c.json({ success: true, data: { id: admin.id, name: admin.name, email: admin.email, role: "PLATFORM_ADMIN" } });
