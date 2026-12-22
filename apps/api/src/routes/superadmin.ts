@@ -440,6 +440,8 @@ const planPatchSchema = z.object({
   price_yearly: z.number().finite().min(0).max(10_000_000_000).optional(),
   max_warehouses: z.number().int().min(1).max(10000).optional(),
   max_sales_or_stores: z.number().int().min(1).max(100000).optional(),
+  max_staff: z.number().int().min(0).max(10000).optional(),
+  max_products: z.number().int().min(1).max(1000000).optional(),
   allow_stock_transfer: z.boolean().optional()
 }).strict().refine(v => Object.keys(v).length > 0);
 const billingBaseSchema = z.object({
@@ -450,7 +452,7 @@ const billingBaseSchema = z.object({
   paid_at: z.string().datetime({ offset: true }).nullable().optional()
 }).strict();
 const billingCreateSchema = billingBaseSchema.refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
-const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).partial().strict()
+const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).extend({ extend_subscription: z.boolean().optional() }).partial().strict()
   .refine(v => Object.keys(v).length > 0)
   .refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
 const announcementBaseSchema = z.object({
@@ -476,7 +478,7 @@ superRoutes.get("/plans", async c => {
   const auditFailure = await requireAudit(c, "VIEW_SUBSCRIPTION_PLANS_REQUESTED");
   if (auditFailure) return auditFailure;
   const { data, error } = await createAdminClient(c.env).from("subscription_plans")
-    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer").order("price_monthly");
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,max_staff,max_products,allow_stock_transfer").order("price_monthly");
   if (error) return c.json({success:false,message:"Gagal memuat paket."},500);
   return c.json({success:true,data:data ?? []});
 });
@@ -487,7 +489,7 @@ superRoutes.patch("/plans/:id", async c => {
   const auditFailure = await requireAudit(c,"UPDATE_SUBSCRIPTION_PLAN_REQUESTED",undefined,{plan_id:id.data,changes:parsed.data});
   if (auditFailure) return auditFailure;
   const {data,error}=await createAdminClient(c.env).from("subscription_plans").update(parsed.data).eq("id",id.data)
-    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,allow_stock_transfer").maybeSingle();
+    .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,max_staff,max_products,allow_stock_transfer").maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memperbarui paket."},500);
   if(!data)return c.json({success:false,message:"Paket tidak ditemukan."},404);
   if(!(await audit(c,"UPDATE_SUBSCRIPTION_PLAN_SUCCEEDED",undefined,{plan_id:id.data})))return c.json({success:false,message:"Paket berubah tetapi audit gagal."},503);
@@ -538,13 +540,37 @@ superRoutes.patch("/billing/:id", async c => {
   if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan tagihan tidak valid."},400);
   const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_BILLING_REQUESTED",undefined,{billing_id:id.data,changes:parsed.data});
   if(auditFailure)return auditFailure;
-  const update={...parsed.data,updated_at:new Date().toISOString()};
+  const admin=createAdminClient(c.env);
+  const {data:current,error:currentError}=await admin.from("platform_billing_records")
+    .select("id,tenant_id,status,billing_cycle").eq("id",id.data).maybeSingle();
+  if(currentError)return c.json({success:false,message:"Gagal memeriksa tagihan."},500);
+  if(!current)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
+  const {extend_subscription,...patch}=parsed.data;
+  const update={...patch,updated_at:new Date().toISOString()};
   if(update.status==="PAID"&&!update.paid_at)Object.assign(update,{paid_at:new Date().toISOString()});
-  const {data,error}=await createAdminClient(c.env).from("platform_billing_records").update(update).eq("id",id.data).select("*").maybeSingle();
+  const {data,error}=await admin.from("platform_billing_records").update(update).eq("id",id.data).select("*").maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memperbarui tagihan."},500);
   if(!data)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
-  if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id})))return c.json({success:false,message:"Tagihan berubah tetapi audit gagal."},503);
-  return c.json({success:true,data});
+  let extension:null|{period_end:string;days:number}=null;
+  if(extend_subscription===true&&data.status==="PAID"&&current.status!=="PAID"){
+    const {data:subscription,error:subscriptionError}=await admin.from("tenant_subscriptions")
+      .select("id,current_period_end").eq("tenant_id",data.tenant_id)
+      .order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(subscriptionError)return c.json({success:false,message:"Tagihan tersimpan, tetapi langganan gagal diperiksa."},500);
+    if(!subscription)return c.json({success:false,message:"Tagihan tersimpan, tetapi langganan toko tidak ditemukan."},404);
+    const days=data.billing_cycle==="YEARLY"?365:30;
+    const now=Date.now(), currentEnd=subscription.current_period_end?Date.parse(subscription.current_period_end):0;
+    const start=Math.max(now,Number.isFinite(currentEnd)?currentEnd:0);
+    const periodEnd=new Date(start+days*86400000).toISOString();
+    const {error:extendError}=await admin.from("tenant_subscriptions").update({
+      current_period_end:periodEnd,status:"ACTIVE"
+    }).eq("id",subscription.id).eq("tenant_id",data.tenant_id);
+    if(extendError)return c.json({success:false,message:"Tagihan tersimpan, tetapi perpanjangan langganan gagal."},500);
+    extension={period_end:periodEnd,days};
+  }
+  if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id,subscription_extension:extension})))
+    return c.json({success:false,message:"Tagihan berubah tetapi audit gagal."},503);
+  return c.json({success:true,data,subscription_extension:extension});
 });
 superRoutes.get("/users", async c => {
   const parsed=paginationSchema.extend({role:z.enum(["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"]).optional(),status:z.enum(["ACTIVE","INACTIVE"]).optional(),q:z.string().trim().max(120).optional()}).strict().safeParse({

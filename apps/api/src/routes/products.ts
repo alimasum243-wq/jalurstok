@@ -41,6 +41,14 @@ const productSchema = z.object(productFields).superRefine(validateWholesalePair)
 const productPatchFields = Object.fromEntries(Object.entries(productFields).filter(([key]) => key !== "cost_price")) as Omit<typeof productFields, "cost_price">;
 const productPatchSchema = z.object(productPatchFields).partial().superRefine(validateWholesalePair);
 const costPriceSchema = z.number().finite().min(0).max(1_000_000_000_000);
+const productQuotaMessage = (limit: number) => "Paket saat ini membatasi " + limit.toLocaleString("id-ID") + " produk aktif. Upgrade paket untuk menambahkan produk.";
+async function checkProductQuota(admin: ReturnType<typeof createAdminClient>, tenantId: string, planId: string, additional: number) {
+  const { data: plan, error: planError } = await admin.from("subscription_plans").select("max_products").eq("id", planId).maybeSingle();
+  if (planError || !plan) return { error: true as const };
+  const { count, error } = await admin.from("products").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("is_active", true);
+  if (error) return { error: true as const };
+  return { error: false as const, limit: plan.max_products as number, count: count ?? 0, allowed: (count ?? 0) + additional <= plan.max_products };
+}
 
 productRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
@@ -153,6 +161,11 @@ productRoutes.post("/", async (c) => {
   }
 
   const admin = createAdminClient(c.env);
+  if (parsed.data.is_active) {
+    const quota = await checkProductQuota(admin, user.tenant_id, c.get("auth").subscription.plan_id, 1);
+    if (quota.error) return c.json({ success: false, message: "Kuota produk paket belum dapat diverifikasi." }, 500);
+    if (!quota.allowed) return c.json({ success: false, message: productQuotaMessage(quota.limit) }, 403);
+  }
   const { data, error } = await admin
     .from("products")
     .insert({ ...parsed.data, tenant_id: user.tenant_id })
@@ -202,6 +215,11 @@ productRoutes.patch("/:id", async (c) => {
 
   if (currentError) return c.json({ success: false, message: "Gagal memeriksa HPP produk." }, 500);
   if (!current) return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
+  if (patch.is_active === true && !current.is_active) {
+    const quota = await checkProductQuota(admin, user.tenant_id, c.get("auth").subscription.plan_id, 1);
+    if (quota.error) return c.json({ success: false, message: "Kuota produk paket belum dapat diverifikasi." }, 500);
+    if (!quota.allowed) return c.json({ success: false, message: productQuotaMessage(quota.limit) }, 403);
+  }
 
   const requestedCostPrice = parsedCostPrice?.success ? parsedCostPrice.data : null;
   if (hasCostPrice && requestedCostPrice !== Number(current.cost_price)) {
@@ -499,6 +517,12 @@ productRoutes.post("/import/commit", async (c) => {
   }
 
   const admin = createAdminClient(c.env);
+  const newProducts = rpcRows.filter(row => row.action === "INSERT" && row.data?.is_active !== false).length;
+  if (newProducts > 0) {
+    const quota = await checkProductQuota(admin, user.tenant_id, c.get("auth").subscription.plan_id, newProducts);
+    if (quota.error) return c.json({ success: false, message: "Kuota produk paket belum dapat diverifikasi." }, 500);
+    if (!quota.allowed) return c.json({ success: false, message: productQuotaMessage(quota.limit) }, 403);
+  }
   const { data, error } = await admin.rpc("commit_product_import_batch", {
     p_tenant_id: user.tenant_id,
     p_user_id: user.id,
