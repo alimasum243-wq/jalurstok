@@ -38,7 +38,7 @@ const isValidDateOnly = (value: string) => {
 };
 
 routes.get("/audit-logs", async (c) => {
-  const { user, subscription } = c.get("auth");
+  const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("tenant_audit_logs")
@@ -73,7 +73,7 @@ routes.get("/owner/insights", async (c) => {
 });
 
 routes.get("/owner/summary", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const fromValue = c.req.query("from");
   const toValue = c.req.query("to");
