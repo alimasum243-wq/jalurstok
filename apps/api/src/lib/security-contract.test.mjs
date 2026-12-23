@@ -643,7 +643,10 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
   assert.equal(manifest.dependencies?.jsbarcode, undefined);
   assert.doesNotMatch(lock, /node_modules\/(?:qrcode|@types\/qrcode|jsbarcode)/);
   assert.match(branding, /QRIS Toko \(Pembayaran Non-Tunai\)/);
-  assert.match(branding, /000201/);\n  assert.doesNotMatch(branding, /Uji Preview QRIS Dinamis/);\n  assert.match(branding, /showManualQrisInput&&/);\n  assert.match(branding, /QRIS Dinamis siap dipakai di kasir/);
+  assert.match(branding, /000201/);
+  assert.doesNotMatch(branding, /Uji Preview QRIS Dinamis/);
+  assert.match(branding, /showManualQrisInput&&/);
+  assert.match(branding, /QRIS Dinamis siap dipakai di kasir/);
   assert.match(pos, /alt="QRIS statis toko"/);
   assert.match(pos, /QRIS Dinamis Nominal Otomatis/);
   assert.match(pos, /buildDynamicQris/);
