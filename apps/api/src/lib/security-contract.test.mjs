@@ -627,12 +627,14 @@ test("QRIS helpers validate EMVCo TLV and implement CRC-16/CCITT-FALSE without d
 });
 
 test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode dependency", async () => {
-  const [headers, manifest, lock, branding, pos] = await Promise.all([
+  const [headers, manifest, lock, branding, pos, qrSvg, qrEncoder] = await Promise.all([
     read("apps/web/public/_headers"),
     read("apps/web/package.json"),
     read("package-lock.json"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/components/PosView.tsx")
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/QrisCodeSvg.tsx"),
+    read("apps/web/src/lib/qr-encode.ts")
   ]);
   assert.match(headers, /img-src 'self' data: blob: https:\/\/\*\.supabase\.co https:\/\/jalurstok\.my\.id/);
   assert.doesNotMatch(headers, /script-src[^;]*unsafe-(?:eval|inline)/);
@@ -643,5 +645,13 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
   assert.match(branding, /QRIS Toko \(Pembayaran Non-Tunai\)/);
   assert.match(branding, /000201/);
   assert.match(pos, /QRIS Statis — Masukkan nominal manual saat scan/);
+  assert.match(pos, /QRIS Nominal Otomatis/);
+  assert.match(pos, /buildDynamicQris/);
+  assert.match(qrSvg, /shapeRendering="crispEdges"/);
+  assert.match(qrSvg, /fill="#ffffff"/);
+  assert.match(qrSvg, /fill="#000000"/);
+  assert.doesNotMatch(qrSvg, /dangerouslySetInnerHTML|<canvas|data:/);
+  assert.match(qrEncoder, /0x11d/);
+  assert.match(qrEncoder, /formatInformation/);
   assert.match(pos, /Cek notifikasi pembayaran masuk di HP merchant\/owner sebelum menyimpan transaksi/);
 });
