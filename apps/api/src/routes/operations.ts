@@ -41,9 +41,13 @@ routes.get("/audit-logs", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin.from("tenant_audit_logs")
+  const action = c.req.query("action");
+  if (action && !/^[A-Z0-9_]{1,100}$/.test(action)) return c.json({ success: false, message: "Filter aktivitas tidak valid." }, 400);
+  let query = admin.from("tenant_audit_logs")
     .select("id,tenant_id,actor_user_id,action,entity_type,entity_id,summary,metadata,created_at")
-    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+    .eq("tenant_id", user.tenant_id);
+  if (action) query = query.eq("action", action);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
   const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
   const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
