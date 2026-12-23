@@ -17,6 +17,7 @@ test("core entitlement registry preserves Starter owner essentials and locks sol
   const starterSolo = { allow_stock_transfer: false, max_staff: 0 };
   assert.equal(canAccess(starterSolo, "OWNER", "owner_expenses"), true);
   assert.equal(canAccess(starterSolo, "OWNER", "cash_reconciliation"), true);
+  assert.equal(canAccess(starterSolo, "CASHIER", "cash_reconciliation"), true);
   assert.equal(canAccess(starterSolo, "OWNER", "team_activities"), false);
 });
 
