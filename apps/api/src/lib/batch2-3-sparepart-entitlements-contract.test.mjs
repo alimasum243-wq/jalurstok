@@ -13,7 +13,7 @@ test("core entitlement registry preserves Starter owner essentials and locks sol
   assert.match(source, /feature === "owner_expenses" \|\| feature === "cash_reconciliation"/);
   assert.match(source, /feature === "team_activities"/);
   assert.match(source, /plan\?\.allow_stock_transfer === true && plan\.max_staff !== 0/);
-  const { canAccess } = await import("./entitlements.ts");
+  const { canAccess } = await import("./entitlements-core.mjs");
   const starterSolo = { allow_stock_transfer: false, max_staff: 0 };
   assert.equal(canAccess(starterSolo, "OWNER", "owner_expenses"), true);
   assert.equal(canAccess(starterSolo, "OWNER", "cash_reconciliation"), true);
