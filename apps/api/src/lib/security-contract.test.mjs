@@ -247,8 +247,6 @@ test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", as
 test("all JalurStok roles require an online connection and POS never queues offline transactions", async () => {
   const [pos, app, vite, main] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
-    read("apps/web/src/components/QrisCodeSvg.tsx"),
-    read("apps/web/src/lib/qr-encode.ts"),
     read("apps/web/src/App.tsx"),
     read("apps/web/vite.config.ts"),
     read("apps/web/src/main.tsx")
@@ -634,7 +632,9 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
     read("apps/web/package.json"),
     read("package-lock.json"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/components/PosView.tsx")
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/QrisCodeSvg.tsx"),
+    read("apps/web/src/lib/qr-encode.ts")
   ]);
   assert.match(headers, /img-src 'self' data: blob: https:\/\/\*\.supabase\.co https:\/\/jalurstok\.my\.id/);
   assert.doesNotMatch(headers, /script-src[^;]*unsafe-(?:eval|inline)/);
