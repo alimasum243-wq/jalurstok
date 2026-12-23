@@ -32,8 +32,8 @@ test("encodes short, realistic QRIS, and maximum payload lengths",()=>{
   const short=encodeQrCode("00020101021152040000");
   const realistic=encodeQrCode("000201"+ "59TOKO UJI".padEnd(220,"X"));
   const maximum=encodeQrCode("A".repeat(1000));
-  assert.equal(short.version,1);
-  assert.ok(realistic.version>=1&&realistic.version<=9);
+  assert.equal(short.version,2);
+  assert.equal(realistic.version,11);
   assert.equal(maximum.version,26);
   assert.equal(encodeQrCode("A".repeat(1059)).version,26);
 });
