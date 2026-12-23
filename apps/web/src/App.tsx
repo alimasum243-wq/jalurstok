@@ -161,10 +161,11 @@ export default function App() {
       setMe(null);setProfileError(error instanceof Error?error.message:"Profil usaha gagal dimuat.");
     } finally { setProfileLoading(false); }
   },[]);
-  const navigateDashboard = useCallback((target: "WOPS" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT" | "AUDIT_VOIDED") => {
+  const navigateDashboard = useCallback((target: "WOPS" | "WOPS_LOW_STOCK" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT" | "AUDIT_VOIDED") => {
     if (target === "WH_INBOUND") { setWarehouseInitialTab("inbound"); setTab("WH"); return; }
     if (target === "WH") setWarehouseInitialTab("products");
-    if (target === "WOPS") setWarehouseLowStockFilter(true);
+    if (target === "WOPS_LOW_STOCK") { setWarehouseLowStockFilter(true); setTab("WOPS"); return; }
+    if (target === "WOPS") setWarehouseLowStockFilter(false);
     if (target === "AUDIT_VOIDED") { setAuditInitialAction("TRANSACTION_VOIDED"); setTab("AUDIT"); return; }
     setTab(target);
   }, []);
