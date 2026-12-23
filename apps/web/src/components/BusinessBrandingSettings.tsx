@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import ActionFeedback from "./ActionFeedback";
 import { parseQris, buildDynamicQris } from "../lib/qris-emv";
+import { detectQrisFromFile, isQrCameraScanSupported } from "../lib/qris-reader";
+import BarcodeScanner from "./BarcodeScanner";
 import { encodeQrCode } from "../lib/qr-encode";
 import QrisCodeSvg from "./QrisCodeSvg";
 
@@ -23,6 +25,8 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   const qrisInputRef = useRef<HTMLInputElement>(null);
   const [qrisPreview, setQrisPreview] = useState<string | null>(null);
   const [qrisText, setQrisText] = useState(qrisPayload ?? "");
+  const [qrisScanOpen, setQrisScanOpen] = useState(false);
+  const [qrisDetectionMessage, setQrisDetectionMessage] = useState("");
   const [testAmount, setTestAmount] = useState("10000");
   const qrisParsed = qrisText.trim() ? parseQris(qrisText.trim()) : null;
   const dynamicPreviewPayload = useMemo(() => {
@@ -160,6 +164,19 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMessage("Format foto QRIS harus PNG, JPG, atau WebP."); return; }
     if (file.size < 1 || file.size > 1024 * 1024) { setMessage("Ukuran foto QRIS harus lebih dari 0 dan maksimal 1 MB."); return; }
     setBusy(true); setMessage("");
+    setQrisDetectionMessage("");
+    void detectQrisFromFile(file).then(result => {
+      if (result.status === "found") {
+        setQrisText(result.payload);
+        setQrisDetectionMessage("Teks QRIS terbaca otomatis dari foto — periksa nama toko di bawah lalu klik Simpan QRIS.");
+      } else if (result.status === "unsupported") {
+        setQrisDetectionMessage("Browser ini belum mendukung baca QR otomatis. Foto QRIS statis tetap tersimpan. Untuk QRIS Dinamis, scan dengan Google Lens atau Kamera iPhone lalu tempel teksnya di kolom bawah.");
+      } else if (result.status === "invalid") {
+        setQrisDetectionMessage(result.error + " Coba foto yang lebih jelas/utuh atau tempel teks 000201... secara manual.");
+      } else {
+        setQrisDetectionMessage("QRIS belum ditemukan. Coba foto yang lebih jelas dan utuh, atau tempel teks 000201... secara manual.");
+      }
+    }).catch(() => setQrisDetectionMessage("Pembacaan otomatis gagal. Foto QRIS statis tetap dapat disimpan; tempel teks 000201... secara manual bila diperlukan."));
     const form = new FormData(); form.append("qris_image", file);
     try {
       const result = await apiFetch<ApiResponse<{ qris_image_url: string }>>("/api/business-profile/qris-image", { method: "POST", body: form });
@@ -262,14 +279,17 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
           <div className="flex flex-wrap gap-2">
             <input ref={qrisInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){setMessage("Format foto QRIS harus PNG, JPG, atau WebP.");event.currentTarget.value="";return;}if(file.size<1||file.size>1024*1024){setMessage("Ukuran foto QRIS harus lebih dari 0 dan maksimal 1 MB.");event.currentTarget.value="";return;}if(qrisPreview)URL.revokeObjectURL(qrisPreview);setQrisPreview(URL.createObjectURL(file));void uploadQris(file);}}/>
             <button type="button" disabled={busy} onClick={()=>qrisInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Unggah foto QRIS</button>
+            <button type="button" disabled={busy} onClick={()=>{if(!isQrCameraScanSupported()){setQrisDetectionMessage("Browser ini belum mendukung scan QR otomatis. Gunakan Google Lens/Kamera iPhone lalu tempel teks 000201... secara manual.");return;}setQrisScanOpen(true);}} className="min-h-11 rounded-xl border border-[#102b5c] px-3 py-2 text-sm font-semibold text-[#102b5c] disabled:opacity-50">Scan QRIS via Kamera</button>
             {qrisImageUrl&&<button type="button" disabled={busy} onClick={()=>void removeQrisImage()} className="min-h-11 rounded-xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Hapus foto</button>}
           </div>
         </div>
-        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Teks QRIS statis (EMVCo)</span><textarea rows={4} maxLength={1000} value={qrisText} disabled={busy} onChange={event=>setQrisText(event.target.value)} placeholder="000201..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-xs text-slate-900"/></label>
+        {qrisDetectionMessage&&<p role="status" aria-live="polite" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">{qrisDetectionMessage}</p>}
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Teks QRIS statis (EMVCo — otomatis dari foto jika didukung browser)</span><textarea rows={4} maxLength={1000} value={qrisText} disabled={busy} onChange={event=>setQrisText(event.target.value)} placeholder="000201..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-xs text-slate-900"/></label>
         {qrisParsed?.valid ? <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">QRIS valid · Merchant: <strong>{qrisParsed.merchantName || "Tidak tercantum"}</strong> · Kota: <strong>{qrisParsed.merchantCity || "Tidak tercantum"}</strong></p> : qrisText.trim() ? <p role="alert" className="text-xs text-rose-700">{qrisParsed?.error || "Payload QRIS tidak valid."}</p> : <p className="text-xs text-slate-500">Tempel payload QRIS yang diawali 000201.</p>}
         <div className="flex flex-wrap gap-2"><button type="button" disabled={busy || !qrisParsed?.valid} onClick={()=>void saveQrisPayload(qrisText.trim())} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?"Menyimpan...":"Simpan QRIS"}</button><button type="button" disabled={busy || !qrisPayload} onClick={()=>{setQrisText("");void saveQrisPayload(null);}} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Hapus teks QRIS</button></div>
         {qrisParsed?.valid&&<div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-3"><h4 className="text-sm font-semibold text-teal-950">Uji Preview QRIS Dinamis</h4><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Nominal uji (Rupiah)</span><input type="number" min="1" step="1" inputMode="numeric" value={testAmount} onChange={event=>setTestAmount(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums"/></label>{dynamicPreviewPayload ? <><div className="mx-auto w-full max-w-64 rounded-xl bg-white p-3"><QrisCodeSvg payload={dynamicPreviewPayload} label="Preview QRIS dinamis nominal uji" className="h-auto w-full"/></div><p className="text-center text-lg font-bold tabular-nums text-slate-950">Rp{Number(testAmount).toLocaleString("id-ID")}</p><p className="text-xs text-slate-600">Pindai menggunakan aplikasi pembayaran dari HP lain untuk memastikan nominal terisi otomatis.</p></> : <p role="alert" className="text-xs text-rose-700">Nominal uji harus bilangan Rupiah bulat positif dan payload harus dapat dienkode.</p>}</div>}<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Pastikan nama toko sesuai akun QRIS Anda. Periksa notifikasi pembayaran masuk pada HP merchant/owner sebelum menyelesaikan transaksi.</p>
       </section>
+      <BarcodeScanner open={qrisScanOpen} onClose={()=>setQrisScanOpen(false)} formats={["qr_code"]} title="Scan QRIS via Kamera" hint="Arahkan kamera ke QRIS sampai seluruh kode terlihat." onDetected={value=>{const normalized=value.trim();const parsed=parseQris(normalized);if(normalized.startsWith("000201")&&parsed.valid){setQrisText(normalized);setQrisDetectionMessage("QRIS terbaca dari kamera — periksa nama toko di bawah lalu klik Simpan QRIS.");}else{setQrisDetectionMessage(parsed.error||"QR terbaca, tetapi bukan payload QRIS EMVCo yang valid. Scan QRIS yang benar atau tempel teks 000201... secara manual.");}}}/>
     </div>
   </details>;
 }

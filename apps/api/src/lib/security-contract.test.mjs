@@ -655,3 +655,41 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
   assert.match(qrEncoder, /formatInformation/);
   assert.match(pos, /Cek notifikasi pembayaran masuk di HP merchant\/owner sebelum menyimpan transaksi/);
 });
+
+
+test("QRIS image auto-read uses native QR detection, validates EMVCo, and releases image resources", async () => {
+  const reader = await read("apps/web/src/lib/qris-reader.ts");
+  assert.match(reader, /BarcodeDetector/);
+  assert.match(reader, /if \(!Detector\) return \{ status: "unsupported" \}/);
+  assert.match(reader, /formats: \["qr_code"\]/);
+  assert.match(reader, /parseQris\(value\)\.valid/);
+  assert.match(reader, /bitmap\.close\(\)/);
+  assert.match(reader, /URL\.revokeObjectURL\(objectUrl\)/);
+  assert.match(reader, /finally\s*\{\s*cleanup\(\)/);
+});
+
+test("QRIS camera mode never falls back to EAN decoding and owner confirms payload save", async () => {
+  const [scanner, branding] = await Promise.all([
+    read("apps/web/src/components/BarcodeScanner.tsx"),
+    read("apps/web/src/components/BusinessBrandingSettings.tsx")
+  ]);
+  assert.match(scanner, /formats\?:string\[\]/);
+  assert.match(scanner, /formats\?\?\["ean_13"/);
+  assert.match(scanner, /!qrMode&&canvasRef\.current/);
+  assert.match(branding, /formats=\{\["qr_code"\]\}/);
+  assert.match(branding, /setQrisText\(normalized\)/);
+  assert.match(branding, />Simpan QRIS<\/button>/);
+  assert.match(branding, /\/api\/business-profile\/qris-payload/);
+  assert.match(branding, /onClick=\{\(\)=>void saveQrisPayload\(qrisText\.trim\(\)\)\}/);
+});
+
+test("QRIS photo upload remains independent from automatic detection support or failures", async () => {
+  const branding = await read("apps/web/src/components/BusinessBrandingSettings.tsx");
+  const uploadStart = branding.indexOf("async function uploadQris(");
+  const uploadEnd = branding.indexOf("async function removeQrisImage()", uploadStart);
+  const upload = branding.slice(uploadStart, uploadEnd);
+  assert.match(upload, /void detectQrisFromFile\(file\)/);
+  assert.match(upload, /\.catch\(/);
+  assert.match(upload, /\/api\/business-profile\/qris-image/);
+  assert.doesNotMatch(upload, /await detectQrisFromFile/);
+});
