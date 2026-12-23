@@ -635,7 +635,7 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
     read("apps/web/src/components/PosView.tsx")
   ]);
   assert.match(headers, /img-src 'self' data: blob: https:\/\/\*\.supabase\.co https:\/\/jalurstok\.my\.id/);
-  assert.doesNotMatch(headers, /script-src[^\n]*unsafe-(?:eval|inline)/);
+  assert.doesNotMatch(headers, /script-src[^;]*unsafe-(?:eval|inline)/);
   assert.equal(manifest.dependencies?.qrcode, undefined);
   assert.equal(manifest.devDependencies?.["@types/qrcode"], undefined);
   assert.equal(manifest.dependencies?.jsbarcode, undefined);
