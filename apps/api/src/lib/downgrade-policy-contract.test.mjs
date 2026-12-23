@@ -39,6 +39,8 @@ test("owner UI preserves old staff and reports over-quota staff and locations on
   assert.match(source, /const nonOwnerUsers = users\.filter\(u => u\.role !== "OWNER"\)/);
   assert.match(source, /const activeStaffCount = nonOwnerUsers\.filter\(u => u\.is_active\)\.length/);
   assert.match(source, /const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff/);
+  assert.match(source, /const staffQuotaFull = maxStaff != null && activeStaffCount >= maxStaff/);
+  assert.match(source, /disabled=\{readOnly\|\|busy\|\|staffQuotaFull\}[^>]*>Buat Akun/);
   assert.match(source, /starterSoloMode\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp/);
   assert.match(source, /starterSoloMode\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp[\s\S]*?:\s*<section[\s\S]*?<form onSubmit=\{addUser\}/);
   assert.match(source, /!starterSoloMode\s*\|\|\s*nonOwnerUsers\.length\s*>\s*0/);
