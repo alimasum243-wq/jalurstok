@@ -127,7 +127,7 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   '.trial-badge{display:block;margin:8px auto 0}.trial-badge svg{display:block;width:42mm;height:auto;margin:0 auto}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}@media print{html,body{width:80mm;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
   '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":"paid")+'">'+status+'</span></header>'+
   '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+'</div>'+
-  rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(data.payment==="CASH"?"Tunai":"Non-Tunai")+'</p>'+
+  rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(labelPayment(data.payment))+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
   '<footer>Terima kasih atas kepercayaan Anda.<div class="brand-footer">Dicatat rapi dengan JalurStok · jalurstok.my.id</div>'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
   popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,150));popup.focus();popup.print();
