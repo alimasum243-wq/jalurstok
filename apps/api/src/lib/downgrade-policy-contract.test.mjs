@@ -9,9 +9,9 @@ const read = filePath => readFile(path.join(root, filePath), "utf8");
 
 test("downgrade keeps legacy Sales users visible and only blocks new Sales role assignment", async () => {
   const source = await read("apps/api/src/routes/users.ts");
-  const getRoute = source.slice(source.indexOf('routes.get("/")'), source.indexOf('routes.post("/")'));
+  const getRoute = source.slice(source.indexOf('routes.get("/"'), source.indexOf('routes.post("/"'));
   const patchRoute = source.slice(source.indexOf('routes.patch("/:id"'), source.indexOf("export default routes"));
-  const postRoute = source.slice(source.indexOf('routes.post("/")'), source.indexOf('routes.delete("/:id")'));
+  const postRoute = source.slice(source.indexOf('routes.post("/"'), source.indexOf('routes.delete("/:id"'));
 
   assert.match(getRoute, /\.eq\("tenant_id", auth\.user\.tenant_id\)/);
   assert.doesNotMatch(getRoute, /filter\([^)]*role\s*!==\s*["']SALES["']/);
@@ -25,13 +25,13 @@ test("downgrade keeps legacy Sales users visible and only blocks new Sales role 
 
 test("downgrade keeps legacy Sales locations visible and permits edits without type promotion", async () => {
   const source = await read("apps/api/src/routes/locations.ts");
-  const getRoute = source.slice(source.indexOf('locationRoutes.get("/")'), source.indexOf('locationRoutes.post("/")'));
-  const patchRoute = source.slice(source.indexOf('locationRoutes.patch("/:id"'), source.indexOf('locationRoutes.delete("/:id")'));
+  const getRoute = source.slice(source.indexOf('locationRoutes.get("/"'), source.indexOf('locationRoutes.post("/"'));
+  const patchRoute = source.slice(source.indexOf('locationRoutes.patch("/:id"'), source.indexOf('locationRoutes.delete("/:id"'));
   assert.match(getRoute, /data:\s*data\s*\?\?\s*\[\]/);
   assert.doesNotMatch(getRoute, /filter\(location\s*=>\s*location\.type\s*!==\s*["']SALES_AGENT["']/);
   assert.ok(patchRoute.indexOf("maybeSingle()") < patchRoute.indexOf('current.type !== "SALES_AGENT"'));
   assert.match(patchRoute, /parsed\.data\.type\s*===\s*["']SALES_AGENT["']\s*&&\s*current\.type\s*!==\s*["']SALES_AGENT["']/);
-  assert.match(source.slice(source.indexOf('locationRoutes.post("/")'), source.indexOf('locationRoutes.patch("/:id")')), /parsed\.data\.type\s*===\s*["']SALES_AGENT["']/);
+  assert.match(source.slice(source.indexOf('locationRoutes.post("/"'), source.indexOf('locationRoutes.patch("/:id"')), /parsed\.data\.type\s*===\s*["']SALES_AGENT["']/);
 });
 
 test("owner UI preserves old staff and reports over-quota staff and locations on Starter", async () => {
