@@ -129,7 +129,7 @@ routes.get("/owner/summary", async (c) => {
       const rows: Array<{ product_id: string; quantity: number; location: unknown }> = [];
       for (let offset = 0; ; offset += pageSize) {
         const result = await admin.from("location_stocks").select("product_id,quantity,location:locations(type)")
-          .eq("tenant_id", user.tenant_id).in("product_id", ids).range(offset, offset + pageSize - 1);
+          .eq("tenant_id", user.tenant_id).in("product_id", ids).order("id").range(offset, offset + pageSize - 1);
         if (result.error) return { data: [], error: result.error };
         rows.push(...(result.data ?? []));
         if ((result.data ?? []).length < pageSize) break;
