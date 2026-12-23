@@ -96,7 +96,7 @@ test("platform query column constants match the SaaS migration and are used by s
   for (const table of ["platform_billing_records", "platform_announcements", "platform_settings"]) {
     const match = migration.match(new RegExp("CREATE TABLE IF NOT EXISTS public\\." + table + " \\(([\\s\\S]*?)\\n\\);"));
     assert.ok(match, "migration definition missing for " + table);
-    for (const name of match[1].matchAll(/^\\s*([a-z_]+)\\s+(?:uuid|text|numeric|integer|boolean|timestamptz)\\b/gm)) {
+    for (const name of match[1].matchAll(/^\s*([a-z_]+)\s+(?:uuid|text|numeric|integer|boolean|timestamptz)\b/gm)) {
       assert.ok(columns.includes(name[1]) || name[1] === "id", "column not represented in explicit constants: " + name[1]);
     }
   }
