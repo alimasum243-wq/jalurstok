@@ -73,6 +73,10 @@ routes.post("/", async (c) => {
   if (error || !data) {
     const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
     if (rollbackError) console.error("Failed to roll back employee auth user");
+    if (error?.message.includes("QUOTA_EXCEEDED_STAFF")) {
+      const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)?.[1]);
+      return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk menambah tim." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk menambah tim." }, 403);
+    }
     return c.json({ success: false, message: "Gagal menyimpan profil karyawan; akun autentikasi dibatalkan." }, 500);
   }
   if (!(await writeTenantAuditLog(c.env, { tenantId: auth.user.tenant_id, actorUserId: auth.user.id, action: "EMPLOYEE_CREATED", entityType: "user", entityId: data.id, summary: "Karyawan ditambahkan: " + data.name, metadata: { role: data.role, assigned_location_id: data.assigned_location_id } }))) return c.json({ success: false, message: "Akun karyawan tersimpan, tetapi audit gagal dicatat." }, 503);
@@ -229,6 +233,10 @@ routes.patch("/:id", async (c) => {
       if (changesEmail && email) {
         const { error: rollbackError } = await admin.auth.admin.updateUserById(userId, { email: target.email, email_confirm: true });
         if (rollbackError) console.error("Failed to roll back employee auth email after profile update failure");
+      }
+      if (error.message.includes("QUOTA_EXCEEDED_STAFF")) {
+        const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)?.[1]);
+        return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk mengaktifkan staf ini." }, 403);
       }
       return c.json({ success: false, message: changesEmail ? "Profil gagal diperbarui. Email autentikasi dikembalikan ke alamat sebelumnya." : password ? "Kata sandi telah diubah, tetapi profil gagal diperbarui. Muat ulang data sebelum mencoba kembali." : "Gagal memperbarui akun." }, 500);
     }
