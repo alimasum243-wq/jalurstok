@@ -1,0 +1,68 @@
+name: Optimize OG image
+on:
+  push:
+    paths:
+      - '.github/workflows/optimize-og-image.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/pos-3-payment-methods-and-seo
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Optimize PNG without adding project dependencies
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import io
+
+          path = Path("apps/web/public/og-image.png")
+          original = Image.open(path)
+          original.load()
+          if original.size != (1200, 630):
+              raise SystemExit(f"Unexpected dimensions: {original.size}")
+          if original.format != "PNG":
+              raise SystemExit(f"Unexpected format: {original.format}")
+
+          has_alpha = original.mode in ("RGBA", "LA") or "transparency" in original.info
+          rgba = original.convert("RGBA") if has_alpha else original.convert("RGB")
+          best = None
+          for colors in (256, 224, 192, 160, 128, 112, 96, 80, 64, 48, 32, 24, 16):
+              candidate = rgba.quantize(
+                  colors=colors,
+                  method=Image.Quantize.FASTOCTREE if has_alpha else Image.Quantize.MEDIANCUT,
+                  dither=Image.Dither.FLOYDSTEINBERG,
+              )
+              buf = io.BytesIO()
+              candidate.save(buf, format="PNG", optimize=True, compress_level=9)
+              data = buf.getvalue()
+              if best is None or len(data) < len(best):
+                  best = data
+              if len(data) < 150 * 1024:
+                  path.write_bytes(data)
+                  print(f"Optimized: {len(data)} bytes ({len(data)/1024:.1f} KiB), palette={colors}")
+                  check = Image.open(path)
+                  check.verify()
+                  check = Image.open(path)
+                  assert check.size == (1200, 630) and check.format == "PNG"
+                  break
+          else:
+              raise SystemExit(f"Could not reach 150 KiB; best result {len(best)/1024:.1f} KiB. Original retained.")
+          PY
+      - name: Commit optimized image and remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/optimize-og-image.yml
+          git add apps/web/public/og-image.png
+          git commit -m "perf: optimize Open Graph image below 150 KB"
+          git push origin HEAD:feat/pos-3-payment-methods-and-seo
