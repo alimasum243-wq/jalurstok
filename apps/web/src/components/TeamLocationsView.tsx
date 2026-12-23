@@ -14,14 +14,14 @@ type AuditRow = { id:string; action:string; summary:string; created_at:string; a
 export default function TeamLocationsView({ readOnly, ownerEmail = "", subscriptionPlan = "STARTER", subscriptionStatus = "", remainingDays = null, salesFeaturesEnabled = true, maxStaff = null, maxWarehouses = null, maxSalesOrStores = null, extraSalesSlots = 0, businessName, logoUrl, phone, address, qrisImageUrl, qrisPayload, onNameSaved, onLogoSaved, onContactSaved, onQrisSaved }: { readOnly: boolean; ownerEmail?: string; subscriptionPlan?: string; subscriptionStatus?: string; remainingDays?: number | null; salesFeaturesEnabled?: boolean; maxStaff?: number | null; maxWarehouses?: number | null; maxSalesOrStores?: number | null; extraSalesSlots?: number; businessName: string; logoUrl: string | null; phone: string | null; address: string | null; qrisImageUrl: string | null; qrisPayload: string | null; onNameSaved: (name: string) => void; onLogoSaved: (url: string | null) => void; onContactSaved: (contact: {phone:string|null;address:string|null}) => void; onQrisSaved: (qris: {qris_image_url:string|null;qris_payload:string|null}) => void }) {
 const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=useState<Employee[]>([]);
     const nonOwnerUsers = users.filter(u => u.role !== "OWNER");
-    const activeStaffCount = nonOwnerUsers.filter(u => u.is_active).length;
-    const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff;
-    const warehouseOverQuota = maxWarehouses != null && warehouseCount > maxWarehouses;
-    const salesOverQuota = effectiveSalesQuota != null && salesStoreCount > effectiveSalesQuota;
     const starterSoloMode = !salesFeaturesEnabled || maxStaff === 0;
     const effectiveSalesQuota = maxSalesOrStores == null ? null : maxSalesOrStores + Math.max(0, extraSalesSlots);
     const warehouseCount = locations.filter(location => location.type === "WAREHOUSE").length;
     const salesStoreCount = locations.filter(location => location.type === "STORE" || location.type === "SALES_AGENT").length;
+    const activeStaffCount = nonOwnerUsers.filter(u => u.is_active).length;
+    const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff;
+    const warehouseOverQuota = maxWarehouses != null && warehouseCount > maxWarehouses;
+    const salesOverQuota = effectiveSalesQuota != null && salesStoreCount > effectiveSalesQuota;
     const [teamTab,setTeamTab]=useState<"team"|"locations"|"profile">(()=>starterSoloMode ? "profile" : "team");
     const [deletingUser,setDeletingUser]=useState<Employee|null>(null); const [deactivateUser,setDeactivateUser]=useState<Employee|null>(null); const [deleteConflict,setDeleteConflict]=useState("");
         const [name,setName]=useState(""); const [type,setType]=useState<Location["type"]>("STORE");
