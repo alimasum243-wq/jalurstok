@@ -11,7 +11,8 @@ import {
   PLATFORM_BILLING_RECORDS_LIST_COLUMNS,
   PLATFORM_BILLING_RECORDS_STATUS_COLUMNS,
   PLATFORM_BILLING_RECORDS_WRITE_COLUMNS,
-  PLATFORM_SETTINGS_COLUMNS
+  PLATFORM_SETTINGS_COLUMNS,
+  SUPPORT_REPORTS_ADMIN_COLUMNS
 } from "../lib/query-columns";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -341,7 +342,7 @@ superRoutes.get("/reports", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_SUPPORT_REPORTS_REQUESTED", undefined, { status: status ?? null });
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
-  let query = admin.from("support_reports").select("*, tenants(business_name), users(name, email, role)").order("created_at", { ascending: false }).limit(200);
+  let query = admin.from("support_reports").select(SUPPORT_REPORTS_ADMIN_COLUMNS).order("created_at", { ascending: false }).limit(200);
   if (status && ["NEW", "IN_PROGRESS", "FIXED", "CLOSED"].includes(status)) query = query.eq("status", status);
   const category = c.req.query("category");
   if (category && ["SUGGESTION", "ISSUE", "UI_UX", "OTHER"].includes(category)) query = query.eq("category", category);
