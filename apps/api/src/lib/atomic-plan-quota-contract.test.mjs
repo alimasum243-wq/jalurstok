@@ -76,6 +76,7 @@ test("staff create rolls back the auth user before returning quota 403, and staf
 test("location create and update map both warehouse and store/sales quota errors to HTTP 403", () => {
   const post = locations.slice(locations.indexOf('locationRoutes.post("/",'), locations.indexOf('locationRoutes.patch("/:id"'));
   const patch = locations.slice(locations.indexOf('locationRoutes.patch("/:id"'), locations.indexOf('locationRoutes.delete("/:id"'));
+  assert.match(patch, /parsed\\.data\\.type === "WAREHOUSE"\\) !== \\(current\\.type === "WAREHOUSE"/, "STORE <-> SALES_AGENT edits must not consume another quota slot");
   for (const block of [post, patch]) {
     assert.match(block, /QUOTA_EXCEEDED_WAREHOUSES/);
     assert.match(block, /QUOTA_EXCEEDED_SALES_OR_STORES/);
