@@ -120,10 +120,17 @@ routes.get("/owner/summary", async (c) => {
       products.push(...rows);
       if (rows.length < pageSize) break;
     }
-    const stockRows = await queryInBatches(products.map(product => product.id), ids =>
-      admin.from("location_stocks").select("product_id,quantity,location:locations(type)")
-        .eq("tenant_id", user.tenant_id).in("product_id", ids)
-    );
+    const stockRows = await queryInBatches(products.map(product => product.id), async ids => {
+      const rows: Array<{ product_id: string; quantity: number; location: unknown }> = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await admin.from("location_stocks").select("product_id,quantity,location:locations(type)")
+          .eq("tenant_id", user.tenant_id).in("product_id", ids).range(offset, offset + pageSize - 1);
+        if (result.error) return { data: [], error: result.error };
+        rows.push(...(result.data ?? []));
+        if ((result.data ?? []).length < pageSize) break;
+      }
+      return { data: rows, error: null };
+    });
     if (stockRows.error) throw new Error("location_stocks_query_failed");
     const totals = new Map<string, number>();
     for (const row of stockRows.data ?? []) {
