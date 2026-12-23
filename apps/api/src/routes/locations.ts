@@ -104,6 +104,12 @@ locationRoutes.post("/", async (c) => {
     .select("id,tenant_id,name,type,is_locked,created_at")
     .single();
 
+  if (error?.message.includes("QUOTA_EXCEEDED_WAREHOUSES")) {
+    return c.json({ success: false, message: "Kuota Gudang paket Anda sudah penuh." }, 403);
+  }
+  if (error?.message.includes("QUOTA_EXCEEDED_SALES_OR_STORES")) {
+    return c.json({ success: false, message: "Kuota Toko/Sales paket Anda sudah penuh." }, 403);
+  }
   if (error) {
     return c.json({ success: false, message: "Gagal menambah lokasi." }, 500);
   }
@@ -124,7 +130,7 @@ locationRoutes.patch("/:id", async (c) => {
   if (!current) return c.json({ success: false, message: "Lokasi tidak ditemukan." }, 404);
 
   if (parsed.data.type === "SALES_AGENT" && current.type !== "SALES_AGENT" && subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan lokasi Stok Sales." }, 403);
-  if (parsed.data.type && parsed.data.type !== current.type) {
+  if (parsed.data.type && parsed.data.type !== current.type && (parsed.data.type === "WAREHOUSE") !== (current.type === "WAREHOUSE")) {
     const [{ data: plan, error: planError }, { data: subRow, error: subError }, { data: locs, error: locationsError }] = await Promise.all([
       admin.from("subscription_plans").select("id,max_warehouses,max_sales_or_stores").eq("id", subscription.plan_id).single(),
       admin.from("tenant_subscriptions").select("extra_sales_slots").eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(1).single(),
@@ -140,6 +146,12 @@ locationRoutes.patch("/:id", async (c) => {
 
   const { data, error } = await admin.from("locations").update(parsed.data)
     .eq("id", id.data).eq("tenant_id", user.tenant_id).select("id,tenant_id,name,type,is_locked,created_at").single();
+  if (error?.message.includes("QUOTA_EXCEEDED_WAREHOUSES")) {
+    return c.json({ success: false, message: "Kuota Gudang paket Anda sudah penuh." }, 403);
+  }
+  if (error?.message.includes("QUOTA_EXCEEDED_SALES_OR_STORES")) {
+    return c.json({ success: false, message: "Kuota Toko/Sales paket Anda sudah penuh." }, 403);
+  }
   if (error || !data) return c.json({ success: false, message: "Gagal memperbarui lokasi." }, 500);
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "LOCATION_UPDATED", entityType: "location", entityId: data.id, summary: "Lokasi diperbarui: " + data.name, metadata: { name_changed: parsed.data.name !== undefined && parsed.data.name !== current.name, type_changed: parsed.data.type !== undefined && parsed.data.type !== current.type } }))) return c.json({ success: false, message: "Lokasi diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });

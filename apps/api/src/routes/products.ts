@@ -176,6 +176,10 @@ productRoutes.post("/", async (c) => {
     .single();
 
   if (error) {
+    if (error.message.includes("QUOTA_EXCEEDED_PRODUCTS")) {
+      const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\d+)/)?.[1]);
+      return c.json({ success: false, message: Number.isFinite(limit) ? productQuotaMessage(limit) : "Kuota produk aktif paket Anda sudah penuh. Upgrade paket untuk menambahkan produk." }, 403);
+    }
     if (error.code === "23505") {
       const barcodeDuplicate = error.message.includes("products_tenant_active_barcode_uidx");
       return c.json({ success: false, message: barcodeDuplicate ? "Barcode sudah digunakan oleh produk aktif lain." : "SKU sudah digunakan." }, 409);
@@ -258,6 +262,10 @@ productRoutes.patch("/:id", async (c) => {
   if (error?.code === "23505") {
     return c.json({ success: false, message: error.message.includes("products_tenant_active_barcode_uidx")
       ? "Barcode sudah digunakan oleh produk aktif lain." : "SKU sudah digunakan." }, 409);
+  }
+  if (error?.message.includes("QUOTA_EXCEEDED_PRODUCTS")) {
+    const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\d+)/)?.[1]);
+    return c.json({ success: false, message: Number.isFinite(limit) ? productQuotaMessage(limit) : "Kuota produk aktif paket Anda sudah penuh. Upgrade paket untuk menambahkan produk." }, 403);
   }
   if (error || !data) {
     return c.json({ success: false, message: "Produk tidak ditemukan." }, 404);
@@ -535,6 +543,9 @@ productRoutes.post("/import/commit", async (c) => {
     p_location_id: parsed.data.location_id ?? null
   });
   if (error) {
+    if (error.message.includes("QUOTA_EXCEEDED_PRODUCTS")) {
+      return c.json({ success: false, message: "Import dibatalkan karena total produk aktif akan melebihi kuota paket. Tidak ada perubahan stok yang dilakukan." }, 403);
+    }
     const message = /sedang diproses/i.test(error.message)
       ? "Import dengan permintaan ini masih diproses. Tunggu sebentar lalu periksa kembali."
       : "Import produk gagal disimpan. Tidak ada perubahan stok yang dilakukan.";
