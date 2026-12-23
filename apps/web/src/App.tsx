@@ -151,7 +151,8 @@ export default function App() {
         const savedTab = readSavedTab(allowedTabs);
         const starterSoloOwner = result.data.data.user.role === "OWNER" && (!salesFeaturesEnabled || result.data.data.subscription?.plan?.max_staff === 0);
         const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
-        setTab(starterSoloOwner && savedTab === "ACT" ? "HOME" : savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
+        setTab(savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
+        if (starterSoloOwner && savedTab === "ACT") setTab("HOME");
         initialTabAppliedRef.current = true;
       }
     } catch(error) {
