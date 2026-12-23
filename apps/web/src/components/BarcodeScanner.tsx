@@ -80,6 +80,7 @@ export default function BarcodeScanner({ open, onClose, onDetected, formats, tit
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const callbacksRef=useRef({onClose,onDetected}); callbacksRef.current={onClose,onDetected};
+  const optionsRef=useRef({formats,title,hint}); optionsRef.current={formats,title,hint};
   const [message,setMessage]=useState("Menyiapkan kamera...");
   const [cameraState,setCameraState]=useState<"starting"|"ready"|"error">("starting");
   const stopCamera=()=>{streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;if(videoRef.current)videoRef.current.srcObject=null;};
@@ -87,7 +88,8 @@ export default function BarcodeScanner({ open, onClose, onDetected, formats, tit
     if(!open)return;
     let active=true, decoding=false;let timer:number|undefined;
     const Detector=(window as Window&{BarcodeDetector?:BarcodeDetectorConstructor}).BarcodeDetector;
-    const qrMode = Boolean(formats?.includes("qr_code"));
+    const currentOptions=optionsRef.current;
+    const qrMode = Boolean(currentOptions.formats?.includes("qr_code"));
     const start=async()=>{
       if(qrMode&&!Detector){setCameraState("error");setMessage("Browser ini belum mendukung pemindaian QR otomatis. Gunakan unggah foto atau tempel teks QRIS secara manual.");return;}
       if(!navigator.mediaDevices?.getUserMedia){setCameraState("error");setMessage("Akses kamera tidak tersedia. Gunakan HTTPS atau masukkan barcode manual.");return;}
@@ -97,9 +99,9 @@ export default function BarcodeScanner({ open, onClose, onDetected, formats, tit
         streamRef.current=stream;
         const video=videoRef.current;if(!video)throw new Error("Elemen kamera tidak tersedia.");
         video.srcObject=stream;await video.play();
-        const detector=Detector?new Detector({formats:formats??["ean_13","ean_8","upc_a","upc_e","code_128","qr_code"]}):null;
+        const detector=Detector?new Detector({formats:currentOptions.formats??["ean_13","ean_8","upc_a","upc_e","code_128","qr_code"]}):null;
         setCameraState("ready");
-        setMessage(hint??(detector?(qrMode?"Kamera aktif. Arahkan QRIS ke dalam bingkai.":"Kamera aktif. Arahkan barcode ke tengah bingkai."):"Mode kompatibilitas aktif. Arahkan barcode EAN-13 ke tengah bingkai."));
+        setMessage(currentOptions.hint??(detector?(qrMode?"Kamera aktif. Arahkan QRIS ke dalam bingkai.":"Kamera aktif. Arahkan barcode ke tengah bingkai."):"Mode kompatibilitas aktif. Arahkan barcode EAN-13 ke tengah bingkai."));
         timer=window.setInterval(async()=>{
           if(!active||decoding||video.readyState<HTMLMediaElement.HAVE_CURRENT_DATA)return;
           decoding=true;

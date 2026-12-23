@@ -7,7 +7,7 @@ export type QrisFileDetection =
   | { status: "invalid"; error: string };
 
 type DetectedBarcode = { rawValue?: string };
-type DetectorLike = { detect: (source: ImageBitmap | HTMLCanvasElement) => Promise<DetectedBarcode[]> };
+type DetectorLike = { detect: (source: ImageBitmap | HTMLImageElement | HTMLCanvasElement) => Promise<DetectedBarcode[]> };
 type DetectorConstructor = (new (options: { formats: string[] }) => DetectorLike) & {
   getSupportedFormats?: () => Promise<string[]>;
 };
@@ -83,12 +83,12 @@ export async function detectQrisFromFile(file: File): Promise<QrisFileDetection>
     // A failing optional capability query should not prevent trying the native detector.
   }
 
-  let cleanup = () => undefined;
+  let cleanup: () => void = () => {};
   try {
     const loaded = await loadImageSource(file);
     cleanup = loaded.cleanup;
     const detector = new Detector({ formats: ["qr_code"] });
-    let results = await detector.detect(loaded.source as ImageBitmap);
+    let results = await detector.detect(loaded.source);
     if (!results.length) {
       const padded = createPaddedCanvas(loaded.source);
       if (padded) results = await detector.detect(padded);
