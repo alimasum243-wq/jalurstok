@@ -73,3 +73,32 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
  assert.match(quotaMigration,/max_staff INTEGER NOT NULL DEFAULT 8 CHECK \(max_staff >= 0\)/);
  assert.match(quotaMigration,/max_products INTEGER NOT NULL DEFAULT 2500 CHECK \(max_products >= 1\)/);
 });
+
+test("platform query column constants match the SaaS migration and are used by superadmin routes", async () => {
+  const [columns, routes, migration] = await Promise.all([
+    read("apps/api/src/lib/query-columns.ts"),
+    read("apps/api/src/routes/superadmin.ts"),
+    read("supabase/migrations/20261222120000_saas_control_center_phase2.sql")
+  ]);
+  const expected = [
+    ["PLATFORM_BILLING_RECORDS_LIST_COLUMNS", "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_at,updated_at,tenants(business_name),subscription_plans(name)"],
+    ["PLATFORM_BILLING_RECORDS_WRITE_COLUMNS", "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at"],
+    ["PLATFORM_BILLING_RECORDS_STATUS_COLUMNS", "id,tenant_id,status,billing_cycle"],
+    ["PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS", "amount"],
+    ["PLATFORM_ANNOUNCEMENTS_COLUMNS", "id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at"],
+    ["PLATFORM_SETTINGS_COLUMNS", "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"],
+    ["SUPPORT_REPORTS_ADMIN_COLUMNS", "id,tenant_id,user_id,title,description,page_path,app_version,error_code,screenshot_url,status,admin_notes,created_at,updated_at,tenants(business_name),users(name,email,role)"]
+  ];
+  for (const [name, value] of expected) {
+    assert.ok(columns.includes(name) && columns.includes(value), name + " must preserve its explicit column list");
+    assert.ok(routes.includes(name), name + " must be used by superadmin routes");
+  }
+  for (const table of ["platform_billing_records", "platform_announcements", "platform_settings"]) {
+    const match = migration.match(new RegExp("CREATE TABLE IF NOT EXISTS public\\." + table + " \\(([\\s\\S]*?)\\n\\);"));
+    assert.ok(match, "migration definition missing for " + table);
+    for (const name of match[1].matchAll(/^\s*([a-z_]+)\s+(?:uuid|text|numeric|integer|boolean|timestamptz)\b/gm)) {
+      assert.ok(columns.includes(name[1]) || name[1] === "id", "column not represented in explicit constants: " + name[1]);
+    }
+  }
+  assert.doesNotMatch(routes, /\.select\("\*[^"]*"/);
+});

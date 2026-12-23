@@ -40,7 +40,7 @@ No production schema, data, privilege, or Auth setting was changed during this a
 - API rate limits implemented by `consumeRateLimit` are in-memory Worker counters. They are best-effort per isolate and are not a globally shared or durable quota; they must not be treated as the only security boundary.
 - Cloudflare Free WAF provides an additional edge layer. The JalurStok zone has a custom block rule for common non-API probes (`/.env`, `/.git`, WordPress administration/login, and phpMyAdmin); the existing POS rate-limit configuration is maintained separately and is not changed by this PR.
 - Tenant registration, user authentication and Superadmin auth flows are protected by Cloudflare Turnstile (PR #88), in addition to Supabase Auth's project-level rate limits and CAPTCHA settings. Dashboard settings remain operational configuration and should be rechecked after environment changes.
-- Cloudflare security headers include HTTPS enforcement, TLS 1.2 minimum and HSTS. The web app's CSP is currently `Content-Security-Policy-Report-Only`; it reports policy violations but does not yet enforce CSP blocking.
+- Cloudflare security headers include HTTPS enforcement, TLS 1.2 minimum and HSTS. The web app's CSP is configured as an enforcing `Content-Security-Policy`. Before merge, validate the Preview login (Turnstile), Google Fonts, Supabase logo, Kasir/nota, and `/admin` flows, and confirm the browser Console reports zero CSP violations.
 
 ## Verification boundaries
 

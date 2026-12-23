@@ -31,9 +31,9 @@ test("tenant signup maps CAPTCHA and email rate-limit errors to safe messages an
   assert.doesNotMatch(route, /message:\s*signUpError\.message/);
 });
 
-test("CSP remains report-only and Turnstile origins remain explicitly allowed", async () => {
+test("CSP is enforced and Turnstile origins remain explicitly allowed", async () => {
   const headers = await read("apps/web/public/_headers");
-  assert.match(headers, /Content-Security-Policy-Report-Only:/);
-  assert.doesNotMatch(headers, /\n\s*Content-Security-Policy:/);
+  assert.match(headers, /\n\s*Content-Security-Policy:/);
+  assert.doesNotMatch(headers, /Content-Security-Policy-Report-Only:/);
   assert.match(headers, /https:\/\/challenges\.cloudflare\.com/);
 });

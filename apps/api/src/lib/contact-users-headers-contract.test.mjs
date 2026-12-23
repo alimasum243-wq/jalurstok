@@ -31,6 +31,8 @@ test("employee deletion history checks include sales deposit reviewer foreign ke
 test("security headers retain cache rules and permit required browser capabilities and origins", async () => {
   const headers = await read("apps/web/public/_headers");
   assert.match(headers, /^\/\*\n/m);
+  assert.match(headers, /^\s+Content-Security-Policy: default-src 'self';/m);
+  assert.doesNotMatch(headers, /Content-Security-Policy-Report-Only:/);
   assert.match(headers, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
   assert.match(headers, /frame-src https:\/\/challenges\.cloudflare\.com/);
   for (const header of [
@@ -38,7 +40,7 @@ test("security headers retain cache rules and permit required browser capabiliti
     "X-Content-Type-Options: nosniff",
     "Referrer-Policy: strict-origin-when-cross-origin",
     "Permissions-Policy: camera=(self), microphone=(), geolocation=()",
-    "Content-Security-Policy-Report-Only:"
+    "Content-Security-Policy:"
   ]) assert.ok(headers.includes(header), "missing header: " + header);
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
@@ -93,4 +95,22 @@ test("API route console errors never log raw external error messages", async () 
       assert.match(call, /status:/, path + " logs must include the HTTP status");
     }
   }
+});
+
+test("integrity audit summaries are shared by admin and warehouse views", async () => {
+  const [component, admin, warehouse] = await Promise.all([
+    read("apps/web/src/components/IntegrityAuditSummary.tsx"),
+    read("apps/web/src/pages/AdminPage.tsx"),
+    read("apps/web/src/components/WarehouseOperationsView.tsx")
+  ]);
+  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/components\/IntegrityAuditSummary"/);
+  assert.match(warehouse, /import IntegrityAuditSummary from "\.\/IntegrityAuditSummary"/);
+  assert.match(admin, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  assert.match(warehouse, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  for (const label of ["Stok negatif", "HPP negatif", "Selisih ledger vs lokasi", "Duplikat barcode"]) {
+    assert.ok(component.includes(label), "missing Indonesian audit label: " + label);
+  }
+  assert.match(component, /toLocaleString\("id-ID",\s*\{[\s\S]*?dateStyle: "medium"[\s\S]*?timeStyle: "short"/);
+  assert.match(component, /\$\{value\.length\} temuan/);
+  assert.match(component, /"Tidak ada"/);
 });

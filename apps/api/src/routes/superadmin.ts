@@ -5,6 +5,15 @@ import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
 import { redactErrorPath, redactSensitiveText } from "../lib/error-redaction.mjs";
+import {
+  PLATFORM_ANNOUNCEMENTS_COLUMNS,
+  PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS,
+  PLATFORM_BILLING_RECORDS_LIST_COLUMNS,
+  PLATFORM_BILLING_RECORDS_STATUS_COLUMNS,
+  PLATFORM_BILLING_RECORDS_WRITE_COLUMNS,
+  PLATFORM_SETTINGS_COLUMNS,
+  SUPPORT_REPORTS_ADMIN_COLUMNS
+} from "../lib/query-columns";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 superRoutes.use("*", platformAdminMiddleware);
@@ -333,7 +342,7 @@ superRoutes.get("/reports", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_SUPPORT_REPORTS_REQUESTED", undefined, { status: status ?? null });
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
-  let query = admin.from("support_reports").select("*, tenants(business_name), users(name, email, role)").order("created_at", { ascending: false }).limit(200);
+  let query = admin.from("support_reports").select(SUPPORT_REPORTS_ADMIN_COLUMNS).order("created_at", { ascending: false }).limit(200);
   if (status && ["NEW", "IN_PROGRESS", "FIXED", "CLOSED"].includes(status)) query = query.eq("status", status);
   const category = c.req.query("category");
   if (category && ["SUGGESTION", "ISSUE", "UI_UX", "OTHER"].includes(category)) query = query.eq("category", category);
@@ -516,13 +525,13 @@ superRoutes.get("/billing", async c => {
   const auditFailure=await requireAudit(c,"VIEW_PLATFORM_BILLING_REQUESTED",parsed.data.tenant_id,{status:parsed.data.status??null,limit:parsed.data.limit,offset:parsed.data.offset});
   if(auditFailure)return auditFailure;
   const admin=createAdminClient(c.env);
-  let query=admin.from("platform_billing_records").select("id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_at,updated_at,tenants(business_name),subscription_plans(name)",{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
+  let query=admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_LIST_COLUMNS,{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
   if(parsed.data.status)query=query.eq("status",parsed.data.status);
   if(parsed.data.tenant_id)query=query.eq("tenant_id",parsed.data.tenant_id);
   const [{data,error,count},{data:paid,error:paidError},{data:unpaid,error:unpaidError}]=await Promise.all([
     query,
-    admin.from("platform_billing_records").select("amount").eq("status","PAID"),
-    admin.from("platform_billing_records").select("amount").eq("status","UNPAID")
+    admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS).eq("status","PAID"),
+    admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS).eq("status","UNPAID")
   ]);
   if(error||paidError||unpaidError)return c.json({success:false,message:"Gagal memuat tagihan."},500);
   return c.json({success:true,data:{rows:data??[],total:count??0,limit:parsed.data.limit,offset:parsed.data.offset,summary:{
@@ -543,7 +552,7 @@ superRoutes.post("/billing", async c => {
   if(!plan)return c.json({success:false,message:"Paket tidak ditemukan."},404);
   const adminUser=c.get("platformAdmin");
   const values={...parsed.data,created_by:adminUser.id,paid_at:parsed.data.paid_at??(parsed.data.status==="PAID"?new Date().toISOString():null)};
-  const {data,error}=await admin.from("platform_billing_records").insert(values).select("id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at").single();
+  const {data,error}=await admin.from("platform_billing_records").insert(values).select(PLATFORM_BILLING_RECORDS_WRITE_COLUMNS).single();
   if(error)return c.json({success:false,message:"Gagal membuat tagihan."},500);
   if(!(await audit(c,"CREATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id})))return c.json({success:false,message:"Tagihan dibuat tetapi audit gagal."},503);
   return c.json({success:true,data},201);
@@ -555,13 +564,13 @@ superRoutes.patch("/billing/:id", async c => {
   if(auditFailure)return auditFailure;
   const admin=createAdminClient(c.env);
   const {data:current,error:currentError}=await admin.from("platform_billing_records")
-    .select("id,tenant_id,status,billing_cycle").eq("id",id.data).maybeSingle();
+    .select(PLATFORM_BILLING_RECORDS_STATUS_COLUMNS).eq("id",id.data).maybeSingle();
   if(currentError)return c.json({success:false,message:"Gagal memeriksa tagihan."},500);
   if(!current)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
   const {extend_subscription,...patch}=parsed.data;
   const update={...patch,updated_at:new Date().toISOString()};
   if(update.status==="PAID"&&!update.paid_at)Object.assign(update,{paid_at:new Date().toISOString()});
-  const {data,error}=await admin.from("platform_billing_records").update(update).eq("id",id.data).select("id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at").maybeSingle();
+  const {data,error}=await admin.from("platform_billing_records").update(update).eq("id",id.data).select(PLATFORM_BILLING_RECORDS_WRITE_COLUMNS).maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memperbarui tagihan."},500);
   if(!data)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
   let extension:null|{period_end:string;days:number}=null;
@@ -604,13 +613,13 @@ superRoutes.get("/users", async c => {
 });
 superRoutes.get("/announcements",async c=>{
   const auditFailure=await requireAudit(c,"VIEW_PLATFORM_ANNOUNCEMENTS_REQUESTED");if(auditFailure)return auditFailure;
-  const {data,error}=await createAdminClient(c.env).from("platform_announcements").select("id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at").order("created_at",{ascending:false});
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").select(PLATFORM_ANNOUNCEMENTS_COLUMNS).order("created_at",{ascending:false});
   if(error)return c.json({success:false,message:"Gagal memuat pengumuman."},500);return c.json({success:true,data:data??[]});
 });
 superRoutes.post("/announcements",async c=>{
   const parsed=announcementSchema.safeParse(await c.req.json().catch(()=>null));if(!parsed.success)return c.json({success:false,message:"Data pengumuman tidak valid."},400);
   const auditFailure=await requireAudit(c,"CREATE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{severity:parsed.data.severity});if(auditFailure)return auditFailure;
-  const {data,error}=await createAdminClient(c.env).from("platform_announcements").insert({...parsed.data,created_by:c.get("platformAdmin").id}).select("id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at").single();
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").insert({...parsed.data,created_by:c.get("platformAdmin").id}).select(PLATFORM_ANNOUNCEMENTS_COLUMNS).single();
   if(error)return c.json({success:false,message:"Gagal membuat pengumuman."},500);
   if(!(await audit(c,"CREATE_PLATFORM_ANNOUNCEMENT_SUCCEEDED",undefined,{announcement_id:data.id})))return c.json({success:false,message:"Pengumuman dibuat tetapi audit gagal."},503);
   return c.json({success:true,data},201);
@@ -619,7 +628,7 @@ superRoutes.patch("/announcements/:id",async c=>{
   const id=uuidParam.safeParse(c.req.param("id")),parsed=announcementPatchSchema.safeParse(await c.req.json().catch(()=>null));
   if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan pengumuman tidak valid."},400);
   const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_ANNOUNCEMENT_REQUESTED",undefined,{announcement_id:id.data});if(auditFailure)return auditFailure;
-  const {data,error}=await createAdminClient(c.env).from("platform_announcements").update({...parsed.data,updated_at:new Date().toISOString()}).eq("id",id.data).select("id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at").maybeSingle();
+  const {data,error}=await createAdminClient(c.env).from("platform_announcements").update({...parsed.data,updated_at:new Date().toISOString()}).eq("id",id.data).select(PLATFORM_ANNOUNCEMENTS_COLUMNS).maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memperbarui pengumuman."},500);if(!data)return c.json({success:false,message:"Pengumuman tidak ditemukan."},404);
   if(!(await audit(c,"UPDATE_PLATFORM_ANNOUNCEMENT_SUCCEEDED",undefined,{announcement_id:id.data})))return c.json({success:false,message:"Pengumuman berubah tetapi audit gagal."},503);
   return c.json({success:true,data});
@@ -634,7 +643,7 @@ superRoutes.delete("/announcements/:id",async c=>{
 });
 superRoutes.get("/settings",async c=>{
   const auditFailure=await requireAudit(c,"VIEW_PLATFORM_SETTINGS_REQUESTED");if(auditFailure)return auditFailure;
-  const {data,error}=await createAdminClient(c.env).from("platform_settings").select("id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at").limit(1).maybeSingle();
+  const {data,error}=await createAdminClient(c.env).from("platform_settings").select(PLATFORM_SETTINGS_COLUMNS).limit(1).maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memuat pengaturan platform."},500);return c.json({success:true,data});
 });
 superRoutes.patch("/settings",async c=>{
@@ -643,8 +652,8 @@ superRoutes.patch("/settings",async c=>{
   const admin=createAdminClient(c.env),actor=c.get("platformAdmin").id;
   const {data:existing,error:readError}=await admin.from("platform_settings").select("id").limit(1).maybeSingle();
   if(readError)return c.json({success:false,message:"Gagal membaca pengaturan platform."},500);
-  const result=existing?await admin.from("platform_settings").update({...parsed.data,updated_by:actor,updated_at:new Date().toISOString()}).eq("id",existing.id).select("id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at").single()
-    :await admin.from("platform_settings").insert({...parsed.data,updated_by:actor}).select("id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at").single();
+  const result=existing?await admin.from("platform_settings").update({...parsed.data,updated_by:actor,updated_at:new Date().toISOString()}).eq("id",existing.id).select(PLATFORM_SETTINGS_COLUMNS).single()
+    :await admin.from("platform_settings").insert({...parsed.data,updated_by:actor}).select(PLATFORM_SETTINGS_COLUMNS).single();
   if(result.error)return c.json({success:false,message:"Gagal menyimpan pengaturan platform."},500);
   if(!(await audit(c,"UPDATE_PLATFORM_SETTINGS_SUCCEEDED",undefined,{fields:Object.keys(parsed.data)})))return c.json({success:false,message:"Pengaturan tersimpan tetapi audit gagal."},503);
   return c.json({success:true,data:result.data});

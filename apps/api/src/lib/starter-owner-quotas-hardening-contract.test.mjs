@@ -31,13 +31,19 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
 });
 
 test("Superadmin platform table queries use schema-verified explicit columns", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
-  assert.doesNotMatch(source, /\.select\(\s*["']\*["']\s*\)/);
+  const [source, columns] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/lib/query-columns.ts")
+  ]);
+  assert.doesNotMatch(source, /\.select\(\s*["']\*[^"']*["']\s*\)/);
   for (const column of [
     "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at",
     "id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at",
     "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"
-  ]) assert.ok(source.includes(column), "missing explicit projection: " + column);
+  ]) assert.ok(columns.includes(column), "missing explicit projection: " + column);
+  for (const name of ["PLATFORM_BILLING_RECORDS_WRITE_COLUMNS", "PLATFORM_ANNOUNCEMENTS_COLUMNS", "PLATFORM_SETTINGS_COLUMNS"]) {
+    assert.ok(source.includes(name), "superadmin must use " + name);
+  }
 });
 
 test("platform admin middleware never returns database error codes to clients", async () => {
