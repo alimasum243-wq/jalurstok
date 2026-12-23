@@ -74,7 +74,7 @@ routes.post("/", async (c) => {
     const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
     if (rollbackError) console.error("Failed to roll back employee auth user");
     if (error?.message.includes("QUOTA_EXCEEDED_STAFF")) {
-      const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)?.[1]);
+      const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
       return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk menambah tim." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk menambah tim." }, 403);
     }
     return c.json({ success: false, message: "Gagal menyimpan profil karyawan; akun autentikasi dibatalkan." }, 500);
@@ -235,7 +235,7 @@ routes.patch("/:id", async (c) => {
         if (rollbackError) console.error("Failed to roll back employee auth email after profile update failure");
       }
       if (error.message.includes("QUOTA_EXCEEDED_STAFF")) {
-        const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)?.[1]);
+        const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
         return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk mengaktifkan staf ini." }, 403);
       }
       return c.json({ success: false, message: changesEmail ? "Profil gagal diperbarui. Email autentikasi dikembalikan ke alamat sebelumnya." : password ? "Kata sandi telah diubah, tetapi profil gagal diperbarui. Muat ulang data sebelum mencoba kembali." : "Gagal memperbarui akun." }, 500);
