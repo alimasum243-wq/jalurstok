@@ -110,7 +110,8 @@ routes.get("/owner/summary", async (c) => {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
   const summary = data as Record<string, unknown>;
-  try {
+  if (c.req.query("include_stock_counts") !== "false") {
+    try {
     const admin = createAdminClient(c.env);
     const pageSize = 1000;
     const products: Array<{ id: string; min_stock: number | null }> = [];
@@ -148,10 +149,11 @@ routes.get("/owner/summary", async (c) => {
       const minimum = Number(product.min_stock ?? 0);
       return count + (stock <= (minimum > 0 ? minimum : 5) ? 1 : 0);
     }, 0);
-  } catch {
-    console.error("Owner dashboard stock summary enrichment failed");
-    summary.total_active_products = null;
-    summary.low_stock_count = null;
+    } catch {
+      console.error("Owner dashboard stock summary enrichment failed");
+      summary.total_active_products = null;
+      summary.low_stock_count = null;
+    }
   }
   return c.json({ success: true, data: summary });
 });
