@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
-import { parseQris } from "../lib/qris-emv.mjs";
+import { parseQris } from "../lib/qris-emv";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const BUCKET = "tenant-logos";
