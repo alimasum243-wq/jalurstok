@@ -78,12 +78,15 @@ function buildMatrix(version,codewords,remainderBits){
       set(x,y,dark);
     }
   };
+  // Finder patterns and separators must be reserved before alignment patterns.
   finder(0,0);finder(n-7,0);finder(0,n-7);
-  for(let i=8;i<n-8;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
+  // Alignment patterns overlap only the three finder-pattern regions.
   for(const cy of QR_ALIGNMENT_CENTERS[version-1])for(const cx of QR_ALIGNMENT_CENTERS[version-1]){
-    if(functions[cy][cx])continue;
+    if((cx<=8&&cy<=8)||(cx>=n-9&&cy<=8)||(cx<=8&&cy>=n-9))continue;
     for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
   }
+  // Timing patterns are drawn after alignment patterns; shared modules agree.
+  for(let i=8;i<n-8;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
   const format=(mask)=>{
     const bits=formatInformation(mask);
     for(let i=0;i<=5;i++)set(8,i,(bits>>>i)&1);
