@@ -96,7 +96,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
         showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits") : Promise.resolve(null),
-        apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd)),
+        apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd) + "&include_stock_counts=false"),
         apiFetch<{ data: Product[] }>("/api/products?limit=1000"),
         apiFetch<{ data: Array<{ product_id: string; quantity: number; location: { type: string } | null }> }>("/api/inventory/balances")
       ]);
