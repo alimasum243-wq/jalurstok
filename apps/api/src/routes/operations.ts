@@ -109,9 +109,8 @@ routes.get("/owner/summary", async (c) => {
 });
 
 routes.get("/owner/expenses", async (c) => {
-  const { user, subscription } = c.get("auth");
+  const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
