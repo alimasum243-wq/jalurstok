@@ -12,7 +12,7 @@ BEGIN
     ALTER TABLE public.tenants ADD CONSTRAINT tenants_qris_payload_format_check
       CHECK (qris_payload IS NULL OR (pg_catalog.char_length(qris_payload) <= 1000 AND qris_payload LIKE '000201%')) NOT VALID;
   END IF;
-END
+END;
 $migration$;
 CREATE OR REPLACE FUNCTION public.get_auth_context_v1(p_user_id UUID)
 RETURNS JSONB
