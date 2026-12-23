@@ -3,6 +3,7 @@ import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Wa
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { labelRole, labelSubscription, labelPlan } from "./lib/labels";
+import { canAccess } from "./lib/entitlements";
 import { openWhatsAppRenewal } from "./lib/whatsapp";
 import AuthPage from "./pages/AuthPage";
 import LandingPage from "./pages/LandingPage";
@@ -151,10 +152,10 @@ export default function App() {
         const salesFeaturesEnabled = result.data.data.subscription?.plan?.allow_stock_transfer === true;
         const allowedTabs = allowedTabsForRole(result.data.data.user.role, salesFeaturesEnabled);
         const savedTab = readSavedTab(allowedTabs);
-        const starterSoloOwner = result.data.data.user.role === "OWNER" && (!salesFeaturesEnabled || result.data.data.subscription?.plan?.max_staff === 0);
+        const teamActivitiesEnabled = canAccess(result.data.data.subscription?.plan, result.data.data.user.role, "team_activities");
         const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
         setTab(savedTab && allowedTabs.includes(savedTab) ? savedTab : fallbackTab);
-        if (starterSoloOwner && savedTab === "ACT") setTab("HOME");
+        if (!teamActivitiesEnabled && savedTab === "ACT") setTab("HOME");
         initialTabAppliedRef.current = true;
       }
     } catch(error) {
