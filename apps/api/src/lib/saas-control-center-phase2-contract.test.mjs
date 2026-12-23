@@ -100,5 +100,5 @@ test("platform query column constants match the SaaS migration and are used by s
       assert.ok(columns.includes(name[1]) || name[1] === "id", "column not represented in explicit constants: " + name[1]);
     }
   }
-  assert.doesNotMatch(routes, /\.select\("\*"/);
+  assert.doesNotMatch(routes, /\.select\("\*[^"]*"/);
 });
