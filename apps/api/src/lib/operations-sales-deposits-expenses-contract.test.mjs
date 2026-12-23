@@ -34,7 +34,7 @@ test("owner expense correction routes validate data, scope mutations to tenant, 
   const patch = source.slice(patchStart, deleteStart);
   const remove = source.slice(deleteStart, salesStockStart);
   for (const route of [patch, remove]) {
-    assert.match(route, /user\.role !== "OWNER"/);
+    assert.match(route, /canAccess\(subscription\.plan, user\.role, "owner_expenses"\)/);
     assert.match(route, /\.eq\("id", c\.req\.param\("id"\)\)\.eq\("tenant_id", user\.tenant_id\)/);
     assert.match(route, /writeTenantAuditLog/);
     assert.match(route, /tenantId: user\.tenant_id/);
