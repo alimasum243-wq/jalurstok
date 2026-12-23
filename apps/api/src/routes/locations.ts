@@ -104,6 +104,12 @@ locationRoutes.post("/", async (c) => {
     .select("id,tenant_id,name,type,is_locked,created_at")
     .single();
 
+  if (error?.message.includes("QUOTA_EXCEEDED_WAREHOUSES")) {
+    return c.json({ success: false, message: "Kuota Gudang paket Anda sudah penuh." }, 403);
+  }
+  if (error?.message.includes("QUOTA_EXCEEDED_SALES_OR_STORES")) {
+    return c.json({ success: false, message: "Kuota Toko/Sales paket Anda sudah penuh." }, 403);
+  }
   if (error) {
     return c.json({ success: false, message: "Gagal menambah lokasi." }, 500);
   }
@@ -140,6 +146,12 @@ locationRoutes.patch("/:id", async (c) => {
 
   const { data, error } = await admin.from("locations").update(parsed.data)
     .eq("id", id.data).eq("tenant_id", user.tenant_id).select("id,tenant_id,name,type,is_locked,created_at").single();
+  if (error?.message.includes("QUOTA_EXCEEDED_WAREHOUSES")) {
+    return c.json({ success: false, message: "Kuota Gudang paket Anda sudah penuh." }, 403);
+  }
+  if (error?.message.includes("QUOTA_EXCEEDED_SALES_OR_STORES")) {
+    return c.json({ success: false, message: "Kuota Toko/Sales paket Anda sudah penuh." }, 403);
+  }
   if (error || !data) return c.json({ success: false, message: "Gagal memperbarui lokasi." }, 500);
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "LOCATION_UPDATED", entityType: "location", entityId: data.id, summary: "Lokasi diperbarui: " + data.name, metadata: { name_changed: parsed.data.name !== undefined && parsed.data.name !== current.name, type_changed: parsed.data.type !== undefined && parsed.data.type !== current.type } }))) return c.json({ success: false, message: "Lokasi diperbarui, tetapi audit gagal dicatat." }, 503);
   return c.json({ success: true, data });
