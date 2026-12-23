@@ -430,6 +430,19 @@ superRoutes.patch("/tenants/:id/suspend", async (c) => {
 
 
 const uuidParam = z.string().uuid();
+
+superRoutes.get("/tenants/:id/integrity-audit", async (c) => {
+  const id = uuidParam.safeParse(c.req.param("id"));
+  if (!id.success) return c.json({ success: false, message: "ID usaha tidak valid." }, 400);
+  const auditFailure = await requireAudit(c, "VIEW_TENANT_INTEGRITY_AUDIT_REQUESTED", id.data);
+  if (auditFailure) return auditFailure;
+  const { data, error } = await createAdminClient(c.env).rpc("inventory_integrity_audit_v1", { p_tenant_id: id.data });
+  if (error || !data) {
+    console.error("Tenant inventory integrity audit RPC failed");
+    return c.json({ success: false, message: "Gagal menjalankan pemeriksaan integritas stok." }, 500);
+  }
+  return c.json({ success: true, data });
+});
 const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0)

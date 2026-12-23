@@ -274,7 +274,8 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
   assert.match(source, /allTrendDaysEmpty = lastSevenDays\.every\(day => day\.revenue === 0\)/);
   assert.match(source, /Grafik akan terisi otomatis setelah transaksi pertama/);
   assert.match(source, /Stok Aman/);
-  assert.match(source, /Semua produk berada di atas batas minimal \(stok > 5\) · Buka Stok/);
+  assert.match(source, /Semua produk berada di atas batas minimal · Buka Stok/);
+  assert.ok(source.includes("batas stok minimum (≤ 5 jika belum diatur)"));
   assert.match(source, /Produk Terlaris/);
   assert.ok(source.indexOf("Dasbor") < source.indexOf('["today","Hari Ini"]'));
   assert.ok(source.indexOf('["today","Hari Ini"]') < source.indexOf(">Laba Usaha</h2>"));

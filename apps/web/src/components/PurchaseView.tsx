@@ -13,7 +13,7 @@ type Purchase = { id:string; supplier_invoice:string|null; total_cost:number; cr
 type Api<T> = { data?:T; message?:string };
 const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
 
-export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null}){
+export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null;prefillItems?:Array<{product_id:string;qty:number}>|null}){
  const [locations,setLocations]=useState<Location[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);
@@ -52,7 +52,7 @@ export default function PurchaseView({open,onClose,onSaved,prefill}:{open:boolea
   setLocationId(current=>current||activeLocations[0]?.id||"");
  }
  useEffect(()=>{if(open){setError("");void load().catch(e=>setError(e instanceof Error?e.message:"Gagal memuat pembelian."));}},[open]);
- useEffect(()=>{if(open&&prefill){setMode("po");setItems([{product_id:prefill.product_id,qty_input:String(prefill.qty),use_purchase_unit:false,unit_cost:""}]);}},[open,prefill?.product_id,prefill?.qty]);
+ useEffect(()=>{if(!open)return;if(prefillItems?.length){setMode("po");setItems(prefillItems.filter(item=>item.product_id&&Number.isFinite(item.qty)&&item.qty>0).map(item=>({product_id:item.product_id,qty_input:String(item.qty),use_purchase_unit:false,unit_cost:""})));}else if(prefill){setMode("po");setItems([{product_id:prefill.product_id,qty_input:String(prefill.qty),use_purchase_unit:false,unit_cost:""}]);}},[open,prefill?.product_id,prefill?.qty,prefillItems]);
  const estimated=useMemo(()=>items.reduce((sum,item)=>sum+(item.unit_cost.trim()?Number(item.qty_input)*Number(item.unit_cost):0),0),[items]);
  function update(index:number,patch:Partial<PurchaseItem>){setItems(current=>current.map((item,i)=>i===index?{...item,...patch}:item));}
  async function addSupplier(){

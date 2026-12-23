@@ -27,7 +27,7 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
   assert.match(app, /max_sales_or_stores\?: number \| null/);
   assert.match(dashboard, /showSalesFeatures\?"Karyawan":"Identitas Usaha"/);
   assert.match(dashboard, /showSalesFeatures\?"Tim":"Profil & Logo"/);
-  assert.match(dashboard, /Katalog: \{products\.length\} \/ \{maxProducts\} produk/);
+  assert.ok(dashboard.includes("Katalog: {totalActiveProducts}"));
 });
 
 test("Superadmin platform table queries use schema-verified explicit columns", async () => {

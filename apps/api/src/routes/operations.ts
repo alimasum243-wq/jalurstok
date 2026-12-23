@@ -41,9 +41,13 @@ routes.get("/audit-logs", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin.from("tenant_audit_logs")
+  const action = c.req.query("action");
+  if (action && !/^[A-Z0-9_]{1,100}$/.test(action)) return c.json({ success: false, message: "Filter aktivitas tidak valid." }, 400);
+  let query = admin.from("tenant_audit_logs")
     .select("id,tenant_id,actor_user_id,action,entity_type,entity_id,summary,metadata,created_at")
-    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+    .eq("tenant_id", user.tenant_id);
+  if (action) query = query.eq("action", action);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
   const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
   const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
@@ -73,7 +77,7 @@ routes.get("/owner/insights", async (c) => {
 });
 
 routes.get("/owner/summary", async (c) => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const fromValue = c.req.query("from");
   const toValue = c.req.query("to");
@@ -105,7 +109,53 @@ routes.get("/owner/summary", async (c) => {
     console.error("Owner dashboard summary RPC failed", { code: error?.code ?? "empty_result" });
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
-  return c.json({ success: true, data: data as Record<string, unknown> });
+  const summary = data as Record<string, unknown>;
+  if (c.req.query("include_stock_counts") !== "false") {
+    try {
+    const admin = createAdminClient(c.env);
+    const pageSize = 1000;
+    const products: Array<{ id: string; min_stock: number | null }> = [];
+    let totalActiveProducts = 0;
+    for (let offset = 0; ; offset += pageSize) {
+      const result = await admin.from("products").select("id,min_stock", { count: offset === 0 ? "exact" : undefined })
+        .eq("tenant_id", user.tenant_id).eq("is_active", true).order("id").range(offset, offset + pageSize - 1);
+      if (result.error) throw new Error("active_products_query_failed");
+      if (offset === 0) totalActiveProducts = result.count ?? result.data?.length ?? 0;
+      const rows = result.data ?? [];
+      products.push(...rows);
+      if (rows.length < pageSize) break;
+    }
+    const stockRows = await queryInBatches(products.map(product => product.id), async ids => {
+      const rows: Array<{ product_id: string; quantity: number; location: unknown }> = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await admin.from("location_stocks").select("product_id,quantity,location:locations(type)")
+          .eq("tenant_id", user.tenant_id).in("product_id", ids).order("id").range(offset, offset + pageSize - 1);
+        if (result.error) return { data: [], error: result.error };
+        rows.push(...(result.data ?? []));
+        if ((result.data ?? []).length < pageSize) break;
+      }
+      return { data: rows, error: null };
+    });
+    if (stockRows.error) throw new Error("location_stocks_query_failed");
+    const totals = new Map<string, number>();
+    for (const row of stockRows.data ?? []) {
+      const location = Array.isArray(row.location) ? row.location[0] : row.location;
+      if (subscription.plan?.allow_stock_transfer !== true && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
+      totals.set(row.product_id, (totals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
+    }
+    summary.total_active_products = totalActiveProducts;
+    summary.low_stock_count = products.reduce((count, product) => {
+      const stock = totals.get(product.id) ?? 0;
+      const minimum = Number(product.min_stock ?? 0);
+      return count + (stock <= (minimum > 0 ? minimum : 5) ? 1 : 0);
+    }, 0);
+    } catch {
+      console.error("Owner dashboard stock summary enrichment failed");
+      summary.total_active_products = null;
+      summary.low_stock_count = null;
+    }
+  }
+  return c.json({ success: true, data: summary });
 });
 
 routes.get("/owner/expenses", async (c) => {

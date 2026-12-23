@@ -74,6 +74,8 @@ export default function AdminPage(){
   const [draft,setDraft]=useState<SubscriptionDraft>({plan_id:"STARTER",status:"TRIALING",billing_cycle:"MONTHLY",end_date:""});
   const [newFeedbackCount,setNewFeedbackCount]=useState(0);
   const [confirmDeleteName,setConfirmDeleteName]=useState("");
+  const [integrityAudit,setIntegrityAudit]=useState<Record<string,unknown>|null>(null);
+  const [integrityAuditLoading,setIntegrityAuditLoading]=useState(false);
 
   const loadTenants=useCallback(async(offset=0)=>{
     const result=await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants?limit="+TENANT_PAGE_SIZE+"&offset="+offset);
@@ -159,7 +161,7 @@ export default function AdminPage(){
     await supabase.auth.signOut();setAdmin(null);setTenants([]);setDashboardData(null);setAuditRows([]);setAuditTotal(0);setSystemData(null);setPassword("");setManageTenantId(null);setActiveTab("dashboard");
   }
   async function openManage(tenant:AdminTenant){
-    setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");
+    setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");setIntegrityAudit(null);
     const sub=tenant.tenant_subscriptions?.[0];
     setDraft({plan_id:sub?.plan_id??"STARTER",status:sub?.status??"TRIALING",billing_cycle:sub?.billing_cycle??"MONTHLY",end_date:sub?.current_period_end?new Date(sub.current_period_end).toISOString().slice(0,10):""});
     setTenantUsers([]);setUsersLoading(true);
@@ -167,6 +169,17 @@ export default function AdminPage(){
     catch(cause){setError(cause instanceof Error?cause.message:"Gagal memuat akun staf.");}
     finally{setUsersLoading(false);}
   }
+  async function runTenantIntegrityAudit(){
+    if(!selectedTenant)return;
+    setIntegrityAuditLoading(true);setError("");setIntegrityAudit(null);
+    try{
+      const result=await apiFetch<ApiResponse<Record<string,unknown>>>("/api/superadmin/tenants/"+selectedTenant.id+"/integrity-audit");
+      if(!result.ok)throw new Error(result.data?.message||"Gagal menjalankan pemeriksaan integritas stok.");
+      setIntegrityAudit(result.data.data);
+    }catch(cause){setError(cause instanceof Error?cause.message:"Gagal menjalankan pemeriksaan integritas stok.");}
+    finally{setIntegrityAuditLoading(false);}
+  }
+
   async function saveSubscription(extra:{extend_days?:number;current_period_end?:string}={}){
     if(!selectedTenant)return;
     setLoading(true);setError("");setNotice("");
@@ -303,6 +316,7 @@ export default function AdminPage(){
       <header className="mb-4 flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Pengaturan tenant</p><h2 id="manage-tenant-title" className="mt-1 text-xl font-bold text-[#102b5c]">{selectedTenant.business_name}</h2><p className="mt-1 text-sm text-slate-500">{selectedTenant.owner?.name??"Pemilik belum tersedia"} · {selectedTenant.owner?.email??"—"}</p></div></header>
       {error&&<p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{notice&&<p role="status" className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
       <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">Nomor telepon usaha</p>{buildWhatsAppContactUrl(selectedTenant.phone??selectedTenant.owner?.phone)&&<p className="mt-1 text-sm font-semibold text-slate-800">{selectedTenant.phone??selectedTenant.owner?.phone}</p>}{buildWhatsAppContactUrl(selectedTenant.phone??selectedTenant.owner?.phone,`Halo pemilik ${selectedTenant.business_name}, saya dari tim JalurStok.`)?<a href={buildWhatsAppContactUrl(selectedTenant.phone??selectedTenant.owner?.phone,`Halo pemilik ${selectedTenant.business_name}, saya dari tim JalurStok.`)!} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#0D9488] px-3 text-sm font-bold text-white"><MessageCircleIcon size={16}/>Hubungi via WhatsApp</a>:<p className="mt-1 text-xs text-slate-500">Nomor telepon belum diisi</p>}</div>
+      <section className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-slate-900">Integritas Persediaan</h3><p className="text-xs text-slate-500">Pemeriksaan dijalankan hanya saat diminta.</p></div><button type="button" disabled={integrityAuditLoading} onClick={()=>void runTenantIntegrityAudit()} className="min-h-10 rounded-lg bg-[#102b5c] px-3 text-xs font-bold text-white disabled:opacity-50">{integrityAuditLoading?"Memeriksa...":"Cek Integritas Stok"}</button></div>{integrityAudit&&<div className="mt-3 grid gap-2 sm:grid-cols-2">{Object.entries(integrityAudit).map(([key,value])=><article key={key} className="rounded-lg border border-slate-200 bg-white p-2"><p className="text-xs text-slate-500">{({negative_stock_count:"Stok negatif",negative_cost_count:"HPP negatif",ledger_drift_count:"Selisih ledger vs lokasi",duplicate_active_barcodes_count:"Duplikat barcode",open_pos_over_7_days_count:"PO terbuka lebih dari 7 hari",legacy_zero_qty_damaged_ledger_count:"Barang rusak bernilai nol",ledger_drift_sample:"Contoh selisih ledger",duplicate_active_barcodes_sample:"Contoh barcode duplikat"} as Record<string,string>)[key]??key.replace(/_/g," ")}</p><p className="mt-1 break-words text-sm font-bold text-slate-900">{key==="checked_at"&&value?new Date(String(value)).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):Array.isArray(value)?(value.length?`${value.length} temuan`:"Tidak ada"):value&&typeof value==="object"?JSON.stringify(value):String(value??"—")}</p></article>)}</div>}</section>
       <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-xs font-bold text-slate-600">Paket<select value={draft.plan_id} onChange={event=>setDraft(current=>({...current,plan_id:event.target.value}))} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"><option value="STARTER">Starter</option><option value="SALES_PRO">Sales Pro</option><option value="WHOLESALE">Wholesale</option></select></label><label className="space-y-1 text-xs font-bold text-slate-600">Status Langganan<select value={draft.status} onChange={event=>setDraft(current=>({...current,status:event.target.value}))} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"><option value="TRIALING">Trial</option><option value="ACTIVE">Aktif</option><option value="PAST_DUE">Tertunggak</option><option value="CANCELED">Dibatalkan</option></select></label><label className="space-y-1 text-xs font-bold text-slate-600">Siklus Tagihan<select value={draft.billing_cycle} onChange={event=>setDraft(current=>({...current,billing_cycle:event.target.value}))} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"><option value="MONTHLY">Bulanan</option><option value="YEARLY">Tahunan</option></select></label><label className="space-y-1 text-xs font-bold text-slate-600">Tanggal Berakhir<input type="date" value={draft.end_date} onChange={event=>setDraft(current=>({...current,end_date:event.target.value}))} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"/></label></div>
       <button type="button" disabled={loading} onClick={()=>void saveSubscription(draft.end_date?{current_period_end:new Date(draft.end_date+"T23:59:59+07:00").toISOString()}: {})} className="mt-3 min-h-11 w-full rounded-xl bg-[#102b5c] text-sm font-bold text-white disabled:opacity-50">Simpan Paket & Status</button>
       <div className="mt-4 space-y-2"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Perpanjangan Cepat</p><div className="grid grid-cols-3 gap-2">{[14,30,365].map(days=><button key={days} type="button" disabled={loading} onClick={()=>void saveSubscription({extend_days:days})} className="min-h-11 rounded-xl border border-slate-200 text-sm font-bold text-[#102b5c] hover:bg-slate-50">+{days} hari</button>)}</div></div>
