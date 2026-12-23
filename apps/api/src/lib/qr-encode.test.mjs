@@ -112,7 +112,8 @@ test("V1-V26 reserve exactly total codewords plus the ISO remainder bits", () =>
 test("V7 and V10 alignment patterns on timing axes are fully drawn", () => {
   for (const [version, payloadLength, centers] of [
     [7, 110, [[6, 22], [22, 6]]],
-    [10, 200, [[6, 30], [30, 6]]]
+    [10, 200, [[6, 28], [28, 6]]],
+    [11, 220, [[6, 30], [30, 6]]]
   ]) {
     const matrix = encodeQrCode("A".repeat(payloadLength)).modules;
     for (const [cx, cy] of centers) {
