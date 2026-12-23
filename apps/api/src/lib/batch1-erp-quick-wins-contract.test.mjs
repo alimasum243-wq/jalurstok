@@ -56,9 +56,10 @@ test("owner integrity audit is on-demand and admin tenant detail exposes an on-d
 });
 
 test("smart buttons filter low stock and voided transactions and expose reset actions", async () => {
-  const [app, owner, audit, warehouse] = await Promise.all([
+  const [app, owner, audit, warehouse, admin] = await Promise.all([
     read("apps/web/src/App.tsx"), read("apps/web/src/components/OwnerDashboard.tsx"),
-    read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx")
+    read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx"),
+    read("apps/web/src/pages/AdminPage.tsx")
   ]);
   assert.match(owner, /onNavigate\("WOPS_LOW_STOCK"\)/);
   assert.match(owner, /onNavigate\("WOPS"\)/);
