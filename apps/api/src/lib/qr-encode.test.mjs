@@ -109,7 +109,8 @@ test("V1-V26 reserve exactly total codewords plus the ISO remainder bits", () =>
   }
 });
 
-test("V7 and V10 alignment patterns on timing axes are fully drawn", () => {
+test("V7, V10, and V11 alignment patterns on timing axes are fully drawn", () => {
+  // ISO/IEC 18004 centers: V7=22, V10=28, V11=30.
   for (const [version, payloadLength, centers] of [
     [7, 110, [[6, 22], [22, 6]]],
     [10, 200, [[6, 28], [28, 6]]],
