@@ -86,7 +86,8 @@ test("platform query column constants match the SaaS migration and are used by s
     ["PLATFORM_BILLING_RECORDS_STATUS_COLUMNS", "id,tenant_id,status,billing_cycle"],
     ["PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS", "amount"],
     ["PLATFORM_ANNOUNCEMENTS_COLUMNS", "id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at"],
-    ["PLATFORM_SETTINGS_COLUMNS", "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"]
+    ["PLATFORM_SETTINGS_COLUMNS", "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"],
+    ["SUPPORT_REPORTS_ADMIN_COLUMNS", "id,tenant_id,user_id,title,description,page_path,app_version,error_code,screenshot_url,status,admin_notes,created_at,updated_at,tenants(business_name),users(name,email,role)"]
   ];
   for (const [name, value] of expected) {
     assert.ok(columns.includes(name + ' = "' + value + '"'), name + " must preserve its explicit column list");
