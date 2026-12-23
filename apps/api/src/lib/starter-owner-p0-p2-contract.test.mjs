@@ -11,10 +11,10 @@ test("Owner expenses GET is available on Starter without changing Sales stock-tr
   const source = await read("apps/api/src/routes/operations.ts");
   const expenses = source.match(/routes\.get\("\/owner\/expenses",[\s\S]*?\n\}\);/)?.[0] ?? "";
   assert.ok(expenses, "GET /owner/expenses route must exist");
-  assert.match(expenses, /const \{ user \} = c\.get\("auth"\)/);
-  assert.doesNotMatch(expenses, /subscription|allow_stock_transfer/);
-  assert.match(source, /routes\.get\("\/sales-stock",[\s\S]*?subscription\.plan\?\.allow_stock_transfer !== true/);
-  assert.match(source, /routes\.get\("\/sales-deposits",[\s\S]*?subscription\.plan\?\.allow_stock_transfer !== true/);
+  assert.match(expenses, /const \{ user, subscription \} = c\.get\("auth"\)/);
+  assert.doesNotMatch(expenses, /canAccess\(subscription\.plan, user\.role, "owner_expenses"\)/);
+  assert.match(source, /routes\.get\("\/sales-stock",[\s\S]*?canAccess\(subscription\.plan, user\.role, "sales_module"\)/);
+  assert.match(source, /routes\.get\("\/sales-deposits",[\s\S]*?canAccess\(subscription\.plan, user\.role, "sales_module"\)/);
 });
 
 test("Owner dashboard loads summary and expenses independently and never invents zero transaction counts", async () => {
@@ -28,10 +28,10 @@ test("Owner dashboard loads summary and expenses independently and never invents
 
 test("Starter solo hides team activity navigation and direct ACT links fall back safely", async () => {
   const source = await read("apps/web/src/App.tsx");
-  assert.match(source, /starterSoloOwner\s*=\s*result\.data\.data\.user\.role === "OWNER" && \(!salesFeaturesEnabled \|\| result\.data\.data\.subscription\?\.plan\?\.max_staff === 0\)/);
-  assert.match(source, /if \(starterSoloOwner && savedTab === "ACT"\) setTab\("HOME"\)/);
-  assert.match(source, /\{!starterSoloOwner&&<button type="button" role="menuitem"[\s\S]*?Aktivitas<\/button>\}/);
-  assert.match(source, /tab==="ACT"&&starterSoloOwner[\s\S]*?Upgrade via WhatsApp/);
+  assert.match(source, /teamActivitiesEnabled\s*=\s*canAccess\(result\.data\.data\.subscription\?\.plan, result\.data\.data\.user\.role, "team_activities"\)/);
+  assert.match(source, /if \(!teamActivitiesEnabled && savedTab === "ACT"\) setTab\("HOME"\)/);
+  assert.match(source, /\{!!teamActivitiesEnabled&&<button type="button" role="menuitem"[\s\S]*?Aktivitas<\/button>\}/);
+  assert.match(source, /tab==="ACT"&&!teamActivitiesEnabled[\s\S]*?Upgrade via WhatsApp/);
   assert.match(source, /salesFeaturesEnabled=\{salesFeaturesEnabled\}/);
 });
 
