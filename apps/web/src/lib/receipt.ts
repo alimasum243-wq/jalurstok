@@ -12,6 +12,7 @@ const dateWib = (value: string) => {
   return new Intl.DateTimeFormat("id-ID", {dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(date) + " WIB";
 };
 import { createVerifiedBadgePng, VERIFIED_BADGE_SVG, VERIFIED_BADGE_THERMAL_SVG } from "./verified-badge";
+import { labelPayment } from "./labels";
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
@@ -75,7 +76,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   y+=1;doc.setFillColor("#eff6ff");doc.roundedRect(M,y,C,15,1.5,1.5,"F");
   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor("#102b5c");doc.text("TOTAL AKHIR",M+3,y+5.5);
   doc.setFontSize(12);doc.text(money(data.total),W-M-3,y+11,{align:"right"});y+=19;
-  pair("Pembayaran",data.payment==="CASH"?"Tunai":"Non-Tunai");
+  pair("Pembayaran",labelPayment(data.payment));
   if(data.payment==="CASH"&&data.cashReceived!=null)pair("Uang diterima",money(data.cashReceived));
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
