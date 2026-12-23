@@ -2,9 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { encodeQrCode, QR_BLOCK_TABLE, QR_ALIGNMENT_CENTERS, formatInformation, versionInformation } from "./qr-encode.mjs";
+const EXPECTED_ALIGNMENT = [[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114]];
 
 test("V1-V26 ECC M block table totals match total codewords",()=>{
   assert.equal(QR_BLOCK_TABLE.length,26);
+  assert.deepEqual(QR_ALIGNMENT_CENTERS, EXPECTED_ALIGNMENT);
   for(const [index,[total,ec,g1,d1,g2,d2]] of QR_BLOCK_TABLE.entries()){
     const blocks=g1+g2,data=g1*d1+g2*d2;
     assert.equal(data+blocks*ec,total,"version "+(index+1));
