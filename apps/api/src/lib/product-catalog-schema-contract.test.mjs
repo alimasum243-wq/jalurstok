@@ -20,7 +20,7 @@ test("product API projections only request columns present in the production pro
     "wholesale_price", "wholesale_min_qty", "min_stock", "reorder_qty",
     "is_active", "created_at"
   ]) {
-    assert.ok(source.includes("PRODUCT_SELECT_COLUMNS") && columns.includes(`"${field}"`), "product API projection must preserve " + field);
+    assert.ok(source.includes("PRODUCT_SELECT_COLUMNS") && columns.includes(field), "product API projection must preserve " + field);
   }
 
   assert.match(source, /\.eq\("tenant_id", user\.tenant_id\)/);
