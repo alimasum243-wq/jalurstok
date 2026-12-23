@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+
+test("owner summary enriches paginated active products and low stock without failing financial summary", async () => {
+  const source = await read("apps/api/src/routes/operations.ts");
+  const endpoint = source.slice(source.indexOf('routes.get("/owner/summary"'), source.indexOf('routes.get("/owner/expenses"'));
+  assert.match(endpoint, /\.eq\("is_active", true\)/);
+  assert.match(endpoint, /\.range\(offset, offset \+ pageSize - 1\)/);
+  assert.match(endpoint, /count: offset === 0 \? "exact"/);
+  assert.match(endpoint, /summary\.total_active_products = totalActiveProducts/);
+  assert.match(endpoint, /summary\.low_stock_count = products\.reduce/);
+  assert.match(endpoint, /minimum > 0 \? minimum : 5/);
+  assert.match(endpoint, /stock <=/);
+  assert.match(endpoint, /catch \{/);
+  assert.match(endpoint, /summary\.low_stock_count = null/);
+  assert.match(endpoint, /return c\.json\(\{ success: true, data: summary \}\)/);
+  assert.match(endpoint, /queryInBatches/);
+});
+
+test("superadmin integrity audit validates UUID, audits access, calls the RPC and hides database errors", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  const endpoint = source.slice(source.indexOf('superRoutes.get("/tenants/:id/integrity-audit"'), source.indexOf('const paginationSchema'));
+  assert.match(endpoint, /uuidParam\.safeParse\(c\.req\.param\("id"\)\)/);
+  assert.match(endpoint, /requireAudit\(c, "VIEW_TENANT_INTEGRITY_AUDIT_REQUESTED", id\.data\)/);
+  assert.match(endpoint, /inventory_integrity_audit_v1/);
+  assert.match(endpoint, /p_tenant_id: id\.data/);
+  assert.match(endpoint, /Gagal menjalankan pemeriksaan integritas stok/);
+  assert.doesNotMatch(endpoint, /error\.message|error\.code/);
+});
+
+test("PurchaseView accepts multi-item prefill and retains the single-item prefill contract", async () => {
+  const purchase = await read("apps/web/src/components/PurchaseView.tsx");
+  assert.match(purchase, /prefillItems\?:Array<\{product_id:string;qty:number\}>\|null/);
+  assert.match(purchase, /if\(prefillItems\?\.length\)/);
+  assert.match(purchase, /else if\(prefill\)/);
+  const warehouse = await read("apps/web/src/components/WarehouseOperationsView.tsx");
+  assert.match(warehouse, /Buat Draft PO dari Semua Stok Menipis/);
+  assert.match(warehouse, /prefillItems=\{purchasePrefillItems\}/);
+  assert.match(warehouse, /suggested_qty>0/);
+});
+
+test("owner integrity audit is on-demand and admin tenant detail exposes an on-demand check", async () => {
+  const warehouse = await read("apps/web/src/components/WarehouseOperationsView.tsx");
+  const admin = await read("apps/web/src/pages/AdminPage.tsx");
+  assert.match(warehouse, /Pemeriksaan Kesehatan Stok/);
+  assert.match(warehouse, /\/api\/inventory\/integrity-audit/);
+  assert.match(admin, /Cek Integritas Stok/);
+  assert.match(admin, /\/integrity-audit/);
+  assert.doesNotMatch(warehouse, /useEffect\([^\n]*integrity-audit/);
+});
+
+test("smart buttons filter low stock and voided transactions and expose reset actions", async () => {
+  const [app, owner, audit, warehouse] = await Promise.all([
+    read("apps/web/src/App.tsx"), read("apps/web/src/components/OwnerDashboard.tsx"),
+    read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx")
+  ]);
+  assert.match(owner, /onNavigate\("WOPS"\)/);
+  assert.match(app, /setWarehouseLowStockFilter\(true\)/);
+  assert.match(app, /setAuditInitialAction\("TRANSACTION_VOIDED"\)/);
+  assert.match(owner, /onNavigate\("AUDIT_VOIDED"\)/);
+  assert.match(audit, /initialActionFilter/);
+  assert.match(audit, /Tampilkan semua/);
+  assert.match(warehouse, /Tampilkan semua stok/);
+});
+
+test("Starter lock and mobile WhatsApp renewal layout use the requested icon and grid span", async () => {
+  const team = await read("apps/web/src/components/TeamLocationsView.tsx");
+  const app = await read("apps/web/src/App.tsx");
+  assert.match(team, /import \{ Eye, EyeOff, Lock \} from "lucide-react"/);
+  assert.match(team, /<Lock size=\{20\}/);
+  assert.doesNotMatch(team, /🔒/);
+  assert.match(app, /starterSoloOwner\?"col-span-2"/);
+});
