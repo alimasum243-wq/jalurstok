@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 
-export interface SearchableProduct { id:string; name:string; sku:string; barcode?:string|null; base_unit?:string; stock_qty?:number|null; }
+export interface SearchableProduct { id:string; name:string; sku:string; barcode?:string|null; oem_code?:string|null; compatible_models?:string|null; base_unit?:string; stock_qty?:number|null; }
 export default function ProductQuickSearch({products,value,onChange,label="Cari produk",placeholder="Ketik nama, SKU, atau barcode..."}:{
   products:SearchableProduct[]; value:string; onChange:(id:string)=>void; label?:string; placeholder?:string;
 }){
