@@ -87,7 +87,7 @@ test("business profile name, logo, contact and QRIS mutations all write tenant a
   for (const action of ["BUSINESS_NAME_UPDATED", "BUSINESS_LOGO_UPDATED", "BUSINESS_LOGO_DELETED", "BUSINESS_CONTACT_UPDATED", "BUSINESS_QRIS_IMAGE_UPDATED", "BUSINESS_QRIS_IMAGE_DELETED", "BUSINESS_QRIS_PAYLOAD_UPDATED"]) {
     assert.ok(route.includes('action: "' + action + '"'), action + " audit event must be present");
   }
-  assert.equal((route.match(/writeTenantAuditLog\(c\.env/g) ?? []).length, 4);
+  assert.equal((route.match(/writeTenantAuditLog\(c\.env/g) ?? []).length, 7);
 });
 
 test("Superadmin tenant listing supports bounded limit and offset pagination", async () => {
