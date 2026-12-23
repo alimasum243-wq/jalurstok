@@ -96,3 +96,21 @@ test("API route console errors never log raw external error messages", async () 
     }
   }
 });
+
+test("integrity audit summaries are shared by admin and warehouse views", async () => {
+  const [component, admin, warehouse] = await Promise.all([
+    read("apps/web/src/components/IntegrityAuditSummary.tsx"),
+    read("apps/web/src/pages/AdminPage.tsx"),
+    read("apps/web/src/components/WarehouseOperationsView.tsx")
+  ]);
+  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/components\/IntegrityAuditSummary"/);
+  assert.match(warehouse, /import IntegrityAuditSummary from "\.\/IntegrityAuditSummary"/);
+  assert.match(admin, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  assert.match(warehouse, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  for (const label of ["Stok negatif", "HPP negatif", "Selisih ledger vs lokasi", "Duplikat barcode"]) {
+    assert.ok(component.includes(label), "missing Indonesian audit label: " + label);
+  }
+  assert.match(component, /toLocaleString\("id-ID",\s*\{[\s\S]*?dateStyle: "medium"[\s\S]*?timeStyle: "short"/);
+  assert.match(component, /\$\{value\.length\} temuan/);
+  assert.match(component, /"Tidak ada"/);
+});
