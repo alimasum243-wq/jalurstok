@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import ActionFeedback from "./ActionFeedback";
-import { parseQris } from "../lib/qris-emv.mjs";
+import { parseQris } from "../lib/qris-emv";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 
