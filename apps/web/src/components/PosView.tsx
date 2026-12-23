@@ -4,7 +4,7 @@ import { apiFetch } from "../lib/api";
 import { labelPayment } from "../lib/labels";
 import { CheckCircle2, Camera, Contact } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
-import { parseQris } from "../lib/qris-emv.mjs";
+import { parseQris } from "../lib/qris-emv";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; oem_code?:string|null; compatible_models?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
