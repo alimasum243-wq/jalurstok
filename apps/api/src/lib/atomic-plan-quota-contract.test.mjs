@@ -23,32 +23,32 @@ test("all quota trigger functions are SECURITY DEFINER with locked search_path a
     assert.match(fn, /SECURITY DEFINER/);
     assert.match(fn, /SET search_path = ''/);
     assert.match(migration, new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\(\\) FROM PUBLIC, anon, authenticated"));
-    assert.match(fn, /pg_catalog\\.pg_advisory_xact_lock/);
+    assert.match(fn, /pg_catalog\.pg_advisory_xact_lock/);
   }
 });
 
 test("product and staff quota checks only run when active usage increases", () => {
   const product = triggerFunction("enforce_product_quota_v1");
-  assert.match(product, /TG_OP = 'INSERT' AND NEW\\.is_active IS TRUE/);
-  assert.match(product, /OLD\\.is_active IS NOT TRUE OR OLD\\.tenant_id IS DISTINCT FROM NEW\\.tenant_id/);
+  assert.match(product, /TG_OP = 'INSERT' AND NEW\.is_active IS TRUE/);
+  assert.match(product, /OLD\.is_active IS NOT TRUE OR OLD\.tenant_id IS DISTINCT FROM NEW\.tenant_id/);
   assert.match(product, /QUOTA_EXCEEDED_PRODUCTS:%/);
 
   const staff = triggerFunction("enforce_staff_quota_v1");
-  assert.match(staff, /NEW\\.role = 'OWNER' OR NEW\\.is_active IS NOT TRUE/);
-  assert.match(staff, /OLD\\.is_active IS NOT TRUE OR OLD\\.role = 'OWNER' OR OLD\\.tenant_id IS DISTINCT FROM NEW\\.tenant_id/);
+  assert.match(staff, /NEW\.role = 'OWNER' OR NEW\.is_active IS NOT TRUE/);
+  assert.match(staff, /OLD\.is_active IS NOT TRUE OR OLD\.role = 'OWNER' OR OLD\.tenant_id IS DISTINCT FROM NEW\.tenant_id/);
   assert.match(staff, /QUOTA_EXCEEDED_STAFF:%/);
 });
 
 test("location quota trigger preserves existing non-warehouse locations and enforces both location buckets", () => {
   const fn = triggerFunction("enforce_location_quota_v1");
-  assert.match(fn, /OLD\\.tenant_id = NEW\\.tenant_id/);
-  assert.match(fn, /OLD\\.type = NEW\\.type/);
-  assert.match(fn, /OLD\\.type <> 'WAREHOUSE' AND NEW\\.type <> 'WAREHOUSE'/);
+  assert.match(fn, /OLD\.tenant_id = NEW\.tenant_id/);
+  assert.match(fn, /OLD\.type = NEW\.type/);
+  assert.match(fn, /OLD\.type <> 'WAREHOUSE' AND NEW\.type <> 'WAREHOUSE'/);
   assert.match(fn, /QUOTA_EXCEEDED_WAREHOUSES:%/);
   assert.match(fn, /QUOTA_EXCEEDED_SALES_OR_STORES:%/);
-  assert.match(migration, /DROP TRIGGER IF EXISTS trg_products_enforce_quota ON public\\.products/);
-  assert.match(migration, /DROP TRIGGER IF EXISTS trg_users_enforce_quota ON public\\.users/);
-  assert.match(migration, /DROP TRIGGER IF EXISTS trg_locations_enforce_quota ON public\\.locations/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_products_enforce_quota ON public\.products/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_users_enforce_quota ON public\.users/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_locations_enforce_quota ON public\.locations/);
 });
 
 test("product create, update and import map database quota errors to HTTP 403", () => {
