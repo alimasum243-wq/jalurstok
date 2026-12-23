@@ -474,7 +474,7 @@ const billingBaseSchema = z.object({
   paid_at: z.string().datetime({ offset: true }).nullable().optional()
 }).strict();
 const billingCreateSchema = billingBaseSchema.refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
-const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).extend({ extend_subscription: z.boolean().optional() }).partial().strict()
+const billingPatchSchema = billingBaseSchema.omit({ tenant_id: true }).extend({ plan_id: z.string().min(1).max(80).optional(), extend_subscription: z.boolean().optional() }).partial().strict()
   .refine(v => Object.keys(v).length > 0)
   .refine(v => !v.period_start || !v.period_end || Date.parse(v.period_start) <= Date.parse(v.period_end));
 const announcementBaseSchema = z.object({
@@ -560,39 +560,44 @@ superRoutes.post("/billing", async c => {
 superRoutes.patch("/billing/:id", async c => {
   const id=uuidParam.safeParse(c.req.param("id")), parsed=billingPatchSchema.safeParse(await c.req.json().catch(()=>null));
   if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan tagihan tidak valid."},400);
-  const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_BILLING_REQUESTED",undefined,{billing_id:id.data,changes:parsed.data});
-  if(auditFailure)return auditFailure;
   const admin=createAdminClient(c.env);
   const {data:current,error:currentError}=await admin.from("platform_billing_records")
     .select(PLATFORM_BILLING_RECORDS_STATUS_COLUMNS).eq("id",id.data).maybeSingle();
   if(currentError)return c.json({success:false,message:"Gagal memeriksa tagihan."},500);
   if(!current)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
+  const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_BILLING_REQUESTED",current.tenant_id,{billing_id:id.data,changes:parsed.data});
+  if(auditFailure)return auditFailure;
   const {extend_subscription,...patch}=parsed.data;
+  if(patch.plan_id!==undefined){
+    const {data:plan,error:planError}=await admin.from("subscription_plans").select("id").eq("id",patch.plan_id).maybeSingle();
+    if(planError)return c.json({success:false,message:"Gagal memeriksa paket."},500);
+    if(!plan)return c.json({success:false,message:"Paket tidak ditemukan."},404);
+  }
+  if(extend_subscription===true&&patch.status==="PAID"){
+    const {data:result,error}=await admin.rpc("mark_platform_billing_paid_v1",{
+      p_billing_id:id.data,p_patch:patch,p_extend_subscription:true
+    });
+    if(error||!result){
+      console.error("Atomic platform billing payment failed",{code:error?.code??"unknown"});
+      return c.json({success:false,message:"Gagal memperbarui tagihan dan langganan secara atomik."},500);
+    }
+    const summary=result as {billing:Record<string,unknown>;previous_status:string;previous_plan_id:string|null;next_plan_id:string;extended:boolean;period_end:string|null;days:number};
+    if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",current.tenant_id,{
+      billing_id:id.data,previous_status:summary.previous_status,
+      subscription_extension:summary.extended?{period_end:summary.period_end,days:summary.days}:null,
+      plan_change:{from:summary.previous_plan_id,to:summary.next_plan_id}
+    })))return c.json({success:false,message:"Tagihan dan langganan berubah, tetapi pencatatan hasil audit gagal."},503);
+    return c.json({success:true,data:summary.billing,subscription_extension:summary.extended?{period_end:summary.period_end,days:summary.days}:null});
+  }
   const update={...patch,updated_at:new Date().toISOString()};
   if(update.status==="PAID"&&!update.paid_at)Object.assign(update,{paid_at:new Date().toISOString()});
-  const {data,error}=await admin.from("platform_billing_records").update(update).eq("id",id.data).select(PLATFORM_BILLING_RECORDS_WRITE_COLUMNS).maybeSingle();
+  const {data,error}=await admin.from("platform_billing_records").update(update).eq("id",id.data)
+    .select(PLATFORM_BILLING_RECORDS_WRITE_COLUMNS).maybeSingle();
   if(error)return c.json({success:false,message:"Gagal memperbarui tagihan."},500);
   if(!data)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
-  let extension:null|{period_end:string;days:number}=null;
-  if(extend_subscription===true&&data.status==="PAID"&&current.status!=="PAID"){
-    const {data:subscription,error:subscriptionError}=await admin.from("tenant_subscriptions")
-      .select("id,current_period_end").eq("tenant_id",data.tenant_id)
-      .order("created_at",{ascending:false}).limit(1).maybeSingle();
-    if(subscriptionError)return c.json({success:false,message:"Tagihan tersimpan, tetapi langganan gagal diperiksa."},500);
-    if(!subscription)return c.json({success:false,message:"Tagihan tersimpan, tetapi langganan toko tidak ditemukan."},404);
-    const days=data.billing_cycle==="YEARLY"?365:30;
-    const now=Date.now(), currentEnd=subscription.current_period_end?Date.parse(subscription.current_period_end):0;
-    const start=Math.max(now,Number.isFinite(currentEnd)?currentEnd:0);
-    const periodEnd=new Date(start+days*86400000).toISOString();
-    const {error:extendError}=await admin.from("tenant_subscriptions").update({
-      current_period_end:periodEnd,status:"ACTIVE"
-    }).eq("id",subscription.id).eq("tenant_id",data.tenant_id);
-    if(extendError)return c.json({success:false,message:"Tagihan tersimpan, tetapi perpanjangan langganan gagal."},500);
-    extension={period_end:periodEnd,days};
-  }
-  if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id,subscription_extension:extension})))
+  if(!(await audit(c,"UPDATE_PLATFORM_BILLING_SUCCEEDED",data.tenant_id,{billing_id:data.id,previous_status:current.status,next_status:data.status,plan_change:patch.plan_id?{from:current.plan_id,to:data.plan_id}:null})))
     return c.json({success:false,message:"Tagihan berubah tetapi audit gagal."},503);
-  return c.json({success:true,data,subscription_extension:extension});
+  return c.json({success:true,data,subscription_extension:null});
 });
 superRoutes.get("/users", async c => {
   const parsed=paginationSchema.extend({role:z.enum(["OWNER", "WAREHOUSE_ADMIN", "CASHIER", "SALES"]).optional(),status:z.enum(["ACTIVE","INACTIVE"]).optional(),q:z.string().trim().max(120).optional()}).strict().safeParse({

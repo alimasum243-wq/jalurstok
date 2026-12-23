@@ -8,7 +8,7 @@ export const PLATFORM_BILLING_RECORDS_WRITE_COLUMNS =
   "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at";
 
 export const PLATFORM_BILLING_RECORDS_STATUS_COLUMNS =
-  "id,tenant_id,status,billing_cycle";
+  "id,tenant_id,plan_id,status,billing_cycle";
 
 export const PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS = "amount";
 
