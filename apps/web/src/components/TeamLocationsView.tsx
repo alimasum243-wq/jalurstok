@@ -19,6 +19,7 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
     const warehouseCount = locations.filter(location => location.type === "WAREHOUSE").length;
     const salesStoreCount = locations.filter(location => location.type === "STORE" || location.type === "SALES_AGENT").length;
     const activeStaffCount = nonOwnerUsers.filter(u => u.is_active).length;
+    const staffQuotaFull = maxStaff != null && activeStaffCount >= maxStaff;
     const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff;
     const warehouseOverQuota = maxWarehouses != null && warehouseCount > maxWarehouses;
     const salesOverQuota = effectiveSalesQuota != null && salesStoreCount > effectiveSalesQuota;
@@ -33,7 +34,7 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
                 const load=async()=>{setLoading(true);try{const [l,u]=await Promise.all([apiFetch<{data:Location[];message?:string}>("/api/locations"),apiFetch<{data:Employee[];message?:string}>("/api/users")]);if(!l.ok)throw new Error(l.data.message||"Gagal memuat lokasi.");if(!u.ok)throw new Error(u.data.message||"Gagal memuat akun karyawan.");setLocations(l.data.data??[]);setUsers(u.data.data??[]);const a=await apiFetch<{data:AuditRow[]}>("/api/operations/audit-logs");if(a.ok)setAuditLogs(a.data.data??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Gagal memuat data tim dan lokasi.");}finally{setLoading(false);}};
                 useEffect(()=>{void load();},[]);
                 async function addLocation(e:FormEvent){e.preventDefault();if(readOnly||busy||locationQuotaFull||(type==="SALES_AGENT"&&!salesFeaturesEnabled))return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/locations",{method:"POST",body:JSON.stringify({name,type})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah lokasi.");setName("");setSuccess("Lokasi berhasil ditambahkan.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Lokasi belum ditambahkan.");}finally{setBusy(false);}}
-                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
+                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy||staffQuotaFull)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
                     async function patchUser(id:string,body:Partial<Employee>&{password?:string}){if(busy)return false;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users/"+id,{method:"PATCH",body:JSON.stringify(body)});if(!r.ok)throw new Error(r.data.message||"Gagal memperbarui akun.");setSuccess("Akun karyawan berhasil diperbarui.");await load();return true;}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Perubahan akun gagal disimpan.");return false;}finally{setBusy(false);}}
                         async function deleteEmployee(){
                         if(!deletingUser||readOnly||busy)return;
@@ -143,7 +144,7 @@ return <div className="space-y-4">
                     <option value="">Belum ditugaskan</option>{locations.map(l=>
                     <option key={l.id} value={l.id}>{l.name}</option>)}</select>
                 </label>
-                <button disabled={readOnly||busy} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Buat Akun</button>
+                <button disabled={readOnly||busy||staffQuotaFull} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Buat Akun</button>
               </form>
               </section>)}
                   {teamTab==="team"&&(!starterSoloMode||nonOwnerUsers.length>0)&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
