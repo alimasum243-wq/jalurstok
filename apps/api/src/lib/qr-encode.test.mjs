@@ -22,7 +22,9 @@ test("version BCH values match ISO reference for V7 and V10",()=>{
 });
 test("finder, timing, dark module and matrix dimensions are placed",()=>{
   for(const version of [1,7,10,26]){
-    const qr=encodeQrCode("JALURSTOK QRIS "+version),m=qr.modules,n=17+4*version;
+    const length = version===1 ? 1 : version===7 ? 110 : version===10 ? 200 : 1000;
+    const qr=encodeQrCode("A".repeat(length)),m=qr.modules,n=17+4*version;
+    assert.equal(qr.version,version);
     assert.equal(qr.size,n);assert.equal(m.length,n);assert.equal(m[0].length,n);
     assert.equal(m[0][0],true);assert.equal(m[0][6],true);assert.equal(m[1][1],false);assert.equal(m[3][3],true);
     assert.equal(m[0][n-1],true);assert.equal(m[n-1][0],true);
