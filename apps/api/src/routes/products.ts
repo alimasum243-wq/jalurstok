@@ -177,7 +177,7 @@ productRoutes.post("/", async (c) => {
 
   if (error) {
     if (error.message.includes("QUOTA_EXCEEDED_PRODUCTS")) {
-      const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\\d+)/)?.[1]);
+      const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\d+)/)?.[1]);
       return c.json({ success: false, message: Number.isFinite(limit) ? productQuotaMessage(limit) : "Kuota produk aktif paket Anda sudah penuh. Upgrade paket untuk menambahkan produk." }, 403);
     }
     if (error.code === "23505") {
@@ -264,7 +264,7 @@ productRoutes.patch("/:id", async (c) => {
       ? "Barcode sudah digunakan oleh produk aktif lain." : "SKU sudah digunakan." }, 409);
   }
   if (error?.message.includes("QUOTA_EXCEEDED_PRODUCTS")) {
-    const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\\d+)/)?.[1]);
+    const limit = Number(error.message.match(/QUOTA_EXCEEDED_PRODUCTS:(\d+)/)?.[1]);
     return c.json({ success: false, message: Number.isFinite(limit) ? productQuotaMessage(limit) : "Kuota produk aktif paket Anda sudah penuh. Upgrade paket untuk menambahkan produk." }, 403);
   }
   if (error || !data) {
