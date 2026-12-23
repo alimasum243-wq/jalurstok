@@ -215,7 +215,7 @@ routes.post("/qris-image", async (c) => {
   const oldPath = previousObjectPath(current.qris_image_url, user.tenant_id, "qris");
   if (oldPath && oldPath !== objectPath) {
     const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
-    if (error) console.error("Previous QRIS image cleanup failed", { operation: "business.qris.cleanup_previous", status: 200 });
+    if (error) console.error("Previous QRIS image cleanup failed", { operation: "business.qris.cleanup_previous", code: "unknown", status: 200 });
   }
   const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_QRIS_IMAGE_UPDATED", entityType: "tenant", entityId: user.tenant_id, summary: "Foto QRIS toko diperbarui.", metadata: { qris_image_updated: true } });
   if (!audited) return c.json({ success: false, message: "Foto QRIS diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
@@ -234,7 +234,7 @@ routes.delete("/qris-image", async (c) => {
   const oldPath = previousObjectPath(current.qris_image_url, user.tenant_id, "qris");
   if (oldPath) {
     const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
-    if (error) console.error("QRIS image storage cleanup failed", { operation: "business.qris.cleanup", status: 200 });
+    if (error) console.error("QRIS image storage cleanup failed", { operation: "business.qris.cleanup", code: "unknown", status: 200 });
   }
   const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_QRIS_IMAGE_DELETED", entityType: "tenant", entityId: user.tenant_id, summary: "Foto QRIS toko dihapus.", metadata: { qris_image_removed: true } });
   if (!audited) return c.json({ success: false, message: "Foto QRIS dihapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
