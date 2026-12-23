@@ -32,8 +32,7 @@ routes.get("/", async (c) => {
   const locations = await admin.from("locations").select("id, name, type").eq("tenant_id", auth.user.tenant_id);
   if (locations.error) return c.json({ success: false, message: "Gagal memuat lokasi." }, 500);
   const byId = new Map((locations.data ?? []).map((l) => [l.id, l]));
-  const visibleUsers = auth.subscription.plan?.allow_stock_transfer === true ? (data ?? []) : (data ?? []).filter(employee => employee.role !== "SALES");
-  return c.json({ success: true, data: visibleUsers.map((u) => ({ ...u, location: u.assigned_location_id ? byId.get(u.assigned_location_id) ?? null : null })) });
+  return c.json({ success: true, data: (data ?? []).map((u) => ({ ...u, location: u.assigned_location_id ? byId.get(u.assigned_location_id) ?? null : null })) });
 });
 
 routes.post("/", async (c) => {
@@ -164,8 +163,6 @@ routes.patch("/:id", async (c) => {
   const userId = id.data;
   const parsed = patchSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data perubahan akun tidak valid." }, 400);
-  if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
-
   const admin = createAdminClient(c.env);
   const { data: target, error: targetError } = await admin.from("users")
     .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at")
@@ -175,6 +172,7 @@ routes.patch("/:id", async (c) => {
 
   const isSelf = userId === auth.user.id;
   const changesRole = parsed.data.role !== undefined && parsed.data.role !== target.role;
+  if (changesRole && parsed.data.role === "SALES" && target.role !== "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const changesEmail = parsed.data.email !== undefined && parsed.data.email !== target.email;
   const changesStatus = parsed.data.is_active !== undefined && parsed.data.is_active !== target.is_active;
   const deactivating = parsed.data.is_active === false && target.is_active;
