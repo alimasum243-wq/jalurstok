@@ -14,7 +14,7 @@ test("POS exposes three distinct payment methods and retains the combined non-ca
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
-  assert.match(pos, /useState<"CASH" \| "TRANSFER">\("CASH"\)/);
+  assert.match(pos, /useState<"CASH" \\| "TRANSFER" \\| "QRIS">\("CASH"\)/);| "TRANSFER">\("CASH"\)/);
   assert.match(pos, /grid grid-cols-3 gap-2/);
   assert.match(pos, /payment_method: pay/);
   assert.match(pos, /Pencatatan pembayaran non-tunai \(pembayaran diproses di luar aplikasi\)\./);
