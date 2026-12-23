@@ -29,7 +29,7 @@ test("Owner dashboard loads summary and expenses independently and never invents
 test("Starter solo hides team activity navigation and direct ACT links fall back safely", async () => {
   const source = await read("apps/web/src/App.tsx");
   assert.match(source, /starterSoloOwner\s*=\s*result\.data\.data\.user\.role === "OWNER" && \(!salesFeaturesEnabled \|\| result\.data\.data\.subscription\?\.plan\?\.max_staff === 0\)/);
-  assert.match(source, /starterSoloOwner && savedTab === "ACT" \? "HOME"/);
+  assert.match(source, /if \(starterSoloOwner && savedTab === "ACT"\) setTab\("HOME"\)/);
   assert.match(source, /\{!starterSoloOwner&&<button type="button" role="menuitem"[\s\S]*?Aktivitas<\/button>\}/);
   assert.match(source, /tab==="ACT"&&starterSoloOwner[\s\S]*?Upgrade via WhatsApp/);
   assert.match(source, /salesFeaturesEnabled=\{salesFeaturesEnabled\}/);
