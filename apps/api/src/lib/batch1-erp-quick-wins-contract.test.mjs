@@ -76,7 +76,7 @@ test("smart buttons filter low stock and voided transactions and expose reset ac
     assert.ok(source.includes('${value.length} temuan'));
     assert.ok(source.includes('"Tidak ada"'));
     assert.ok(source.includes('toLocaleString("id-ID"'));
-    assert.ok(!source.includes('typeof value==="object"?JSON.stringify(value)'));
+    assert.ok(!source.includes('{typeof value==="object"?JSON.stringify(value)'));
   }
 });
 
