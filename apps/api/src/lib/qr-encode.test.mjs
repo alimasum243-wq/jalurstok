@@ -46,3 +46,83 @@ test("rejects empty and over-limit UTF-8 byte payloads",()=>{
   assert.throws(()=>encodeQrCode("A".repeat(1060)),/1.059 byte/);
   assert.throws(()=>encodeQrCode("é".repeat(530)),/1.059 byte/);
 });
+
+function expectedFunctionModuleCount(version) {
+  const n = 17 + 4 * version;
+  const occupied = Array.from({ length: n }, () => Array(n).fill(false));
+  const mark = (x, y) => {
+    if (x >= 0 && y >= 0 && x < n && y < n) occupied[y][x] = true;
+  };
+  const finder = (cx, cy) => {
+    for (let dy = -1; dy <= 7; dy++) {
+      for (let dx = -1; dx <= 7; dx++) mark(cx + dx, cy + dy);
+    }
+  };
+  finder(0, 0);
+  finder(n - 7, 0);
+  finder(0, n - 7);
+  for (const cy of QR_ALIGNMENT_CENTERS[version - 1]) {
+    for (const cx of QR_ALIGNMENT_CENTERS[version - 1]) {
+      if ((cx <= 8 && cy <= 8) || (cx >= n - 9 && cy <= 8) || (cx <= 8 && cy >= n - 9)) continue;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) mark(cx + dx, cy + dy);
+      }
+    }
+  }
+  for (let i = 8; i < n - 8; i++) {
+    mark(6, i);
+    mark(i, 6);
+  }
+  for (let i = 0; i <= 5; i++) mark(8, i);
+  mark(8, 7); mark(8, 8); mark(7, 8);
+  for (let i = 9; i < 15; i++) mark(14 - i, 8);
+  for (let i = 0; i < 8; i++) mark(n - 1 - i, 8);
+  for (let i = 8; i < 15; i++) mark(8, n - 15 + i);
+  mark(8, n - 8); // fixed dark module
+  if (version >= 7) {
+    for (let i = 0; i < 18; i++) {
+      const x = n - 11 + (i % 3);
+      const y = Math.floor(i / 3);
+      mark(x, y);
+      mark(y, x);
+    }
+  }
+  return occupied.reduce((count, row) => count + row.filter(Boolean).length, 0);
+}
+
+test("V1-V26 reserve exactly total codewords plus the ISO remainder bits", () => {
+  const expectedRemainder = version => version === 1 ? 0 : version <= 6 ? 7 : version <= 13 ? 0 : version <= 20 ? 3 : 4;
+  for (let version = 1; version <= 26; version++) {
+    const [totalCodewords, , g1, d1, g2, d2] = QR_BLOCK_TABLE[version - 1];
+    const dataCodewords = g1 * d1 + g2 * d2;
+    const countBits = version <= 9 ? 8 : 16;
+    const maxPayloadBytes = Math.min(1059, Math.floor((dataCodewords * 8 - 4 - countBits) / 8));
+    const qr = encodeQrCode("A".repeat(maxPayloadBytes));
+    assert.equal(qr.version, version, "selected version " + version);
+    const n = 17 + 4 * version;
+    const remainder = expectedRemainder(version);
+    const expectedDataModules = totalCodewords * 8 + remainder;
+    const functionModules = expectedFunctionModuleCount(version);
+    assert.equal(n * n - functionModules, expectedDataModules, "data module capacity V" + version);
+    assert.equal((n * n - functionModules - remainder) / 8, totalCodewords, "total codewords V" + version);
+    assert.equal((n * n - functionModules) % 8, remainder, "remainder bits V" + version);
+  }
+});
+
+test("V7 and V10 alignment patterns on timing axes are fully drawn", () => {
+  for (const [version, payloadLength, centers] of [
+    [7, 110, [[6, 22], [22, 6]]],
+    [10, 200, [[6, 30], [30, 6]]]
+  ]) {
+    const matrix = encodeQrCode("A".repeat(payloadLength)).modules;
+    for (const [cx, cy] of centers) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const expectedDark = Math.max(Math.abs(dx), Math.abs(dy)) !== 1;
+          assert.equal(matrix[cy + dy][cx + dx], expectedDark,
+            "V" + version + " alignment module (" + (cx + dx) + "," + (cy + dy) + ")");
+        }
+      }
+    }
+  }
+});
