@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
