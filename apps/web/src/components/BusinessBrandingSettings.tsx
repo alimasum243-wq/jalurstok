@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import ActionFeedback from "./ActionFeedback";
 import { parseQris } from "../lib/qris-emv";
@@ -231,6 +231,40 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
           </button>
         </div>
       </section>
+      <section className="space-y-3 border-t border-slate-100 pt-4">
+        <h3 className="text-sm font-semibold text-slate-800">Identitas kontak toko</h3>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Nomor WA / Telepon Toko</span><input type="tel" maxLength={30} autoComplete="tel" value={shopPhone} disabled={busy} onChange={event=>setShopPhone(event.target.value)} placeholder="08xxxxxxxxxx" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"/></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Alamat Toko</span><textarea maxLength={240} rows={2} autoComplete="street-address" value={shopAddress} disabled={busy} onChange={event=>setShopAddress(event.target.value)} placeholder="Alamat lengkap toko" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900"/></label>
+        <button type="button" disabled={busy || (shopPhone.trim()===(phone??"") && shopAddress.trim()===(address??""))} onClick={()=>void saveContact()} className="min-h-11 rounded-xl border border-[#102b5c] px-4 py-2.5 text-sm font-semibold text-[#102b5c] disabled:opacity-50">{busy?"Menyimpan...":"Simpan kontak toko"}</button>
+      </section>
+      <section className="space-y-3 border-t border-slate-100 pt-4">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-800">Logo pada struk</h3>
+          <p className="mt-1 text-xs text-slate-600">Logo dicetak di bagian atas struk transaksi. Gunakan PNG, JPG, atau WebP maksimal 1 MB.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {(preview || logoUrl) ? <img src={preview || logoUrl || undefined} alt="Pratinjau logo usaha" className="h-16 max-w-40 rounded-lg border border-slate-200 bg-white p-2 object-contain" /> : <div className="grid h-16 w-28 place-items-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">Belum ada logo</div>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Pilih logo</button>
+            {preview && <><button type="button" disabled={busy} onClick={() => { setPreview(null); if (inputRef.current) inputRef.current.value = ""; setMessage(""); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button><button type="button" disabled={busy} onClick={() => void upload(inputRef.current?.files?.[0])} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan logo"}</button></>}
+            {logoUrl && !preview && <button type="button" disabled={busy} onClick={() => void removeLogo()} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Hapus logo</button>}
+          </div>
+        </div>
+        <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Pilih file logo usaha" onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (!file) { setPreview(null); return; }
+          if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size < 1 || file.size > 1024 * 1024) {
+            setPreview(null);
+            setMessage(file.size > 1024 * 1024 ? "Ukuran logo maksimal 1 MB." : "Format logo harus PNG, JPG, atau WebP.");
+            event.currentTarget.value = "";
+            return;
+          }
+          setMessage("");
+          setPreview(URL.createObjectURL(file));
+        }} />
+      </section>
+      {message && (message.includes("berhasil") || message.includes("tersimpan") ? <ActionFeedback title="Profil usaha tersimpan" description={message} onClose={()=>setMessage("")}/> : <p role="status" aria-live="polite" className="text-xs text-slate-600">{message}</p>)}
+
       <section className="space-y-3 border-t border-slate-100 pt-4"><div><h3 className="text-sm font-semibold text-slate-800">QRIS Toko</h3><p className="mt-1 text-xs leading-5 text-slate-600">Unggah foto QRIS toko Anda — kode QRIS terbaca otomatis di Android Chrome, Edge, dan Chrome Desktop (kecuali Safari iOS & Firefox).</p></div><div className="flex flex-wrap items-center gap-3">{qrisPreview||qrisImageUrl?<img src={qrisPreview||qrisImageUrl||undefined} alt="Foto QRIS toko" referrerPolicy="no-referrer" className="max-h-48 max-w-full rounded-xl border border-slate-200 bg-white p-2 object-contain"/>:<div className="grid h-28 w-40 place-items-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">Belum ada foto QRIS</div>}<div className="flex flex-wrap gap-2"><input ref={qrisInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size<1||file.size>1024*1024){setMessage(file.size>1024*1024?"Ukuran foto QRIS maksimal 1 MB.":"Format foto QRIS harus PNG, JPG, atau WebP.");event.currentTarget.value="";return;}if(qrisPreview)URL.revokeObjectURL(qrisPreview);setQrisPreview(URL.createObjectURL(file));void uploadQris(file);}}/><button type="button" disabled={busy} onClick={()=>qrisInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Unggah foto QRIS</button><button type="button" disabled={busy} onClick={()=>{if(!isQrCameraScanSupported()){setQrisDetectionMessage("Browser belum mendukung pemindaian QR otomatis. Tempel teks QRIS secara manual.");return;}setQrisScanOpen(true);}} className="min-h-11 rounded-xl border border-[#102b5c] px-3 py-2 text-sm font-semibold text-[#102b5c] disabled:opacity-50">Scan QRIS via Kamera</button>{qrisImageUrl&&<button type="button" disabled={busy} onClick={()=>void removeQrisImage()} className="min-h-11 rounded-xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Hapus foto</button>}</div></div>{qrisDetectionMessage&&<p role="status" aria-live="polite" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">{qrisDetectionMessage}</p>}{qrisParsed?.valid&&<div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3"><p className="text-sm font-bold text-teal-950">✓ QRIS Dinamis siap dipakai di kasir</p><p className="text-sm text-slate-800">Merchant: <strong>{qrisParsed.merchantName||"Tidak tercantum"}</strong> · Kota: <strong>{qrisParsed.merchantCity||"Tidak tercantum"}</strong></p><p className="text-xs leading-5 text-slate-600">Nama & kota merchant mengikuti akun QRIS Anda (tidak harus sama persis dengan nama nota toko). Pastikan akun ini benar milik Anda.</p></div>}{showManualQrisInput&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Teks QRIS manual (EMVCo)</span><textarea rows={4} maxLength={1000} value={qrisText} disabled={busy} onChange={event=>setQrisText(event.target.value)} placeholder="000201..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-xs text-slate-900"/></label>}{qrisText.trim()&&!qrisParsed?.valid&&<p role="alert" className="text-xs text-rose-700">{qrisParsed?.error||"Payload QRIS tidak valid."}</p>}<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!qrisParsed?.valid} onClick={()=>void saveQrisPayload(qrisText.trim())} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">Simpan QRIS</button>{qrisPayload&&<button type="button" disabled={busy} onClick={()=>{setQrisText("");void saveQrisPayload(null);}} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Hapus QRIS</button>}</div></section>
       <BarcodeScanner open={qrisScanOpen} onClose={()=>setQrisScanOpen(false)} formats={["qr_code"]} title="Scan QRIS via Kamera" hint="Arahkan kamera ke QRIS sampai seluruh kode terlihat." onDetected={value=>{const normalized=value.trim();const parsed=parseQris(normalized);if(normalized.startsWith("000201")&&parsed.valid){setQrisText(normalized);setQrisDetectionMessage("QRIS terbaca dari kamera — periksa nama toko di bawah lalu klik Simpan QRIS.");}else{setQrisDetectionMessage(parsed.error||"QR terbaca, tetapi bukan payload QRIS EMVCo yang valid. Scan QRIS yang benar atau tempel teks 000201... secara manual.");}}}/>
     </div>
