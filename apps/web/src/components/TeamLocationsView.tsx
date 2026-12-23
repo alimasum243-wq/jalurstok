@@ -13,10 +13,16 @@ type EmployeeEdit = { id: string; name: string; email: string; role: "WAREHOUSE_
 type AuditRow = { id:string; action:string; summary:string; created_at:string; actor:{name:string;role:string}|null };
 export default function TeamLocationsView({ readOnly, ownerEmail = "", subscriptionPlan = "STARTER", subscriptionStatus = "", remainingDays = null, salesFeaturesEnabled = true, maxStaff = null, maxWarehouses = null, maxSalesOrStores = null, extraSalesSlots = 0, businessName, logoUrl, phone, address, qrisImageUrl, qrisPayload, onNameSaved, onLogoSaved, onContactSaved, onQrisSaved }: { readOnly: boolean; ownerEmail?: string; subscriptionPlan?: string; subscriptionStatus?: string; remainingDays?: number | null; salesFeaturesEnabled?: boolean; maxStaff?: number | null; maxWarehouses?: number | null; maxSalesOrStores?: number | null; extraSalesSlots?: number; businessName: string; logoUrl: string | null; phone: string | null; address: string | null; qrisImageUrl: string | null; qrisPayload: string | null; onNameSaved: (name: string) => void; onLogoSaved: (url: string | null) => void; onContactSaved: (contact: {phone:string|null;address:string|null}) => void; onQrisSaved: (qris: {qris_image_url:string|null;qris_payload:string|null}) => void }) {
 const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=useState<Employee[]>([]);
+    const nonOwnerUsers = users.filter(u => u.role !== "OWNER");
     const starterSoloMode = !salesFeaturesEnabled || maxStaff === 0;
     const effectiveSalesQuota = maxSalesOrStores == null ? null : maxSalesOrStores + Math.max(0, extraSalesSlots);
     const warehouseCount = locations.filter(location => location.type === "WAREHOUSE").length;
     const salesStoreCount = locations.filter(location => location.type === "STORE" || location.type === "SALES_AGENT").length;
+    const activeStaffCount = nonOwnerUsers.filter(u => u.is_active).length;
+    const staffQuotaFull = maxStaff != null && activeStaffCount >= maxStaff;
+    const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff;
+    const warehouseOverQuota = maxWarehouses != null && warehouseCount > maxWarehouses;
+    const salesOverQuota = effectiveSalesQuota != null && salesStoreCount > effectiveSalesQuota;
     const [teamTab,setTeamTab]=useState<"team"|"locations"|"profile">(()=>starterSoloMode ? "profile" : "team");
     const [deletingUser,setDeletingUser]=useState<Employee|null>(null); const [deactivateUser,setDeactivateUser]=useState<Employee|null>(null); const [deleteConflict,setDeleteConflict]=useState("");
         const [name,setName]=useState(""); const [type,setType]=useState<Location["type"]>("STORE");
@@ -28,7 +34,7 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
                 const load=async()=>{setLoading(true);try{const [l,u]=await Promise.all([apiFetch<{data:Location[];message?:string}>("/api/locations"),apiFetch<{data:Employee[];message?:string}>("/api/users")]);if(!l.ok)throw new Error(l.data.message||"Gagal memuat lokasi.");if(!u.ok)throw new Error(u.data.message||"Gagal memuat akun karyawan.");setLocations(l.data.data??[]);setUsers(u.data.data??[]);const a=await apiFetch<{data:AuditRow[]}>("/api/operations/audit-logs");if(a.ok)setAuditLogs(a.data.data??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Gagal memuat data tim dan lokasi.");}finally{setLoading(false);}};
                 useEffect(()=>{void load();},[]);
                 async function addLocation(e:FormEvent){e.preventDefault();if(readOnly||busy||locationQuotaFull||(type==="SALES_AGENT"&&!salesFeaturesEnabled))return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/locations",{method:"POST",body:JSON.stringify({name,type})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah lokasi.");setName("");setSuccess("Lokasi berhasil ditambahkan.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Lokasi belum ditambahkan.");}finally{setBusy(false);}}
-                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
+                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy||staffQuotaFull)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
                     async function patchUser(id:string,body:Partial<Employee>&{password?:string}){if(busy)return false;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users/"+id,{method:"PATCH",body:JSON.stringify(body)});if(!r.ok)throw new Error(r.data.message||"Gagal memperbarui akun.");setSuccess("Akun karyawan berhasil diperbarui.");await load();return true;}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Perubahan akun gagal disimpan.");return false;}finally{setBusy(false);}}
                         async function deleteEmployee(){
                         if(!deletingUser||readOnly||busy)return;
@@ -58,7 +64,7 @@ return <div className="space-y-4">
   </header>
   <SegmentedTabs ariaLabel="Pengaturan usaha" value={teamTab} onChange={setTeamTab} items={[{value:"team",label:"Tim"},{value:"locations",label:"Lokasi"},{value:"profile",label:"Profil & Struk"}]}/>{teamTab==="profile"&&<BusinessBrandingSettings businessName={businessName} logoUrl={logoUrl} phone={phone} address={address} onNameSaved={onNameSaved} onLogoSaved={onLogoSaved} onContactSaved={onContactSaved} qrisImageUrl={qrisImageUrl} qrisPayload={qrisPayload} onQrisSaved={onQrisSaved}/>}<div className="grid gap-4 lg:grid-cols-2">
     {teamTab==="locations"&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="font-bold">Lokasi usaha</h2>{loading&&<div role="status" aria-label="Memuat daftar lokasi" className="animate-pulse motion-reduce:animate-none space-y-3 py-2">
+      <h2 className="font-bold">Lokasi usaha</h2>{(warehouseOverQuota||salesOverQuota)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah lokasi melebihi kuota paket saat ini. Data &amp; riwayat lokasi tetap aman, namun penambahan lokasi baru dibatasi.</p>}{loading&&<div role="status" aria-label="Memuat daftar lokasi" className="animate-pulse motion-reduce:animate-none space-y-3 py-2">
         <div className="h-4 w-32 rounded bg-slate-200"/>
         <div className="rounded-xl border border-slate-100 p-3">
           <div className="h-4 w-2/5 rounded bg-slate-200"/>
@@ -81,8 +87,8 @@ return <div className="space-y-4">
             <span className="text-xs leading-5 text-slate-500">{locationTypeHelp}</span>
           </label>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1">{warehouseCount} / {maxWarehouses??"—"} Gudang</span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1">{salesStoreCount} / {effectiveSalesQuota??"—"} Toko</span>
+            <span className={"rounded-full px-2.5 py-1 "+(warehouseOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{warehouseCount} / {maxWarehouses??"—"} Gudang</span>
+            <span className={"rounded-full px-2.5 py-1 "+(salesOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{salesStoreCount} / {effectiveSalesQuota??"—"} Toko</span>
           </div>
           <button disabled={readOnly||busy||locationQuotaFull} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Tambah Lokasi</button>
         </form>
@@ -91,7 +97,7 @@ return <div className="space-y-4">
           <div className="min-w-0">
             <b>{l.name}</b>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-500">{labelLocationType(l.type)}</span>
+              <span className="text-xs text-slate-500">{labelLocationType(l.type)}</span>{l.type==="SALES_AGENT"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Lokasi Sales lama — data tetap aman</span>}
               <span className={"rounded-full px-2.5 py-1 text-xs font-semibold "+(l.is_locked?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-800")}>{l.is_locked?"Dikunci sementara":"Aktif"}</span>
             </div>
           </div>
@@ -138,14 +144,18 @@ return <div className="space-y-4">
                     <option value="">Belum ditugaskan</option>{locations.map(l=>
                     <option key={l.id} value={l.id}>{l.name}</option>)}</select>
                 </label>
-                <button disabled={readOnly||busy} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Buat Akun</button>
+                <button disabled={readOnly||busy||staffQuotaFull} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Buat Akun</button>
               </form>
-              {users.map(u=>
+              </section>)}
+                  {teamTab==="team"&&(!starterSoloMode||nonOwnerUsers.length>0)&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h2 className="font-bold">Daftar karyawan</h2>
+                    {staffOverQuota&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah staf aktif melebihi kuota paket ({activeStaffCount} / {maxStaff}). Data dan riwayat tetap aman. Anda tidak dapat menambah atau mengaktifkan staf baru sampai jumlah staf sesuai kuota atau paket di-upgrade.</p>}
+                    {nonOwnerUsers.map(u=>
               <div key={u.id} className="space-y-3 border-t pt-3">
                 <div className="flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <b>{u.name}</b>
-                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)}</p>
+                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}</p>
                     <p className="mt-1 text-xs text-slate-500">{u.location?.name??"Belum ditugaskan"}</p>
                   </div>
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold "+(u.is_active?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-700")}>{u.is_active?"Aktif":"Nonaktif"}</span>
@@ -198,7 +208,8 @@ return <div className="space-y-4">
                           <button type="button" disabled={busy} onClick={()=>setEditingUser(null)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold disabled:opacity-50">Batal</button>
                         </div>
                       </form>}
-                    </div>)}{users.some(u=>u.role!=="OWNER"&&!u.assigned_location_id)&&<p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Ada karyawan yang belum ditugaskan ke lokasi. Akun tersebut tidak dapat melakukan transaksi sampai lokasi ditetapkan.</p>}</section>)}
+                    </div>)}{nonOwnerUsers.some(u=>!u.assigned_location_id)&&<p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Ada karyawan yang belum ditugaskan ke lokasi. Akun tersebut tidak dapat melakukan transaksi sampai lokasi ditetapkan.</p>}
+                  </section>}
                   {teamTab==="team"&&!starterSoloMode&&<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>

@@ -50,7 +50,7 @@ locationRoutes.get("/", async (c) => {
   if (error) {
     return c.json({ success: false, message: "Gagal memuat lokasi." }, 500);
   }
-  return c.json({ success: true, data: subscription.plan?.allow_stock_transfer === true ? data : (data ?? []).filter(location => location.type !== "SALES_AGENT") });
+  return c.json({ success: true, data: data ?? [] });
 });
 
 locationRoutes.post("/", async (c) => {
@@ -123,7 +123,7 @@ locationRoutes.patch("/:id", async (c) => {
   if (currentError) return c.json({ success: false, message: "Gagal memeriksa lokasi." }, 500);
   if (!current) return c.json({ success: false, message: "Lokasi tidak ditemukan." }, 404);
 
-  if (parsed.data.type === "SALES_AGENT" && subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan lokasi Stok Sales." }, 403);
+  if (parsed.data.type === "SALES_AGENT" && current.type !== "SALES_AGENT" && subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan lokasi Stok Sales." }, 403);
   if (parsed.data.type && parsed.data.type !== current.type) {
     const [{ data: plan, error: planError }, { data: subRow, error: subError }, { data: locs, error: locationsError }] = await Promise.all([
       admin.from("subscription_plans").select("id,max_warehouses,max_sales_or_stores").eq("id", subscription.plan_id).single(),
