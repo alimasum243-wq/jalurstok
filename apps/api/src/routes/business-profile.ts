@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { parseQris } from "../lib/qris-emv";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const BUCKET = "tenant-logos";
@@ -19,7 +20,7 @@ function imageExtension(type: string, bytes: Uint8Array): "png" | "jpg" | "webp"
   return null;
 }
 
-function previousObjectPath(url: string | null, tenantId: string): string | null {
+function previousObjectPath(url: string | null, tenantId: string, kind: "logo" | "qris" = "logo"): string | null {
   if (!url) return null;
   try {
     const pathname = new URL(url).pathname;
@@ -27,7 +28,9 @@ function previousObjectPath(url: string | null, tenantId: string): string | null
     const index = pathname.indexOf(marker);
     if (index < 0) return null;
     const path = decodeURIComponent(pathname.slice(index + marker.length));
-    return path.startsWith(`${tenantId}/`) ? path : null;
+    if (!path.startsWith(`${tenantId}/`)) return null;
+    const isQrisPath = path.startsWith(`${tenantId}/qris-`);
+    return kind === "qris" ? (isQrisPath ? path : null) : (!isQrisPath ? path : null);
   } catch {
     return null;
   }
@@ -183,6 +186,81 @@ routes.delete("/logo", async (c) => {
   });
   if (!audited) return c.json({ success: false, message: "Logo dihapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
   return c.json({ success: true, data: { logo_url: null } });
+});
+
+
+routes.post("/qris-image", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah QRIS toko." }, 403);
+  const body = await c.req.parseBody().catch(() => null);
+  const file = body && body.qris_image;
+  if (!(file instanceof File)) return c.json({ success: false, message: "Pilih foto QRIS terlebih dahulu." }, 400);
+  if (file.size < 1 || file.size > MAX_LOGO_BYTES) return c.json({ success: false, message: "Ukuran foto QRIS maksimal 1 MB." }, 400);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const extension = imageExtension(file.type, bytes);
+  if (!extension) return c.json({ success: false, message: "Format foto QRIS harus PNG, JPG, atau WebP yang valid." }, 400);
+  const admin = createAdminClient(c.env);
+  const { data: current, error: currentError } = await admin.from("tenants").select("qris_image_url").eq("id", user.tenant_id).maybeSingle<{ qris_image_url: string | null }>();
+  if (currentError) return c.json({ success: false, message: "Gagal memeriksa pengaturan QRIS." }, 500);
+  if (!current) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const objectPath = `${user.tenant_id}/qris-${crypto.randomUUID()}.${extension}`;
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(objectPath, bytes, { contentType: file.type, cacheControl: "3600", upsert: false });
+  if (uploadError) return c.json({ success: false, message: "Gagal mengunggah foto QRIS." }, 500);
+  const imageUrl = admin.storage.from(BUCKET).getPublicUrl(objectPath).data.publicUrl;
+  const { data: updated, error: updateError } = await admin.from("tenants").update({ qris_image_url: imageUrl }).eq("id", user.tenant_id).select("qris_image_url").single<{ qris_image_url: string }>();
+  if (updateError || !updated) {
+    await admin.storage.from(BUCKET).remove([objectPath]);
+    return c.json({ success: false, message: "Gagal menyimpan foto QRIS pada profil usaha." }, 500);
+  }
+  const oldPath = previousObjectPath(current.qris_image_url, user.tenant_id, "qris");
+  if (oldPath && oldPath !== objectPath) {
+    const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
+    if (error) console.error("Previous QRIS image cleanup failed", { operation: "business.qris.cleanup_previous", code: "unknown", status: 200 });
+  }
+  const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_QRIS_IMAGE_UPDATED", entityType: "tenant", entityId: user.tenant_id, summary: "Foto QRIS toko diperbarui.", metadata: { qris_image_updated: true } });
+  if (!audited) return c.json({ success: false, message: "Foto QRIS diperbarui, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { qris_image_url: updated.qris_image_url } });
+});
+
+routes.delete("/qris-image", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah QRIS toko." }, 403);
+  const admin = createAdminClient(c.env);
+  const { data: current, error: currentError } = await admin.from("tenants").select("qris_image_url").eq("id", user.tenant_id).maybeSingle<{ qris_image_url: string | null }>();
+  if (currentError) return c.json({ success: false, message: "Gagal memeriksa pengaturan QRIS." }, 500);
+  if (!current) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const { error: updateError } = await admin.from("tenants").update({ qris_image_url: null }).eq("id", user.tenant_id);
+  if (updateError) return c.json({ success: false, message: "Gagal menghapus foto QRIS." }, 500);
+  const oldPath = previousObjectPath(current.qris_image_url, user.tenant_id, "qris");
+  if (oldPath) {
+    const { error } = await admin.storage.from(BUCKET).remove([oldPath]);
+    if (error) console.error("QRIS image storage cleanup failed", { operation: "business.qris.cleanup", code: "unknown", status: 200 });
+  }
+  const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_QRIS_IMAGE_DELETED", entityType: "tenant", entityId: user.tenant_id, summary: "Foto QRIS toko dihapus.", metadata: { qris_image_removed: true } });
+  if (!audited) return c.json({ success: false, message: "Foto QRIS dihapus, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { qris_image_url: null } });
+});
+
+routes.patch("/qris-payload", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah payload QRIS." }, 403);
+  const body = await c.req.json<{ qris_payload?: unknown }>().catch(() => null);
+  if (!body || !(body.qris_payload === null || typeof body.qris_payload === "string")) return c.json({ success: false, message: "Payload QRIS harus berupa teks atau null." }, 400);
+  const payload = typeof body.qris_payload === "string" ? body.qris_payload.trim() : null;
+  const normalized = payload || null;
+  let metadata = { merchantName: null as string | null, merchantCity: null as string | null };
+  if (normalized) {
+    const parsed = parseQris(normalized);
+    if (!parsed.valid) return c.json({ success: false, message: parsed.error || "Payload QRIS tidak valid." }, 400);
+    metadata = { merchantName: parsed.merchantName, merchantCity: parsed.merchantCity };
+  }
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("tenants").update({ qris_payload: normalized }).eq("id", user.tenant_id).select("id").maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal menyimpan payload QRIS." }, 500);
+  if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: normalized ? "BUSINESS_QRIS_PAYLOAD_UPDATED" : "BUSINESS_QRIS_PAYLOAD_DELETED", entityType: "tenant", entityId: user.tenant_id, summary: normalized ? "Payload QRIS toko diperbarui." : "Payload QRIS toko dihapus.", metadata: { qris_payload_updated: Boolean(normalized) } });
+  if (!audited) return c.json({ success: false, message: "Payload QRIS tersimpan, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { qris_payload: normalized, merchant_name: metadata.merchantName, merchant_city: metadata.merchantCity } });
 });
 
 export default routes;

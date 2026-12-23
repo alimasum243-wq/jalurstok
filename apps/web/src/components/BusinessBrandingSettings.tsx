@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import ActionFeedback from "./ActionFeedback";
+import { parseQris } from "../lib/qris-emv";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 
-export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved }: {
+export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved }: {
   businessName: string;
   logoUrl: string | null;
   phone: string | null;
   address: string | null;
+  qrisImageUrl: string | null;
+  qrisPayload: string | null;
+  onQrisSaved: (qris: { qris_image_url: string | null; qris_payload: string | null }) => void;
   onNameSaved: (name: string) => void;
   onLogoSaved: (url: string | null) => void;
   onContactSaved: (contact: { phone: string | null; address: string | null }) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const qrisInputRef = useRef<HTMLInputElement>(null);
+  const [qrisPreview, setQrisPreview] = useState<string | null>(null);
+  const [qrisText, setQrisText] = useState(qrisPayload ?? "");
+  const qrisParsed = qrisText.trim() ? parseQris(qrisText.trim()) : null;
   const [name, setName] = useState(businessName);
   const [shopPhone, setShopPhone] = useState(phone ?? "");
   const [shopAddress, setShopAddress] = useState(address ?? "");
@@ -22,6 +30,8 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   const [message, setMessage] = useState("");
 
   useEffect(() => setName(businessName), [businessName]);
+  useEffect(() => setQrisText(qrisPayload ?? ""), [qrisPayload]);
+  useEffect(() => { if (!qrisPreview) return; return () => URL.revokeObjectURL(qrisPreview); }, [qrisPreview]);
   useEffect(() => { setShopPhone(phone ?? ""); setShopAddress(address ?? ""); }, [phone, address]);
   useEffect(() => {
     if (!preview) return;
@@ -135,6 +145,46 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
     }
   }
 
+
+  async function uploadQris(file?: File) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMessage("Format foto QRIS harus PNG, JPG, atau WebP."); return; }
+    if (file.size < 1 || file.size > 1024 * 1024) { setMessage("Ukuran foto QRIS harus lebih dari 0 dan maksimal 1 MB."); return; }
+    setBusy(true); setMessage("");
+    const form = new FormData(); form.append("qris_image", file);
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_image_url: string }>>("/api/business-profile/qris-image", { method: "POST", body: form });
+      if (!result.ok || !result.data.data?.qris_image_url) throw new Error(result.data.message || "Gagal menyimpan foto QRIS.");
+      onQrisSaved({ qris_image_url: result.data.data.qris_image_url, qris_payload: qrisPayload });
+      setQrisPreview(null); if (qrisInputRef.current) qrisInputRef.current.value = "";
+      setMessage("Foto QRIS berhasil disimpan.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyimpan foto QRIS."); }
+    finally { setBusy(false); }
+  }
+  async function removeQrisImage() {
+    setBusy(true); setMessage("");
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_image_url: null }>>("/api/business-profile/qris-image", { method: "DELETE" });
+      if (!result.ok) throw new Error(result.data.message || "Gagal menghapus foto QRIS.");
+      onQrisSaved({ qris_image_url: null, qris_payload: qrisPayload }); setQrisPreview(null);
+      if (qrisInputRef.current) qrisInputRef.current.value = "";
+      setMessage("Foto QRIS berhasil dihapus.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menghapus foto QRIS."); }
+    finally { setBusy(false); }
+  }
+  async function saveQrisPayload(next: string | null) {
+    setBusy(true); setMessage("");
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_payload: string | null; merchant_name: string | null; merchant_city: string | null }>>("/api/business-profile/qris-payload", {
+        method: "PATCH", body: JSON.stringify({ qris_payload: next })
+      });
+      if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan payload QRIS.");
+      setQrisText(result.data.data.qris_payload ?? "");
+      onQrisSaved({ qris_image_url: qrisImageUrl, qris_payload: result.data.data.qris_payload });
+      setMessage(next ? "Payload QRIS valid berhasil disimpan." : "Payload QRIS berhasil dihapus.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyimpan payload QRIS."); }
+    finally { setBusy(false); }
+  }
   return <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-slate-900">
       Profil & identitas usaha
@@ -195,6 +245,22 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
         }} />
       </section>
       {message && (message.includes("berhasil") || message.includes("tersimpan") ? <ActionFeedback title="Profil usaha tersimpan" description={message} onClose={()=>setMessage("")}/> : <p role="status" aria-live="polite" className="text-xs text-slate-600">{message}</p>)}
+
+      <section className="space-y-3 border-t border-slate-100 pt-4">
+        <div><h3 className="text-sm font-semibold text-slate-800">QRIS Toko (Pembayaran Non-Tunai)</h3><p className="mt-1 text-xs text-slate-600">Unggah foto QRIS statis toko dan simpan payload EMVCo untuk identifikasi merchant. QRIS dinamis belum ditampilkan pada versi ini.</p></div>
+        <div className="flex flex-wrap items-center gap-3">
+          {qrisPreview || qrisImageUrl ? <img src={qrisPreview || qrisImageUrl || undefined} alt="Pratinjau QRIS toko" referrerPolicy="no-referrer" className="max-h-52 max-w-full rounded-xl border border-slate-200 bg-white p-2 object-contain"/> : <div className="grid h-32 w-48 place-items-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">Belum ada foto QRIS</div>}
+          <div className="flex flex-wrap gap-2">
+            <input ref={qrisInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event=>{const file=event.target.files?.[0];if(file){if(qrisPreview)URL.revokeObjectURL(qrisPreview);setQrisPreview(URL.createObjectURL(file));void uploadQris(file);}}}/>
+            <button type="button" disabled={busy} onClick={()=>qrisInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Unggah foto QRIS</button>
+            {qrisImageUrl&&<button type="button" disabled={busy} onClick={()=>void removeQrisImage()} className="min-h-11 rounded-xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Hapus foto</button>}
+          </div>
+        </div>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Teks QRIS statis (EMVCo)</span><textarea rows={4} maxLength={1000} value={qrisText} disabled={busy} onChange={event=>setQrisText(event.target.value)} placeholder="000201..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-xs text-slate-900"/></label>
+        {qrisParsed?.valid ? <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">QRIS valid · Merchant: <strong>{qrisParsed.merchantName || "Tidak tercantum"}</strong> · Kota: <strong>{qrisParsed.merchantCity || "Tidak tercantum"}</strong></p> : qrisText.trim() ? <p role="alert" className="text-xs text-rose-700">{qrisParsed?.error || "Payload QRIS tidak valid."}</p> : <p className="text-xs text-slate-500">Tempel payload QRIS yang diawali 000201.</p>}
+        <div className="flex flex-wrap gap-2"><button type="button" disabled={busy || !qrisParsed?.valid} onClick={()=>void saveQrisPayload(qrisText.trim())} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?"Menyimpan...":"Simpan QRIS"}</button><button type="button" disabled={busy || !qrisPayload} onClick={()=>{setQrisText("");void saveQrisPayload(null);}} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Hapus teks QRIS</button></div>
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Pastikan nama toko sesuai akun QRIS Anda dan lakukan uji scan nominal kecil sebelum digunakan ke pelanggan. QRIS Dinamis otomatis akan aktif pada pembaruan berikutnya.</p>
+      </section>
     </div>
   </details>;
 }
