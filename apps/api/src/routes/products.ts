@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { PRODUCT_SELECT_COLUMNS } from "../lib/query-columns";
 import { buildProductDuplicateIndex, findProductDuplicate, normalizeDuplicateText } from "../lib/product-import-rules.mjs";
 
 
@@ -12,6 +13,8 @@ const productFields = {
   sku: z.string().trim().min(1).max(64),
   barcode: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(64).nullable().optional()),
   brand: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(100).nullable().optional()),
+  oem_code: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(120).nullable().optional()),
+  compatible_models: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(500).nullable().optional()),
   name: z.string().trim().min(2).max(160),
   base_unit: z.string().trim().min(1).max(32).default("PCS"),
   purchase_unit: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(32).nullable().optional()),
@@ -97,7 +100,7 @@ productRoutes.get("/", async (c) => {
   const includeInactive = canViewAllLocations && c.req.query("include_inactive") === "true";
   let query = admin
     .from("products")
-    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at")
+    .select(PRODUCT_SELECT_COLUMNS)
     .eq("tenant_id", user.tenant_id)
     .order("name");
   if (!includeInactive) query = query.eq("is_active", true);
@@ -109,7 +112,7 @@ productRoutes.get("/", async (c) => {
   }
 
   if (q) {
-    query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.eq.${q}`);
+    query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.eq.${q},oem_code.ilike.%${q}%,compatible_models.ilike.%${q}%`);
   }
 
   const { data: products, error } = await query;
@@ -169,7 +172,7 @@ productRoutes.post("/", async (c) => {
   const { data, error } = await admin
     .from("products")
     .insert({ ...parsed.data, tenant_id: user.tenant_id })
-    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at")
+    .select(PRODUCT_SELECT_COLUMNS)
     .single();
 
   if (error) {
@@ -208,7 +211,7 @@ productRoutes.patch("/:id", async (c) => {
   const admin = createAdminClient(c.env);
   const { data: current, error: currentError } = await admin
     .from("products")
-    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at")
+    .select(PRODUCT_SELECT_COLUMNS)
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
     .maybeSingle();
@@ -249,7 +252,7 @@ productRoutes.patch("/:id", async (c) => {
     .update(patch)
     .eq("id", c.req.param("id"))
     .eq("tenant_id", user.tenant_id)
-    .select("id,tenant_id,sku,barcode,brand,name,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at")
+    .select(PRODUCT_SELECT_COLUMNS)
     .single();
 
   if (error?.code === "23505") {

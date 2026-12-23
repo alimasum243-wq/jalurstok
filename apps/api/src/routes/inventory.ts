@@ -1,8 +1,8 @@
 import { Hono } from "hono";
-import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { z } from "zod";
 import bulkOpnameRoutes from "./bulk-opname";
 import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
 
@@ -66,9 +66,31 @@ inventoryRoutes.get("/valuation",async c=>{
  }
  return c.json({success:true,data:valuation});
 });
+inventoryRoutes.patch("/shelf", async c => {
+  const { user } = c.get("auth");
+  if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const parsed = z.object({
+    product_id: z.string().uuid(),
+    location_id: z.string().uuid(),
+    shelf_code: z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value,
+      z.string().trim().max(60).nullable())
+  }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data lokasi rak tidak valid (maksimal 60 karakter)." }, 400);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("location_stocks")
+    .update({ shelf_code: parsed.data.shelf_code })
+    .eq("tenant_id", user.tenant_id)
+    .eq("product_id", parsed.data.product_id)
+    .eq("location_id", parsed.data.location_id)
+    .select("product_id,location_id,quantity,shelf_code")
+    .maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal memperbarui lokasi rak." }, 500);
+  if (!data) return c.json({ success: false, message: "Stok produk pada lokasi tersebut tidak ditemukan." }, 404);
+  return c.json({ success: true, data });
+});
 inventoryRoutes.get("/balances",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
- const admin=createAdminClient(c.env);const {data,error}=await admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("product_id").limit(5000);
+ const admin=createAdminClient(c.env);const {data,error}=await admin.from("location_stocks").select("product_id,location_id,quantity,shelf_code").eq("tenant_id",user.tenant_id).order("product_id").limit(5000);
  if(error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
  const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
  const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku,cost_price").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);

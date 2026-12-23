@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 
-export interface SearchableProduct { id:string; name:string; sku:string; barcode?:string|null; base_unit?:string; stock_qty?:number|null; }
+export interface SearchableProduct { id:string; name:string; sku:string; barcode?:string|null; oem_code?:string|null; compatible_models?:string|null; base_unit?:string; stock_qty?:number|null; }
 export default function ProductQuickSearch({products,value,onChange,label="Cari produk",placeholder="Ketik nama, SKU, atau barcode..."}:{
   products:SearchableProduct[]; value:string; onChange:(id:string)=>void; label?:string; placeholder?:string;
 }){
@@ -10,7 +10,7 @@ export default function ProductQuickSearch({products,value,onChange,label="Cari 
   const selected=products.find(product=>product.id===value);
   const filtered=useMemo(()=>{
     const term=query.trim().toLocaleLowerCase("id-ID");
-    return products.filter(product=>!term||[product.name,product.sku,product.barcode??""].some(value=>value.toLocaleLowerCase("id-ID").includes(term))).slice(0,12);
+    return products.filter(product=>!term||[product.name,product.sku,product.barcode??"",product.oem_code??"",product.compatible_models??""].some(value=>value.toLocaleLowerCase("id-ID").includes(term))).slice(0,12);
   },[products,query]);
   if(selected&&!expanded)return <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-[#0D9488]/40 bg-teal-50 px-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{selected.name}</p><p className="truncate text-xs text-slate-500">{selected.sku}{selected.barcode?" · "+selected.barcode:""}{selected.base_unit?" · "+selected.base_unit:""}</p></div><button type="button" onClick={()=>setExpanded(true)} className="min-h-9 shrink-0 rounded-lg border border-teal-200 bg-white px-3 text-xs font-bold text-[#0D9488]">Ganti</button></div>;
   return <div className="space-y-2">

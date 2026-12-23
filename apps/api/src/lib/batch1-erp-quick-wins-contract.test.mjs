@@ -86,5 +86,5 @@ test("Starter lock and mobile WhatsApp renewal layout use the requested icon and
   assert.match(team, /import \{ Eye, EyeOff, Lock \} from "lucide-react"/);
   assert.match(team, /<Lock size=\{20\}/);
   assert.doesNotMatch(team, /🔒/);
-  assert.match(app, /starterSoloOwner\?"col-span-2"/);
+  assert.match(app, /!teamActivitiesEnabled\?"col-span-2"/);
 });

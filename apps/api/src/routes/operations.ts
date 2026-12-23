@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { canAccess } from "../lib/entitlements";
 import reconciliationActivityRoutes from "./reconciliation-activities";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -72,7 +73,7 @@ routes.get("/owner/insights", async (c) => {
     return c.json({ success: false, message: "Gagal memuat analisis bisnis." }, 500);
   }
   const result = data as Record<string, unknown>;
-  if (subscription.plan?.allow_stock_transfer !== true) result.sales_performance = [];
+  if (!canAccess(subscription.plan, user.role, "sales_module")) result.sales_performance = [];
   return c.json({ success: true, data: result });
 });
 
@@ -140,7 +141,7 @@ routes.get("/owner/summary", async (c) => {
     const totals = new Map<string, number>();
     for (const row of stockRows.data ?? []) {
       const location = Array.isArray(row.location) ? row.location[0] : row.location;
-      if (subscription.plan?.allow_stock_transfer !== true && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
+      if (!canAccess(subscription.plan, user.role, "sales_module") && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
       totals.set(row.product_id, (totals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
     }
     summary.total_active_products = totalActiveProducts;
@@ -159,8 +160,8 @@ routes.get("/owner/summary", async (c) => {
 });
 
 routes.get("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
@@ -178,8 +179,8 @@ routes.get("/owner/expenses", async (c) => {
 });
 
 routes.post("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
     return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
@@ -198,8 +199,8 @@ routes.post("/owner/expenses", async (c) => {
 });
 
 routes.patch("/owner/expenses/:id", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
     return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
@@ -225,8 +226,8 @@ routes.patch("/owner/expenses/:id", async (c) => {
 });
 
 routes.delete("/owner/expenses/:id", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("operating_expenses").delete()
     .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id)
@@ -244,7 +245,7 @@ routes.delete("/owner/expenses/:id", async (c) => {
 
 routes.get("/sales-stock", async (c) => {
   const { user, subscription } = c.get("auth");
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("location_stocks").select("quantity,product:products(id,sku,name,base_unit,retail_price,wholesale_price,wholesale_min_qty)")
@@ -257,7 +258,7 @@ routes.get("/sales-stock", async (c) => {
 
 routes.get("/sales-deposits", async (c) => {
   const { user, subscription } = c.get("auth");
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (!["OWNER", "SALES"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   let query = admin.from("sales_deposits").select("*,sales_user:users!sales_deposits_sales_user_id_fkey(id,name),location:locations!sales_deposits_sales_location_id_fkey(id,name)")
@@ -270,7 +271,7 @@ routes.get("/sales-deposits", async (c) => {
 
 routes.post("/sales-deposits", async (c) => {
   const { user, subscription } = c.get("auth");
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "SALES" || !user.assigned_location_id) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = depositSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Jumlah setoran tidak valid." }, 400);
@@ -307,7 +308,7 @@ routes.post("/sales-deposits", async (c) => {
 
 routes.patch("/sales-deposits/:id/review", async (c) => {
   const { user, subscription } = c.get("auth");
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Status pemeriksaan tidak valid." }, 400);
@@ -325,7 +326,7 @@ routes.patch("/sales-deposits/:id/review", async (c) => {
 routes.get("/owner/sales-performance", async (c) => {
   const { user, subscription } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
@@ -430,7 +431,7 @@ routes.get("/owner/sales-performance", async (c) => {
 routes.get("/damaged-goods", async (c) => {
   const { user, subscription } = c.get("auth");
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  if (subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
+  if (!canAccess(subscription.plan, user.role, "sales_module")) return c.json({ success: false, message: "Paket langganan belum mengaktifkan modul Sales." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   const validDate = (value?: string) => !value || (!Number.isNaN(Date.parse(value)) && value.length <= 40);
