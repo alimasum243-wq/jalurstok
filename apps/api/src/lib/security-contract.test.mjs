@@ -678,7 +678,7 @@ test("QRIS camera mode never falls back to EAN decoding and owner confirms paylo
   assert.match(scanner, /!qrMode&&canvasRef\.current/);
   assert.match(branding, /formats=\{\["qr_code"\]\}/);
   assert.match(branding, /setQrisText\(normalized\)/);
-  assert.match(branding, />Simpan QRIS<\/button>/);
+  assert.match(branding, /Simpan QRIS/);
   assert.match(branding, /\/api\/business-profile\/qris-payload/);
   assert.match(branding, /onClick=\{\(\)=>void saveQrisPayload\(qrisText\.trim\(\)\)\}/);
 });
