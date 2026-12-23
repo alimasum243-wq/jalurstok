@@ -14,10 +14,10 @@ test("POS exposes three distinct payment methods and retains the combined non-ca
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
-  assert.match(pos, /useState<"CASH" \\| "TRANSFER" \\| "QRIS">\("CASH"\)/);| "TRANSFER">\("CASH"\)/);
+  assert.match(pos, /useState<"CASH" \\| "TRANSFER" \\| "QRIS">\("CASH"\)/);
   assert.match(pos, /grid grid-cols-3 gap-2/);
   assert.match(pos, /payment_method: pay/);
-  assert.match(pos, /Pencatatan pembayaran non-tunai \(pembayaran diproses di luar aplikasi\)\./);
+  assert.match(pos, /pembayaran melalui transfer bank di luar aplikasi/);
   assert.match(labels, /TRANSFER: "Transfer"/);
   assert.match(labels, /QRIS: "QRIS"/);
   assert.match(labels, /OWNER: "Pemilik"/);
@@ -30,7 +30,8 @@ test("POS exposes three distinct payment methods and retains the combined non-ca
   assert.match(dashboard, /Non-Tunai/);
   assert.match(dashboard, /Pencatatan pembayaran non-tunai \(diproses di luar aplikasi\)\./);
   assert.doesNotMatch(dashboard, /Transfer Bank, QRIS/);
-  assert.match(pos, /setPay\("QRIS"\)/);\n  assert.match(pos, /pay==="QRIS"[\\s\\S]*?Cetak QRIS/);
+  assert.match(pos, /setPay\("QRIS"\)/);
+  assert.match(pos, /pay==="QRIS"[\\s\\S]*?Cetak QRIS/);
 });
 
 test("POS mobile cart observer and contact picker have safe fallbacks", async () => {
