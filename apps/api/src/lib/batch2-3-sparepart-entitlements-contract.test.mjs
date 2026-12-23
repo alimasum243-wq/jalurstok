@@ -68,6 +68,6 @@ test("product search and form expose OEM and compatible models, and stock opname
   assert.match(warehouse, /p\.oem_code/);
   assert.match(pos, /p\.oem_code/);
   assert.match(opname, /Mode Hitung Buta \(Blind Count\)/);
-  assert.match(opname, /blindCount \? "Disembunyikan"/);
+  assert.match(opname, /blindCount\s*\?\s*"Disembunyikan"/);
   assert.match(opname, /\/api\/inventory\/shelf/);
 });
