@@ -11,7 +11,7 @@ test("owner summary enriches paginated active products and low stock without fai
   const source = await read("apps/api/src/routes/operations.ts");
   const endpoint = source.slice(source.indexOf('routes.get("/owner/summary"'), source.indexOf('routes.get("/owner/expenses"'));
   assert.match(endpoint, /\.eq\("is_active", true\)/);
-  assert.match(endpoint, /\.range\(offset, offset \+ pageSize - 1\)/);
+  assert.match(endpoint, /\.order\("id"\)\.range\(offset, offset \+ pageSize - 1\)/);
   assert.match(endpoint, /count: offset === 0 \? "exact"/);
   assert.match(endpoint, /summary\.total_active_products = totalActiveProducts/);
   assert.match(endpoint, /summary\.low_stock_count = products\.reduce/);
@@ -60,13 +60,23 @@ test("smart buttons filter low stock and voided transactions and expose reset ac
     read("apps/web/src/App.tsx"), read("apps/web/src/components/OwnerDashboard.tsx"),
     read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx")
   ]);
+  assert.match(owner, /onNavigate\("WOPS_LOW_STOCK"\)/);
   assert.match(owner, /onNavigate\("WOPS"\)/);
-  assert.match(app, /setWarehouseLowStockFilter\(true\)/);
+  assert.ok(app.includes('target === "WOPS_LOW_STOCK"'));
+  assert.ok(app.includes('setWarehouseLowStockFilter(true); setTab("WOPS")'));
+  assert.ok(app.includes('if (target === "WOPS") setWarehouseLowStockFilter(false)'));
   assert.match(app, /setAuditInitialAction\("TRANSACTION_VOIDED"\)/);
   assert.match(owner, /onNavigate\("AUDIT_VOIDED"\)/);
   assert.match(audit, /initialActionFilter/);
   assert.match(audit, /Tampilkan semua/);
   assert.match(warehouse, /Tampilkan semua stok/);
+  for (const source of [admin, warehouse]) {
+    assert.ok(source.includes('Array.isArray(value)'));
+    assert.ok(source.includes('${value.length} temuan'));
+    assert.ok(source.includes('"Tidak ada"'));
+    assert.ok(source.includes('toLocaleString("id-ID"'));
+    assert.ok(!source.includes('typeof value==="object"?JSON.stringify(value)'));
+  }
 });
 
 test("Starter lock and mobile WhatsApp renewal layout use the requested icon and grid span", async () => {
