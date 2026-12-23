@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import ActionFeedback from "./ActionFeedback";
+import { parseQris } from "../lib/qris-emv.mjs";
 
 interface ApiResponse<T> { message?: string; data?: T; }
 
-export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved }: {
+export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved }: {
   businessName: string;
   logoUrl: string | null;
   phone: string | null;
   address: string | null;
+  qrisImageUrl: string | null;
+  qrisPayload: string | null;
+  onQrisSaved: (qris: { qris_image_url: string | null; qris_payload: string | null }) => void;
   onNameSaved: (name: string) => void;
   onLogoSaved: (url: string | null) => void;
   onContactSaved: (contact: { phone: string | null; address: string | null }) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const qrisInputRef = useRef<HTMLInputElement>(null);
+  const [qrisPreview, setQrisPreview] = useState<string | null>(null);
+  const [qrisText, setQrisText] = useState(qrisPayload ?? "");
+  const qrisParsed = qrisText.trim() ? parseQris(qrisText.trim()) : null;
   const [name, setName] = useState(businessName);
   const [shopPhone, setShopPhone] = useState(phone ?? "");
   const [shopAddress, setShopAddress] = useState(address ?? "");
@@ -22,6 +30,8 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   const [message, setMessage] = useState("");
 
   useEffect(() => setName(businessName), [businessName]);
+  useEffect(() => setQrisText(qrisPayload ?? ""), [qrisPayload]);
+  useEffect(() => { if (!qrisPreview) return; return () => URL.revokeObjectURL(qrisPreview); }, [qrisPreview]);
   useEffect(() => { setShopPhone(phone ?? ""); setShopAddress(address ?? ""); }, [phone, address]);
   useEffect(() => {
     if (!preview) return;
@@ -135,6 +145,46 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
     }
   }
 
+
+  async function uploadQris(file?: File) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMessage("Format foto QRIS harus PNG, JPG, atau WebP."); return; }
+    if (file.size < 1 || file.size > 1024 * 1024) { setMessage("Ukuran foto QRIS harus lebih dari 0 dan maksimal 1 MB."); return; }
+    setBusy(true); setMessage("");
+    const form = new FormData(); form.append("qris_image", file);
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_image_url: string }>>("/api/business-profile/qris-image", { method: "POST", body: form });
+      if (!result.ok || !result.data.data?.qris_image_url) throw new Error(result.data.message || "Gagal menyimpan foto QRIS.");
+      onQrisSaved({ qris_image_url: result.data.data.qris_image_url, qris_payload: qrisPayload });
+      setQrisPreview(null); if (qrisInputRef.current) qrisInputRef.current.value = "";
+      setMessage("Foto QRIS berhasil disimpan.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyimpan foto QRIS."); }
+    finally { setBusy(false); }
+  }
+  async function removeQrisImage() {
+    setBusy(true); setMessage("");
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_image_url: null }>>("/api/business-profile/qris-image", { method: "DELETE" });
+      if (!result.ok) throw new Error(result.data.message || "Gagal menghapus foto QRIS.");
+      onQrisSaved({ qris_image_url: null, qris_payload: qrisPayload }); setQrisPreview(null);
+      if (qrisInputRef.current) qrisInputRef.current.value = "";
+      setMessage("Foto QRIS berhasil dihapus.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menghapus foto QRIS."); }
+    finally { setBusy(false); }
+  }
+  async function saveQrisPayload(next: string | null) {
+    setBusy(true); setMessage("");
+    try {
+      const result = await apiFetch<ApiResponse<{ qris_payload: string | null; merchant_name: string | null; merchant_city: string | null }>>("/api/business-profile/qris-payload", {
+        method: "PATCH", body: JSON.stringify({ qris_payload: next })
+      });
+      if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan payload QRIS.");
+      setQrisText(result.data.data.qris_payload ?? "");
+      onQrisSaved({ qris_image_url: qrisImageUrl, qris_payload: result.data.data.qris_payload });
+      setMessage(next ? "Payload QRIS valid berhasil disimpan." : "Payload QRIS berhasil dihapus.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyimpan payload QRIS."); }
+    finally { setBusy(false); }
+  }
   return <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-slate-900">
       Profil & identitas usaha
