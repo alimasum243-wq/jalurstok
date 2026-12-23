@@ -4,7 +4,7 @@ import { Modal } from "./ui";
 
 type BarcodeResult = { rawValue: string };
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<BarcodeResult[]> };
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeDetectorConstructor = (new (options?: { formats?: string[] }) => BarcodeDetectorLike) & { getSupportedFormats?: () => Promise<string[]> };
 
 const EAN_L = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
 const EAN_G = ["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
@@ -75,11 +75,12 @@ function decodeFallback(video: HTMLVideoElement, canvas: HTMLCanvasElement): str
   return decodeEanRow(image);
 }
 
-export default function BarcodeScanner({ open, onClose, onDetected }: { open:boolean; onClose:()=>void; onDetected:(value:string)=>void }) {
+export default function BarcodeScanner({ open, onClose, onDetected, formats, title, hint }: { open:boolean; onClose:()=>void; onDetected:(value:string)=>void; formats?:string[]; title?:string; hint?:string }) {
   const videoRef=useRef<HTMLVideoElement>(null);
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const callbacksRef=useRef({onClose,onDetected}); callbacksRef.current={onClose,onDetected};
+  const optionsRef=useRef({formats,title,hint}); optionsRef.current={formats,title,hint};
   const [message,setMessage]=useState("Menyiapkan kamera...");
   const [cameraState,setCameraState]=useState<"starting"|"ready"|"error">("starting");
   const stopCamera=()=>{streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;if(videoRef.current)videoRef.current.srcObject=null;};
@@ -87,7 +88,10 @@ export default function BarcodeScanner({ open, onClose, onDetected }: { open:boo
     if(!open)return;
     let active=true, decoding=false;let timer:number|undefined;
     const Detector=(window as Window&{BarcodeDetector?:BarcodeDetectorConstructor}).BarcodeDetector;
+    const currentOptions=optionsRef.current;
+    const qrMode = Boolean(currentOptions.formats?.includes("qr_code"));
     const start=async()=>{
+      if(qrMode&&!Detector){setCameraState("error");setMessage("Browser ini belum mendukung pemindaian QR otomatis. Gunakan unggah foto atau tempel teks QRIS secara manual.");return;}
       if(!navigator.mediaDevices?.getUserMedia){setCameraState("error");setMessage("Akses kamera tidak tersedia. Gunakan HTTPS atau masukkan barcode manual.");return;}
       try{
         const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
@@ -95,18 +99,18 @@ export default function BarcodeScanner({ open, onClose, onDetected }: { open:boo
         streamRef.current=stream;
         const video=videoRef.current;if(!video)throw new Error("Elemen kamera tidak tersedia.");
         video.srcObject=stream;await video.play();
-        const detector=Detector?new Detector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","qr_code"]}):null;
+        const detector=Detector?new Detector({formats:currentOptions.formats??["ean_13","ean_8","upc_a","upc_e","code_128","qr_code"]}):null;
         setCameraState("ready");
-        setMessage(detector?"Kamera aktif. Arahkan barcode ke tengah bingkai.":"Mode kompatibilitas aktif. Arahkan barcode EAN-13 ke tengah bingkai.");
+        setMessage(currentOptions.hint??(detector?(qrMode?"Kamera aktif. Arahkan QRIS ke dalam bingkai.":"Kamera aktif. Arahkan barcode ke tengah bingkai."):"Mode kompatibilitas aktif. Arahkan barcode EAN-13 ke tengah bingkai."));
         timer=window.setInterval(async()=>{
           if(!active||decoding||video.readyState<HTMLMediaElement.HAVE_CURRENT_DATA)return;
           decoding=true;
           try{
             let value:string|null=null;
             if(detector){const found=await detector.detect(video);value=found.find(item=>item.rawValue?.trim())?.rawValue?.trim()??null;}
-            else if(canvasRef.current)value=decodeFallback(video,canvasRef.current);
+            else if(!qrMode&&canvasRef.current)value=decodeFallback(video,canvasRef.current);
             if(value&&active){active=false;if(timer!==undefined)window.clearInterval(timer);stopCamera();try{navigator.vibrate?.(40);const AudioContextConstructor=window.AudioContext;const audio=AudioContextConstructor?new AudioContextConstructor():null;if(audio){const oscillator=audio.createOscillator();const gain=audio.createGain();oscillator.frequency.value=880;gain.gain.value=0.035;oscillator.connect(gain);gain.connect(audio.destination);oscillator.start();oscillator.stop(audio.currentTime+0.07);oscillator.onended=()=>void audio.close();}}catch{/* Haptic/audio feedback is optional. */}callbacksRef.current.onDetected(value);callbacksRef.current.onClose();}
-          }catch{setMessage("Barcode belum terbaca. Atur cahaya dan posisikan garis barcode mendatar.");}
+          }catch{setMessage(qrMode?"QR belum terbaca. Atur cahaya dan pastikan seluruh QRIS terlihat.":"Barcode belum terbaca. Atur cahaya dan posisikan garis barcode mendatar.");}
           finally{decoding=false;}
         },300);
       }catch(error){const denied=error instanceof DOMException&&error.name==="NotAllowedError";setCameraState("error");setMessage(denied?"Izin kamera ditolak. Izinkan akses kamera di pengaturan browser.":"Kamera tidak dapat dibuka. Pastikan halaman menggunakan HTTPS dan kamera tidak dipakai aplikasi lain.");}
@@ -114,5 +118,5 @@ export default function BarcodeScanner({ open, onClose, onDetected }: { open:boo
     void start();
     return()=>{active=false;if(timer!==undefined)window.clearInterval(timer);stopCamera();};
   },[open]);
-  return <Modal open={open} onClose={onClose} title="Scan Kamera HP" className="max-w-xl"><div className="space-y-3"><div className="relative overflow-hidden rounded-xl bg-slate-950"><video ref={videoRef} playsInline muted className="aspect-[4/3] w-full object-cover"/><div className="pointer-events-none absolute inset-x-6 top-1/2 border-t-2 border-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]"/><span className="absolute right-3 top-3 rounded-full bg-slate-950/75 px-3 py-1 text-xs font-semibold text-white">{cameraState==="ready"?"Kamera aktif":cameraState==="error"?"Kamera bermasalah":"Menghubungkan kamera"}</span></div><canvas ref={canvasRef} className="hidden"/><p role="status" aria-live="polite" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{message}</p><button type="button" onClick={onClose} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800"><X size={19}/> Tutup pemindai</button></div></Modal>;
+  return <Modal open={open} onClose={onClose} title={title??"Scan Kamera HP"} className="max-w-xl"><div className="space-y-3"><div className="relative overflow-hidden rounded-xl bg-slate-950"><video ref={videoRef} playsInline muted className="aspect-[4/3] w-full object-cover"/><div className="pointer-events-none absolute inset-x-6 top-1/2 border-t-2 border-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]"/><span className="absolute right-3 top-3 rounded-full bg-slate-950/75 px-3 py-1 text-xs font-semibold text-white">{cameraState==="ready"?"Kamera aktif":cameraState==="error"?"Kamera bermasalah":"Menghubungkan kamera"}</span></div><canvas ref={canvasRef} className="hidden"/><p role="status" aria-live="polite" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{message}</p><button type="button" onClick={onClose} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-800"><X size={19}/> Tutup pemindai</button></div></Modal>;
 }
