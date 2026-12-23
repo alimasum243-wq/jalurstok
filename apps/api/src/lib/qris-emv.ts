@@ -38,8 +38,14 @@ export function buildDynamicQris(staticPayload: string, amountIdr: number): stri
   const point = tags.find(tag => tag.id === "01");
   if (point?.value === "11") point.value = "12";
   const amount = String(Math.round(amountIdr));
-  const amountTag = tags.find(tag => tag.id === "54");
-  if (amountTag) amountTag.value = amount; else tags.push({ id: "54", value: amount });
+  const amountIndexes = tags.map((tag, index) => tag.id === "54" ? index : -1).filter(index => index >= 0);
+  if (amountIndexes.length) {
+    tags[amountIndexes[0]].value = amount;
+    for (const index of amountIndexes.slice(1).reverse()) tags.splice(index, 1);
+  } else {
+    const insertAt = tags.findIndex(tag => tag.id > "54");
+    tags.splice(insertAt < 0 ? tags.length : insertAt, 0, { id: "54", value: amount });
+  }
   const body = tags.map(tag => tag.id + String(tag.value.length).padStart(2, "0") + tag.value).join("") + "6304";
   const result = body + crc16(body);
   if (result.length > 1000) throw new Error("Payload QRIS hasil dinamis melebihi 1000 karakter.");
