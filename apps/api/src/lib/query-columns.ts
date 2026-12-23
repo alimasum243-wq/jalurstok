@@ -17,3 +17,6 @@ export const PLATFORM_ANNOUNCEMENTS_COLUMNS =
 
 export const PLATFORM_SETTINGS_COLUMNS =
   "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at";
+
+export const SUPPORT_REPORTS_ADMIN_COLUMNS =
+  "id,tenant_id,user_id,title,description,page_path,app_version,error_code,screenshot_url,status,admin_notes,created_at,updated_at,tenants(business_name),users(name,email,role)";
