@@ -56,10 +56,10 @@ test("owner integrity audit is on-demand and admin tenant detail exposes an on-d
 });
 
 test("smart buttons filter low stock and voided transactions and expose reset actions", async () => {
-  const [app, owner, audit, warehouse, admin] = await Promise.all([
+  const [app, owner, audit, warehouse, admin, integrity] = await Promise.all([
     read("apps/web/src/App.tsx"), read("apps/web/src/components/OwnerDashboard.tsx"),
     read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx"),
-    read("apps/web/src/pages/AdminPage.tsx")
+    read("apps/web/src/pages/AdminPage.tsx"), read("apps/web/src/components/IntegrityAuditSummary.tsx")
   ]);
   assert.match(owner, /onNavigate\("WOPS_LOW_STOCK"\)/);
   assert.match(owner, /onNavigate\("WOPS"\)/);
@@ -71,13 +71,12 @@ test("smart buttons filter low stock and voided transactions and expose reset ac
   assert.match(audit, /initialActionFilter/);
   assert.match(audit, /Tampilkan semua/);
   assert.match(warehouse, /Tampilkan semua stok/);
-  for (const source of [admin, warehouse]) {
-    assert.ok(source.includes('Array.isArray(value)'));
-    assert.ok(source.includes('${value.length} temuan'));
-    assert.ok(source.includes('"Tidak ada"'));
-    assert.ok(source.includes('toLocaleString("id-ID"'));
-    assert.ok(!source.includes('{typeof value==="object"?JSON.stringify(value)'));
-  }
+  assert.match(admin, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  assert.match(warehouse, /<IntegrityAuditSummary result=\{integrityAudit\}/);
+  assert.ok(integrity.includes("Array.isArray(value)"));
+  assert.ok(integrity.includes('${value.length} temuan'));
+  assert.ok(integrity.includes('"Tidak ada"'));
+  assert.ok(integrity.includes('toLocaleString("id-ID"'));
 });
 
 test("Starter lock and mobile WhatsApp renewal layout use the requested icon and grid span", async () => {
