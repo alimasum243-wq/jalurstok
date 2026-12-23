@@ -8,11 +8,11 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
 test("core entitlement registry preserves Starter owner essentials and locks solo team activity", async () => {
-  const source = await read("apps/api/src/lib/entitlements.ts");
+  const [source, runtime] = await Promise.all([read("apps/api/src/lib/entitlements.ts"), read("apps/api/src/lib/entitlements-core.mjs")]);
   assert.match(source, /export function canAccess/);
-  assert.match(source, /feature === "owner_expenses" \|\| feature === "cash_reconciliation"/);
-  assert.match(source, /feature === "team_activities"/);
-  assert.match(source, /plan\?\.allow_stock_transfer === true && plan\.max_staff !== 0/);
+  assert.match(runtime, /feature === "owner_expenses" \|\| feature === "cash_reconciliation"/);
+  assert.match(runtime, /feature === "team_activities"/);
+  assert.match(runtime, /plan\?\.allow_stock_transfer === true && plan\.max_staff !== 0/);
   const { canAccess } = await import("./entitlements-core.mjs");
   const starterSolo = { allow_stock_transfer: false, max_staff: 0 };
   assert.equal(canAccess(starterSolo, "OWNER", "owner_expenses"), true);
