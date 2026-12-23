@@ -39,8 +39,8 @@ const isValidDateOnly = (value: string) => {
 };
 
 routes.get("/audit-logs", async (c) => {
-  const { user, subscription } = c.get("auth");
-  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const action = c.req.query("action");
   if (action && !/^[A-Z0-9_]{1,100}$/.test(action)) return c.json({ success: false, message: "Filter aktivitas tidak valid." }, 400);
@@ -141,7 +141,7 @@ routes.get("/owner/summary", async (c) => {
     const totals = new Map<string, number>();
     for (const row of stockRows.data ?? []) {
       const location = Array.isArray(row.location) ? row.location[0] : row.location;
-      if (subscription.plan?.allow_stock_transfer !== true && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
+      if (!canAccess(subscription.plan, user.role, "sales_module") && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
       totals.set(row.product_id, (totals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
     }
     summary.total_active_products = totalActiveProducts;
@@ -160,8 +160,8 @@ routes.get("/owner/summary", async (c) => {
 });
 
 routes.get("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const from = c.req.query("from");
   const to = c.req.query("to");
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
@@ -179,8 +179,8 @@ routes.get("/owner/expenses", async (c) => {
 });
 
 routes.post("/owner/expenses", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
     return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
@@ -199,8 +199,8 @@ routes.post("/owner/expenses", async (c) => {
 });
 
 routes.patch("/owner/expenses/:id", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = expenseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || !isValidDateOnly(parsed.data?.expense_date ?? "")) {
     return c.json({ success: false, message: "Data pengeluaran tidak valid." }, 400);
@@ -226,8 +226,8 @@ routes.patch("/owner/expenses/:id", async (c) => {
 });
 
 routes.delete("/owner/expenses/:id", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.from("operating_expenses").delete()
     .eq("id", c.req.param("id")).eq("tenant_id", user.tenant_id)
