@@ -22,7 +22,7 @@ test("all quota trigger functions are SECURITY DEFINER with locked search_path a
     const fn = triggerFunction(name);
     assert.match(fn, /SECURITY DEFINER/);
     assert.match(fn, /SET search_path = ''/);
-    assert.match(fn, new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\(\\) FROM PUBLIC, anon, authenticated"));
+    assert.match(migration, new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\(\\) FROM PUBLIC, anon, authenticated"));
     assert.match(fn, /pg_catalog\\.pg_advisory_xact_lock/);
   }
 });
