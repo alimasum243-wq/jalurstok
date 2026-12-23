@@ -595,3 +595,53 @@ test("cashier only shows location selector when more than one unlocked location 
   assert.match(source, /availableRows\[0\]\?\.id \|\| ""/);
   assert.match(source, /Lokasi transaksi/);
 });
+
+test("Level 1A QRIS endpoints are owner-only and keep logo and QRIS storage paths isolated", async () => {
+  const source = await read("apps/api/src/routes/business-profile.ts");
+  const qrisRoutes = source.slice(source.indexOf('routes.post("/qris-image"'));
+  assert.match(qrisRoutes, /routes\.post\("\/qris-image"[\s\S]*?user\.role !== "OWNER"/);
+  assert.match(qrisRoutes, /routes\.delete\("\/qris-image"[\s\S]*?user\.role !== "OWNER"/);
+  assert.match(qrisRoutes, /routes\.patch\("\/qris-payload"[\s\S]*?user\.role !== "OWNER"/);
+  assert.match(source, /\$\{user\.tenant_id\}\/qris-\$\{crypto\.randomUUID\(\)\}/);
+  assert.match(source, /kind: "logo" \| "qris"/);
+  assert.match(source, /kind === "qris" \? \(isQrisPath \? path : null\) : \(!isQrisPath \? path : null\)/);
+  assert.match(source, /previousObjectPath\(current\.logo_url, user\.tenant_id\)/);
+  assert.match(source, /previousObjectPath\(current\.qris_image_url, user\.tenant_id, "qris"\)/);
+  assert.match(source, /parseQris\(normalized\)/);
+});
+
+test("QRIS helpers validate EMVCo TLV and implement CRC-16/CCITT-FALSE without dependencies", async () => {
+  const [api, web, tests] = await Promise.all([
+    read("apps/api/src/lib/qris-emv.ts"),
+    read("apps/web/src/lib/qris-emv.ts"),
+    read("apps/api/src/lib/qris-emv.test.mjs")
+  ]);
+  for (const helper of [api, web]) {
+    assert.match(helper, /startsWith\("000201"\)/);
+    assert.match(helper, /0x1021/);
+    assert.match(helper, /0xffff/);
+    assert.match(helper, /merchantName:[\s\S]*?merchantCity:/);
+    assert.match(helper, /export function buildDynamicQris/);
+  }
+  for (const scenario of ["valid EMVCo TLV", "invalid CRC", "corrupt TLV length", "converts to dynamic", "existing amount tag", "invalid amounts"]) assert.ok(tests.includes(scenario), "missing QRIS test: " + scenario);
+});
+
+test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode dependency", async () => {
+  const [headers, manifest, lock, branding, pos] = await Promise.all([
+    read("apps/web/public/_headers"),
+    read("apps/web/package.json"),
+    read("package-lock.json"),
+    read("apps/web/src/components/BusinessBrandingSettings.tsx"),
+    read("apps/web/src/components/PosView.tsx")
+  ]);
+  assert.match(headers, /img-src 'self' data: blob: https:\/\/\*\.supabase\.co https:\/\/jalurstok\.my\.id/);
+  assert.doesNotMatch(headers, /script-src[^\n]*unsafe-(?:eval|inline)/);
+  assert.equal(manifest.dependencies?.qrcode, undefined);
+  assert.equal(manifest.devDependencies?.["@types/qrcode"], undefined);
+  assert.equal(manifest.dependencies?.jsbarcode, undefined);
+  assert.doesNotMatch(lock, /node_modules\/(?:qrcode|@types\/qrcode|jsbarcode)/);
+  assert.match(branding, /QRIS Toko \(Pembayaran Non-Tunai\)/);
+  assert.match(branding, /000201/);
+  assert.match(pos, /QRIS Statis — Masukkan nominal manual saat scan/);
+  assert.match(pos, /Cek notifikasi pembayaran masuk di HP merchant\/owner sebelum menyimpan transaksi/);
+});
