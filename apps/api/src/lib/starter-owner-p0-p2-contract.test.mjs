@@ -12,7 +12,7 @@ test("Owner expenses GET is available on Starter without changing Sales stock-tr
   const expenses = source.match(/routes\.get\("\/owner\/expenses",[\s\S]*?\n\}\);/)?.[0] ?? "";
   assert.ok(expenses, "GET /owner/expenses route must exist");
   assert.match(expenses, /const \{ user, subscription \} = c\.get\("auth"\)/);
-  assert.doesNotMatch(expenses, /canAccess\(subscription\.plan, user\.role, "owner_expenses"\)/);
+  assert.match(expenses, /canAccess\(subscription\.plan, user\.role, "owner_expenses"\)/);
   assert.match(source, /routes\.get\("\/sales-stock",[\s\S]*?canAccess\(subscription\.plan, user\.role, "sales_module"\)/);
   assert.match(source, /routes\.get\("\/sales-deposits",[\s\S]*?canAccess\(subscription\.plan, user\.role, "sales_module"\)/);
 });
