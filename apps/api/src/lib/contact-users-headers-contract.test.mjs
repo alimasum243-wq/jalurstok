@@ -31,6 +31,8 @@ test("employee deletion history checks include sales deposit reviewer foreign ke
 test("security headers retain cache rules and permit required browser capabilities and origins", async () => {
   const headers = await read("apps/web/public/_headers");
   assert.match(headers, /^\/\*\n/m);
+  assert.match(headers, /^\s+Content-Security-Policy: default-src 'self';/m);
+  assert.doesNotMatch(headers, /Content-Security-Policy-Report-Only:/);
   assert.match(headers, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
   assert.match(headers, /frame-src https:\/\/challenges\.cloudflare\.com/);
   for (const header of [
@@ -38,7 +40,7 @@ test("security headers retain cache rules and permit required browser capabiliti
     "X-Content-Type-Options: nosniff",
     "Referrer-Policy: strict-origin-when-cross-origin",
     "Permissions-Policy: camera=(self), microphone=(), geolocation=()",
-    "Content-Security-Policy-Report-Only:"
+    "Content-Security-Policy:"
   ]) assert.ok(headers.includes(header), "missing header: " + header);
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
