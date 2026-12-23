@@ -73,12 +73,18 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
         apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString()),
         showSalesFeatures ? apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end)) : Promise.resolve(null)
       ]);
-      if (!summaryResponse.ok) throw new Error(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
-      if (!expenseResponse.ok) throw new Error(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
-      if (showSalesFeatures && salesPerformanceResponse && !salesPerformanceResponse.ok) throw new Error(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
-      setSummary(summaryResponse.data.data);
-      setExpenses(expenseResponse.data.data ?? []);
-      setSalesPerformance(salesPerformanceResponse?.data.data ?? null);
+      const loadErrors: string[] = [];
+      if (summaryResponse.ok) setSummary(summaryResponse.data.data);
+      else loadErrors.push(summaryResponse.data.message || "Ringkasan keuangan gagal dimuat.");
+      if (expenseResponse.ok) setExpenses(expenseResponse.data.data ?? []);
+      else loadErrors.push(expenseResponse.data.message || "Catatan pengeluaran gagal dimuat.");
+      if (showSalesFeatures && salesPerformanceResponse) {
+        if (salesPerformanceResponse.ok) setSalesPerformance(salesPerformanceResponse.data.data ?? null);
+        else loadErrors.push(salesPerformanceResponse.data.message || "Rekap performa Sales gagal dimuat.");
+      } else {
+        setSalesPerformance(null);
+      }
+      setError(loadErrors.join(" "));
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
     finally { setLoading(false); }
   }, [from, to, preset, showSalesFeatures]);
@@ -238,7 +244,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       <p className="mt-2 break-words text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{displayMoney(summary?.operating_profit)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {margin != null && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Margin {margin.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</span>}
-        <span className="text-xs text-blue-100">{summary?.transaction_count ?? 0} transaksi</span>
+        {summary != null && <span className="text-xs text-blue-100">{summary.transaction_count} transaksi</span>}
         {summary?.transaction_count === 0 ? <p className="text-xs text-blue-100">Belum ada transaksi pada periode ini</p> : summary != null && (summary.transaction_count ?? 0) > 0 && summary.previous_revenue === 0 ? <p className="text-xs text-blue-100">Periode sebelumnya belum memiliki transaksi</p> : summary?.has_any_transactions === true && summary.previous_operating_profit != null && (summary.operating_profit !== 0 || summary.previous_operating_profit !== 0) && <span className={"rounded-full px-3 py-1 text-xs font-semibold " + ((profitChange ?? 0) >= 0 ? "bg-emerald-400/20 text-emerald-100" : "bg-rose-400/20 text-rose-100")}>{profitChangePercent == null ? "Periode pembanding tersedia" : `${profitChange! >= 0 ? "Naik" : "Turun"} ${Math.abs(profitChangePercent).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari periode lalu`}</span>}
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3">
@@ -258,7 +264,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
     {showQuickStart&&<section aria-labelledby="owner-quick-start-title" className="rounded-2xl border border-[#0D9488]/30 bg-white p-3 shadow-sm"><div><h2 id="owner-quick-start-title" className="text-sm font-bold text-[#102b5c]">Mulai Cepat dalam 3 Langkah</h2><p className="mt-1 text-xs text-slate-600">Siapkan produk, stok awal, lalu coba transaksi pertama.</p></div><div className="mt-3 grid gap-2 sm:grid-cols-3"><button type="button" onClick={()=>onNavigate("WH")} aria-current={quickStartProductsReady?"step":undefined} className={"min-h-16 rounded-xl border p-3 text-left "+(quickStartProductsReady?"border-emerald-200 bg-emerald-50/60":"border-slate-200")}><span className={"block text-xs font-semibold "+(quickStartProductsReady?"text-emerald-700":"text-slate-500")}>{quickStartProductsReady?"✓ Selesai":"1"}</span><b className="mt-1 block text-sm text-[#102b5c]">Tambah produk & harga jual</b><span className="text-xs text-slate-500">Buat katalog produk.</span></button><button type="button" onClick={()=>onNavigate("WH_INBOUND")} aria-current={quickStartStockReady?"step":undefined} className={"min-h-16 rounded-xl border p-3 text-left "+(quickStartStockReady?"border-emerald-200 bg-emerald-50/60":"border-slate-200")}><span className={"block text-xs font-semibold "+(quickStartStockReady?"text-emerald-700":"text-slate-500")}>{quickStartStockReady?"✓ Selesai":"2"}</span><b className="mt-1 block text-sm text-[#102b5c]">Catat pembelian / stok awal</b><span className="text-xs text-slate-500">Isi stok gudang atau toko.</span></button><button type="button" onClick={()=>onNavigate("POS")} aria-current={quickStartTransactionReady?"step":undefined} className={"min-h-16 rounded-xl border p-3 text-left "+(quickStartTransactionReady?"border-emerald-200 bg-emerald-50/60":"border-slate-200")}><span className={"block text-xs font-semibold "+(quickStartTransactionReady?"text-emerald-700":"text-slate-500")}>{quickStartTransactionReady?"✓ Selesai":"3"}</span><b className="mt-1 block text-sm text-[#102b5c]">Coba transaksi pertama di Kasir</b><span className="text-xs text-slate-500">Catat penjualan pertama.</span></button></div></section>}
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div><p className="text-xs text-slate-500">{payments.count} transaksi</p></div>
+      <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Uang Masuk</h2><p className="text-xs text-slate-500">Rekap pembayaran dari transaksi tersimpan</p></div>{summary != null && <p className="text-xs text-slate-500">{payments.count} transaksi</p>}</div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="flex h-full flex-col justify-between rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.cash)}</p></div>
         <div className="flex h-full flex-col justify-between rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Non-Tunai</p><p className="mt-1 font-bold tabular-nums text-slate-900">{displayMoney(payments.nonCash)}</p></div>
