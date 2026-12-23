@@ -43,9 +43,9 @@ test("sparepart migration is idempotent, bounded, and API avoids wildcard select
 
 test("every explicit product projection column exists in SQL migrations", async () => {
   const columnsSource = await read("apps/api/src/lib/query-columns.ts");
-  const match = columnsSource.match(/PRODUCT_SELECT_COLUMNS\s*=\s*\[([\s\S]*?)\]\.join/);
+  const match = columnsSource.match(/PRODUCT_SELECT_COLUMNS\s*=\s*"([^"]+)"/);
   assert.ok(match, "PRODUCT_SELECT_COLUMNS array must be explicit");
-  const columns = [...match[1].matchAll(/"([a-z_]+)"/g)].map(item => item[1]);
+  const columns = match[1].split(",");
   const migrationDir = join(root, "supabase/migrations");
   const migrationNames = (await readdir(migrationDir)).filter(name => name.endsWith(".sql"));
   const migrations = (await Promise.all(migrationNames.map(name => readFile(join(migrationDir, name), "utf8")))).join("\n");
