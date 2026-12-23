@@ -12,8 +12,8 @@ export const LOCATION_TYPE_LABELS: Record<string, string> = {
 export const PAYMENT_DESCRIPTION = "Pencatatan pembayaran non-tunai (diproses di luar aplikasi).";
 export const PAYMENT_LABELS: Record<string, string> = {
   CASH: "Tunai",
-  TRANSFER: "Non-Tunai",
-  QRIS: "Non-Tunai"
+  TRANSFER: "Transfer",
+  QRIS: "QRIS"
 };
 export const MOVEMENT_LABELS: Record<string, string> = {
   INBOUND: "Stok Masuk",
