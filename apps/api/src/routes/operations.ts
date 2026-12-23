@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { canAccess } from "../lib/entitlements";
 import reconciliationActivityRoutes from "./reconciliation-activities";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -38,8 +39,8 @@ const isValidDateOnly = (value: string) => {
 };
 
 routes.get("/audit-logs", async (c) => {
-  const { user } = c.get("auth");
-  if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const { user, subscription } = c.get("auth");
+  if (!canAccess(subscription.plan, user.role, "owner_expenses")) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const action = c.req.query("action");
   if (action && !/^[A-Z0-9_]{1,100}$/.test(action)) return c.json({ success: false, message: "Filter aktivitas tidak valid." }, 400);
@@ -72,7 +73,7 @@ routes.get("/owner/insights", async (c) => {
     return c.json({ success: false, message: "Gagal memuat analisis bisnis." }, 500);
   }
   const result = data as Record<string, unknown>;
-  if (subscription.plan?.allow_stock_transfer !== true) result.sales_performance = [];
+  if (!canAccess(subscription.plan, user.role, "sales_module")) result.sales_performance = [];
   return c.json({ success: true, data: result });
 });
 
