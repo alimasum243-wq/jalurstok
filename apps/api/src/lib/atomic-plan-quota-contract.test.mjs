@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = (path) => readFileSync(resolve(root, path), "utf8");
 const migration = read("supabase/migrations/20261223200000_atomic_plan_quota_triggers.sql");
 const products = read("apps/api/src/routes/products.ts");
 const users = read("apps/api/src/routes/users.ts");
