@@ -9,6 +9,7 @@ import {
   PLATFORM_ANNOUNCEMENTS_COLUMNS,
   PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS,
   PLATFORM_BILLING_RECORDS_LIST_COLUMNS,
+  PLATFORM_BILLING_RECORDS_STATUS_COLUMNS,
   PLATFORM_BILLING_RECORDS_WRITE_COLUMNS,
   PLATFORM_SETTINGS_COLUMNS,
   SUPPORT_REPORTS_ADMIN_COLUMNS
@@ -561,7 +562,7 @@ superRoutes.patch("/billing/:id", async c => {
   if(!id.success||!parsed.success)return c.json({success:false,message:"Perubahan tagihan tidak valid."},400);
   const admin=createAdminClient(c.env);
   const {data:current,error:currentError}=await admin.from("platform_billing_records")
-    .select("id,tenant_id,plan_id,status,billing_cycle").eq("id",id.data).maybeSingle();
+    .select(PLATFORM_BILLING_RECORDS_STATUS_COLUMNS).eq("id",id.data).maybeSingle();
   if(currentError)return c.json({success:false,message:"Gagal memeriksa tagihan."},500);
   if(!current)return c.json({success:false,message:"Tagihan tidak ditemukan."},404);
   const auditFailure=await requireAudit(c,"UPDATE_PLATFORM_BILLING_REQUESTED",current.tenant_id,{billing_id:id.data,changes:parsed.data});
