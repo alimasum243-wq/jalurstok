@@ -10,7 +10,7 @@ test("Owner dashboard avoids full product and inventory requests and uses server
  const [dashboard,operations]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/operations.ts")]);
  assert.doesNotMatch(dashboard,/\/api\/products\?limit=1000|\/api\/inventory\/balances/);
  assert.match(dashboard,/summary\?\.has_any_stock === true/);
- assert.match(operations,/summary\.has_any_stock = \[\.\.\.totals\.values\(\)\]\.some\(quantity => quantity > 0\)/);
+ assert.match(operations,/summary\.has_any_stock = hasAnyStock/);
 });
 test("Owner dashboard requests four recent expenses and uses summary total",async()=>{
  const [dashboard,operations]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/operations.ts")]);
