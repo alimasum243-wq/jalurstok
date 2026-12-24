@@ -77,7 +77,7 @@ test("Owner summary attaches cash flow fail-soft and frontend uses debounced sea
 test("Owner dashboard labels credit sales as not cash and renders simplified cash flow honestly", () => {
   assert.match(dashboardUi, /Penjualan Kredit/);
   assert.match(dashboardUi, /Belum diterima sebagai kas/);
-  assert.match(dashboardUi, /Arus Kas Operasional Sederhana/);
+  assert.equal((dashboardUi.match(/Arus Kas Operasional Sederhana/g) ?? []).length, 1);
   assert.match(dashboardUi, /Cicilan Piutang Masuk/);
   assert.match(dashboardUi, /Pembayaran Utang Supplier/);
   assert.match(dashboardUi, /pembelian stok tunai langsung \(di luar Buku Utang\), modal, pajak, dan penyusutan/);
