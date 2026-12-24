@@ -366,6 +366,7 @@ export default function App() {
   const canWh=["OWNER","WAREHOUSE_ADMIN"].includes(role);
   const isOwner=role==="OWNER";
   const salesFeaturesEnabled=me.subscription?.plan?.allow_stock_transfer===true;
+  const allowCredit=["SALES_PRO","WHOLESALE"].includes(me.subscription?.plan_id??"") && me.subscription?.plan?.allow_stock_transfer===true;
   const teamActivitiesEnabled=canAccess(me.subscription?.plan,role,"team_activities");
   const receivablesEnabled=isOwner && canAccess(me.subscription?.plan,role,"receivables");
   const payablesEnabled=isOwner && canAccess(me.subscription?.plan,role,"payables");
@@ -414,7 +415,7 @@ export default function App() {
       {tab==="ANALYTICS"&&isOwner&&<OwnerAnalyticsView/>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard showSalesFeatures={salesFeaturesEnabled} maxProducts={me.subscription?.plan?.max_products ?? null} onNavigate={(target)=>{if(target==="AR"){if(receivablesEnabled)setTab("AR");return;}if(target==="AP"){if(payablesEnabled)setTab("AP");return;}navigateDashboard(target);}} canShowReceivables={receivablesEnabled} canShowPayables={payablesEnabled} tenantId={String(me.tenant.id)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} supportWhatsapp={supportWhatsapp} onOpenSubscriptionPayment={()=>setSubscriptionPaymentOpen(true)} remainingDays={days} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
-      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} qrisImageUrl={me.tenant.qris_image_url} qrisPayload={me.tenant.qris_payload}/ >}
+      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} qrisImageUrl={me.tenant.qris_image_url} qrisPayload={me.tenant.qris_payload} allowCredit={allowCredit}/ >}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
         {isOwner&&<div className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white p-1">
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
