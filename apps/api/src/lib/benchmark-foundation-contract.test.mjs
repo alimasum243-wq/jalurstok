@@ -40,6 +40,20 @@ test("all new benchmark tables have required columns, checks, keys, indexes and 
   assert.match(sql, /held_orders_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
   assert.match(sql, /cash_drawer_movements_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
   assert.match(sql, /transaction_payments_tenant_created_idx[\s\S]*?\(tenant_id, created_at DESC\)/);
+  for (const column of [
+    /id UUID PRIMARY KEY/, /tenant_id UUID NOT NULL REFERENCES public\\.tenants/,
+    /transaction_id UUID NOT NULL REFERENCES public\\.transactions/,
+    /created_by UUID NULL REFERENCES public\\.users/, /created_at TIMESTAMPTZ NOT NULL DEFAULT now\\(\\)/
+  ]) assert.match(sql, column);
+  for (const column of [
+    /location_id UUID NOT NULL REFERENCES public\\.locations/, /user_id UUID NOT NULL REFERENCES public\\.users/,
+    /customer_name TEXT/, /customer_phone TEXT/, /items_json JSONB NOT NULL/, /notes TEXT/, /expires_at TIMESTAMPTZ/,
+    /updated_at TIMESTAMPTZ NOT NULL DEFAULT now\\(\\)/
+  ]) assert.match(sql, column);
+  for (const column of [/movement_type TEXT NOT NULL/, /amount NUMERIC\\(14,2\\) NOT NULL/, /reason TEXT NOT NULL/]) assert.match(sql, column);
+  for (const column of [/product_id UUID NOT NULL REFERENCES public\\.products/, /unit_name TEXT NOT NULL/, /barcode TEXT NULL/, /is_active BOOLEAN NOT NULL DEFAULT TRUE/]) assert.match(sql, column);
+  assert.match(sql, /GRANT ALL PRIVILEGES ON TABLE[\\s\\S]*?TO service_role/);
+  assert.doesNotMatch(sql, /CREATE POLICY/i);
 });
 
 test("transaction payment backfill is positive-only, tenant-scoped, and idempotent", async () => {
