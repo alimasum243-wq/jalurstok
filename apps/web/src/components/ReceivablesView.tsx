@@ -93,7 +93,7 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
   }
   async function showHistory(row:Receivable) {
     setHistoryTarget(row);setHistory([]);
-    const result=await apiFetch<{data:Payment[]}>(`/api/receivables/${row.id}/payments`);
+    const result=await apiFetch<{data:Payment[];message?:string}>(`/api/receivables/${row.id}/payments`);
     if(result.ok)setHistory(result.data.data??[]);else setMessage(result.data.message??"Histori gagal dimuat.");
   }
   async function voidReceivable() {
