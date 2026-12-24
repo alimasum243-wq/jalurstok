@@ -7,15 +7,16 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
-test("POS exposes three distinct payment methods and retains the combined non-cash filter", async () => {
+test("POS exposes three standard payment methods plus package-gated credit and retains the combined non-cash filter", async () => {
   const [pos, labels, history, dashboard] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/lib/labels.ts"),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
-  assert.ok(pos.includes('useState<"CASH" | "TRANSFER" | "QRIS">("CASH")'));
-  assert.match(pos, /grid grid-cols-3 gap-2/);
+  assert.ok(pos.includes('useState<"CASH" | "TRANSFER" | "QRIS" | "CREDIT">("CASH")'));
+  assert.match(pos, /allowCredit&&<button[\\s\\S]*setPay\\("CREDIT"\\)/);
+  assert.match(pos, /grid gap-2 \$\{allowCredit\?/);
   assert.match(pos, /payment_method: pay/);
   assert.match(pos, /pembayaran melalui transfer bank di luar aplikasi/);
   assert.match(labels, /TRANSFER: "Transfer"/);
