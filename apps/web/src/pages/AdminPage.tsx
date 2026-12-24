@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, X, LogOut, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText, CreditCard, Users, Megaphone, Settings } from "lucide-react";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { supabase } from "../lib/supabase";
@@ -55,6 +55,8 @@ export default function AdminPage(){
   const [systemLoading,setSystemLoading]=useState(false);
   const [cleanupConfirm,setCleanupConfirm]=useState(false);
   const [error,setError]=useState("");
+  const errorRef=useRef(error);
+  errorRef.current=error;
   const [loading,setLoading]=useState(false);
   const [checking,setChecking]=useState(true);
   const [captchaToken,setCaptchaToken]=useState("");
@@ -137,10 +139,10 @@ export default function AdminPage(){
   const deviceCounts=tenants.reduce((counts,tenant)=>{const type=tenant.owner?.last_device_type;if(type==="HP"||type==="TABLET"||type==="PC")counts[type]++;return counts;},{HP:0,TABLET:0,PC:0});
   const visibleTenants=useMemo(()=>tenants.filter(tenant=>{const end=Date.parse(tenant.tenant_subscriptions?.[0]?.current_period_end??"");const expiring=tenantStatusGroup(tenant)==="TRIAL"&&Number.isFinite(end)&&end>=Date.now()&&end<=Date.now()+3*86400000;const statusMatch=tenantStatusFilter==="ALL"||(tenantStatusFilter==="TRIAL_EXPIRING"?expiring:tenantStatusGroup(tenant)===tenantStatusFilter);return statusMatch&&[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(tenantQuery.toLocaleLowerCase("id-ID")));}),[tenants,tenantQuery,tenantStatusFilter]);
 
-  function handleCaptchaToken(token:string){
+  const handleCaptchaToken=useCallback((token:string)=>{
     setCaptchaToken(token);
-    if(token&&error==="Selesaikan verifikasi keamanan terlebih dahulu.")setError("");
-  }
+    if(token&&errorRef.current==="Selesaikan verifikasi keamanan terlebih dahulu.")setError("");
+  },[]);
   async function handleResetRequest(){
     if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
     const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
