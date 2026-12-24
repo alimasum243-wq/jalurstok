@@ -15,7 +15,7 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
   ]);
   assert.match(team, /const isStarterPlan\s*=\s*subscriptionPlan\s*===\s*["']STARTER["']/);
   assert.match(team, /const noStaffAllowed\s*=\s*maxStaff\s*===\s*0/);
-  assert.match(team, /useState<"team"\|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
+  assert.match(team, /useState<"team"|"locations"|"profile">(()=>noStaffAllowed ? "profile" : "team")|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
   assert.match(team, /Paket ini belum mengizinkan akun karyawan/);
   assert.match(team, /const locationTypeHelp = salesFeaturesEnabled \? "Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales\."/);
   assert.match(team, /openWhatsAppRenewal\(/);
@@ -29,7 +29,7 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
   assert.match(app, /max_staff\?: number \| null/);
   assert.match(app, /max_warehouses\?: number \| null/);
   assert.match(app, /max_sales_or_stores\?: number \| null/);
-  assert.match(dashboard, /showSalesFeatures\?"Karyawan":"Identitas Usaha"/);
+  assert.match(dashboard, /subscriptionPlan==="STARTER"\?"Kasir":showSalesFeatures\?"Karyawan":"Identitas Usaha"/);
   assert.match(dashboard, /subscriptionPlan==="STARTER"\?"Kasir & Profil":showSalesFeatures\?"Tim":"Profil & Logo"/);
   assert.ok(dashboard.includes("Katalog: {totalActiveProducts}"));
 });
