@@ -122,7 +122,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
     setSelectedTrendDay(latestTransactionDay);
   }, [lastSevenDays, today]);
 
-  if (loading && !summary) return <section className="space-y-4" aria-label="Memuat dasbor pemilik"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-11"/><SkeletonBlock className="h-40 rounded-2xl"/><div className="grid gap-3 lg:grid-cols-7"><div className="space-y-3 lg:col-span-4"><SkeletonBlock className="h-48"/><SkeletonBlock className="h-28"/></div><div className="space-y-3 lg:col-span-3"><SkeletonBlock className="h-28"/><SkeletonBlock className="h-28"/></div></div></section>;
+  if (loading && !summary) return <section className="animate-pulse motion-reduce:animate-none space-y-4" aria-label="Memuat dasbor pemilik"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-11"/><SkeletonBlock className="h-40 rounded-2xl"/><div className="grid gap-3 lg:grid-cols-7"><div className="space-y-3 lg:col-span-4"><SkeletonBlock className="h-48"/><SkeletonBlock className="h-28"/></div><div className="space-y-3 lg:col-span-3"><SkeletonBlock className="h-28"/><SkeletonBlock className="h-28"/></div></div></section>;
 
   const missingProfile = [{ label: "Nomor Telepon / WhatsApp", detail: "wajib untuk kontak & nota", complete: Boolean(phone?.trim()) }, { label: "Alamat Usaha", detail: "tampil di header Nota PDF & Katalog", complete: Boolean(address?.trim()) }, { label: "Logo Usaha", detail: "agar Nota & Katalog terlihat profesional", complete: Boolean(logoUrl?.trim()) }];
 
