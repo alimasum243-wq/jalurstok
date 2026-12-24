@@ -41,18 +41,28 @@ test("all new benchmark tables have required columns, checks, keys, indexes and 
   assert.match(sql, /cash_drawer_movements_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
   assert.match(sql, /transaction_payments_tenant_created_idx[\s\S]*?\(tenant_id, created_at DESC\)/);
   for (const column of [
-    /id UUID PRIMARY KEY/, /tenant_id UUID NOT NULL REFERENCES public\\.tenants/,
-    /transaction_id UUID NOT NULL REFERENCES public\\.transactions/,
-    /created_by UUID NULL REFERENCES public\\.users/, /created_at TIMESTAMPTZ NOT NULL DEFAULT now\\(\\)/
-  ]) assert.match(sql, column);
-  for (const column of [
-    /location_id UUID NOT NULL REFERENCES public\\.locations/, /user_id UUID NOT NULL REFERENCES public\\.users/,
-    /customer_name TEXT/, /customer_phone TEXT/, /items_json JSONB NOT NULL/, /notes TEXT/, /expires_at TIMESTAMPTZ/,
-    /updated_at TIMESTAMPTZ NOT NULL DEFAULT now\\(\\)/
-  ]) assert.match(sql, column);
-  for (const column of [/movement_type TEXT NOT NULL/, /amount NUMERIC\\(14,2\\) NOT NULL/, /reason TEXT NOT NULL/]) assert.match(sql, column);
-  for (const column of [/product_id UUID NOT NULL REFERENCES public\\.products/, /unit_name TEXT NOT NULL/, /barcode TEXT NULL/, /is_active BOOLEAN NOT NULL DEFAULT TRUE/]) assert.match(sql, column);
-  assert.match(sql, /GRANT ALL PRIVILEGES ON TABLE[\\s\\S]*?TO service_role/);
+    "id UUID PRIMARY KEY",
+    "tenant_id UUID NOT NULL REFERENCES public.tenants",
+    "transaction_id UUID NOT NULL REFERENCES public.transactions",
+    "created_by UUID NULL REFERENCES public.users",
+    "created_at TIMESTAMPTZ NOT NULL DEFAULT now()",
+    "location_id UUID NOT NULL REFERENCES public.locations",
+    "user_id UUID NOT NULL REFERENCES public.users",
+    "customer_name TEXT",
+    "customer_phone TEXT",
+    "items_json JSONB NOT NULL",
+    "notes TEXT",
+    "expires_at TIMESTAMPTZ",
+    "updated_at TIMESTAMPTZ NOT NULL DEFAULT now()",
+    "movement_type TEXT NOT NULL",
+    "amount NUMERIC(14,2) NOT NULL",
+    "reason TEXT NOT NULL",
+    "product_id UUID NOT NULL REFERENCES public.products",
+    "unit_name TEXT NOT NULL",
+    "barcode TEXT NULL",
+    "is_active BOOLEAN NOT NULL DEFAULT TRUE"
+  ]) assert.ok(sql.includes(column), "missing schema fragment: " + column);
+  assert.match(sql, /GRANT ALL PRIVILEGES ON TABLE[\s\S]*?TO service_role/);
   assert.doesNotMatch(sql, /CREATE POLICY/i);
 });
 
@@ -61,7 +71,7 @@ test("transaction payment backfill is positive-only, tenant-scoped, and idempote
   const backfill = sql.slice(sql.indexOf("INSERT INTO public.transaction_payments"), sql.indexOf("CREATE TABLE IF NOT EXISTS public.held_orders"));
   assert.match(backfill, /FROM public\.transactions AS t/);
   assert.match(backfill, /WHERE t\.total_amount > 0/);
-  assert.match(backfill, /WHERE tp\.tenant_id = t\.tenant_id AND tp\.transaction_id = t\.id/);
+  assert.match(backfill, /WHERE tp\\.tenant_id = t\\.tenant_id[\\s\\S]*?AND tp\\.transaction_id = t\\.id/);
   assert.match(backfill, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
   assert.match(backfill, /t\.payment_method/);
   assert.match(backfill, /t\.user_id/);
@@ -106,6 +116,7 @@ test("replenishment route includes active open PO quantities in base units and p
 
 test("replenishment uses the repository's verified purchase status and base-unit columns", async () => {
   const sql = await read("supabase/migrations/20261219211219_replenishment_and_purchase_receiving.sql");
+  const purchaseSchema = await read("supabase/migrations/20261219150000_lightweight_purchases_avco.sql");
   assert.match(sql, /CHECK \(status IN \('DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED'\)\)/);
   assert.match(sql, /qty_received_base INTEGER NOT NULL DEFAULT 0/);
   assert.match(sql, /qty_received_base <= qty_base/);
