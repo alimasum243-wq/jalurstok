@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { apiFetch } from "../lib/api";
 
 import { labelPayment } from "../lib/labels";
@@ -55,6 +55,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const [scanDirectAdd, setScanDirectAdd] = useState(true);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
   const [cartModalOpen, setCartModalOpen] = useState(false);
+  const cartRef = useRef<HTMLDivElement | null>(null);
 
   async function choosePhoneContact() {
     type ContactPickerNavigator = Navigator & { contacts?: { select: (properties: string[], options?: { multiple?: boolean }) => Promise<Array<{ name?: string[]; tel?: string[] }>> } };
@@ -388,18 +389,18 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       {catalogRefreshWarning&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Transaksi tersimpan, tetapi daftar stok belum diperbarui. Muat ulang katalog.</p>}{message&&<p role="status" aria-live="polite" className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-red-50 text-red-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button aria-busy={busy} disabled={!cart.length||readOnly||busy||!locationId||(pay==="CASH"&&received<total)||(pay==="CREDIT"&&(!allowCredit||!selectedCustomerId))} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
       {receipt&&<div className="js-success-enter space-y-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm"><div className="flex items-start gap-3"><span className="js-check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 size={25}/></span><div className="min-w-0"><h3 className="text-base font-bold text-emerald-950">Transaksi berhasil disimpan</h3><p className="mt-0.5 text-xs font-semibold text-emerald-800">Nota {receipt.invoice}</p><p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-slate-950">{money(receipt.total)}</p><p className="text-xs text-slate-500">Total akhir · {receipt.payment==="CREDIT"?"Kredit / Tempo":labelPayment(receipt.payment)}</p>{receipt.dueDate&&<p className="mt-1 text-xs font-semibold text-amber-800">Jatuh tempo: {new Date(receipt.dueDate+"T00:00:00").toLocaleDateString("id-ID")}</p>}</div></div><div className="flex flex-wrap gap-2"><button type="button" disabled={!receiptPdfData||!receiptTools} onClick={printThermal} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Cetak Struk</button><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={sharePdf} className="min-h-11 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Bagikan PDF ke WA</button><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={downloadPdf} className="min-h-11 rounded-xl border border-[#102b5c] bg-white px-3 py-2 text-xs font-semibold text-[#102b5c] disabled:opacity-50">{receiptPdfFile?"Unduh PDF":"Menyiapkan PDF..."}</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setSelectedCustomerId("");setDueDate("");setMessage(null);}} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
-      <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
+</div>}
+    </section>
+  );
+
+  return <div className="space-y-4 pb-28 lg:pb-0">{receipt && <>      <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
       <section className="receipt-print hidden text-black">
         <header className="mb-3 text-center">{businessLogoUrl&&<img src={businessLogoUrl} alt={`Logo ${businessName}`} className="mx-auto mb-2"/>}<h1 className="text-base font-bold">{businessName}</h1><p className="text-xs">Struk Pembelian</p></header>
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
         <div className="space-y-1 py-2 text-xs">{receipt.items.map((item,index)=><div key={index}><div>{item.name}</div><div className="flex justify-between gap-2"><span>{item.qty} × {money(item.price)}</span><span>{money(item.qty*item.price)}</span></div></div>)}</div>
         <div className="border-t border-dashed border-black py-2 text-xs"><div className="flex justify-between font-bold"><span>Total</span><span>{money(receipt.total)}</span></div><p className="mt-1">Pembayaran: {receipt.payment==="CREDIT"?"Kredit / Tempo":labelPayment(receipt.payment)}</p>{receipt.dueDate&&<p className="mt-1">Jatuh tempo: {new Date(receipt.dueDate+"T00:00:00").toLocaleDateString("id-ID")}</p>}</div>
         <footer className="mt-3 border-t border-dashed border-black pt-2 text-center text-xs text-slate-500">Dicatat rapi dengan JalurStok · jalurstok.my.id</footer>
-      </section></div>}
-    </section>
-  );
-
-  return <div className="space-y-4 pb-28 lg:pb-0"><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handleScannedBarcode}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
+      </section></>}<BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handleScannedBarcode}/><header className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Transaksi penjualan</p><h1 className="text-2xl font-bold text-slate-950">Kasir</h1><p className="text-sm text-slate-600">Cari barang, masukkan ke keranjang, lalu selesaikan pembayaran.</p></header><div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged && selectableLocations.length > 1 ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3 py-3 text-base">{selectableLocations.map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> : privileged ? null :
         <div className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
@@ -431,7 +432,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
         {!products.length && <p className="col-span-full py-8 text-center text-sm text-slate-500">Produk tidak ditemukan.</p>}
       </div>
     </section>
-    <div className="hidden lg:block">{cartPanel}</div>
+    <div id="pos-cart" ref={cartRef} className="hidden lg:block">{cartPanel}</div>
     <Modal open={cartModalOpen} onClose={() => setCartModalOpen(false)} title="Keranjang & Pembayaran" className="max-w-xl !max-h-[92dvh] overflow-y-auto">{cartPanel}</Modal>
     <Modal open={heldModalOpen} onClose={() => setHeldModalOpen(false)} title="Nota Tertahan" className="max-w-xl">
       <div className="space-y-3">
@@ -444,10 +445,10 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       </div>
     </Modal>
     {pay==="QRIS"&&qrisExpanded&&(dynamicQrisPayload||qrisImageUrl)&&<div role="dialog" aria-modal="true" aria-label="Perbesar QRIS" className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 text-center shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">QRIS Pembayaran</h2><button type="button" onClick={()=>setQrisExpanded(false)} aria-label="Tutup QR besar" className="min-h-10 min-w-10 rounded-lg border text-xl">×</button></div>{dynamicQrisPayload?<QrisCodeSvg payload={dynamicQrisPayload} label="QRIS Dinamis untuk dipindai" className="mx-auto h-auto w-full max-w-80"/>:qrisImageUrl&&<img src={qrisImageUrl} alt="QRIS statis toko" className="mx-auto max-h-[70vh] max-w-full object-contain"/>}<p className="text-2xl font-extrabold tabular-nums">{money(total)}</p><p className="text-sm text-slate-600">{qrisInfo?.merchantName||"QRIS toko"}{qrisInfo?.merchantCity?" · "+qrisInfo.merchantCity:""}</p><p className="text-xs text-amber-800">Cek notifikasi pembayaran masuk di HP merchant/owner sebelum menyimpan transaksi.</p></section></div>}
-    {cart.length > 0 && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+    {(cart.length > 0 || receipt) && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
       <button type="button" onClick={() => setCartModalOpen(true)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 text-left shadow-[0_8px_30px_rgba(15,23,42,.18)] backdrop-blur">
-        <span className="min-w-0"><span className="block text-xs font-semibold text-slate-500">{cart.reduce((sum, item) => sum + item.qty, 0)} item</span><span className="block truncate text-base font-bold tabular-nums text-[#102b5c]">{money(total)}</span></span>
-        <span className="shrink-0 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-bold text-white">Lihat &amp; Bayar</span>
+        <span className="min-w-0"><span className="block text-xs font-semibold text-slate-500">{cart.length > 0 ? `${cart.reduce((sum, item) => sum + item.qty, 0)} item` : `Nota ${receipt?.invoice ?? ""}`}</span><span className="block truncate text-base font-bold tabular-nums text-[#102b5c]">{cart.length > 0 ? money(total) : money(receipt?.total ?? 0)}</span></span>
+        <span className="shrink-0 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-bold text-white">{cart.length > 0 ? "Lihat & Bayar" : "Lihat Struk"}</span>
       </button>
     </div>}
   </div></div>;
