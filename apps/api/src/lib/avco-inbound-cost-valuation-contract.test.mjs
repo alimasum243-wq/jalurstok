@@ -35,7 +35,7 @@ test("WarehouseView sends optional inbound unit cost and presents edit HPP as re
   const source = await read("apps/web/src/components/WarehouseView.tsx");
   assert.match(source, /unit_cost:inUnitCost\.trim\(\)===""\?undefined:Number\(inUnitCost\)/);
   assert.match(source, /Harga Beli \/ HPP per satuan input \(Rp\) · Opsional/);
-  assert.match(source, /step="0\.01" min="0\.01"/);
+  assert.match(source, /step="0\.01"\s+min="0\.01"/);
   assert.match(source, /HPP rata-rata \(AVCO\) diperbarui otomatis/);
   assert.match(source, /readOnly=\{k==="cost_price"&&Boolean\(editing\)\}/);
   assert.match(source, /HPP berubah otomatis melalui Pembelian atau Stok Masuk/);
