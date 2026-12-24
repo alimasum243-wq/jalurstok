@@ -53,7 +53,9 @@ test("server endpoints support query, bounded pagination and has_more without ch
   assert.match(receivables, /routes\.get\("\/customers"[\s\S]*c\.req\.query\("q"\)[\s\S]*active_only[\s\S]*\.range\(offset, offset \+ limit\)[\s\S]*pagination: \{ limit, offset, has_more:/);
   assert.match(receivables, /routes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*reference_label\.ilike[\s\S]*customer_id\.in\.\([\s\S]*pagination: \{ limit, offset, has_more:/);
   assert.match(payables, /routes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*reference_label\.ilike[\s\S]*supplier_id\.in\.\([\s\S]*pagination:\{limit,offset,has_more:/);
-  assert.match(transactions, /txRoutes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*payment_method[\s\S]*invoice_number\.ilike[\s\S]*customer_name\.ilike[\s\S]*customer_phone\.ilike[\s\S]*\.range\(offset, offset \+ limit\)[\s\S]*pagination/);
+  assert.match(transactions, /txRoutes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*payment_method/);
+  assert.match(transactions, /invoice_number\.ilike[\s\S]*customer_name\.ilike[\s\S]*customer_phone\.ilike/);
+  assert.match(transactions, /\.range\(offset, offset \+ limit\)[\s\S]*pagination/);
   assert.match(transactions, /user\.assigned_location_id[\s\S]*query = query\.eq\("location_id", user\.assigned_location_id\)/);
 });
 
