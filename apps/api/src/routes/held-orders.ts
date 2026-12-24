@@ -1,0 +1,45 @@
+import { Hono } from "hono";
+import { createAdminClient } from "../lib/supabase";
+import type { Bindings, Variables } from "../types";
+import { canWriteHeldOrderLocation, isUuid, resolveHeldOrderReadLocation, validateHeldOrderPayload } from "../lib/held-orders-validation.mjs";
+const heldOrdersRoutes=new Hono<{Bindings:Bindings;Variables:Variables}>();
+const HELD_ORDER_COLUMNS="id,location_id,user_id,customer_name,customer_phone,items_json,notes,expires_at,created_at,updated_at";
+heldOrdersRoutes.get("/",async c=>{
+ const {user}=c.get("auth");if(!["OWNER","WAREHOUSE_ADMIN","CASHIER","SALES"].includes(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const requested=c.req.query("location_id");if(requested&&!isUuid(requested))return c.json({success:false,message:"ID lokasi tidak valid."},400);
+ const locationId=resolveHeldOrderReadLocation(user.role,user.assigned_location_id,requested);
+ if(["CASHIER","SALES","WAREHOUSE_ADMIN"].includes(user.role)&&!locationId)return c.json({success:true,data:[]});
+ const now=new Date().toISOString();
+ let query=createAdminClient(c.env).from("held_orders").select(HELD_ORDER_COLUMNS).eq("tenant_id",user.tenant_id).or("expires_at.is.null,expires_at.gte."+now).order("created_at",{ascending:false}).limit(50);
+ if(locationId)query=query.eq("location_id",locationId);
+ const {data,error}=await query;if(error)return c.json({success:false,message:"Gagal memuat nota tertahan."},500);
+ return c.json({success:true,data:data??[]});
+});
+heldOrdersRoutes.post("/",async c=>{
+ const {user}=c.get("auth");if(!["OWNER","WAREHOUSE_ADMIN","CASHIER","SALES"].includes(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const parsed=validateHeldOrderPayload(await c.req.json().catch(()=>null));if(!parsed.ok)return c.json({success:false,message:parsed.error},400);
+ if(!canWriteHeldOrderLocation(user.role,user.assigned_location_id,parsed.data.location_id))return c.json({success:false,message:"Akses lokasi ditolak."},403);
+ const admin=createAdminClient(c.env);
+ const {data:location,error:locationError}=await admin.from("locations").select("id,is_locked").eq("id",parsed.data.location_id).eq("tenant_id",user.tenant_id).maybeSingle();
+ if(locationError)return c.json({success:false,message:"Gagal memeriksa lokasi."},500);
+ if(!location)return c.json({success:false,message:"Lokasi tidak ditemukan."},404);
+ if(location.is_locked)return c.json({success:false,message:"Lokasi sedang dikunci."},423);
+ const now=new Date().toISOString();
+ const {count,error:countError}=await admin.from("held_orders").select("id",{count:"exact",head:true}).eq("tenant_id",user.tenant_id).eq("location_id",parsed.data.location_id).or("expires_at.is.null,expires_at.gt."+now);
+ if(countError)return c.json({success:false,message:"Gagal memeriksa jumlah nota tertahan."},500);
+ if((count??0)>=30)return c.json({success:false,message:"Maksimal 30 nota tertahan aktif per lokasi. Hapus nota lama terlebih dahulu."},409);
+ const {data,error}=await admin.from("held_orders").insert({tenant_id:user.tenant_id,location_id:parsed.data.location_id,user_id:user.id,customer_name:parsed.data.customer_name,customer_phone:parsed.data.customer_phone,items_json:parsed.data.items_json,notes:parsed.data.notes,expires_at:new Date(Date.now()+7*24*60*60*1000).toISOString()}).select(HELD_ORDER_COLUMNS).single();
+ if(error||!data)return c.json({success:false,message:"Gagal menyimpan nota tertahan."},500);
+ return c.json({success:true,data},201);
+});
+heldOrdersRoutes.delete("/:id",async c=>{
+ const {user}=c.get("auth");if(!["OWNER","WAREHOUSE_ADMIN","CASHIER","SALES"].includes(user.role))return c.json({success:false,message:"Akses ditolak."},403);
+ const id=c.req.param("id");if(!isUuid(id))return c.json({success:false,message:"ID nota tidak valid."},400);
+ if(["CASHIER","SALES","WAREHOUSE_ADMIN"].includes(user.role)&&!user.assigned_location_id)return c.json({success:false,message:"Akses lokasi ditolak."},403);
+ let query=createAdminClient(c.env).from("held_orders").delete().eq("id",id).eq("tenant_id",user.tenant_id);
+ if(["CASHIER","SALES","WAREHOUSE_ADMIN"].includes(user.role))query=query.eq("location_id",user.assigned_location_id);
+ const {data,error}=await query.select("id").maybeSingle();if(error)return c.json({success:false,message:"Gagal menghapus nota tertahan."},500);
+ if(!data)return c.json({success:false,message:"Nota tertahan tidak ditemukan."},404);
+ return c.json({success:true,message:"Nota tertahan berhasil dihapus."});
+});
+export default heldOrdersRoutes;
