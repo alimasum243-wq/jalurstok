@@ -13,7 +13,8 @@ export const PAYMENT_DESCRIPTION = "Pencatatan pembayaran non-tunai (diproses di
 export const PAYMENT_LABELS: Record<string, string> = {
   CASH: "Tunai",
   TRANSFER: "Transfer",
-  QRIS: "QRIS"
+  QRIS: "QRIS",
+  CREDIT: "Kredit / Tempo"
 };
 export const MOVEMENT_LABELS: Record<string, string> = {
   INBOUND: "Stok Masuk",
