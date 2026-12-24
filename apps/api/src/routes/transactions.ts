@@ -175,7 +175,7 @@ txRoutes.get("/", async (c) => {
   const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 1_000_000) : 0;
   const paymentMethod = c.req.query("payment_method");
   if (paymentMethod && !["CASH", "TRANSFER", "QRIS", "CREDIT", "NON_CASH"].includes(paymentMethod)) return c.json({ success: false, message: "Filter metode pembayaran tidak valid." }, 400);
-  let query = admin.from("transactions").select("*, transaction_items(*), customer_returns(*, customer_return_items(*))").eq("tenant_id", user.tenant_id)
+  let query = admin.from("transactions").select("id,location_id,user_id,invoice_number,customer_name,customer_phone,total_amount,payment_method,created_at,verification_token,cash_received,change_amount,voided_at,void_reason,voided_by,transaction_items(id,transaction_id,product_id,cost_price_snapshot,selling_price,qty,subtotal),customer_returns(id,transaction_id,reason,settlement_type,total_refund,created_at,customer_return_items(id,return_id,transaction_item_id,product_id,qty,selling_price_snapshot,cost_price_snapshot,refund_subtotal,item_condition))").eq("tenant_id", user.tenant_id)
     .order("created_at", { ascending: false }).range(offset, offset + limit);
   if (["CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: [], pagination: { limit, offset, has_more: false } });

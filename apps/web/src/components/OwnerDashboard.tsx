@@ -8,10 +8,10 @@ import { Modal, Input, Select, Button, Card } from "./ui";
 
 type DailyTrend = { date: string; revenue: number; gross_profit: number };
 type TopProduct = { product_id: string; name: string; qty_sold: number; total_sales: number };
-type Summary = { total_active_products?: number | null; low_stock_count?: number | null; voided_today_count?: number; price_changes_today_count?: number; has_any_products: boolean; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; payment_credit?: number; cash_flow?: { sales_cash_in:number; receivable_payments_in:number; operating_expenses_out:number; payable_payments_out:number; net_cash_flow:number } | null; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
+type Summary = { total_active_products?: number | null; low_stock_count?: number | null; voided_today_count?: number; price_changes_today_count?: number; has_any_products: boolean; has_any_stock?: boolean | null; revenue: number; cogs: number; gross_profit: number; operating_expenses: number; operating_profit: number; operating_expense_count: number; transaction_count: number; has_any_transactions: boolean; payment_cash: number; payment_non_cash: number; payment_credit?: number; cash_flow?: { sales_cash_in:number; receivable_payments_in:number; operating_expenses_out:number; payable_payments_out:number; net_cash_flow:number } | null; daily_trend: DailyTrend[]; top_products: TopProduct[]; previous_revenue: number | null; previous_operating_profit: number | null; net_profit: number | null; net_profit_available: boolean };
 type Expense = { id: string; expense_date: string; category: string; description: string; amount: number; payment_method: string };
 type Deposit = { id: string; deposit_date: string; sales_total: number; cash_received: number; non_cash_received: number; deposit_amount: number; status: string; notes: string | null; review_note: string | null; sales_user?: { name: string }; location?: { name: string } };
-type Product = { id: string; cost_price?: number | null; stock_qty?: number | null };
+
 type SalesPerformance = { sales: Array<{ user_id: string; name: string; net_revenue: number; deposit_accepted: number; deposit_pending: number; damaged_qty: number; damaged_loss: number }>; damaged_total_qty: number; damaged_total_loss: number; damaged_products: Array<{ product_id: string; name: string; qty_damaged: number; unit_cost: number; loss: number }> };
 type RangePreset = "today" | "7d" | "month" | "custom";
 const money = (value: number | null | undefined) => value == null ? "—" : "Rp" + Number(value).toLocaleString("id-ID");
@@ -33,7 +33,7 @@ const categoryLabels: Record<string, string> = { RENT: "Sewa tempat", SALARY: "G
 export default function OwnerDashboard({ showSalesFeatures = false, maxProducts = null, onNavigate, onOpenSubscriptionPayment, supportWhatsapp, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", canShowReceivables = false, canShowPayables = false, remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; maxProducts?: number | null; onOpenSubscriptionPayment?: () => void; supportWhatsapp?: string | null; tenantId: string; onNavigate: (tab: "WOPS" | "WOPS_LOW_STOCK" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT" | "AUDIT_VOIDED" | "AR" | "AP") => void; canShowReceivables?: boolean; canShowPayables?: boolean; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
   const today = dateKey(new Date());
   const [obligations,setObligations]=useState<{receivable:number;receivableOverdue:number;payable:number;payableOverdue:number}>({receivable:0,receivableOverdue:0,payable:0,payableOverdue:0});
-  useEffect(()=>{let active=true;const load=async()=>{const jobs:Promise<any>[]=[];if(canShowReceivables)jobs.push(apiFetch<any>("/api/receivables").then(r=>({kind:"receivable",r})).catch(()=>null));if(canShowPayables)jobs.push(apiFetch<any>("/api/payables").then(r=>({kind:"payable",r})).catch(()=>null));const results=await Promise.all(jobs);if(!active)return;setObligations(prev=>{const next={...prev};for(const item of results){if(!item?.r?.ok)continue;const s=item.r.data.summary??{};if(item.kind==="receivable"){next.receivable=Number(s.total_outstanding??0);next.receivableOverdue=Number(s.overdue_count??0);}else{next.payable=Number(s.total_outstanding??0);next.payableOverdue=Number(s.overdue_count??0);}}return next;});};void load();return()=>{active=false;};},[canShowReceivables,canShowPayables]);
+  useEffect(()=>{let active=true;const load=async()=>{const jobs:Promise<any>[]=[];if(canShowReceivables)jobs.push(apiFetch<any>("/api/receivables?summary_only=true").then(r=>({kind:"receivable",r})).catch(()=>null));if(canShowPayables)jobs.push(apiFetch<any>("/api/payables?summary_only=true").then(r=>({kind:"payable",r})).catch(()=>null));const results=await Promise.all(jobs);if(!active)return;setObligations(prev=>{const next={...prev};for(const item of results){if(!item?.r?.ok)continue;const s=item.r.data.summary??{};if(item.kind==="receivable"){next.receivable=Number(s.total_outstanding??0);next.receivableOverdue=Number(s.overdue_count??0);}else{next.payable=Number(s.total_outstanding??0);next.payableOverdue=Number(s.overdue_count??0);}}return next;});};void load();return()=>{active=false;};},[canShowReceivables,canShowPayables]);
   const [preset, setPreset] = useState<RangePreset>("today");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -42,7 +42,6 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [salesPerformance, setSalesPerformance] = useState<SalesPerformance | null>(null);
   const [dailyTrend, setDailyTrend] = useState<DailyTrend[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [selectedTrendDay, setSelectedTrendDay] = useState(today);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [expenseDate, setExpenseDate] = useState(today);
@@ -72,7 +71,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       const query = new URLSearchParams({ from, to });
       const [summaryResponse, expenseResponse, salesPerformanceResponse] = await Promise.all([
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end) + "&preset=" + encodeURIComponent(preset)),
-        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString()),
+        apiFetch<{ data: Expense[]; message?: string }>("/api/operations/owner/expenses?" + query.toString() + "&limit=4"),
         showSalesFeatures ? apiFetch<{ data: SalesPerformance; message?: string }>("/api/operations/owner/sales-performance?from=" + encodeURIComponent(start) + "&to=" + encodeURIComponent(end)) : Promise.resolve(null)
       ]);
       const loadErrors: string[] = [];
@@ -97,27 +96,14 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
       const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
-        showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits") : Promise.resolve(null),
+        showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits?status=open") : Promise.resolve(null),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd) + "&include_stock_counts=false"),
-        apiFetch<{ data: Product[] }>("/api/products?limit=1000"),
-        apiFetch<{ data: Array<{ product_id: string; quantity: number; location: { type: string } | null }> }>("/api/inventory/balances")
+        Promise.resolve(null),
+        Promise.resolve(null)
       ]);
       if (depositResponse?.ok) setDeposits(depositResponse.data.data ?? []); else if (!showSalesFeatures) setDeposits([]);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
-      if (productResponse.ok && balanceResponse.ok) {
-        const stockTotals = new Map<string, number>();
-        for (const row of balanceResponse.data.data ?? []) {
-          if (!row.location || !["WAREHOUSE", "STORE"].includes(row.location.type)) continue;
-          stockTotals.set(row.product_id, (stockTotals.get(row.product_id) ?? 0) + Number(row.quantity));
-        }
-        setProducts((productResponse.data.data ?? []).map(product => ({
-          id: product.id,
-          cost_price: product.cost_price,
-          stock_qty: stockTotals.get(product.id) ?? 0
-        })));
-      } else {
-        setProducts([]);
-      }
+      // Stock count and stock-presence signals come from the owner summary response.
     } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dasbor."); }
   }, [today, showSalesFeatures]);
 
@@ -200,15 +186,15 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
   const pendingDeposits = deposits.filter(deposit => deposit.status === "PENDING");
   const correctionDeposits = deposits.filter(deposit => deposit.status === "NEEDS_CORRECTION");
   const outstandingDeposits = deposits.filter(deposit => deposit.status === "PENDING" || deposit.status === "NEEDS_CORRECTION");
-  const lowStockCount = typeof summary?.low_stock_count === "number" ? summary.low_stock_count : products.filter(product => product.stock_qty != null && product.stock_qty <= 5).length;
-  const totalActiveProducts = typeof summary?.total_active_products === "number" ? summary.total_active_products : products.length;
+  const lowStockCount = summary?.low_stock_count ?? 0;
+  const totalActiveProducts = summary?.total_active_products ?? 0;
   const margin = summary && summary.revenue > 0 ? summary.gross_profit / summary.revenue * 100 : null;
   const periodLabel = from === to ? new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : new Date(from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " – " + new Date(to + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const selectedTrend = lastSevenDays.find(day => day.day === selectedTrendDay) ?? lastSevenDays[lastSevenDays.length - 1];
   const chartMax = Math.max(1, ...lastSevenDays.map(day => Math.max(day.revenue, day.grossProfit)));
-  const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const totalExpense = Number(summary?.operating_expenses ?? 0);
   const quickStartProductsReady = summary?.has_any_products === true;
-  const quickStartStockReady = products.some(product => Number(product.stock_qty ?? 0) > 0) || (summary?.transaction_count ?? 0) > 0;
+  const quickStartStockReady = summary?.has_any_stock === true || (summary?.transaction_count ?? 0) > 0;
   const quickStartTransactionReady = summary?.has_any_transactions === true || (summary?.transaction_count ?? 0) > 0;
   const showQuickStart = summary?.has_any_products === false || summary?.has_any_transactions === false;
   const showRenewal = (remainingDays != null && remainingDays <= 3) || !["ACTIVE", "TRIALING"].includes(subscriptionStatus);
@@ -320,7 +306,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
         </>}
         <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100/75 p-3"><p className="text-xs text-slate-500">Hari Terbaik</p><p className="mt-1 text-xs font-semibold text-slate-800">{lastSevenDays.reduce((best,day)=>day.revenue>best.revenue?day:best,lastSevenDays[0]).label}</p><p className="text-sm font-bold tabular-nums text-[#102b5c]">{displayMoney(Math.max(...lastSevenDays.map(day=>day.revenue)))}</p></div><div className="rounded-xl bg-slate-100/75 p-3"><p className="text-xs text-slate-500">Rata-rata Harian</p><p className="mt-1 text-xs font-semibold text-slate-800">Omzet · 7 hari</p><p className="text-sm font-bold tabular-nums text-[#102b5c]">{displayMoney(lastSevenDays.reduce((sum,day)=>sum+day.revenue,0)/7)}</p></div></div>
       </section>
-      {products.length === 0 ? <button type="button" onClick={()=>onNavigate("WH")} className="flex min-h-36 flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left shadow-sm hover:bg-slate-100"><span className="text-sm font-bold text-slate-800">Belum Ada Produk</span><span><span className="block text-2xl font-extrabold text-slate-800">0 produk</span><span className="text-xs text-slate-600">Tambahkan produk pertama melalui menu Stok.</span></span></button> : <button type="button" onClick={()=>onNavigate("WOPS_LOW_STOCK")} className={"flex min-h-36 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm " + (lowStockCount > 0 ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70" : "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50")}>
+      {totalActiveProducts === 0 ? <button type="button" onClick={()=>onNavigate("WH")} className="flex min-h-36 flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left shadow-sm hover:bg-slate-100"><span className="text-sm font-bold text-slate-800">Belum Ada Produk</span><span><span className="block text-2xl font-extrabold text-slate-800">0 produk</span><span className="text-xs text-slate-600">Tambahkan produk pertama melalui menu Stok.</span></span></button> : <button type="button" onClick={()=>onNavigate("WOPS_LOW_STOCK")} className={"flex min-h-36 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm " + (lowStockCount > 0 ? "border-amber-200 bg-amber-50 hover:bg-amber-100/70" : "border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50")}>
         <span className="flex items-center justify-between gap-2"><span className={"text-sm font-bold " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount > 0 ? "Perlu Perhatian" : "Stok Aman"}</span><span className={"rounded-full bg-white px-2.5 py-1 text-xs font-bold " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-800")}>{lowStockCount} produk</span></span>
         <span><span className={"block text-2xl font-extrabold tabular-nums " + (lowStockCount > 0 ? "text-amber-950" : "text-emerald-950")}>{lowStockCount}</span><span className={"text-xs " + (lowStockCount > 0 ? "text-amber-900" : "text-emerald-900")}>{lowStockCount > 0 ? "produk menipis · Buka Stok" : "Semua produk berada di atas batas minimal · Buka Stok"}</span></span>
       </button>}
