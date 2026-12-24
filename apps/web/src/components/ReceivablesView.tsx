@@ -70,13 +70,14 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
     const params = new URLSearchParams({ q: kind==="ledger"?search:kind==="customers"?customerSearch:eligibleSearch, limit:"50", offset:String(current+50) });
     if(kind==="ledger"){params.set("status",status==="OVERDUE"?"":status);params.set("overdue",String(status==="OVERDUE"));}
     const path=kind==="ledger"?"/api/receivables":kind==="customers"?"/api/receivables/customers":"/api/receivables/eligible-transactions";
-    const result=await apiFetch<{data:any[];pagination?:Pagination}>(path+"?"+params);
+    const result=await apiFetch<{data:any[];pagination?:Pagination;message?:string}>(path+"?"+params);
     if(!result.ok){setMessage(result.data.message??"Gagal memuat halaman berikutnya.");return;}
     if(kind==="ledger"){setRows(v=>[...v,...result.data.data]);setLedgerOffset(current+50);setLedgerHasMore(!!result.data.pagination?.has_more);}
     else if(kind==="customers"){setCustomers(v=>[...v,...result.data.data]);setCustomerOffset(current+50);setCustomerHasMore(!!result.data.pagination?.has_more);}
     else{setEligibleTransactions(v=>[...v,...result.data.data]);setEligibleOffset(current+50);setEligibleHasMore(!!result.data.pagination?.has_more);}
   }
   useEffect(()=>{const timer=window.setTimeout(()=>void load(),300);return()=>window.clearTimeout(timer);},[search,status,customerSearch,eligibleSearch]);
+  const filtered=rows;
   async function saveCustomer(event:React.FormEvent) {
     event.preventDefault();if(readOnly||busy)return;setBusy(true);setMessage("");
     try {
