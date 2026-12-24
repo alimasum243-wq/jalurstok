@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "../../lib/api";
 import QrisCodeSvg from "../QrisCodeSvg";
+import { encodeQrCode } from "../../lib/qr-encode";
 
 type PaymentAccount = {
   id: string;
@@ -126,6 +127,10 @@ export default function PlatformSettingsPanel() {
 
   const qrisPayload = value.payment_qris_payload?.trim() ?? "";
   const validQris = qrisPayload.startsWith("000201") && qrisPayload.length <= 1000;
+  let qrisRenderable = false;
+  if (validQris) {
+    try { encodeQrCode(qrisPayload); qrisRenderable = true; } catch { qrisRenderable = false; }
+  }
 
   return <section className="space-y-4">
     <header>
@@ -198,7 +203,7 @@ export default function PlatformSettingsPanel() {
           <textarea rows={4} maxLength={1000} className={field + " py-2 font-mono text-xs"} value={value.payment_qris_payload ?? ""} onChange={event => setValue({ ...value, payment_qris_payload: event.target.value })} placeholder="000201..."/>
           <span className="block text-xs font-normal text-slate-500">Payload harus diawali 000201 dan maksimal 1.000 karakter.</span>
         </label>
-        {qrisPayload && (validQris ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        {qrisPayload && (qrisRenderable ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <QrisCodeSvg payload={qrisPayload} label="Pratinjau QRIS pembayaran langganan" className="h-48 w-48"/>
           <span className="text-xs font-semibold text-emerald-700">Pratinjau QRIS siap</span>
         </div> : <p role="alert" className="text-xs text-rose-700">Payload QRIS belum valid. Periksa awalan 000201 dan panjang maksimal 1.000 karakter.</p>)}
