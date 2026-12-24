@@ -30,7 +30,7 @@ test("summary-only receivable/payable requests skip list queries",async()=>{
 });
 test("Owner navigation preserves all tab identifiers and moves analytics/audit into secondary menu",async()=>{
  const app=await read("apps/web/src/App.tsx");
- assert.match(app,/type Tab = [^;]*"ANALYTICS"[^;]*"AUDIT"[^;]*"ACT"/);
+ assert.match(app,/type Tab = [^;]*"ANALYTICS"/);assert.match(app,/type Tab = [^;]*"AUDIT"/);assert.match(app,/type Tab = [^;]*"ACT"/);
  assert.match(app,/id:"TX" as const,label:"Laporan"/);
  assert.doesNotMatch(app.match(/const nav:[\s\S]*?\];/)?.[0]??"",/id:"ANALYTICS"/);
  assert.match(app,/setTab\("ANALYTICS"\)[\s\S]*?Analisis Bisnis/);

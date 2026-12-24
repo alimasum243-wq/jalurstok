@@ -95,11 +95,9 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       const trendFrom = shiftDate(today, -6);
       const trendStart = new Date(trendFrom + "T00:00:00+07:00").toISOString();
       const trendEnd = new Date(today + "T23:59:59.999+07:00").toISOString();
-      const [depositResponse, trendResponse, productResponse, balanceResponse] = await Promise.all([
+      const [depositResponse, trendResponse] = await Promise.all([
         showSalesFeatures ? apiFetch<{ data: Deposit[] }>("/api/operations/sales-deposits?status=open") : Promise.resolve(null),
         apiFetch<{ data: Summary; message?: string }>("/api/operations/owner/summary?from=" + encodeURIComponent(trendStart) + "&to=" + encodeURIComponent(trendEnd) + "&include_stock_counts=false"),
-        Promise.resolve(null),
-        Promise.resolve(null)
       ]);
       if (depositResponse?.ok) setDeposits(depositResponse.data.data ?? []); else if (!showSalesFeatures) setDeposits([]);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);

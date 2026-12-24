@@ -134,6 +134,7 @@ routes.get("/owner/summary", async (c) => {
       products.push(...rows);
       if (rows.length < pageSize) break;
     }
+    summary.total_active_products = totalActiveProducts;
     const stockRows = await queryInBatches(products.map(product => product.id), async ids => {
       const rows: Array<{ product_id: string; quantity: number; location: unknown }> = [];
       for (let offset = 0; ; offset += pageSize) {
@@ -147,12 +148,17 @@ routes.get("/owner/summary", async (c) => {
     });
     if (stockRows.error) throw new Error("location_stocks_query_failed");
     const totals = new Map<string, number>();
+    let hasAnyStock = false;
     for (const row of stockRows.data ?? []) {
       const location = Array.isArray(row.location) ? row.location[0] : row.location;
-      if (!canAccess(subscription.plan, user.role, "sales_module") && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
+      const locationType = (location as { type?: string } | null)?.type;
+      if (locationType === "WAREHOUSE" || locationType === "STORE") {
+        if (Number(row.quantity ?? 0) > 0) hasAnyStock = true;
+      }
+      if (!canAccess(subscription.plan, user.role, "sales_module") && locationType === "SALES_AGENT") continue;
       totals.set(row.product_id, (totals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
     }
-    summary.has_any_stock = [...totals.values()].some(quantity => quantity > 0);
+    summary.has_any_stock = hasAnyStock;
     summary.low_stock_count = products.reduce((count, product) => {
       const stock = totals.get(product.id) ?? 0;
       const minimum = Number(product.min_stock ?? 0);
