@@ -51,9 +51,10 @@ CREATE TABLE IF NOT EXISTS public.transaction_payments (
   change_amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (change_amount >= 0),
   created_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT transaction_payments_tenant_transaction_unique
-    UNIQUE (tenant_id, transaction_id)
 );
+
+CREATE INDEX IF NOT EXISTS transaction_payments_tenant_transaction_idx
+  ON public.transaction_payments (tenant_id, transaction_id);
 
 CREATE INDEX IF NOT EXISTS transaction_payments_tenant_created_idx
   ON public.transaction_payments (tenant_id, created_at DESC);
@@ -80,7 +81,7 @@ WHERE t.total_amount > 0
     WHERE tp.tenant_id = t.tenant_id
       AND tp.transaction_id = t.id
   )
-ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+;
 
 CREATE TABLE IF NOT EXISTS public.held_orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -243,8 +244,7 @@ BEGIN
     ) VALUES (
       p_tenant_id, v_transaction_id, p_payment_method, v_total,
       v_cash_received, COALESCE(v_change_amount, 0), p_user_id
-    )
-    ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+    );
   END IF;
 
   RETURN v_result || pg_catalog.jsonb_build_object(
@@ -392,8 +392,7 @@ BEGIN
       cash_received, change_amount, created_by
     ) VALUES (
       p_tenant_id, v_tx_id, 'CREDIT', v_total_amount, NULL, 0, p_user_id
-    )
-    ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+    );
   END IF;
 
   INSERT INTO public.customer_receivables (
