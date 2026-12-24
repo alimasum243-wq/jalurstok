@@ -85,6 +85,15 @@ test("replenishment route includes active open PO quantities in base units and p
   assert.match(endpoint, /location\.type!=="SALES_AGENT"/);
 });
 
+
+test("replenishment uses the repository's verified purchase status and base-unit columns", async () => {
+  const sql = await read("supabase/migrations/20261219211219_replenishment_and_purchase_receiving.sql");
+  assert.match(sql, /CHECK \(status IN \('DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED'\)\)/);
+  assert.match(sql, /qty_received_base INTEGER NOT NULL DEFAULT 0/);
+  assert.match(sql, /qty_received_base <= qty_base/);
+  assert.match(sql, /qty_base INTEGER NOT NULL CHECK \(qty_base > 0\)/);
+});
+
 test("replenishment suggestion applies target gap and rounds upward to order_multiple", async () => {
   const source = await read("apps/api/src/lib/replenishment.mjs");
   assert.match(source, /reorderQty == null \? Number\(minStock\) \* 2 : Number\(reorderQty\)/);
