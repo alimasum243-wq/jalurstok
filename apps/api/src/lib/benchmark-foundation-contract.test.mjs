@@ -71,7 +71,7 @@ test("transaction payment backfill is positive-only, tenant-scoped, and idempote
   const backfill = sql.slice(sql.indexOf("INSERT INTO public.transaction_payments"), sql.indexOf("CREATE TABLE IF NOT EXISTS public.held_orders"));
   assert.match(backfill, /FROM public\.transactions AS t/);
   assert.match(backfill, /WHERE t\.total_amount > 0/);
-  assert.match(backfill, /WHERE tp\\.tenant_id = t\\.tenant_id[\\s\\S]*?AND tp\\.transaction_id = t\\.id/);
+  assert.match(backfill, /WHERE tp\.tenant_id = t\.tenant_id[\s\S]*?AND tp\.transaction_id = t\.id/);
   assert.match(backfill, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
   assert.match(backfill, /t\.payment_method/);
   assert.match(backfill, /t\.user_id/);
