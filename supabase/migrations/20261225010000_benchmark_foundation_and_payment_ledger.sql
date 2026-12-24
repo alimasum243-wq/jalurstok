@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS public.transaction_payments (
   cash_received NUMERIC(14,2) NULL CHECK (cash_received IS NULL OR cash_received >= 0),
   change_amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (change_amount >= 0),
   created_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS transaction_payments_tenant_transaction_idx
@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS transaction_payments_tenant_transaction_idx
 CREATE INDEX IF NOT EXISTS transaction_payments_tenant_created_idx
   ON public.transaction_payments (tenant_id, created_at DESC);
 
--- One historical transaction produces at most one payment row.
+-- Seed one initial payment row per historical transaction; NOT EXISTS makes this rerunnable.
 INSERT INTO public.transaction_payments (
   tenant_id, transaction_id, payment_method, amount,
   cash_received, change_amount, created_by, created_at
@@ -152,8 +152,8 @@ GRANT ALL PRIVILEGES ON TABLE
 TO service_role;
 
 -- Keep the existing checkout contract and legacy transactions row, while recording
--- the corresponding payment in the same transaction. The unique transaction key
--- makes payment creation safe under retries and concurrent duplicate requests.
+-- the initial payment in the same transaction. Advisory locks and duplicate-return
+-- paths protect checkout retries; the ledger remains one-to-many for later split payments.
 CREATE OR REPLACE FUNCTION public.process_sale_checkout_v2(
   p_tenant_id UUID,
   p_location_id UUID,
