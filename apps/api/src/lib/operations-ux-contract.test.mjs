@@ -37,17 +37,17 @@ test("POS exposes three standard payment methods plus package-gated credit and r
 
 test("POS mobile bottom-sheet cart and contact picker have safe fallbacks", async () => {
   const pos = await read("apps/web/src/components/PosView.tsx");
-  assert.match(pos, /Modal.*from "\\.\/ui"/);
-  assert.match(pos, /cartModalOpen/);
-  assert.match(pos, /hidden lg:block/);
-  assert.match(pos, /setCartModalOpen/);
-  assert.match(pos, /pb-28 lg:pb-0/);
-  assert.doesNotMatch(pos, /new IntersectionObserver|cartRef\\.current/);
-  assert.match(pos, /contactNavigator\\.contacts\\.select/);
-  assert.match(pos, /Akses kontak tersedia di Chrome Android; silakan ketik manual/);
-  assert.match(pos, /error\\.name === "AbortError"/);
-  assert.match(pos, /startsWith\\("\\+62"\\)/);
-  assert.match(pos, /aria-label="Pilih dari kontak HP"/);
+  assert.ok(pos.includes('import { Modal } from "./ui"'));
+  assert.ok(pos.includes("cartModalOpen"));
+  assert.ok(pos.includes("hidden lg:block"));
+  assert.ok(pos.includes("setCartModalOpen(true)"));
+  assert.ok(pos.includes("pb-28 lg:pb-0"));
+  assert.doesNotMatch(pos, /new IntersectionObserver|cartRef\.current/);
+  assert.ok(pos.includes('contactNavigator.contacts.select(["name", "tel"], { multiple: false })'));
+  assert.ok(pos.includes("Akses kontak tersedia di Chrome Android; silakan ketik manual"));
+  assert.ok(pos.includes('error.name === "AbortError"'));
+  assert.ok(pos.includes('startsWith("+62")'));
+  assert.ok(pos.includes('aria-label="Pilih dari kontak HP"'));
 });
 
 test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", async () => {
