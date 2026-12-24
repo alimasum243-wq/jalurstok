@@ -40,7 +40,7 @@ function guard(c: any) {
 function todayWib(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 }
-function safeSearch(value: string) { return value.replace(/[^\\p{L}\\p{N}\\s+@#/-]/gu, " ").trim().slice(0, 80); }
+function safeSearch(value: string) { return value.replace(/[^\p{L}\p{N}\s+@#/-]/gu, " ").trim().slice(0, 80); }
 function pageNumber(value: string | undefined, fallback: number, maximum: number) { const parsed = Number(value); return Number.isInteger(parsed) && parsed >= 0 ? Math.min(parsed, maximum) : fallback; }
 
 routes.get("/customers-lite", async (c) => {
