@@ -63,8 +63,8 @@ test("web QR encoder is fully typed and produces API-identical QR matrices", asy
   assert.doesNotMatch(source, /@ts-nocheck/);
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
-      module: ts.ModuleKind.ES2022,
-      target: ts.ScriptTarget.ES2022
+      module: 7,
+      target: 9
     }
   }).outputText;
   const webModule = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
