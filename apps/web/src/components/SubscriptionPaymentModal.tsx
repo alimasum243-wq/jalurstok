@@ -160,7 +160,7 @@ export default function SubscriptionPaymentModal({
         {tab !== "QRIS" && accounts.length > 0 && <div className="space-y-2">
           {accounts.map(account => <article key={account.id} className={"rounded-xl border p-3 " + (selectedAccountId === account.id ? "border-[#0D9488] bg-emerald-50/50" : "border-slate-200 bg-white")}>
             <label className="flex cursor-pointer items-start gap-2">
-              <input type="radio" name="subscription-payment-account" checked={selectedAccountId === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-[#0D9488]"/>
+              <input type="radio" name="subscription-payment-account" checked={selectedAccount?.id === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-[#0D9488]"/>
               <span className="min-w-0 flex-1">
                 <b className="block text-sm text-slate-900">{account.provider}</b>
                 <span className="mt-1 block break-all text-sm font-semibold tabular-nums text-slate-700">{account.account_number}</span>
