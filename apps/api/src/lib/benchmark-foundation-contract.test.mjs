@@ -128,8 +128,10 @@ test("replenishment uses the repository's verified purchase status and base-unit
 
 test("replenishment suggestion applies target gap and rounds upward to order_multiple", async () => {
   const source = await read("apps/api/src/lib/replenishment.mjs");
-  assert.match(source, /reorderQty == null \? Number\(minStock\) \* 2 : Number\(reorderQty\)/);
-  assert.match(source, /targetStock - stockPosition/);
+  assert.match(source, /reorderQty == null \? null : Number\(reorderQty\)/);
+  assert.match(source, /reorder <= minimum/);
+  assert.match(source, /reorder - Number\(incomingQty\)/);
+  assert.match(source, /reorder - stockPosition/);
   assert.match(source, /Math\.ceil\(gap \/ multiple\) \* multiple/);
   assert.match(source, /Math\.max\(1,/);
 });
