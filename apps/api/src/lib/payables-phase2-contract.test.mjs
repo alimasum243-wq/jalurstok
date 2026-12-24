@@ -20,7 +20,7 @@ test("payables API enforces owner, paid plans, tenant scope, idempotency and WIB
  assert.match(api,/\.eq\("tenant_id",user\.tenant_id\)/);assert.match(api,/Idempotency-Key wajib diisi/);assert.match(api,/runIdempotent/);assert.match(api,/todayWib/);assert.doesNotMatch(api,/stock_ledgers|process_sale_checkout_v2|avco/i);
 });
 test("payables UI and navigation remain entitlement gated and use modal confirmation",()=>{
- const view=read("apps/web/src/components/PayablesView.tsx");assert.ok(view.includes("todayWib"));assert.ok(view.includes("Lunasi Penuh"));assert.ok(view.includes("supplier_payable"));assert.ok(!view.includes("window.confirm"));
+ const view=read("apps/web/src/components/PayablesView.tsx");assert.ok(view.includes("todayWib"));assert.ok(view.includes("Lunasi Penuh"));assert.ok(view.includes("supplier_id"));assert.ok(!view.includes("window.confirm"));
  const app=read("apps/web/src/App.tsx");assert.ok(app.includes('canAccess(me.subscription?.plan,role,"payables")'));assert.ok(app.includes('tab==="AP"&&payablesEnabled'));
  const dash=read("apps/web/src/components/OwnerDashboard.tsx");assert.ok(dash.includes("Total Piutang Pelanggan"));assert.ok(dash.includes("Total Utang ke Supplier"));
 });
