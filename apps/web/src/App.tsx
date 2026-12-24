@@ -48,7 +48,7 @@ type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "R
 const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
 const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
 const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
-const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS", "AR"];
+const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS"];
 function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   const isAllowed = (candidate: string | null): candidate is Tab =>
     Boolean(candidate && validTabs.includes(candidate as Tab) && (!allowedTabs || allowedTabs.includes(candidate as Tab)));
@@ -154,6 +154,7 @@ export default function App() {
       if (!initialTabAppliedRef.current) {
         const salesFeaturesEnabled = result.data.data.subscription?.plan?.allow_stock_transfer === true;
         const allowedTabs = allowedTabsForRole(result.data.data.user.role, salesFeaturesEnabled);
+        if (canAccess(result.data.data.subscription?.plan, result.data.data.user.role, "receivables")) allowedTabs.push("AR");
         const savedTab = readSavedTab(allowedTabs);
         const teamActivitiesEnabled = canAccess(result.data.data.subscription?.plan, result.data.data.user.role, "team_activities");
         const fallbackTab: Tab = result.data.data.user.role === "OWNER" ? "HOME" : allowedTabs.includes("POS") ? "POS" : allowedTabs[0] ?? "POS";
