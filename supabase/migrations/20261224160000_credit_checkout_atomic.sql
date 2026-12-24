@@ -243,7 +243,7 @@ DECLARE
   v_invoice_number TEXT;
   v_total_amount NUMERIC(14,2);
   v_verification_token UUID;
-  v_existing_transaction_id UUID;
+  v_existing_due_date DATE;
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
     OR p_customer_id IS NULL OR p_items IS NULL
@@ -267,7 +267,7 @@ BEGIN
   LIMIT 1
   FOR SHARE OF s, p;
 
-  IF v_plan_id NOT IN ('SALES_PRO', 'WHOLESALE')
+  IF v_plan_id IS NULL OR v_plan_id NOT IN ('SALES_PRO', 'WHOLESALE')
     OR v_allow_stock_transfer IS DISTINCT FROM TRUE
   THEN
     RAISE EXCEPTION 'Transaksi kredit tersedia pada paket Bisnis & Sales Kanvas atau Grosir.';
@@ -291,7 +291,7 @@ BEGIN
     );
 
     SELECT t.id, t.invoice_number, t.total_amount, t.verification_token, r.id, r.due_date
-      INTO v_tx_id, v_invoice_number, v_total_amount, v_verification_token, v_receivable_id, p_due_date
+      INTO v_tx_id, v_invoice_number, v_total_amount, v_verification_token, v_receivable_id, v_existing_due_date
     FROM public.transactions AS t
     LEFT JOIN public.customer_receivables AS r
       ON r.transaction_id = t.id
