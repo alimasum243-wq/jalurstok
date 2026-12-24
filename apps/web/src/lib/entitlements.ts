@@ -5,7 +5,8 @@ export type CoreFeature =
   | "owner_expenses"
   | "blind_opname"
   | "cash_reconciliation"
-  | "receivables";
+  | "receivables"
+  | "payables";
 
 export interface EntitlementPlan {
   allow_stock_transfer?: boolean | null;
@@ -18,7 +19,7 @@ export function canAccess(
   feature: CoreFeature
 ): boolean {
   if (feature === "owner_expenses") return role === "OWNER";
-  if (feature === "receivables") return role === "OWNER" && plan?.allow_stock_transfer === true;
+  if (feature === "receivables" || feature === "payables") return role === "OWNER" && plan?.allow_stock_transfer === true;
   if (feature === "cash_reconciliation") return role === "OWNER" || role === "CASHIER";
   if (feature === "team_activities") return role === "OWNER" && plan?.allow_stock_transfer === true && plan.max_staff !== 0;
   if (feature === "sales_module" || feature === "stock_transfer") return plan?.allow_stock_transfer === true;
