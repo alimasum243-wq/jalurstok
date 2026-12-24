@@ -35,15 +35,18 @@ test("POS exposes three standard payment methods plus package-gated credit and r
   assert.ok(pos.includes('pay==="QRIS"') && pos.includes("Cetak QRIS"));
 });
 
-test("POS mobile cart observer and contact picker have safe fallbacks", async () => {
+test("POS mobile bottom-sheet cart and contact picker have safe fallbacks", async () => {
   const pos = await read("apps/web/src/components/PosView.tsx");
-  assert.match(pos, /new IntersectionObserver/);
-  assert.match(pos, /cartRef\.current/);
+  assert.match(pos, /Modal.*from "\\.\/ui"/);
+  assert.match(pos, /cartModalOpen/);
+  assert.match(pos, /hidden lg:block/);
+  assert.match(pos, /setCartModalOpen/);
   assert.match(pos, /pb-28 lg:pb-0/);
-  assert.match(pos, /contactNavigator\.contacts\.select\(\["name", "tel"\], \{ multiple: false \}\)/);
+  assert.doesNotMatch(pos, /new IntersectionObserver|cartRef\\.current/);
+  assert.match(pos, /contactNavigator\\.contacts\\.select/);
   assert.match(pos, /Akses kontak tersedia di Chrome Android; silakan ketik manual/);
-  assert.match(pos, /error\.name === "AbortError"/);
-  assert.match(pos, /startsWith\("\+62"\)/);
+  assert.match(pos, /error\\.name === "AbortError"/);
+  assert.match(pos, /startsWith\\("\\+62"\\)/);
   assert.match(pos, /aria-label="Pilih dari kontak HP"/);
 });
 
