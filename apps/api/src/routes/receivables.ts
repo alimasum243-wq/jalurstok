@@ -154,7 +154,7 @@ routes.get("/", async (c) => {
   if (overdue) query = query.in("status", ["UNPAID","PARTIAL"]).lt("due_date", today);
   if (search) {
     const { data: matched, error: matchError } = await admin.from("customers").select("id")
-      .eq("tenant_id", user.tenant_id).or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%");
+      .eq("tenant_id", user.tenant_id).or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%").limit(100);
     if (matchError) return c.json({ success: false, message: "Gagal mencari pelanggan." }, 500);
     const ids = (matched ?? []).map(row => row.id);
     const clauses = ["reference_label.ilike.%"+search+"%"];
