@@ -75,7 +75,7 @@ test("transaction payment backfill is positive-only, tenant-scoped, and idempote
   assert.match(backfill, /WHERE t\.total_amount > 0/);
   assert.match(backfill, /WHERE tp\.tenant_id = t\.tenant_id[\s\S]*?AND tp\.transaction_id = t\.id/);
   assert.doesNotMatch(backfill, /ON CONFLICT/i);
-  assert.match(backfill, /WHERE NOT EXISTS/i);
+  assert.match(backfill, /AND NOT EXISTS/i);
   assert.match(backfill, /t\.payment_method/);
   assert.match(backfill, /t\.user_id/);
 });
