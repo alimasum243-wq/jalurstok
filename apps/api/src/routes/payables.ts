@@ -12,7 +12,7 @@ const payableSchema=z.object({supplier_id:uuid,purchase_id:uuid.nullable().optio
 const paymentSchema=z.object({amount:z.number().finite().positive().max(999999999999.99),payment_method:z.enum(["CASH","TRANSFER","QRIS"]),paid_at:z.string().datetime().optional(),notes:z.string().trim().max(500).nullable().optional()});
 function guard(c:any){const auth=c.get("auth");if(auth.user.role!=="OWNER")return c.json({success:false,message:"Hanya Pemilik yang dapat mengakses Buku Utang Supplier."},403);if(!["SALES_PRO","WHOLESALE"].includes(auth.subscription.plan_id)||auth.subscription.plan?.allow_stock_transfer!==true)return c.json({success:false,message:FEATURE_MESSAGE},403);return null;}
 function todayWib(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());}
-function safeSearch(value:string){return value.replace(/[^\\p{L}\\p{N}\\s+@#/-]/gu," ").trim().slice(0,80);}
+function safeSearch(value:string){return value.replace(/[^\p{L}\p{N}\s+@#/-]/gu," ").trim().slice(0,80);}
 function pageNumber(value:string|undefined,fallback:number,maximum:number){const parsed=Number(value);return Number.isInteger(parsed)&&parsed>=0?Math.min(parsed,maximum):fallback;}
 routes.use("*",async(c,next)=>{const denied=guard(c);if(denied)return denied;await next();});
 routes.get("/suppliers",async c=>{
