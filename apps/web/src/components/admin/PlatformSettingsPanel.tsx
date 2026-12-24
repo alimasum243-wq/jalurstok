@@ -206,12 +206,12 @@ export default function PlatformSettingsPanel() {
         {qrisPayload && (qrisRenderable ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <QrisCodeSvg payload={qrisPayload} label="Pratinjau QRIS pembayaran langganan" className="h-48 w-48"/>
           <span className="text-xs font-semibold text-emerald-700">Pratinjau QRIS siap</span>
-        </div> : <p role="alert" className="text-xs text-rose-700">Payload QRIS belum valid. Periksa awalan 000201 dan panjang maksimal 1.000 karakter.</p>)}
+        </div> : <p role="alert" className="text-xs text-rose-700">Payload QRIS belum valid atau tidak dapat diproses. Periksa awalan 000201, panjang maksimal 1.000 karakter, dan format payload.</p>)}
         <label className="block space-y-1 text-xs font-semibold text-slate-600">Catatan pembayaran (opsional)
           <textarea rows={3} maxLength={500} className={field + " py-2"} value={value.payment_note ?? ""} onChange={event => setValue({ ...value, payment_note: event.target.value })} placeholder="Contoh: Cantumkan nama usaha pada berita transfer."/>
         </label>
       </section>
-      <button disabled={busy || saving || value.default_trial_days < 1 || value.default_trial_days > 90 || value.payment_accounts.length > 10 || value.payment_accounts.some(account => !account.provider.trim() || account.provider.trim().length > 50 || account.account_number.trim().length < 3 || account.account_number.trim().length > 50 || !account.account_name.trim() || account.account_name.trim().length > 100) || Boolean(qrisPayload && !validQris)} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white disabled:opacity-50">
+      <button disabled={busy || saving || value.default_trial_days < 1 || value.default_trial_days > 90 || value.payment_accounts.length > 10 || value.payment_accounts.some(account => !account.provider.trim() || account.provider.trim().length > 50 || account.account_number.trim().length < 3 || account.account_number.trim().length > 50 || !account.account_name.trim() || account.account_name.trim().length > 100) || Boolean(qrisPayload && !qrisRenderable)} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white disabled:opacity-50">
         {busy ? "Memuat..." : saving ? "Menyimpan..." : "Simpan pengaturan"}
       </button>
     </form>
