@@ -32,7 +32,7 @@ test("receivables eligible POS notes exclude voided and already-linked transacti
   const sql = read("supabase/migrations/20261224153000_eligible_receivable_transactions_rpc.sql");
   assert.match(sql, /t\.voided_at IS NULL/i);
   assert.match(sql, /NOT EXISTS\s*\([\s\S]*customer_receivables/i);
-  assert.match(sql, /list_eligible_receivable_transactions_v2/);
+  assert.match(sql, /list_eligible_receivable_transactions_v1/);
   assert.match(sql, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO service_role/i);
   const api = read("apps/api/src/routes/receivables.ts");
