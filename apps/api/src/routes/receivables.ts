@@ -42,6 +42,23 @@ function todayWib(): string {
 }
 function safeSearch(value: string) { return value.replace(/[%,()]/g, " ").trim().slice(0, 80); }
 
+routes.get("/customers-lite", async (c) => {
+  const { user, subscription } = c.get("auth");
+  if (!["OWNER", "CASHIER", "SALES"].includes(user.role)) {
+    return c.json({ success: false, message: "Akses ditolak." }, 403);
+  }
+  if (!["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id) || subscription.plan?.allow_stock_transfer !== true) {
+    return c.json({ success: false, message: FEATURE_MESSAGE }, 403);
+  }
+  const search = safeSearch(c.req.query("q") ?? "");
+  let query = createAdminClient(c.env).from("customers").select("id,name,phone")
+    .eq("tenant_id", user.tenant_id).eq("is_active", true).order("name", { ascending: true }).limit(100);
+  if (search) query = query.or("name.ilike.%" + search + "%,phone.ilike.%" + search + "%");
+  const { data, error } = await query;
+  if (error) return c.json({ success: false, message: "Gagal memuat pelanggan." }, 500);
+  return c.json({ success: true, data: data ?? [] });
+});
+
 routes.use("*", async (c, next) => {
   const denied = guard(c);
   if (denied) return denied;
