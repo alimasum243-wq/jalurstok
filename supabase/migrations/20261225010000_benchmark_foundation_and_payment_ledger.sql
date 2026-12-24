@@ -55,8 +55,6 @@ CREATE TABLE IF NOT EXISTS public.transaction_payments (
     UNIQUE (tenant_id, transaction_id)
 );
 
-CREATE INDEX IF NOT EXISTS transaction_payments_tenant_transaction_idx
-  ON public.transaction_payments (tenant_id, transaction_id);
 CREATE INDEX IF NOT EXISTS transaction_payments_tenant_created_idx
   ON public.transaction_payments (tenant_id, created_at DESC);
 
