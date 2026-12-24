@@ -219,6 +219,11 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
   const recentExpenses = expenses.slice(0, 4);
 
   return <section className="space-y-4 pb-3">
+    {(canShowReceivables||canShowPayables)&&<section className="grid grid-cols-2 gap-3" aria-label="Kewajiban dan Piutang">
+      {canShowReceivables&&<button type="button" onClick={()=>onNavigate("AR")} className="rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm"><span className="text-xs text-slate-500">Total Piutang Pelanggan</span><strong className="mt-2 block break-words text-base font-bold tabular-nums text-slate-900">{money(obligations.receivable)}</strong><span className="mt-1 inline-flex rounded-full bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700">{obligations.receivableOverdue} lewat jatuh tempo</span></button>}
+      {canShowPayables&&<button type="button" onClick={()=>onNavigate("AP")} className="rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm"><span className="text-xs text-slate-500">Total Utang ke Supplier</span><strong className="mt-2 block break-words text-base font-bold tabular-nums text-slate-900">{money(obligations.payable)}</strong><span className="mt-1 inline-flex rounded-full bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700">{obligations.payableOverdue} lewat jatuh tempo</span></button>}
+    </section>}
+
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
       <div className="flex shrink-0 items-center gap-2">
