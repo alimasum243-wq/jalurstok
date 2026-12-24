@@ -352,7 +352,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
     <div className="grid grid-cols-3 gap-2">
       <button type="button" onClick={()=>onNavigate("WOPS")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Stok</span><span className="mt-1 block text-sm font-bold text-slate-900">Semua Lokasi</span></button>
       <button type="button" onClick={()=>onNavigate("TX")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">Laporan</span><span className="mt-1 block text-sm font-bold text-slate-900">Penjualan</span></button>
-      <button type="button" onClick={()=>onNavigate("TEAM")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">{subscriptionPlan==="STARTER"?"Kasir & Profil":showSalesFeatures?"Tim":"Profil & Logo"}</span><span className="mt-1 block text-sm font-bold text-slate-900">{subscriptionPlan==="STARTER"?"Kasir":"Karyawan"}</span></button>
+      <button type="button" onClick={()=>onNavigate("TEAM")} className="min-h-20 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0D9488]"><span className="text-xs font-bold text-[#0D9488]">{subscriptionPlan==="STARTER"?"Kasir & Profil":showSalesFeatures?"Tim":"Profil & Logo"}</span><span className="mt-1 block text-sm font-bold text-slate-900">{subscriptionPlan==="STARTER"?"Kasir":showSalesFeatures?"Karyawan":"Identitas Usaha"}</span></button>
     </div>
   </section>;
 }
