@@ -15,7 +15,7 @@ test("Starter permits one cashier while preserving zero-staff plans and locked r
   ]);
   assert.match(team, /const isStarterPlan\s*=\s*subscriptionPlan\s*===\s*["']STARTER["']/);
   assert.match(team, /const noStaffAllowed\s*=\s*maxStaff\s*===\s*0/);
-  assert.match(team, /useState<"team"|"locations"|"profile">(()=>noStaffAllowed ? "profile" : "team")|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
+  assert.match(team, /useState<"team"\|"locations"\|"profile">\(\(\)=>noStaffAllowed\s*\?\s*"profile"\s*:\s*"team"\)/);
   assert.match(team, /Paket ini belum mengizinkan akun karyawan/);
   assert.match(team, /const locationTypeHelp = salesFeaturesEnabled \? "Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales\."/);
   assert.match(team, /openWhatsAppRenewal\(/);
