@@ -49,7 +49,7 @@ type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "R
 const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
 const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
 const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
-const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS"];
+const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS", "AR", "AP"];
 function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   const isAllowed = (candidate: string | null): candidate is Tab =>
     Boolean(candidate && validTabs.includes(candidate as Tab) && (!allowedTabs || allowedTabs.includes(candidate as Tab)));
@@ -66,7 +66,7 @@ function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
 function allowedTabsForRole(role: string, salesFeaturesEnabled = true): Tab[] {
-  if (role === "OWNER") return validTabs;
+  if (role === "OWNER") return validTabs.filter(tab => tab !== "AR" && tab !== "AP");
   if (role === "CASHIER") return ["POS", "TX", "RECON", "ACT"];
   if (role === "SALES") return salesFeaturesEnabled ? ["POS", "OPS", "TX", "ACT"] : ["POS", "TX", "ACT"];
   if (role === "WAREHOUSE_ADMIN") return ["WH", "WOPS", "TX", "ACT"];
