@@ -148,7 +148,7 @@ txRoutes.post("/:id/returns", async (c) => {
     p_tenant_id:user.tenant_id,p_user_id:user.id,p_transaction_id:id.data,
     p_return_location_id:parsed.data.return_location_id,p_reason:parsed.data.reason,p_items:parsed.data.items,
     p_settlement_type: parsed.data.settlement_type, p_refund_payment_method: parsed.data.refund_payment_method ?? null
-  });if(error){const failure=mapCustomerReturnRpcError(error.message);return {status:failure.status,body:{success:false,...failure}};}return {status:201,body:{success:true,data}};});
+  });if(error){const failure=mapCustomerReturnRpcError(error.message);return {status:failure.status,body:{success:false,...(failure.code?{code:failure.code}:{}),message:failure.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
@@ -162,7 +162,7 @@ txRoutes.post("/:id/void", async (c) => {
   const payload={transaction_id:id.data,...body.data};
   const result=await runIdempotent(admin,user,"transactions.void",key.key,payload,async()=>{const {data,error}=await admin.rpc("void_sale_transaction",{
     p_tenant_id:user.tenant_id,p_transaction_id:id.data,p_user_id:user.id,p_reason:body.data.reason
-  });if(error){const failure=mapVoidRpcError(error.message);return {status:failure.status,body:{success:false,...failure}};}return {status:200,body:{success:true,data}};});
+  });if(error){const failure=mapVoidRpcError(error.message);return {status:failure.status,body:{success:false,...(failure.code?{code:failure.code}:{}),message:failure.message}};}return {status:200,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|400|409|500);
 });
 
