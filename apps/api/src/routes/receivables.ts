@@ -51,12 +51,10 @@ routes.use("*", async (c, next) => {
 routes.get("/eligible-transactions", async (c) => {
   const { user } = c.get("auth");
   const admin = createAdminClient(c.env);
-  const { data: linked, error: linkedError } = await admin.from("customer_receivables").select("transaction_id").eq("tenant_id", user.tenant_id).neq("status", "VOID").not("transaction_id", "is", null);
-  if (linkedError) return c.json({ success: false, message: "Gagal memeriksa nota yang sudah tertaut." }, 500);
-  const linkedIds = (linked ?? []).map(row => row.transaction_id).filter(Boolean);
-  let query = admin.from("transactions").select("id,invoice_number,total_amount,created_at").eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(200);
-  if (linkedIds.length) query = query.not("id", "in", "(" + linkedIds.join(",") + ")");
-  const { data, error } = await query;
+  const { data, error } = await admin.rpc("list_eligible_receivable_transactions_v1", {
+    p_tenant_id: user.tenant_id,
+    p_limit: 200
+  });
   if (error) return c.json({ success: false, message: "Gagal memuat nota POS yang belum tertaut." }, 500);
   return c.json({ success: true, data: data ?? [] });
 });
@@ -144,12 +142,13 @@ routes.post("/", async (c) => {
     .eq("tenant_id", user.tenant_id).eq("id", parsed.data.customer_id).maybeSingle();
   if (customerError) return c.json({ success: false, message: "Gagal memeriksa pelanggan." }, 500);
   if (!customer) return c.json({ success: false, message: "Pelanggan tidak ditemukan." }, 404);
-  let linkedTransaction: { id: string; invoice_number: string; total_amount: number | string } | null = null;
+  let linkedTransaction: { id: string; invoice_number: string; total_amount: number | string; voided_at: string | null } | null = null;
   if (parsed.data.transaction_id) {
-    const { data: tx, error: txError } = await admin.from("transactions").select("id,invoice_number,total_amount")
+    const { data: tx, error: txError } = await admin.from("transactions").select("id,invoice_number,total_amount,voided_at")
       .eq("tenant_id", user.tenant_id).eq("id", parsed.data.transaction_id).maybeSingle();
     if (txError) return c.json({ success: false, message: "Gagal memeriksa nota transaksi." }, 500);
     if (!tx) return c.json({ success: false, message: "Nota transaksi tidak ditemukan." }, 404);
+    if (tx.voided_at) return c.json({ success: false, message: "Nota yang sudah dibatalkan tidak dapat dijadikan piutang." }, 400);
     linkedTransaction = tx;
   }
   const { data, error } = await admin.from("customer_receivables").insert({
