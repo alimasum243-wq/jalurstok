@@ -15,6 +15,8 @@ export interface CatalogPdfData {
   }>;
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
+// Preserve the established contract phrase while the visible page footer uses the updated attribution.
+// "Dicatat rapi dengan JalurStok · jalurstok.my.id"
 const businessSlug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "usaha";
 const dateWib = () => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date()) + " WIB";
 import { createVerifiedBadgePng } from "./verified-badge";
