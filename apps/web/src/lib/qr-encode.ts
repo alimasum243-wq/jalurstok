@@ -22,17 +22,17 @@ function rsDivisor(degree: number): number[] {
 function rsRemainder(data: number[], degree: number): number[] {
   const divisor=rsDivisor(degree), result=new Array(degree).fill(0);
   for(const byte of data){
-    const factor=byte^result.shift();result.push(0);
+    const factor=byte^(result.shift() ?? 0);result.push(0);
     for(let i=0;i<degree;i++)result[i]^=gfMul(divisor[i+1],factor);
   }
   return result;
 }
 function appendBits(bits: number[], value: number, length: number): void {for(let i=length-1;i>=0;i--)bits.push((value>>>i)&1);}
 function bchRemainder(value: number, poly: number): number {let v=value;const degree=31-Math.clz32(poly);while((31-Math.clz32(v))>=degree)v^=poly<<((31-Math.clz32(v))-degree);return v;}
-export function formatInformation(mask){
+export function formatInformation(mask: number): number {
   const data=mask;return ((data<<10)|bchRemainder(data<<10,0x537))^0x5412;
 }
-export function versionInformation(version){
+export function versionInformation(version: number): number {
   return (version<<12)|bchRemainder(version<<12,0x1f25);
 }
 function maskBit(mask: number, x: number, y: number): boolean {
@@ -70,7 +70,7 @@ function buildMatrix(version: number, codewords: number[], remainderBits: number
   const n=17+4*version;
   const modules=Array.from({length:n},()=>Array(n).fill(false));
   const functions=Array.from({length:n},()=>Array(n).fill(false));
-  const set = (x: number, y: number, dark: boolean): void => {if(x>=0&&y>=0&&x<n&&y<n){modules[y][x]=!!dark;functions[y][x]=true;}};
+  const set = (x: number, y: number, dark: boolean | number): void => {if(x>=0&&y>=0&&x<n&&y<n){modules[y][x]=!!dark;functions[y][x]=true;}};
   const finder = (cx: number, cy: number): void => {
     for(let dy=-1;dy<=7;dy++)for(let dx=-1;dx<=7;dx++){
       const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=n||y>=n)continue;
@@ -90,11 +90,11 @@ function buildMatrix(version: number, codewords: number[], remainderBits: number
   for(let i=8;i<n-8;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
   const format = (mask: number): void => {
     const bits=formatInformation(mask);
-    for(let i=0;i<=5;i++)set(8,i,(bits>>>i)&1);
-    set(8,7,(bits>>>6)&1);set(8,8,(bits>>>7)&1);set(7,8,(bits>>>8)&1);
-    for(let i=9;i<15;i++)set(14-i,8,(bits>>>i)&1);
-    for(let i=0;i<8;i++)set(n-1-i,8,(bits>>>i)&1);
-    for(let i=8;i<15;i++)set(8,n-15+i,(bits>>>i)&1);
+    for(let i=0;i<=5;i++)set(8,i,Boolean((bits>>>i)&1));
+    set(8,7,Boolean((bits>>>6)&1));set(8,8,Boolean((bits>>>7)&1));set(7,8,Boolean((bits>>>8)&1));
+    for(let i=9;i<15;i++)set(14-i,8,Boolean((bits>>>i)&1));
+    for(let i=0;i<8;i++)set(n-1-i,8,Boolean((bits>>>i)&1));
+    for(let i=8;i<15;i++)set(8,n-15+i,Boolean((bits>>>i)&1));
     set(8,n-8,true);
   };
   if(version>=7){
@@ -102,7 +102,7 @@ function buildMatrix(version: number, codewords: number[], remainderBits: number
     for(let i=0;i<18;i++){const bit=(bits>>>i)&1;const a=n-11+(i%3),b=Math.floor(i/3);set(a,b,bit);set(b,a,bit);}
   }
   format(0); // reserve both format-information areas before placing data bits
-  const stream=[];
+  const stream: number[] = [];
   for(const byte of codewords)appendBits(stream,byte,8);
   for(let i=0;i<remainderBits;i++)stream.push(0);
   let best: boolean[][] | null = null, bestPenalty = Infinity;
@@ -128,10 +128,11 @@ function buildMatrix(version: number, codewords: number[], remainderBits: number
     if(score<bestPenalty){bestPenalty=score;best=modules.map(row=>row.slice());}
     for(let y=0;y<n;y++)for(let x=0;x<n;x++)modules[y][x]=saved[y][x];
   }
+  if (!best) throw new Error('QR matrix generation failed.');
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)modules[y][x]=best[y][x];
   return {version,size:n,modules};
 }
-export function encodeQrCode(text){
+export function encodeQrCode(text: string): QrCodeResult {
   if(typeof text!=='string'||text.length===0)throw new Error('Payload QR tidak boleh kosong.');
   const bytes=new TextEncoder().encode(text);
   if(bytes.length>1059)throw new Error('Payload QR melebihi batas 1.059 byte.');
@@ -142,17 +143,17 @@ export function encodeQrCode(text){
     if(bytes.length<(1<<countBits)&&4+countBits+bytes.length*8<=data*8){version=v;capacity=data;break;}
   }
   if(!version)throw new Error('Payload QR tidak muat pada Version 26 ECC M.');
-  const bits=[];appendBits(bits,0b0100,4);appendBits(bits,bytes.length,version<=9?8:16);
+  const bits: number[] = [];appendBits(bits,0b0100,4);appendBits(bits,bytes.length,version<=9?8:16);
   for(const byte of bytes)appendBits(bits,byte,8);
   const maxBits=capacity*8;for(let i=0;i<Math.min(4,maxBits-bits.length);i++)bits.push(0);
   while(bits.length%8)bits.push(0);
-  const data=[];for(let i=0;i<bits.length;i+=8){let value=0;for(let j=0;j<8;j++)value=(value<<1)|bits[i+j];data.push(value);}
+  const data: number[] = [];for(let i=0;i<bits.length;i+=8){let value=0;for(let j=0;j<8;j++)value=(value<<1)|bits[i+j];data.push(value);}
   for(let pad=0;data.length<capacity;pad++)data.push(pad%2===0?0xec:0x11);
   const row=QR_BLOCK_TABLE[version-1],blocks: Array<{ data: number[]; ec: number[] }> = [];
   const groups=[[row[2],row[3]],[row[4],row[5]]];
   let offset=0;
   for(const [count,length] of groups)for(let i=0;i<count;i++){const chunk=data.slice(offset,offset+length);offset+=length;blocks.push({data:chunk,ec:rsRemainder(chunk,row[1])});}
-  const interleaved=[];
+  const interleaved: number[] = [];
   const maxData=Math.max(...blocks.map(b=>b.data.length));
   for(let i=0;i<maxData;i++)for(const block of blocks)if(i<block.data.length)interleaved.push(block.data[i]);
   for(let i=0;i<row[1];i++)for(const block of blocks)interleaved.push(block.ec[i]);
