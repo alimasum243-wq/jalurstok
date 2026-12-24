@@ -34,3 +34,18 @@ test("null reorder_qty falls back to twice min_stock", () => {
     minStock: 5, reorderQty: null, totalStock: 2, incomingQty: 1, orderMultiple: null
   }), { stockPosition: 3, suggestedQty: 7 });
 });
+
+test("legacy reorder_qty at or below min_stock subtracts incoming only", () => {
+  assert.deepEqual(calculateReplenishmentSuggestion({
+    minStock: 10, reorderQty: 8, totalStock: 2, incomingQty: 3, orderMultiple: null
+  }), { stockPosition: 5, suggestedQty: 5 });
+  assert.deepEqual(calculateReplenishmentSuggestion({
+    minStock: 10, reorderQty: 10, totalStock: 2, incomingQty: 4, orderMultiple: null
+  }), { stockPosition: 6, suggestedQty: 6 });
+});
+
+test("legacy reorder_qty suggestion still rounds up to order_multiple", () => {
+  assert.deepEqual(calculateReplenishmentSuggestion({
+    minStock: 10, reorderQty: 8, totalStock: 1, incomingQty: 3, orderMultiple: 6
+  }), { stockPosition: 4, suggestedQty: 6 });
+});
