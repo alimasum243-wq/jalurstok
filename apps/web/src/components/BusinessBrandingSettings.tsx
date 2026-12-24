@@ -6,7 +6,8 @@ import { detectQrisFromFile, isQrCameraScanSupported } from "../lib/qris-reader"
 import BarcodeScanner from "./BarcodeScanner";
 
 
-interface ApiResponse<T> { message?: string; data?: T; }\ntype PaymentAccount = { id: string; type: "BANK" | "EWALLET"; provider: string; account_number: string; account_name: string; active: boolean };
+interface ApiResponse<T> { message?: string; data?: T; }
+type PaymentAccount = { id: string; type: "BANK" | "EWALLET"; provider: string; account_number: string; account_name: string; active: boolean };
 
 export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved, paymentAccounts, paymentNote, onPaymentInfoSaved }: {
   businessName: string;
@@ -14,7 +15,10 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   phone: string | null;
   address: string | null;
   qrisImageUrl: string | null;
-  qrisPayload: string | null;\n  paymentAccounts: PaymentAccount[];\n  paymentNote: string | null;\n  onPaymentInfoSaved: (value: { payment_accounts: PaymentAccount[]; payment_note: string | null }) => void;
+  qrisPayload: string | null;
+  paymentAccounts: PaymentAccount[];
+  paymentNote: string | null;
+  onPaymentInfoSaved: (value: { payment_accounts: PaymentAccount[]; payment_note: string | null }) => void;
   onQrisSaved: (qris: { qris_image_url: string | null; qris_payload: string | null }) => void;
   onNameSaved: (name: string) => void;
   onLogoSaved: (url: string | null) => void;
@@ -33,7 +37,11 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   const [shopAddress, setShopAddress] = useState(address ?? "");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");\n  const [accounts, setAccounts] = useState<PaymentAccount[]>(paymentAccounts);\n  const [paymentNoteText, setPaymentNoteText] = useState(paymentNote ?? "");\n  useEffect(() => setAccounts(paymentAccounts), [paymentAccounts]);\n  useEffect(() => setPaymentNoteText(paymentNote ?? ""), [paymentNote]);
+  const [message, setMessage] = useState("");
+  const [accounts, setAccounts] = useState<PaymentAccount[]>(paymentAccounts);
+  const [paymentNoteText, setPaymentNoteText] = useState(paymentNote ?? "");
+  useEffect(() => setAccounts(paymentAccounts), [paymentAccounts]);
+  useEffect(() => setPaymentNoteText(paymentNote ?? ""), [paymentNote]);
 
   useEffect(() => setName(businessName), [businessName]);
   useEffect(() => setQrisText(qrisPayload ?? ""), [qrisPayload]);
