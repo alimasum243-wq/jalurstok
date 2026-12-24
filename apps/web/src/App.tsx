@@ -418,7 +418,14 @@ export default function App() {
     ...(canWh ? [{label:"Cek Stok Menipis",description:"Lihat stok yang perlu diisi",run:()=>{setWarehouseLowStockFilter(true);setTab("WOPS");}}] : []),
     ...(isOwner ? [{label:"Transaksi Void",description:"Periksa transaksi yang dibatalkan",run:()=>{setAuditInitialAction("TRANSACTION_VOIDED");setTab("AUDIT");}}] : []),
   ];
-  const quickJumpItems = [...nav.map(item=>({label:item.label,description:"Buka menu",run:()=>setTab(item.id)})),...quickJumpActions];
+  const additionalQuickJumpMenus = [
+    ...(isOwner ? [{label:"Analisis Bisnis",description:"Tren dan performa usaha",run:()=>setTab("ANALYTICS" as Tab)},{label:"Audit Logs",description:"Riwayat aktivitas penting",run:()=>setTab("AUDIT" as Tab)}] : []),
+    ...(receivablesEnabled ? [{label:"Piutang",description:"Tagihan pelanggan",run:()=>setTab("AR" as Tab)}] : []),
+    ...(payablesEnabled ? [{label:"Utang",description:"Kewajiban supplier",run:()=>setTab("AP" as Tab)}] : []),
+    ...((isOwner||role==="CASHIER") ? [{label:"Tutup Kasir",description:"Rekonsiliasi kas",run:()=>setTab("RECON" as Tab)}] : []),
+    ...(teamActivitiesEnabled && !nav.some(item=>item.id==="ACT") ? [{label:"Aktivitas",description:"Tindak lanjut tim",run:()=>setTab("ACT" as Tab)}] : []),
+  ];
+  const quickJumpItems = [...nav.map(item=>({label:item.label,description:"Buka menu",run:()=>setTab(item.id)})),...additionalQuickJumpMenus,...quickJumpActions];
   const filteredQuickJumpItems = quickJumpItems.filter(item=>(item.label+" "+item.description).toLocaleLowerCase("id-ID").includes(quickJumpQuery.trim().toLocaleLowerCase("id-ID")));
   return <div className="min-h-[100svh] bg-[var(--color-js-canvas)] pb-24 md:pb-6">{platformBanner}
     {idleWarningSeconds!==null&&<section role="alert" aria-live="assertive" className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-lg"><div className="min-w-0"><p className="text-sm font-bold text-amber-950">Sesi akan berakhir karena tidak ada aktivitas</p><p className="text-sm text-amber-900">Otomatis keluar dalam {Math.floor(idleWarningSeconds/60)} menit {idleWarningSeconds%60} detik.</p></div><button type="button" onClick={()=>{const now=Date.now();lastActivityRef.current=now;try{localStorage.setItem("jalurstok:last-activity",String(now));}catch{/* Ignore unavailable storage. */}setIdleWarningSeconds(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Tetap Masuk</button></section>}
