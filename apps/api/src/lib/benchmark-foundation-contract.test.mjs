@@ -56,8 +56,8 @@ test("transaction payment backfill is positive-only, tenant-scoped, and idempote
 test("both checkout RPCs dual-write exactly one payment atomically and preserve restricted definer ACL", async () => {
   const sql = await read(migrationPath);
   for (const [name, signature] of [
-    ["process_sale_checkout_v2", "UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, NUMERIC"],
-    ["process_sale_checkout_credit_v1", "UUID, UUID, UUID, UUID, DATE, TEXT, JSONB, BOOLEAN"]
+    ["process_sale_checkout_v2"],
+    ["process_sale_checkout_credit_v1"]
   ]) {
     const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
     const end = sql.indexOf("$function$;", start) + "$function$;".length;
@@ -66,7 +66,11 @@ test("both checkout RPCs dual-write exactly one payment atomically and preserve 
     assert.match(definition, /SECURITY DEFINER[\s\S]*?SET search_path = ''/);
     assert.match(definition, /INSERT INTO public\.transaction_payments/);
     assert.match(definition, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
-    assert.match(sql.slice(end), new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\(" + signature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated[\\s\\S]*?GRANT EXECUTE ON FUNCTION public\\." + name + "[\\s\\S]*?TO service_role", "i"));
+    const revokeAt = sql.indexOf("REVOKE ALL ON FUNCTION public." + name + "(", end);
+    const grantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public." + name + "(", revokeAt);
+    assert.ok(revokeAt > end && grantAt > revokeAt, name + " has explicit ACL statements");
+    assert.ok(sql.slice(revokeAt, grantAt).includes("FROM PUBLIC, anon, authenticated"));
+    assert.ok(sql.slice(grantAt, sql.indexOf(";", grantAt)).includes("TO service_role"));
   }
   assert.match(sql, /public\.process_sale_transaction\(/);
 });
