@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = path => readFile(join(root, path), "utf8");
+const migrationPath = "supabase/migrations/20261225010000_benchmark_foundation_and_payment_ledger.sql";
+
+test("benchmark migration adds product and stock-opname fields with constraints and index", async () => {
+  const sql = await read(migrationPath);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE/i);
+  assert.match(sql, /products_tenant_pinned_active_name_idx[\s\S]*?ON public\.products \(tenant_id, name\)[\s\S]*?WHERE is_pinned = TRUE AND is_active = TRUE/i);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS order_multiple INTEGER/i);
+  assert.match(sql, /CHECK \(order_multiple IS NULL OR order_multiple >= 1\)/i);
+  assert.doesNotMatch(sql, /reorder_target/i);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS count_revision INTEGER NOT NULL DEFAULT 1/i);
+  assert.match(sql, /CHECK \(count_revision >= 1\)/i);
+});
+
+test("all new benchmark tables have required columns, checks, keys, indexes and deny-all RLS", async () => {
+  const sql = await read(migrationPath);
+  for (const table of ["transaction_payments", "held_orders", "cash_drawer_movements", "product_units"]) {
+    assert.match(sql, new RegExp("CREATE TABLE IF NOT EXISTS public\\." + table + "\\s*\\(", "i"));
+    assert.match(sql, new RegExp("ALTER TABLE public\\." + table + " ENABLE ROW LEVEL SECURITY", "i"));
+    assert.match(sql, new RegExp("public\\." + table + "[\\s\\S]*?FROM PUBLIC, anon, authenticated", "i"));
+  }
+  assert.match(sql, /payment_method IN \('CASH', 'TRANSFER', 'QRIS', 'CREDIT'\)/);
+  assert.match(sql, /amount NUMERIC\(14,2\) NOT NULL CHECK \(amount > 0\)/);
+  assert.match(sql, /cash_received NUMERIC\(14,2\) NULL CHECK \(cash_received IS NULL OR cash_received >= 0\)/);
+  assert.match(sql, /change_amount NUMERIC\(14,2\) NOT NULL DEFAULT 0 CHECK \(change_amount >= 0\)/);
+  assert.match(sql, /items_json JSONB NOT NULL CHECK \(pg_catalog\.jsonb_typeof\(items_json\) = 'array'\)/);
+  assert.match(sql, /movement_type TEXT NOT NULL CHECK \(movement_type IN \('CASH_IN', 'CASH_OUT'\)\)/);
+  assert.match(sql, /length\(pg_catalog\.btrim\(reason\)\) BETWEEN 1 AND 300/);
+  assert.match(sql, /conversion_to_base NUMERIC\(14,4\) NOT NULL CHECK \(conversion_to_base > 0\)/);
+  assert.match(sql, /selling_price NUMERIC\(14,2\) NOT NULL CHECK \(selling_price >= 0\)/);
+  assert.match(sql, /UNIQUE \(product_id, unit_name\)/);
+  assert.match(sql, /product_units_tenant_barcode_active_uidx[\s\S]*?WHERE barcode IS NOT NULL AND pg_catalog\.btrim\(barcode\) <> '' AND is_active = TRUE/);
+  assert.match(sql, /held_orders_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
+  assert.match(sql, /cash_drawer_movements_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
+  assert.match(sql, /transaction_payments_tenant_created_idx[\s\S]*?\(tenant_id, created_at DESC\)/);
+});
+
+test("transaction payment backfill is positive-only, tenant-scoped, and idempotent", async () => {
+  const sql = await read(migrationPath);
+  const backfill = sql.slice(sql.indexOf("INSERT INTO public.transaction_payments"), sql.indexOf("CREATE TABLE IF NOT EXISTS public.held_orders"));
+  assert.match(backfill, /FROM public\.transactions AS t/);
+  assert.match(backfill, /WHERE t\.total_amount > 0/);
+  assert.match(backfill, /WHERE tp\.tenant_id = t\.tenant_id AND tp\.transaction_id = t\.id/);
+  assert.match(backfill, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
+  assert.match(backfill, /t\.payment_method/);
+  assert.match(backfill, /t\.user_id/);
+});
+
+test("both checkout RPCs dual-write exactly one payment atomically and preserve restricted definer ACL", async () => {
+  const sql = await read(migrationPath);
+  for (const [name, signature] of [
+    ["process_sale_checkout_v2", "UUID, UUID, UUID, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, NUMERIC"],
+    ["process_sale_checkout_credit_v1", "UUID, UUID, UUID, UUID, DATE, TEXT, JSONB, BOOLEAN"]
+  ]) {
+    const start = sql.indexOf("CREATE OR REPLACE FUNCTION public." + name);
+    const end = sql.indexOf("$function$;", start) + "$function$;".length;
+    assert.ok(start >= 0 && end > start, name + " definition exists");
+    const definition = sql.slice(start, end);
+    assert.match(definition, /SECURITY DEFINER[\s\S]*?SET search_path = ''/);
+    assert.match(definition, /INSERT INTO public\.transaction_payments/);
+    assert.match(definition, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
+    assert.match(sql.slice(end), new RegExp("REVOKE ALL ON FUNCTION public\\." + name + "\\(" + signature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated[\\s\\S]*?GRANT EXECUTE ON FUNCTION public\\." + name + "[\\s\\S]*?TO service_role", "i"));
+  }
+  assert.match(sql, /public\.process_sale_transaction\(/);
+});
+
+test("replenishment route includes active open PO quantities in base units and preserves visibility guard", async () => {
+  const source = await read("apps/api/src/routes/inventory.ts");
+  const endpoint = source.slice(source.indexOf('inventoryRoutes.get("/replenishment"'), source.indexOf('inventoryRoutes.post("/opname"'));
+  assert.match(endpoint, /\.in\("status",\["DRAFT","ORDERED","PARTIAL"\]\)/);
+  assert.match(endpoint, /stock_purchase_items\(product_id,qty_base,qty_received_base\)/);
+  assert.match(endpoint, /Number\(item\.qty_base\?\?0\)-Number\(item\.qty_received_base\?\?0\)/);
+  assert.match(endpoint, /visibleIds\.has\(purchase\.location_id\)/);
+  assert.match(endpoint, /incoming_qty:incomingQty/);
+  assert.match(endpoint, /stock_position:stockPosition/);
+  assert.match(endpoint, /\.filter\(product=>product\.stock_position<=product\.min_stock\)/);
+  assert.match(endpoint, /if\(!allowed\(user\.role\)\)/);
+  assert.match(endpoint, /location\.type!=="SALES_AGENT"/);
+});
+
+test("replenishment suggestion applies target gap and rounds upward to order_multiple", async () => {
+  const source = await read("apps/api/src/lib/replenishment.mjs");
+  assert.match(source, /reorderQty == null \? Number\(minStock\) \* 2 : Number\(reorderQty\)/);
+  assert.match(source, /targetStock - stockPosition/);
+  assert.match(source, /Math\.ceil\(gap \/ multiple\) \* multiple/);
+  assert.match(source, /Math\.max\(1,/);
+});
