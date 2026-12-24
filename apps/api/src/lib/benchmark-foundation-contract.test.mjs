@@ -39,6 +39,8 @@ test("all new benchmark tables have required columns, checks, keys, indexes and 
   assert.match(sql, /product_units_tenant_barcode_active_uidx[\s\S]*?WHERE barcode IS NOT NULL AND pg_catalog\.btrim\(barcode\) <> '' AND is_active = TRUE/);
   assert.match(sql, /held_orders_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
   assert.match(sql, /cash_drawer_movements_tenant_location_created_idx[\s\S]*?\(tenant_id, location_id, created_at DESC\)/);
+  assert.match(sql, /transaction_payments_tenant_transaction_idx[\s\S]*?ON public\.transaction_payments \(tenant_id, transaction_id\)/);
+  assert.doesNotMatch(sql, /transaction_payments_tenant_transaction_unique|UNIQUE \(tenant_id, transaction_id\)/i);
   assert.match(sql, /transaction_payments_tenant_created_idx[\s\S]*?\(tenant_id, created_at DESC\)/);
   for (const column of [
     "id UUID PRIMARY KEY",
@@ -72,7 +74,8 @@ test("transaction payment backfill is positive-only, tenant-scoped, and idempote
   assert.match(backfill, /FROM public\.transactions AS t/);
   assert.match(backfill, /WHERE t\.total_amount > 0/);
   assert.match(backfill, /WHERE tp\.tenant_id = t\.tenant_id[\s\S]*?AND tp\.transaction_id = t\.id/);
-  assert.match(backfill, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
+  assert.doesNotMatch(backfill, /ON CONFLICT/i);
+  assert.match(backfill, /WHERE NOT EXISTS/i);
   assert.match(backfill, /t\.payment_method/);
   assert.match(backfill, /t\.user_id/);
 });
@@ -89,7 +92,7 @@ test("both checkout RPCs dual-write exactly one payment atomically and preserve 
     const definition = sql.slice(start, end);
     assert.match(definition, /SECURITY DEFINER[\s\S]*?SET search_path = ''/);
     assert.match(definition, /INSERT INTO public\.transaction_payments/);
-    assert.match(definition, /ON CONFLICT \(tenant_id, transaction_id\) DO NOTHING/);
+    assert.doesNotMatch(definition, /ON CONFLICT/i);
     const revokeAt = sql.indexOf("REVOKE ALL ON FUNCTION public." + name + "(", end);
     const grantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public." + name + "(", revokeAt);
     assert.ok(revokeAt > end && grantAt > revokeAt, name + " has explicit ACL statements");
