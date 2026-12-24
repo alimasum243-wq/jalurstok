@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Card, Field, Input, Modal, Select, Textarea } from "./ui";
@@ -48,7 +48,7 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
   async function load() {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ q: search, status, limit: "50", offset: "0" });
+      const params = new URLSearchParams({ q: search, status: status==="OVERDUE"?"":status, overdue:String(status==="OVERDUE"), limit: "50", offset: "0" });
       const peopleParams = new URLSearchParams({ q: customerSearch, limit: "50", offset: "0" });
       const eligibleParams = new URLSearchParams({ q: eligibleSearch, limit: "50", offset: "0" });
       const [ledger,people,eligible]=await Promise.all([
@@ -68,7 +68,7 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
   async function loadMore(kind:"ledger"|"customers"|"eligible") {
     const current = kind==="ledger"?ledgerOffset:kind==="customers"?customerOffset:eligibleOffset;
     const params = new URLSearchParams({ q: kind==="ledger"?search:kind==="customers"?customerSearch:eligibleSearch, limit:"50", offset:String(current+50) });
-    if(kind==="ledger")params.set("status",status);
+    if(kind==="ledger"){params.set("status",status==="OVERDUE"?"":status);params.set("overdue",String(status==="OVERDUE"));}
     const path=kind==="ledger"?"/api/receivables":kind==="customers"?"/api/receivables/customers":"/api/receivables/eligible-transactions";
     const result=await apiFetch<{data:any[];pagination?:Pagination}>(path+"?"+params);
     if(!result.ok){setMessage(result.data.message??"Gagal memuat halaman berikutnya.");return;}
