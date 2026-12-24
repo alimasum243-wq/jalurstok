@@ -52,9 +52,9 @@ test("server endpoints support query, bounded pagination and has_more without ch
   assert.match(receivables, /list_eligible_receivable_transactions_v2[\s\S]*p_search:[\s\S]*p_limit:[\s\S]*p_offset:/);
   assert.match(receivables, /routes\.get\("\/customers"[\s\S]*c\.req\.query\("q"\)[\s\S]*active_only[\s\S]*\.range\(offset, offset \+ limit\)[\s\S]*pagination: \{ limit, offset, has_more:/);
   assert.match(receivables, /routes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*reference_label\.ilike[\s\S]*customer_id\.in\.\([\s\S]*pagination: \{ limit, offset, has_more:/);
-  assert.match(payables, /routes\\.get\\("\\/"[\\s\\S]*c\\.req\\.query\\("q"\\)[\\s\\S]*reference_label\\.ilike[\\s\\S]*supplier_id\\.in\\.\\([\\s\\S]*pagination:\\{limit,offset,has_more:/);
-  assert.match(receivables, /name\\.ilike\\.%"+search+"%,phone\\.ilike\\.%"+search+"%"\\)\\.limit\\(100\\)/);
-  assert.match(payables, /name\\.ilike\\.%"+search+"%,phone\\.ilike\\.%"+search+"%"\\)\\.limit\\(100\\)/);
+  assert.match(payables, /routes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*reference_label\.ilike[\s\S]*supplier_id\.in\.\([\s\S]*pagination:\{limit,offset,has_more:/);
+  assert.match(receivables, /name\.ilike\.%"\+search\+"%,phone\.ilike\.%"\+search\+"%"\)\.limit\(100\)/);
+  assert.match(payables, /name\.ilike\.%"\+search\+"%,phone\.ilike\.%"\+search\+"%"\)\.limit\(100\)/);
   assert.match(transactions, /txRoutes\.get\("\/"[\s\S]*c\.req\.query\("q"\)[\s\S]*payment_method/);
   assert.match(transactions, /invoice_number\.ilike[\s\S]*customer_name\.ilike[\s\S]*customer_phone\.ilike/);
   assert.match(transactions, /\.range\(offset, offset \+ limit\)[\s\S]*pagination/);
@@ -72,10 +72,10 @@ test("Owner summary attaches cash flow fail-soft and frontend uses debounced sea
     assert.match(ui, /window\.setTimeout[\s\S]*300/);
     assert.match(ui, /Muat lebih banyak/);
   }
-  assert.match(receivablesUi, /async function loadEligible\\(\\)/);
-  assert.match(receivablesUi, /\\[search,status,customerSearch\\]/);
-  assert.match(receivablesUi, /\\[eligibleSearch\\]/);
-  assert.doesNotMatch(receivablesUi, /\\[search,status,customerSearch,eligibleSearch\\]/);
+  assert.match(receivablesUi, /async function loadEligible\(\)/);
+  assert.match(receivablesUi, /\[search,status,customerSearch\]/);
+  assert.match(receivablesUi, /\[eligibleSearch\]/);
+  assert.doesNotMatch(receivablesUi, /\[search,status,customerSearch,eligibleSearch\]/);
   assert.match(receivablesUi, /eligible-transactions\?"\+eligibleParams/);
   assert.match(receivablesUi, /Cari nota kredit POS/);
 });
