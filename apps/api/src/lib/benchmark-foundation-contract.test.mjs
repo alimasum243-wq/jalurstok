@@ -120,7 +120,7 @@ test("replenishment uses the repository's verified purchase status and base-unit
   assert.match(sql, /CHECK \(status IN \('DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED'\)\)/);
   assert.match(sql, /qty_received_base INTEGER NOT NULL DEFAULT 0/);
   assert.match(sql, /qty_received_base <= qty_base/);
-  assert.match(sql, /qty_base INTEGER NOT NULL CHECK \(qty_base > 0\)/);
+  assert.match(purchaseSchema, /qty_base INTEGER NOT NULL CHECK \(qty_base > 0\)/);
 });
 
 test("replenishment suggestion applies target gap and rounds upward to order_multiple", async () => {
