@@ -63,7 +63,18 @@ test("stock_at_date RPC uses WIB end-of-day, deterministic latest ledger and ten
   assert.match(definition, /pr\.tenant_id = p_tenant_id/);
   assert.match(definition, /l\.tenant_id = p_tenant_id/);
   assert.match(definition, /lb\.balance_after > 0/);
-  assert.match(definition, /lb\.balance_after \* COALESCE\(pr\.cost_price, 0\).*AS estimated_value/);
+  for (const cast of [
+    /l\.name::text/,
+    /l\.type::text/,
+    /pr\.name::text/,
+    /pr\.sku::text/,
+    /pr\.base_unit::text/,
+    /lb\.balance_after::numeric/,
+    /pr\.cost_price::numeric/,
+    /\(lb\.balance_after::numeric \* COALESCE\(pr\.cost_price, 0\)\)::numeric AS estimated_value/
+  ]) {
+    assert.match(definition, cast);
+  }
   assert.match(definition, /RETURNS TABLE[\s\S]*?quantity numeric[\s\S]*?estimated_value numeric/);
   assert.match(definition, /SECURITY DEFINER[\s\S]*?SET search_path = ''/);
   assert.match(sql.slice(end), /REVOKE ALL ON FUNCTION public\.stock_at_date_v1\(uuid, date, uuid\)[\s\S]*?FROM PUBLIC, anon, authenticated[\s\S]*?GRANT EXECUTE ON FUNCTION public\.stock_at_date_v1\(uuid, date, uuid\)[\s\S]*?TO service_role/i);
@@ -79,6 +90,7 @@ test("stock-at-date route validates date and UUID, enforces roles, location assi
   assert.match(route, /z\.string\(\)\.date\(\)/);
   assert.match(route, /z\.string\(\)\.uuid\(\)/);
   assert.match(route, /user\.role === "WAREHOUSE_ADMIN" \? user\.assigned_location_id/);
+  assert.match(route, /user\.role === "WAREHOUSE_ADMIN" && !assignedLocationId[\s\S]*?data: \[\]/);
   assert.match(route, /rawLocationId !== assignedLocationId[\s\S]*?\}, 403\)/);
   assert.match(route, /allow_stock_transfer === true/);
   assert.match(route, /row\.location_type !== "SALES_AGENT"/);
