@@ -68,7 +68,7 @@ routes.use("*", async (c, next) => {
 
 routes.get("/eligible-transactions", async (c) => {
   const { user } = c.get("auth");
-  const limit = pageNumber(c.req.query("limit"), 50, 200) || 50;
+  const limit = pageNumber(c.req.query("limit"), 50, 199) || 50;
   const offset = pageNumber(c.req.query("offset"), 0, 1_000_000);
   const search = safeSearch(c.req.query("q") ?? "");
   const { data, error } = await createAdminClient(c.env).rpc("list_eligible_receivable_transactions_v2", {
