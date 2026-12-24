@@ -15,7 +15,7 @@ test("POS exposes three standard payment methods plus package-gated credit and r
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
   assert.ok(pos.includes('useState<"CASH" | "TRANSFER" | "QRIS" | "CREDIT">("CASH")'));
-  assert.match(pos, /allowCredit&&<button[\\s\\S]*setPay\\("CREDIT"\\)/);
+  assert.ok(pos.includes('allowCredit&&<button type="button" onClick={()=>setPay("CREDIT")}'));
   assert.match(pos, /grid gap-2 \$\{allowCredit\?/);
   assert.match(pos, /payment_method: pay/);
   assert.match(pos, /pembayaran melalui transfer bank di luar aplikasi/);
