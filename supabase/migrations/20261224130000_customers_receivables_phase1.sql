@@ -129,3 +129,26 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.record_customer_receivable_payment_v1(uuid,uuid,numeric,text,timestamptz,text,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_customer_receivable_payment_v1(uuid,uuid,numeric,text,timestamptz,text,uuid) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.customer_receivables_summary_v1(
+  p_tenant_id uuid,
+  p_today date
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT pg_catalog.jsonb_build_object(
+    'total_outstanding', COALESCE(pg_catalog.sum(total_amount - paid_amount), 0),
+    'overdue_count', pg_catalog.count(*) FILTER (WHERE due_date IS NOT NULL AND due_date < p_today),
+    'unpaid_count', pg_catalog.count(*) FILTER (WHERE status = 'UNPAID')
+  )
+  FROM public.customer_receivables
+  WHERE tenant_id = p_tenant_id
+    AND status IN ('UNPAID','PARTIAL');
+$$;
+REVOKE ALL ON FUNCTION public.customer_receivables_summary_v1(uuid,date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.customer_receivables_summary_v1(uuid,date) TO service_role;

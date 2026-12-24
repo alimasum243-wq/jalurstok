@@ -13,9 +13,16 @@ test("receivables phase 1 schema is tenant scoped, RLS protected and atomic",()=
  assert.match(sql,/REVOKE ALL ON FUNCTION public\.record_customer_receivable_payment_v1/);
  assert.match(sql,/RECEIVABLE_OVERPAYMENT/);
  assert.match(sql,/BEFORE UPDATE OR DELETE/);
+ assert.match(sql,/CREATE OR REPLACE FUNCTION public\\.customer_receivables_summary_v1/);
+ assert.match(sql,/REVOKE ALL ON FUNCTION public\\.customer_receivables_summary_v1\\(uuid,date\\)/);
+ assert.match(sql,/GRANT EXECUTE ON FUNCTION public\\.customer_receivables_summary_v1\\(uuid,date\\) TO service_role/);
 });
 test("receivables API enforces owner, paid plans, tenant scoping and idempotent payments",()=>{
  const api=read("apps/api/src/routes/receivables.ts");
+ assert.match(api,/function todayWib\\(\\): string/);
+ assert.match(api,/timeZone: "Asia\\/Jakarta"/);
+ assert.match(api,/customer_receivables_summary_v1/);
+ assert.doesNotMatch(api,/summaryRows|limit\\(2000\\)|toISOString\\(\\)\\.slice\\(0,10\\)/);
  assert.match(api,/auth\.user\.role !== "OWNER"/);
  assert.match(api,/\["SALES_PRO", "WHOLESALE"\]\.includes\(auth\.subscription\.plan_id\)/);
  assert.match(api,/Fitur Buku Piutang tersedia di paket Bisnis & Sales Kanvas atau Grosir\./);
@@ -25,6 +32,10 @@ test("receivables API enforces owner, paid plans, tenant scoping and idempotent 
  assert.doesNotMatch(api,/stock_ledgers|process_sale_checkout_v2/);
 });
 test("receivables UI is owner entitlement gated and ACT is gated by team activities",()=>{
+ const view=read("apps/web/src/components/ReceivablesView.tsx");
+ assert.match(view,/timeZone:"Asia\\/Jakarta"/);
+ assert.match(view,/todayWib\\(\\)/);
+ assert.doesNotMatch(view,/toISOString\\(\\)\\.slice\\(0,10\\)/);
  const app=read("apps/web/src/App.tsx");
  assert.match(app,/\.\.\.\(teamActivitiesEnabled \? \[\{\s*id: "ACT" as const, label: "Aktivitas", icon: ClipboardList\s*\}\] : \[\]\)/);
  assert.ok((app.match(/\.\.\.\(teamActivitiesEnabled \? \[\{ id: "ACT" as const/g)||[]).length>=3);

@@ -37,6 +37,9 @@ function guard(c: any) {
   }
   return null;
 }
+function todayWib(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+}
 function safeSearch(value: string) { return value.replace(/[%,()]/g, " ").trim().slice(0, 80); }
 
 routes.use("*", async (c, next) => {
@@ -100,6 +103,7 @@ routes.get("/", async (c) => {
   const status = c.req.query("status");
   const customerId = c.req.query("customer_id");
   const overdue = c.req.query("overdue") === "true";
+  const today = todayWib();
   let query = admin.from("customer_receivables")
     .select("id,customer_id,transaction_id,reference_label,total_amount,paid_amount,due_date,status,notes,created_at,updated_at,customer:customers(id,name,phone)")
     .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(200);
@@ -109,20 +113,12 @@ routes.get("/", async (c) => {
     if (!valid.success) return c.json({ success: false, message: "Filter pelanggan tidak valid." }, 400);
     query = query.eq("customer_id", valid.data);
   }
-  if (overdue) query = query.in("status", ["UNPAID","PARTIAL"]).lt("due_date", new Date().toISOString().slice(0,10));
-  const [{ data, error }, { data: summaryRows, error: summaryError }] = await Promise.all([
+  if (overdue) query = query.in("status", ["UNPAID","PARTIAL"]).lt("due_date", today);
+  const [{ data, error }, { data: summary, error: summaryError }] = await Promise.all([
     query,
-    admin.from("customer_receivables").select("total_amount,paid_amount,status,due_date")
-      .eq("tenant_id", user.tenant_id).in("status", ["UNPAID","PARTIAL"]).limit(2000)
+    admin.rpc("customer_receivables_summary_v1", { p_tenant_id: user.tenant_id, p_today: today })
   ]);
   if (error || summaryError) return c.json({ success: false, message: "Gagal memuat buku piutang." }, 500);
-  const rows = summaryRows ?? [];
-  const today = new Date().toISOString().slice(0,10);
-  const summary = {
-    total_outstanding: rows.reduce((sum, row) => sum + Number(row.total_amount) - Number(row.paid_amount), 0),
-    overdue_count: rows.filter(row => row.due_date && row.due_date < today).length,
-    unpaid_count: rows.filter(row => row.status === "UNPAID").length
-  };
   return c.json({ success: true, data: data ?? [], summary });
 });
 

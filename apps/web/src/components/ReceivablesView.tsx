@@ -10,6 +10,7 @@ type Summary = { total_outstanding:number; overdue_count:number; unpaid_count:nu
 const money=(value:number)=>"Rp"+Number(value||0).toLocaleString("id-ID");
 const date=(value:string|null)=>value?new Date(value+"T00:00:00").toLocaleDateString("id-ID"):"Tanpa jatuh tempo";
 const key=()=>crypto.randomUUID();
+const todayWib=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());
 const emptyCustomer={name:"",phone:"",address:"",notes:""};
 export default function ReceivablesView({businessName,readOnly=false}:{businessName:string;readOnly?:boolean}) {
   const [section,setSection]=useState<"ledger"|"customers">("ledger");
@@ -50,7 +51,7 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
   }
   useEffect(()=>{void load();},[]);
   const filtered=useMemo(()=>{
-    const today=new Date().toISOString().slice(0,10);
+    const today=todayWib();
     return rows.filter(row=>{
       const matchesSearch=(row.reference_label+" "+(row.customer?.name??"")).toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
       const matchesStatus=status==="ALL"||(status==="OVERDUE"?["UNPAID","PARTIAL"].includes(row.status)&&!!row.due_date&&row.due_date<today:row.status===status);
@@ -129,7 +130,7 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]"><Field label="Cari pelanggan atau referensi"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nama pelanggan / no nota"/></Field><Button disabled={readOnly} onClick={()=>setReceivableModal(true)}>+ Catat Piutang</Button></div>
       <Field label="Filter status"><Select value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">Semua</option><option value="UNPAID">Belum Lunas</option><option value="PARTIAL">Sebagian</option><option value="PAID">Lunas</option><option value="OVERDUE">Jatuh Tempo</option></Select></Field>
       {loading?<p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">Memuat piutang...</p>:filtered.map(row=>{
-        const remaining=Number(row.total_amount)-Number(row.paid_amount);const overdue=!!row.due_date&&row.due_date<new Date().toISOString().slice(0,10)&&["UNPAID","PARTIAL"].includes(row.status);
+        const remaining=Number(row.total_amount)-Number(row.paid_amount);const overdue=!!row.due_date&&row.due_date<todayWib()&&["UNPAID","PARTIAL"].includes(row.status);
         const message=[`Halo ${row.customer?.name??"Pelanggan"}, pengingat tagihan dari ${businessName}.`,`Referensi: ${row.reference_label}`,`Sisa tagihan: ${money(remaining)}`,`Jatuh tempo: ${date(row.due_date)}`].join("\n");
         const wa=buildWhatsAppContactUrl(row.customer?.phone,message);
         return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{paymentKeyRef.current=null;setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
