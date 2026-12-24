@@ -68,10 +68,15 @@ test("API routes CREDIT through the atomic RPC while preserving ordinary checkou
 
 
 test("POS submits credit customer and due date, then resets both fields", () => {
-  assert.match(pos, /customer_id:\\s*pay === "CREDIT" \\? selectedCustomerId : null/);
-  assert.match(pos, /due_date:\\s*pay === "CREDIT" && dueDate \\? dueDate : null/);
-  assert.match(pos, /if \\(res\\.ok\\) \\{[\\s\\S]*?setSelectedCustomerId\\("\\");\\s*setDueDate\\("\\");/);
-  assert.match(pos, /Transaksi Baru[\\s\\S]*?setSelectedCustomerId\\("\\");\\s*setDueDate\\("\\");/);
+  assert.ok(pos.includes('customer_id: pay === "CREDIT" ? selectedCustomerId : null'));
+  assert.ok(pos.includes('due_date: pay === "CREDIT" && dueDate ? dueDate : null'));
+  const successStart = pos.indexOf("if (res.ok) {");
+  const successEnd = pos.indexOf("return;", successStart);
+  assert.ok(successStart >= 0 && successEnd > successStart);
+  assert.ok(pos.slice(successStart, successEnd).includes('setSelectedCustomerId(""); setDueDate("");'));
+  const newSaleStart = pos.indexOf("Transaksi Baru");
+  assert.ok(newSaleStart >= 0);
+  assert.ok(pos.slice(newSaleStart - 250, newSaleStart).includes('setSelectedCustomerId("");setDueDate("");'));
 });
 
 test("credit checkout RPC errors map to actionable HTTP status codes", () => {
