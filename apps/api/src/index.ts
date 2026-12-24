@@ -63,7 +63,7 @@ app.get("/api/public/plans", async (c) => {
 app.get("/api/public/platform-meta", async (c) => {
   const admin = createAdminClient(c.env);
   const [{ data: settings, error: settingsError }, { data: announcements, error: announcementsError }] = await Promise.all([
-    admin.from("platform_settings").select("brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup").limit(1).maybeSingle(),
+    admin.from("platform_settings").select("brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,payment_accounts,payment_qris_payload,payment_note").limit(1).maybeSingle(),
     admin.from("platform_announcements").select("id,title,body,severity,starts_at,ends_at,created_at")
       .eq("is_active", true).or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
       .or("ends_at.is.null,ends_at.gte." + new Date().toISOString()).order("created_at", { ascending: false }).limit(20)
@@ -75,6 +75,9 @@ app.get("/api/public/platform-meta", async (c) => {
     default_trial_days: settings?.default_trial_days ?? 14,
     maintenance_notice: settings?.maintenance_notice ?? null,
     allow_public_signup: settings?.allow_public_signup ?? true,
+    payment_accounts: Array.isArray(settings?.payment_accounts) ? settings.payment_accounts.filter((account: { active?: boolean }) => account?.active !== false) : [],
+    payment_qris_payload: settings?.payment_qris_payload ?? null,
+    payment_note: settings?.payment_note ?? null,
     announcements: announcements ?? []
   } });
 });

@@ -40,10 +40,12 @@ routes.post("/", async (c) => {
   if (auth.user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data akun karyawan tidak valid." }, 400);
-  if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const input = parsed.data;
   const admin = createAdminClient(c.env);
   const planId = auth.subscription.plan_id;
+  const starterRoleMessage = "Paket Starter hanya mendukung 1 akun Kasir. Upgrade paket untuk menambahkan Admin Gudang atau Sales.";
+  if (planId === "STARTER" && parsed.data.role !== "CASHIER") return c.json({ success: false, message: starterRoleMessage }, 403);
+  if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id",planId).maybeSingle();
   if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
   if (planLimit.max_staff === 0) return c.json({ success: false, message: "Paket Starter dirancang untuk Owner yang mengelola usaha sendiri. Upgrade ke Pro untuk mulai menambahkan tim." }, 403);
@@ -73,6 +75,7 @@ routes.post("/", async (c) => {
   if (error || !data) {
     const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
     if (rollbackError) console.error("Failed to roll back employee auth user");
+    if (error?.message.includes("ROLE_LOCKED_STARTER")) return c.json({ success: false, message: starterRoleMessage }, 403);
     if (error?.message.includes("QUOTA_EXCEEDED_STAFF")) {
       const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
       return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk menambah tim." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk menambah tim." }, 403);
@@ -175,12 +178,16 @@ routes.patch("/:id", async (c) => {
   if (!target) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
 
   const isSelf = userId === auth.user.id;
+  const planId = auth.subscription.plan_id;
+  const starterRoleMessage = "Paket Starter hanya mendukung 1 akun Kasir. Upgrade paket untuk menambahkan Admin Gudang atau Sales.";
   const changesRole = parsed.data.role !== undefined && parsed.data.role !== target.role;
+  if (changesRole && planId === "STARTER" && parsed.data.role !== "CASHIER") return c.json({ success: false, message: starterRoleMessage }, 403);
   if (changesRole && parsed.data.role === "SALES" && target.role !== "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const changesEmail = parsed.data.email !== undefined && parsed.data.email !== target.email;
   const changesStatus = parsed.data.is_active !== undefined && parsed.data.is_active !== target.is_active;
   const deactivating = parsed.data.is_active === false && target.is_active;
   const reactivating = parsed.data.is_active === true && !target.is_active;
+  if (reactivating && target.role !== "OWNER" && planId === "STARTER" && (parsed.data.role ?? target.role) !== "CASHIER") return c.json({ success: false, message: starterRoleMessage }, 403);
   if (reactivating && target.role !== "OWNER") {
     const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id", auth.subscription.plan_id).maybeSingle();
     if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
@@ -234,6 +241,7 @@ routes.patch("/:id", async (c) => {
         const { error: rollbackError } = await admin.auth.admin.updateUserById(userId, { email: target.email, email_confirm: true });
         if (rollbackError) console.error("Failed to roll back employee auth email after profile update failure");
       }
+      if (error.message.includes("ROLE_LOCKED_STARTER")) return c.json({ success: false, message: starterRoleMessage }, 403);
       if (error.message.includes("QUOTA_EXCEEDED_STAFF")) {
         const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
         return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk mengaktifkan staf ini." }, 403);

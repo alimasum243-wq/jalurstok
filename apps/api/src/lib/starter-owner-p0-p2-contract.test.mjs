@@ -31,7 +31,7 @@ test("Starter solo hides team activity navigation and direct ACT links fall back
   assert.match(source, /teamActivitiesEnabled\s*=\s*canAccess\(result\.data\.data\.subscription\?\.plan, result\.data\.data\.user\.role, "team_activities"\)/);
   assert.match(source, /if \(!teamActivitiesEnabled && savedTab === "ACT"\) setTab\("HOME"\)/);
   assert.match(source, /\{!!teamActivitiesEnabled&&<button type="button" role="menuitem"[\s\S]*?Aktivitas<\/button>\}/);
-  assert.match(source, /tab==="ACT"&&!teamActivitiesEnabled[\s\S]*?Upgrade via WhatsApp/);
+  assert.match(source, /tab==="ACT"&&!teamActivitiesEnabled[\s\S]*?Pilih Paket & Pembayaran[\s\S]*?setSubscriptionPaymentOpen\(true\)/);
   assert.match(source, /salesFeaturesEnabled=\{salesFeaturesEnabled\}/);
 });
 

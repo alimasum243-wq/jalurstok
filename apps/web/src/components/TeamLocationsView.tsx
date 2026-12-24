@@ -11,10 +11,11 @@ type Employee = { id: string; name: string; email: string; role: "OWNER" | "WARE
 type ApiMessage = { message?: string };
 type EmployeeEdit = { id: string; name: string; email: string; role: "WAREHOUSE_ADMIN" | "CASHIER" | "SALES"; assigned_location_id: string; is_active: boolean; password: string };
 type AuditRow = { id:string; action:string; summary:string; created_at:string; actor:{name:string;role:string}|null };
-export default function TeamLocationsView({ readOnly, ownerEmail = "", subscriptionPlan = "STARTER", subscriptionStatus = "", remainingDays = null, salesFeaturesEnabled = true, maxStaff = null, maxWarehouses = null, maxSalesOrStores = null, extraSalesSlots = 0, businessName, logoUrl, phone, address, qrisImageUrl, qrisPayload, onNameSaved, onLogoSaved, onContactSaved, onQrisSaved }: { readOnly: boolean; ownerEmail?: string; subscriptionPlan?: string; subscriptionStatus?: string; remainingDays?: number | null; salesFeaturesEnabled?: boolean; maxStaff?: number | null; maxWarehouses?: number | null; maxSalesOrStores?: number | null; extraSalesSlots?: number; businessName: string; logoUrl: string | null; phone: string | null; address: string | null; qrisImageUrl: string | null; qrisPayload: string | null; onNameSaved: (name: string) => void; onLogoSaved: (url: string | null) => void; onContactSaved: (contact: {phone:string|null;address:string|null}) => void; onQrisSaved: (qris: {qris_image_url:string|null;qris_payload:string|null}) => void }) {
+export default function TeamLocationsView({ readOnly, ownerEmail = "", subscriptionPlan = "STARTER", subscriptionStatus = "", remainingDays = null, salesFeaturesEnabled = true, maxStaff = null, maxWarehouses = null, maxSalesOrStores = null, extraSalesSlots = 0, businessName, logoUrl, phone, address, qrisImageUrl, qrisPayload, onNameSaved, onLogoSaved, onContactSaved, onQrisSaved, onOpenSubscriptionPayment, supportWhatsapp }: { readOnly: boolean; ownerEmail?: string; subscriptionPlan?: string; subscriptionStatus?: string; remainingDays?: number | null; salesFeaturesEnabled?: boolean; maxStaff?: number | null; maxWarehouses?: number | null; maxSalesOrStores?: number | null; extraSalesSlots?: number; businessName: string; logoUrl: string | null; phone: string | null; address: string | null; qrisImageUrl: string | null; qrisPayload: string | null; onNameSaved: (name: string) => void; onLogoSaved: (url: string | null) => void; onContactSaved: (contact: {phone:string|null;address:string|null}) => void; onQrisSaved: (qris: {qris_image_url:string|null;qris_payload:string|null}) => void; onOpenSubscriptionPayment?: () => void; supportWhatsapp?: string | null }) {
 const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=useState<Employee[]>([]);
     const nonOwnerUsers = users.filter(u => u.role !== "OWNER");
-    const starterSoloMode = !salesFeaturesEnabled || maxStaff === 0;
+    const isStarterPlan = subscriptionPlan === "STARTER";
+    const noStaffAllowed = maxStaff === 0;
     const effectiveSalesQuota = maxSalesOrStores == null ? null : maxSalesOrStores + Math.max(0, extraSalesSlots);
     const warehouseCount = locations.filter(location => location.type === "WAREHOUSE").length;
     const salesStoreCount = locations.filter(location => location.type === "STORE" || location.type === "SALES_AGENT").length;
@@ -23,7 +24,7 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
     const staffOverQuota = maxStaff != null && activeStaffCount > maxStaff;
     const warehouseOverQuota = maxWarehouses != null && warehouseCount > maxWarehouses;
     const salesOverQuota = effectiveSalesQuota != null && salesStoreCount > effectiveSalesQuota;
-    const [teamTab,setTeamTab]=useState<"team"|"locations"|"profile">(()=>starterSoloMode ? "profile" : "team");
+    const [teamTab,setTeamTab]=useState<"team"|"locations"|"profile">(()=>noStaffAllowed ? "profile" : "team");
     const [deletingUser,setDeletingUser]=useState<Employee|null>(null); const [deactivateUser,setDeactivateUser]=useState<Employee|null>(null); const [deleteConflict,setDeleteConflict]=useState("");
         const [name,setName]=useState(""); const [type,setType]=useState<Location["type"]>("STORE");
           const locationQuotaFull = type === "WAREHOUSE" ? maxWarehouses != null && warehouseCount >= maxWarehouses : effectiveSalesQuota != null && salesStoreCount >= effectiveSalesQuota;
@@ -31,10 +32,10 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
           const [editingLocation,setEditingLocation]=useState<{id:string;name:string;type:Location["type"];is_locked:boolean}|null>(null); const [deletingLocation,setDeletingLocation]=useState<Location|null>(null);
             const [employee,setEmployee]=useState({name:"",email:"",password:"",role:"CASHIER" as "WAREHOUSE_ADMIN"|"CASHIER"|"SALES",assigned_location_id:""});
             const [showPassword,setShowPassword]=useState(false); const [editingUser,setEditingUser]=useState<EmployeeEdit|null>(null); const [showEditPassword,setShowEditPassword]=useState(false); const [auditLogs,setAuditLogs]=useState<AuditRow[]>([]); const [error,setError]=useState(""); const [success,setSuccess]=useState(""); const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(false);
-                const load=async()=>{setLoading(true);try{const [l,u]=await Promise.all([apiFetch<{data:Location[];message?:string}>("/api/locations"),apiFetch<{data:Employee[];message?:string}>("/api/users")]);if(!l.ok)throw new Error(l.data.message||"Gagal memuat lokasi.");if(!u.ok)throw new Error(u.data.message||"Gagal memuat akun karyawan.");setLocations(l.data.data??[]);setUsers(u.data.data??[]);const a=await apiFetch<{data:AuditRow[]}>("/api/operations/audit-logs");if(a.ok)setAuditLogs(a.data.data??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Gagal memuat data tim dan lokasi.");}finally{setLoading(false);}};
+                const load=async()=>{setLoading(true);try{const [l,u]=await Promise.all([apiFetch<{data:Location[];message?:string}>("/api/locations"),apiFetch<{data:Employee[];message?:string}>("/api/users")]);if(!l.ok)throw new Error(l.data.message||"Gagal memuat lokasi.");if(!u.ok)throw new Error(u.data.message||"Gagal memuat akun karyawan.");const nextLocations=l.data.data??[];setLocations(nextLocations);setUsers(u.data.data??[]);const storeLocations=nextLocations.filter(location=>location.type==="STORE");if(storeLocations.length===1)setEmployee(current=>current.assigned_location_id?current:{...current,assigned_location_id:storeLocations[0].id});const a=await apiFetch<{data:AuditRow[]}>("/api/operations/audit-logs");if(a.ok)setAuditLogs(a.data.data??[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Gagal memuat data tim dan lokasi.");}finally{setLoading(false);}};
                 useEffect(()=>{void load();},[]);
                 async function addLocation(e:FormEvent){e.preventDefault();if(readOnly||busy||locationQuotaFull||(type==="SALES_AGENT"&&!salesFeaturesEnabled))return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/locations",{method:"POST",body:JSON.stringify({name,type})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah lokasi.");setName("");setSuccess("Lokasi berhasil ditambahkan.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Lokasi belum ditambahkan.");}finally{setBusy(false);}}
-                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy||staffQuotaFull)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
+                  async function addUser(e:FormEvent){e.preventDefault();if(readOnly||busy||staffQuotaFull)return;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users",{method:"POST",body:JSON.stringify({...employee,assigned_location_id:employee.assigned_location_id||null})});if(!r.ok)throw new Error(r.data.message||"Gagal membuat akun karyawan.");setEmployee({name:"",email:"",password:"",role:"CASHIER",assigned_location_id:locations.filter(location=>location.type==="STORE").length===1?locations.find(location=>location.type==="STORE")!.id:""});setSuccess("Akun karyawan berhasil dibuat.");await load();}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Akun karyawan belum dibuat.");}finally{setBusy(false);}}
                     async function patchUser(id:string,body:Partial<Employee>&{password?:string}){if(busy)return false;setBusy(true);setError("");setSuccess("");try{const r=await apiFetch<ApiMessage>("/api/users/"+id,{method:"PATCH",body:JSON.stringify(body)});if(!r.ok)throw new Error(r.data.message||"Gagal memperbarui akun.");setSuccess("Akun karyawan berhasil diperbarui.");await load();return true;}catch(e){setError(e instanceof Error?e.message:"Koneksi gagal. Perubahan akun gagal disimpan.");return false;}finally{setBusy(false);}}
                         async function deleteEmployee(){
                         if(!deletingUser||readOnly||busy)return;
@@ -59,10 +60,10 @@ const [locations,setLocations]=useState<Location[]>([]); const [users,setUsers]=
 return <div className="space-y-4">
   <header className="space-y-1">
     <p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Pengaturan usaha</p>
-    <h1 className="text-2xl font-bold text-slate-950">{starterSoloMode?"Profil & Lokasi":"Tim & Lokasi"}</h1>
-    <p className="text-sm text-slate-600">{starterSoloMode?"Kelola identitas usaha dan lokasi operasional untuk usaha yang dijalankan langsung oleh Owner.":"Atur lokasi operasional, akun karyawan, dan identitas usaha."}</p>
+    <h1 className="text-2xl font-bold text-slate-950">{noStaffAllowed?"Profil & Lokasi":"Tim & Lokasi"}</h1>
+    <p className="text-sm text-slate-600">{noStaffAllowed?"Kelola identitas usaha dan lokasi operasional untuk usaha yang dijalankan langsung oleh Owner.":"Atur lokasi operasional, akun karyawan, dan identitas usaha."}</p>
   </header>
-  <SegmentedTabs ariaLabel="Pengaturan usaha" value={teamTab} onChange={setTeamTab} items={[{value:"team",label:"Tim"},{value:"locations",label:"Lokasi"},{value:"profile",label:"Profil & Struk"}]}/>{teamTab==="profile"&&<BusinessBrandingSettings businessName={businessName} logoUrl={logoUrl} phone={phone} address={address} onNameSaved={onNameSaved} onLogoSaved={onLogoSaved} onContactSaved={onContactSaved} qrisImageUrl={qrisImageUrl} qrisPayload={qrisPayload} onQrisSaved={onQrisSaved}/>}<div className="grid gap-4 lg:grid-cols-2">
+  <SegmentedTabs ariaLabel="Pengaturan usaha" value={teamTab} onChange={setTeamTab} items={[{value:"team",label:isStarterPlan?"Kasir":"Tim"},{value:"locations",label:"Lokasi"},{value:"profile",label:"Profil & Struk"}]}/>{teamTab==="profile"&&<BusinessBrandingSettings businessName={businessName} logoUrl={logoUrl} phone={phone} address={address} onNameSaved={onNameSaved} onLogoSaved={onLogoSaved} onContactSaved={onContactSaved} qrisImageUrl={qrisImageUrl} qrisPayload={qrisPayload} onQrisSaved={onQrisSaved}/>}<div className="grid gap-4 lg:grid-cols-2">
     {teamTab==="locations"&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <h2 className="font-bold">Lokasi usaha</h2>{(warehouseOverQuota||salesOverQuota)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah lokasi melebihi kuota paket saat ini. Data &amp; riwayat lokasi tetap aman, namun penambahan lokasi baru dibatasi.</p>}{loading&&<div role="status" aria-label="Memuat daftar lokasi" className="animate-pulse motion-reduce:animate-none space-y-3 py-2">
         <div className="h-4 w-32 rounded bg-slate-200"/>
@@ -105,15 +106,17 @@ return <div className="space-y-4">
             <button type="button" disabled={readOnly||busy} onClick={()=>setEditingLocation({id:l.id,name:l.name,type:l.type,is_locked:l.is_locked})} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>{l.is_locked&&<button type="button" disabled={readOnly||busy} onClick={()=>void lockLocation(l)} className="min-h-11 rounded-lg border border-amber-300 px-3 text-xs font-semibold text-amber-800">Buka kunci</button>}<button type="button" disabled={readOnly||busy} onClick={()=>setDeletingLocation(l)} className="min-h-11 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700">Hapus</button>
           </div>
         </article>)}</section>}
-      {teamTab==="team"&&(starterSoloMode ? <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {teamTab==="team"&&(noStaffAllowed ? <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-slate-600">
           <Lock size={20} aria-hidden="true"/>
         </div>
         <h2 className="font-bold text-slate-900">Paket Starter untuk Owner solo</h2>
-        <p className="text-sm leading-6 text-slate-600">Paket Starter dirancang untuk usaha yang dikelola langsung oleh Owner dan belum mendukung akun karyawan. Upgrade paket untuk mengaktifkan fitur tim.</p>
-        <button type="button" onClick={()=>openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Upgrade via WhatsApp</button>
+        <p className="text-sm leading-6 text-slate-600">Paket ini belum mengizinkan akun karyawan. Upgrade paket untuk mengaktifkan fitur tim.</p>
+        <button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Upgrade via WhatsApp</button>
       </section> : <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="font-bold">Akun karyawan</h2>
+        {maxStaff!=null&&<p className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{isStarterPlan?"Kasir Aktif":"Staf Aktif"}: {activeStaffCount} / {maxStaff}</p>}
+        {staffQuotaFull&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><span>Kuota staf aktif telah penuh ({activeStaffCount} / {maxStaff}). Upgrade paket untuk menambah tim.</span><button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-10 shrink-0 rounded-lg bg-[#102b5c] px-3 font-semibold text-white">Upgrade Paket</button></div>}
         <form onSubmit={addUser} className="space-y-2">
           <label className="block space-y-1">
             <span className="text-xs font-semibold">Nama Lengkap</span>
@@ -132,10 +135,10 @@ return <div className="space-y-4">
                 </label>
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold">Peran Karyawan</span>
-                  <select className={field} value={employee.role} onChange={e=>setEmployee({...employee,role:e.target.value as typeof employee.role})}>
+                  <select className={field} value={isStarterPlan?"CASHIER":employee.role} onChange={e=>setEmployee({...employee,role:isStarterPlan?"CASHIER":e.target.value as typeof employee.role})}>
                     <option value="CASHIER">Kasir</option>
-                    <option value="WAREHOUSE_ADMIN">Admin Gudang</option>
-                    <option value="SALES">Sales</option>
+                    <option value="WAREHOUSE_ADMIN" disabled={isStarterPlan}>{isStarterPlan?"Admin Gudang (Terkunci)":"Admin Gudang"}</option>
+                    <option value="SALES" disabled={isStarterPlan}>{isStarterPlan?"Sales (Terkunci)":"Sales"}</option>
                   </select>
                 </label>
                 <label className="block space-y-1">
@@ -147,7 +150,7 @@ return <div className="space-y-4">
                 <button disabled={readOnly||busy||staffQuotaFull} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Buat Akun</button>
               </form>
               </section>)}
-                  {teamTab==="team"&&(!starterSoloMode||nonOwnerUsers.length>0)&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                  {teamTab==="team"&&(!noStaffAllowed||nonOwnerUsers.length>0)&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <h2 className="font-bold">Daftar karyawan</h2>
                     {staffOverQuota&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah staf aktif melebihi kuota paket ({activeStaffCount} / {maxStaff}). Data dan riwayat tetap aman. Anda tidak dapat menambah atau mengaktifkan staf baru sampai jumlah staf sesuai kuota atau paket di-upgrade.</p>}
                     {nonOwnerUsers.map(u=>
@@ -155,14 +158,14 @@ return <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <b>{u.name}</b>
-                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}</p>
+                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Terkunci di Starter</span>}</p>
                     <p className="mt-1 text-xs text-slate-500">{u.location?.name??"Belum ditugaskan"}</p>
                   </div>
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold "+(u.is_active?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-700")}>{u.is_active?"Aktif":"Nonaktif"}</span>
                 </div>
                 {u.role!=="OWNER"&&<div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={readOnly||busy} onClick={()=>beginEditUser(u)} className="min-h-11 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Edit</button>
-                  <button type="button" disabled={readOnly||busy} onClick={()=>u.is_active?setDeactivateUser(u):void patchUser(u.id,{is_active:true})} className="min-h-11 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50">{u.is_active?"Nonaktifkan":"Aktifkan"}</button>
+                  <button type="button" disabled={readOnly||busy||(isStarterPlan&&!u.is_active&&u.role!=="CASHIER")} onClick={()=>u.is_active?setDeactivateUser(u):void patchUser(u.id,{is_active:true})} className="min-h-11 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50">{u.is_active?"Nonaktifkan":"Aktifkan"}</button>
                   <button type="button" disabled={readOnly||busy} onClick={()=>{setDeleteConflict("");setDeletingUser(u);}} className="min-h-11 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50">Hapus</button>
                 </div>}
                 {editingUser?.id===u.id&&<form onSubmit={saveEditedUser} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -175,11 +178,11 @@ return <div className="space-y-4">
                       <input className={field} type="email" required maxLength={254} value={editingUser.email} onChange={e=>setEditingUser({...editingUser,email:e.target.value})}/>
                       </label>
                       <label className="block space-y-1">
-                        <span className="text-xs font-semibold">Peran Karyawan</span>
+                        <span className="text-xs font-semibold">Peran Karyawan {isStarterPlan&&editingUser.role!=="CASHIER"&&<span className="ml-1 text-amber-700">Terkunci di Starter</span>}</span>
                         <select className={field} value={editingUser.role} onChange={e=>setEditingUser({...editingUser,role:e.target.value as EmployeeEdit["role"]})}>
                           <option value="CASHIER">Kasir</option>
-                          <option value="WAREHOUSE_ADMIN">Admin Gudang</option>
-                          <option value="SALES">Sales</option>
+                          <option value="WAREHOUSE_ADMIN" disabled={isStarterPlan}>{isStarterPlan?"Admin Gudang (Terkunci)":"Admin Gudang"}</option>
+                          <option value="SALES" disabled={isStarterPlan}>{isStarterPlan?"Sales (Terkunci)":"Sales"}</option>
                         </select>
                       </label>
                       <label className="block space-y-1">
@@ -191,7 +194,7 @@ return <div className="space-y-4">
                       <label className="block space-y-1">
                         <span className="text-xs font-semibold">Status</span>
                         <select className={field} value={editingUser.is_active?"true":"false"} onChange={e=>setEditingUser({...editingUser,is_active:e.target.value==="true"})}>
-                          <option value="true">Aktif</option>
+                          <option value="true" disabled={isStarterPlan&&editingUser.role!=="CASHIER"}>Aktif</option>
                           <option value="false">Nonaktif</option>
                         </select>
                       </label>
@@ -210,7 +213,7 @@ return <div className="space-y-4">
                       </form>}
                     </div>)}{nonOwnerUsers.some(u=>!u.assigned_location_id)&&<p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Ada karyawan yang belum ditugaskan ke lokasi. Akun tersebut tidak dapat melakukan transaksi sampai lokasi ditetapkan.</p>}
                   </section>}
-                  {teamTab==="team"&&!starterSoloMode&&<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
+                  {teamTab==="team"&&!isStarterPlan&&<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h2 className="font-bold text-[#102b5c]">Riwayat Audit</h2>
