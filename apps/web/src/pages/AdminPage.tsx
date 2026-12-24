@@ -83,6 +83,7 @@ export default function AdminPage(){
   const [integrityAuditLoading,setIntegrityAuditLoading]=useState(false);
 
   useEffect(()=>{
+    if(!admin)return;
     const onKeyDown=(event:KeyboardEvent)=>{
       const target=event.target as HTMLElement|null;
       if(target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable))return;
@@ -90,7 +91,7 @@ export default function AdminPage(){
     };
     window.addEventListener("keydown",onKeyDown);
     return()=>window.removeEventListener("keydown",onKeyDown);
-  },[]);
+  },[admin]);
   const loadTenants=useCallback(async(offset=0)=>{
     const result=await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants?limit="+TENANT_PAGE_SIZE+"&offset="+offset);
     if(!result.ok)throw new Error(result.data?.message||result.data?.error||"Gagal memuat daftar usaha.");
