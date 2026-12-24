@@ -15,6 +15,7 @@ export interface CatalogPdfData {
   }>;
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
+const businessSlug = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "usaha";
 const dateWib = () => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date()) + " WIB";
 import { createVerifiedBadgePng } from "./verified-badge";
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
@@ -99,9 +100,17 @@ export async function generateCatalogPdf(data: CatalogPdfData): Promise<File> {
   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor("#64748b");
   doc.text(data.businessName,width/2,y+5,{align:"center"});
   if(data.isTrial && trialBadge){y += 9;doc.addImage(trialBadge,"PNG",width/2-21,y,42,42*120/360);}
-  doc.setFont("helvetica","normal");doc.setFontSize(6);doc.setTextColor("#94a3b8");
-  doc.text("Dicatat rapi dengan JalurStok · jalurstok.my.id",width/2,height-5,{align:"center"});
-  return new File([doc.output("blob")],"Katalog-Harga-"+new Date().toISOString().slice(0,10)+".pdf",{type:"application/pdf"});
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page++) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor("#475569");
+    doc.text("Dibuat dengan JalurStok · jalurstok.my.id", left, height - 5);
+    doc.text(`Halaman ${page} dari ${pageCount}`, right, height - 5, { align: "right" });
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  return new File([doc.output("blob")], `Katalog-${businessSlug(data.businessName)}-JalurStok-${date}.pdf`, { type: "application/pdf" });
 }
 export function downloadCatalogPdf(file: File): void {
   const url=URL.createObjectURL(file);const anchor=document.createElement("a");anchor.href=url;anchor.download=file.name;
@@ -109,9 +118,12 @@ export function downloadCatalogPdf(file: File): void {
 }
 export async function shareCatalogPdf(file: File,businessName:string,onFallback:()=>void):Promise<void>{
   const nav=navigator as Navigator & {canShare?:(data:ShareData)=>boolean};
+  const shareText = `Daftar harga resmi dari ${businessName}.\\n\\nDibuat dengan JalurStok — https://jalurstok.my.id`;
   if(typeof nav.share==="function"&&typeof nav.canShare==="function"&&nav.canShare({files:[file]})){
-    try{await nav.share({files:[file],title:file.name,text:"Terlampir daftar harga resmi dari "+businessName+"."});return;}
+    try{await nav.share({files:[file],title:"Katalog Harga — "+businessName,text:shareText,files:[file]});return;}
     catch(error){if(error instanceof DOMException&&error.name==="AbortError")return;}
   }
-  downloadCatalogPdf(file);onFallback();
+  downloadCatalogPdf(file);
+  try { await navigator.clipboard?.writeText(shareText); } catch { /* Clipboard access is optional. */ }
+  onFallback();
 }
