@@ -491,7 +491,17 @@ const settingsPatchSchema = z.object({
   support_whatsapp: z.string().trim().max(30).nullable().optional(),
   default_trial_days: z.number().int().min(1).max(90).optional(),
   maintenance_notice: z.string().trim().max(2000).nullable().optional(),
-  allow_public_signup: z.boolean().optional()
+  allow_public_signup: z.boolean().optional(),
+  payment_accounts: z.array(z.object({
+    id: z.string().trim().min(1).max(80),
+    type: z.enum(["BANK", "EWALLET"]),
+    provider: z.string().trim().min(1).max(50),
+    account_number: z.string().trim().min(3).max(50),
+    account_name: z.string().trim().min(1).max(100),
+    active: z.boolean()
+  }).strict()).max(10).optional(),
+  payment_qris_payload: z.string().trim().max(1000).refine(value => value.startsWith("000201"), "Payload QRIS harus diawali 000201.").nullable().optional(),
+  payment_note: z.string().trim().max(500).nullable().optional()
 }).strict().refine(v => Object.keys(v).length > 0);
 const escapedIlike = (value: string) =>
   value.replace(/[\\%_]/g, "\\$&");
