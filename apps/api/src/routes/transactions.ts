@@ -169,15 +169,25 @@ txRoutes.post("/:id/void", async (c) => {
 txRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
   const admin = createAdminClient(c.env);
+  const rawSearch = (c.req.query("q") ?? "").replace(/[%,()]/g, " ").trim().slice(0, 80);
+  const rawLimit = Number(c.req.query("limit") ?? 50), rawOffset = Number(c.req.query("offset") ?? 0);
+  const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+  const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 1_000_000) : 0;
+  const paymentMethod = c.req.query("payment_method");
+  if (paymentMethod && !["CASH", "TRANSFER", "QRIS", "CREDIT"].includes(paymentMethod)) return c.json({ success: false, message: "Filter metode pembayaran tidak valid." }, 400);
   let query = admin.from("transactions").select("*, transaction_items(*), customer_returns(*, customer_return_items(*))").eq("tenant_id", user.tenant_id)
-    .order("created_at", { ascending: false }).limit(100);
+    .order("created_at", { ascending: false }).range(offset, offset + limit);
   if (["CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: [] });
     query = query.eq("location_id", user.assigned_location_id);
   } else if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (rawSearch) query = query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%,customer_phone.ilike.%"+rawSearch+"%");
+  if (paymentMethod) query = query.eq("payment_method", paymentMethod);
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat transaksi." }, 500);
-  const rows = data ?? [];
+  const fetchedRows = data ?? [];
+  const rows = fetchedRows.slice(0, limit);
+  const pagination = { limit, offset, has_more: fetchedRows.length > limit };
   const locationIds = [...new Set(rows.map((r) => r.location_id))];
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const productIds = [...new Set(rows.flatMap((r) => (r.transaction_items ?? []).map((i: { product_id: string }) => i.product_id)))];
@@ -193,7 +203,7 @@ txRoutes.get("/", async (c) => {
   return c.json({ success: true, data: rows.map((r) => ({
     ...r, assigned_location_id: user.assigned_location_id ?? null, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
     transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
-  })) });
+  })), pagination });
 });
 
 export default txRoutes;
