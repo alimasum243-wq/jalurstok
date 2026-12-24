@@ -5,7 +5,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const ts = require("typescript");
+const webRequire = createRequire(new URL("../../../../apps/web/package.json", import.meta.url));
+const ts = webRequire("typescript");
 import { encodeQrCode as encodeApiQrCode } from "./qr-encode.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
