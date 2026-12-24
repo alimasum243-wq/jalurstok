@@ -482,12 +482,17 @@ test("online POS checkout reuses a stable key and database RPC deduplicates by t
   assert.doesNotMatch(pos, /is_offline_sync|queueOfflineTransaction|offlineDb/);
 });
 
-test("OwnerDashboard uses Jakarta calendar dates and one stock-balance request", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+test("OwnerDashboard uses Jakarta calendar dates and server-provided stock counts", async () => {
+  const [source, operations] = await Promise.all([
+    read("apps/web/src/components/OwnerDashboard.tsx"),
+    read("apps/api/src/routes/operations.ts")
+  ]);
   assert.match(source, /timeZone:\s*"Asia\/Jakarta"/);
   assert.match(source, /setUTCDate/);
-  assert.match(source, /\/api\/inventory\/balances/);
-  assert.doesNotMatch(source, /\/api\/products\?location_id=/);
+  assert.doesNotMatch(source, /\/api\/inventory\/balances|\/api\/products\?limit=1000/);
+  assert.match(source, /summary\?\.has_any_stock === true/);
+  assert.match(operations, /summary\.total_active_products = totalActiveProducts/);
+  assert.match(operations, /summary\.has_any_stock = hasAnyStock/);
 });
 
 

@@ -134,6 +134,7 @@ routes.get("/owner/summary", async (c) => {
       products.push(...rows);
       if (rows.length < pageSize) break;
     }
+    summary.total_active_products = totalActiveProducts;
     const stockRows = await queryInBatches(products.map(product => product.id), async ids => {
       const rows: Array<{ product_id: string; quantity: number; location: unknown }> = [];
       for (let offset = 0; ; offset += pageSize) {
@@ -147,12 +148,17 @@ routes.get("/owner/summary", async (c) => {
     });
     if (stockRows.error) throw new Error("location_stocks_query_failed");
     const totals = new Map<string, number>();
+    let hasAnyStock = false;
     for (const row of stockRows.data ?? []) {
       const location = Array.isArray(row.location) ? row.location[0] : row.location;
-      if (!canAccess(subscription.plan, user.role, "sales_module") && (location as { type?: string } | null)?.type === "SALES_AGENT") continue;
+      const locationType = (location as { type?: string } | null)?.type;
+      if (locationType === "WAREHOUSE" || locationType === "STORE") {
+        if (Number(row.quantity ?? 0) > 0) hasAnyStock = true;
+      }
+      if (!canAccess(subscription.plan, user.role, "sales_module") && locationType === "SALES_AGENT") continue;
       totals.set(row.product_id, (totals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
     }
-    summary.total_active_products = totalActiveProducts;
+    summary.has_any_stock = hasAnyStock;
     summary.low_stock_count = products.reduce((count, product) => {
       const stock = totals.get(product.id) ?? 0;
       const minimum = Number(product.min_stock ?? 0);
@@ -160,8 +166,9 @@ routes.get("/owner/summary", async (c) => {
     }, 0);
     } catch {
       console.error("Owner dashboard stock summary enrichment failed");
-      summary.total_active_products = null;
+      summary.total_active_products ??= null;
       summary.low_stock_count = null;
+      summary.has_any_stock = null;
     }
   }
   return c.json({ success: true, data: summary });
@@ -175,10 +182,12 @@ routes.get("/owner/expenses", async (c) => {
   if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
     return c.json({ success: false, message: "Periode pengeluaran tidak valid." }, 400);
   }
+  const requestedLimit = Number(c.req.query("limit") ?? "100");
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 100;
   let query = createAdminClient(c.env).from("operating_expenses")
     .select("id,expense_date,category,description,amount,payment_method,created_at")
     .eq("tenant_id", user.tenant_id).order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false }).limit(100);
+    .order("created_at", { ascending: false }).limit(limit);
   if (from) query = query.gte("expense_date", from);
   if (to) query = query.lte("expense_date", to);
   const { data, error } = await query;
@@ -271,6 +280,7 @@ routes.get("/sales-deposits", async (c) => {
   const admin = createAdminClient(c.env);
   let query = admin.from("sales_deposits").select("*,sales_user:users!sales_deposits_sales_user_id_fkey(id,name),location:locations!sales_deposits_sales_location_id_fkey(id,name)")
     .eq("tenant_id", user.tenant_id).order("deposit_date", { ascending: false }).limit(100);
+  if (c.req.query("status") === "open") query = query.in("status", ["PENDING", "NEEDS_CORRECTION"]);
   if (user.role === "SALES") query = query.eq("sales_user_id", user.id).eq("sales_location_id", user.assigned_location_id ?? "");
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat setoran Sales." }, 500);

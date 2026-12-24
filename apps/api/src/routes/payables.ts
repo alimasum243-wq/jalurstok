@@ -34,7 +34,8 @@ routes.get("/",async c=>{
  if(supplierId){const valid=uuid.safeParse(supplierId);if(!valid.success)return c.json({success:false,message:"Filter pemasok tidak valid."},400);query=query.eq("supplier_id",valid.data);}
  if(overdue)query=query.in("status",["UNPAID","PARTIAL"]).lt("due_date",today);
  if(search){const {data:matched,error:matchError}=await admin.from("suppliers").select("id").eq("tenant_id",user.tenant_id).or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%").limit(100);if(matchError)return c.json({success:false,message:"Gagal mencari pemasok."},500);const ids=(matched??[]).map(row=>row.id);const clauses=["reference_label.ilike.%"+search+"%"];if(ids.length)clauses.push("supplier_id.in.("+ids.join(",")+")");query=query.or(clauses.join(","));}
- const [{data,error},{data:summary,error:summaryError}]=await Promise.all([query,admin.rpc("supplier_payables_summary_v1",{p_tenant_id:user.tenant_id,p_today:today})]);
+ const summaryOnly=c.req.query("summary_only")==="true";
+ const [{data,error},{data:summary,error:summaryError}]=await Promise.all([summaryOnly?Promise.resolve({data:[],error:null}):query,admin.rpc("supplier_payables_summary_v1",{p_tenant_id:user.tenant_id,p_today:today})]);
  if(error||summaryError)return c.json({success:false,message:"Gagal memuat buku utang."},500);
  const rows=data??[];return c.json({success:true,data:rows.slice(0,limit),summary,pagination:{limit,offset,has_more:rows.length>limit}});
 });

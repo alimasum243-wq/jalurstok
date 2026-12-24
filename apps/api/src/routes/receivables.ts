@@ -161,8 +161,9 @@ routes.get("/", async (c) => {
     if (ids.length) clauses.push("customer_id.in.("+ids.join(",")+")");
     query = query.or(clauses.join(","));
   }
+  const summaryOnly = c.req.query("summary_only") === "true";
   const [{ data, error }, { data: summary, error: summaryError }] = await Promise.all([
-    query,
+    summaryOnly ? Promise.resolve({ data: [], error: null }) : query,
     admin.rpc("customer_receivables_summary_v1", { p_tenant_id: user.tenant_id, p_today: today })
   ]);
   if (error || summaryError) return c.json({ success: false, message: "Gagal memuat buku piutang." }, 500);
