@@ -15,7 +15,7 @@ export interface CatalogPdfData {
   }>;
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
-const businessSlug = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "usaha";
+const businessSlug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "usaha";
 const dateWib = () => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date()) + " WIB";
 import { createVerifiedBadgePng } from "./verified-badge";
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
@@ -118,9 +118,9 @@ export function downloadCatalogPdf(file: File): void {
 }
 export async function shareCatalogPdf(file: File,businessName:string,onFallback:()=>void):Promise<void>{
   const nav=navigator as Navigator & {canShare?:(data:ShareData)=>boolean};
-  const shareText = `Daftar harga resmi dari ${businessName}.\\n\\nDibuat dengan JalurStok — https://jalurstok.my.id`;
+  const shareText = `Daftar harga resmi dari ${businessName}.\n\nDibuat dengan JalurStok — https://jalurstok.my.id`;
   if(typeof nav.share==="function"&&typeof nav.canShare==="function"&&nav.canShare({files:[file]})){
-    try{await nav.share({files:[file],title:"Katalog Harga — "+businessName,text:shareText,files:[file]});return;}
+    try{await nav.share({files:[file],title:"Katalog Harga — "+businessName,text:shareText});return;}
     catch(error){if(error instanceof DOMException&&error.name==="AbortError")return;}
   }
   downloadCatalogPdf(file);
