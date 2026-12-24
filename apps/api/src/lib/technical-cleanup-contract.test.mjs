@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as ts from "typescript";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
 import { encodeQrCode as encodeApiQrCode } from "./qr-encode.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
