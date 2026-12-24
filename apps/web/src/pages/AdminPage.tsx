@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, X, LogOut, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText, CreditCard, Users, Megaphone, Settings } from "lucide-react";
+import { Eye, EyeOff, X, LogOut, Menu, LayoutDashboard, Building2, BarChart3, Activity, ShieldCheck, MessageSquareText, CreditCard, Users, Megaphone, Settings, Search } from "lucide-react";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
 import AdminInsights from "./AdminInsights";
-import { Modal } from "../components/ui";
+import { Modal, PageHeader } from "../components/ui";
 import IntegrityAuditSummary from "../components/IntegrityAuditSummary";
 import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
 import PlansPanel from "../components/admin/PlansPanel";
@@ -65,6 +65,8 @@ export default function AdminPage(){
   const [tenantStatusFilter,setTenantStatusFilter]=useState<TenantStatusFilter>("ALL");
   const [activeTab,setActiveTab]=useState<AdminTab>("dashboard");
   const [sidebarOpen,setSidebarOpen]=useState(false);
+  const [quickJumpOpen,setQuickJumpOpen]=useState(false);
+  const [quickJumpQuery,setQuickJumpQuery]=useState("");
   const [dashboardData,setDashboardData]=useState<DashboardData|null>(null);
   const [auditRows,setAuditRows]=useState<AuditLog[]>([]);
   const [auditAction,setAuditAction]=useState("");
@@ -80,6 +82,16 @@ export default function AdminPage(){
   const [integrityAudit,setIntegrityAudit]=useState<Record<string,unknown>|null>(null);
   const [integrityAuditLoading,setIntegrityAuditLoading]=useState(false);
 
+  useEffect(()=>{
+    if(!admin)return;
+    const onKeyDown=(event:KeyboardEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(target&&(["INPUT","TEXTAREA","SELECT"].includes(target.tagName)||target.isContentEditable))return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setQuickJumpQuery("");setQuickJumpOpen(true);}
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return()=>window.removeEventListener("keydown",onKeyDown);
+  },[admin]);
   const loadTenants=useCallback(async(offset=0)=>{
     const result=await apiFetch<ApiResponse<AdminTenant[]>>("/api/superadmin/tenants?limit="+TENANT_PAGE_SIZE+"&offset="+offset);
     if(!result.ok)throw new Error(result.data?.message||result.data?.error||"Gagal memuat daftar usaha.");
@@ -264,8 +276,17 @@ export default function AdminPage(){
     ["settings","Platform Settings",Settings],
     ["feedback","Masukan & Saran",MessageSquareText]
   ];
+  const quickJumpResults=quickJumpQuery.trim().toLocaleLowerCase("id-ID");
+  const quickTenantMatches=tenants.filter(tenant=>[tenant.business_name,tenant.owner?.name??"",tenant.owner?.email??""].some(value=>value.toLocaleLowerCase("id-ID").includes(quickJumpResults))).slice(0,8);
+  const quickTabMatches=tabs.filter(([id,label])=>(id+" "+label).toLocaleLowerCase("id-ID").includes(quickJumpResults));
+  const openLoadedTenant=(tenant:AdminTenant)=>{
+    setManageTenantId(tenant.id);setError("");setNotice("");setConfirmDeleteName("");setIntegrityAudit(null);
+    const sub=tenant.tenant_subscriptions?.[0];
+    setDraft({plan_id:sub?.plan_id??"STARTER",status:sub?.status??"TRIALING",billing_cycle:sub?.billing_cycle??"MONTHLY",end_date:sub?.current_period_end?new Date(sub.current_period_end).toISOString().slice(0,10):""});
+    setTenantUsers([]);setUsersLoading(false);setQuickJumpOpen(false);
+  };
   return <main className="min-h-[100svh] bg-slate-50">
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4"><div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-8 w-auto max-w-[88px] shrink-0 object-contain sm:h-9 sm:max-w-[150px]"/><div className="min-w-0"><p className="hidden text-xs font-bold uppercase tracking-wide text-[#0D9488] sm:block">JalurStok</p><h1 className="whitespace-nowrap text-sm font-bold leading-tight text-[#102b5c] sm:text-xl">SaaS Control Center</h1><p className="hidden truncate text-xs text-slate-500 sm:block">Administrator platform</p></div></div><button type="button" aria-label="Keluar dari Super Admin" onClick={()=>void handleLogout()} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:gap-2 sm:px-3 sm:text-sm"><LogOut size={15}/><span className="hidden sm:inline">Keluar</span></button></div></header>
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm"><div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4"><div className="flex min-w-0 items-center gap-2 sm:gap-3"><img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-8 w-auto max-w-[88px] shrink-0 object-contain sm:h-9 sm:max-w-[150px]"/><div className="min-w-0"><p className="hidden text-xs font-bold uppercase tracking-wide text-[#0D9488] sm:block">JalurStok</p><h1 className="whitespace-nowrap text-sm font-bold leading-tight text-[#102b5c] sm:text-xl">SaaS Control Center</h1><p className="hidden truncate text-xs text-slate-500 sm:block">Administrator platform</p></div></div><button type="button" onClick={()=>{setQuickJumpQuery("");setQuickJumpOpen(true);}} aria-label="Cari cepat (Ctrl+K)" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-3"><Search size={15}/><span className="hidden sm:inline">Cari cepat</span><kbd className="hidden rounded border border-slate-200 px-1.5 py-0.5 text-[10px] sm:inline">Ctrl K</kbd></button><button type="button" aria-label="Keluar dari Super Admin" onClick={()=>void handleLogout()} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:gap-2 sm:px-3 sm:text-sm"><LogOut size={15}/><span className="hidden sm:inline">Keluar</span></button></div></header>
     <section className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
       {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
@@ -278,7 +299,7 @@ export default function AdminPage(){
         </aside>
         <div className="min-w-0 space-y-4">
       {activeTab==="dashboard"&&<section className="space-y-4">
-        <div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Ikhtisar platform</p><h2 className="text-xl font-bold text-[#102b5c]">Dashboard</h2><p className="text-sm text-slate-600">Ringkasan tenant dan estimasi pendapatan berdasarkan data langganan aktual.</p></div>
+        <PageHeader eyebrow="Ikhtisar platform" title="Dashboard" description="Ringkasan tenant dan estimasi pendapatan berdasarkan data langganan aktual."/>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {([["Total Tenant",dashboardData?.total??0,"text-[#102b5c]"],["Trial",dashboardData?.trial??0,"text-sky-700"],["Trial Segera Habis",dashboardData?.trial_expiring??0,"text-amber-700"],["Aktif",dashboardData?.active??0,"text-emerald-700"],["Expired",dashboardData?.expired??0,"text-slate-700"],["Suspended",dashboardData?.suspended??0,"text-rose-700"]] as [string,number,string][]).map(([label,value,color])=><article key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold text-slate-500">{label}</p><p className={"mt-2 text-2xl font-bold tabular-nums "+color}>{value.toLocaleString("id-ID")}</p></article>)}
         </div>
@@ -313,6 +334,14 @@ export default function AdminPage(){
         </div>
       </div>
     </section>
+    <Modal open={quickJumpOpen} onClose={()=>setQuickJumpOpen(false)} title="Cari cepat" className="max-w-xl">
+      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari tab atau tenant yang sudah dimuat</span><input autoFocus value={quickJumpQuery} onChange={event=>setQuickJumpQuery(event.target.value)} placeholder="Nama tab, usaha, pemilik, atau email..." className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"/></label>
+      <div className="mt-3 max-h-[55dvh] space-y-3 overflow-y-auto">
+        <section><p className="mb-1 px-2 text-xs font-bold uppercase tracking-wide text-slate-500">Navigasi</p>{quickTabMatches.map(([id,label,Icon])=><button key={id} type="button" onClick={()=>{setActiveTab(id);setSidebarOpen(false);setQuickJumpOpen(false);if(id==="system")void loadSystem();if(id==="audit")void loadAuditLogs(0);}} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Icon size={17}/>{label}</button>)}{quickTabMatches.length===0&&<p className="px-3 py-2 text-sm text-slate-500">Tidak ada tab yang cocok.</p>}</section>
+        <section><p className="mb-1 px-2 text-xs font-bold uppercase tracking-wide text-slate-500">Tenant dimuat ({tenants.length})</p>{quickTenantMatches.map(tenant=><button key={tenant.id} type="button" onClick={()=>openLoadedTenant(tenant)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-slate-700 hover:bg-slate-50"><Building2 size={17} className="shrink-0"/><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{tenant.business_name}</span><span className="block truncate text-xs text-slate-500">{tenant.owner?.name??"Pemilik belum tersedia"} · {tenant.owner?.email??"—"}</span></span><span className="text-xs text-slate-400">Buka</span></button>)}{quickTenantMatches.length===0&&<p className="px-3 py-2 text-sm text-slate-500">{tenants.length===0?"Belum ada data tenant yang dimuat.":"Tidak ada tenant yang cocok."}</p>}</section>
+      </div>
+      <p className="mt-3 text-xs text-slate-400">Pencarian tenant hanya memakai state lokal; tidak memanggil API tambahan.</p>
+    </Modal>
     {cleanupConfirm&&<Modal open={cleanupConfirm} onClose={()=>setCleanupConfirm(false)} title="Konfirmasi pembersihan log"><p className="text-sm leading-6 text-slate-600">Hapus log sistem yang berusia lebih dari 30 hari? Data audit penting yang masih dalam rentang tersebut tetap dipertahankan.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setCleanupConfirm(false)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold">Batal</button><button type="button" disabled={loading} onClick={()=>void cleanupLogs()} className="min-h-11 rounded-xl bg-rose-700 px-4 text-sm font-bold text-white disabled:opacity-50">{loading?"Membersihkan...":"Bersihkan Log"}</button></div></Modal>}
     {selectedTenant&&<Modal open={!!selectedTenant} onClose={()=>setManageTenantId(null)} title="Kelola Usaha" className="max-w-2xl">
       {selectedTenant&&<>
