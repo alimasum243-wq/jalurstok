@@ -15,7 +15,7 @@ DECLARE
   v_limit integer;
   v_count bigint;
 BEGIN
-  IF NEW.role = 'OWNER' OR NEW.is_active IS NOT TRUE THEN
+  IF NEW.role = 'OWNER' THEN
     RETURN NEW;
   END IF;
 
@@ -48,7 +48,16 @@ BEGIN
   END IF;
 
   IF v_plan_id = 'STARTER' AND NEW.role <> 'CASHIER' THEN
-    RAISE EXCEPTION 'ROLE_LOCKED_STARTER' USING ERRCODE = 'P0001';
+    IF TG_OP = 'INSERT'
+      OR OLD.role IS DISTINCT FROM NEW.role
+      OR (NEW.is_active IS TRUE AND OLD.is_active IS NOT TRUE)
+    THEN
+      RAISE EXCEPTION 'ROLE_LOCKED_STARTER' USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
+  IF NEW.is_active IS NOT TRUE THEN
+    RETURN NEW;
   END IF;
 
   SELECT sp.max_staff
