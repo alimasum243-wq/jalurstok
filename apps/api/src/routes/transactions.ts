@@ -11,12 +11,17 @@ const txRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const checkoutSchema = z.object({
   location_id: z.string().uuid().optional(), customer_name: z.string().trim().max(120).optional().nullable(),
   customer_phone: z.string().trim().max(30).optional().nullable(),
-  payment_method: z.enum(["CASH", "TRANSFER", "QRIS"]),
+  payment_method: z.enum(["CASH", "TRANSFER", "QRIS", "CREDIT"]),
+  customer_id: z.string().uuid().optional().nullable(),
+  due_date: z.string().date().optional().nullable(),
   cash_received: z.number().finite().min(0).max(999_999_999_999.99).optional().nullable(),
   offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
   is_offline_sync: z.boolean().optional().default(false),
   items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(999_999_999_999.99) })).min(1).max(200)
 }).superRefine((value, context) => {
+  if (value.payment_method === "CREDIT" && !value.customer_id) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["customer_id"], message: "Pelanggan wajib dipilih untuk transaksi kredit." });
+  }
   if (value.is_offline_sync && !value.offline_sync_id?.trim()) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["offline_sync_id"], message: "ID sinkronisasi offline wajib diisi." });
   }
@@ -55,6 +60,24 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
+  if (parsed.data.payment_method === "CREDIT") {
+    const subscription = c.get("auth").subscription;
+    if (!["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id) || subscription.plan?.allow_stock_transfer !== true) {
+      return c.json({ success: false, message: "Transaksi kredit tersedia pada paket Bisnis & Sales Kanvas atau Grosir." }, 403);
+    }
+    const { data, error } = await admin.rpc("process_sale_checkout_credit_v1", {
+      p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
+      p_customer_id: parsed.data.customer_id, p_due_date: parsed.data.due_date ?? null,
+      p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
+      p_is_offline_sync: false
+    });
+    if (error) {
+      const failure = mapCheckoutRpcError(error.message);
+      console.error("POS credit checkout RPC failed", { operation: "transactions.checkout.credit", code: error.code ?? "unknown", status: failure.status });
+      return c.json({ success: false, ...failure }, failure.status);
+    }
+    return c.json({ success: true, data: data as Record<string, unknown> }, 201);
+  }
   const { data, error } = await admin.rpc("process_sale_checkout_v2", {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_customer_name: parsed.data.customer_name ?? null,

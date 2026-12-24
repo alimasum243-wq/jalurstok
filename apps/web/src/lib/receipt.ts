@@ -1,7 +1,7 @@
 export interface ReceiptPdfData {
   businessName: string; businessLogoUrl?: string | null; invoice: string; createdAt: string;
   businessPhone?: string | null; businessAddress?: string | null; verificationToken?: string | null;
-  customerName?: string | null; items: Array<{ name: string; qty: number; price: number }>;
+  customerName?: string | null; dueDate?: string | null; items: Array<{ name: string; qty: number; price: number }>;
   total: number; payment: string; status?: "LUNAS" | "DIBATALKAN";
   cashReceived?: number | null; change?: number | null; isTrial?: boolean;
 }
@@ -64,7 +64,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   centered(data.businessName,12,true,"#102b5c",2);centered("NOTA PENJUALAN",8,true,"#475569",2);
   if(data.businessAddress)centered(data.businessAddress,7,false,"#475569",1);
   if(data.businessPhone)centered("Telp/WA: "+data.businessPhone,7,false,"#475569",2);
-  divider(4);centered(data.status||"LUNAS",9,true,data.status==="DIBATALKAN"?"#b91c1c":"#166534",2);
+  divider(4);centered(data.status||(data.payment==="CREDIT"?"KREDIT / TEMPO":"LUNAS"),9,true,data.status==="DIBATALKAN"?"#b91c1c":data.payment==="CREDIT"?"#92400e":"#166534",2);
   pair("No. Nota",data.invoice,8);pair("Tanggal",dateWib(data.createdAt));if(data.customerName)pair("Pembeli",data.customerName);
   divider(4);
   for(const item of data.items){
@@ -77,6 +77,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor("#102b5c");doc.text("TOTAL AKHIR",M+3,y+5.5);
   doc.setFontSize(12);doc.text(money(data.total),W-M-3,y+11,{align:"right"});y+=19;
   pair("Pembayaran",labelPayment(data.payment));
+  if(data.payment==="CREDIT"&&data.dueDate)pair("Jatuh tempo",new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"));
   if(data.payment==="CASH"&&data.cashReceived!=null)pair("Uang diterima",money(data.cashReceived));
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
