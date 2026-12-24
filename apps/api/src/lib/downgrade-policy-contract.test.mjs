@@ -20,10 +20,12 @@ test("downgrade keeps legacy Sales users visible and only blocks new Sales role 
   assert.match(postRoute, /max_staff\s*===\s*0/);
   assert.match(postRoute, /planId\s*===\s*["']STARTER["']\s*&&\s*parsed\.data\.role\s*!==\s*["']CASHIER["']/);
   assert.match(postRoute, /ROLE_LOCKED_STARTER/);
+  assert.match(postRoute, /Paket Starter hanya mendukung 1 akun Kasir/);
   assert.match(postRoute, /activeStaff[\s\S]*?>=\s*planLimit\.max_staff/);
   assert.match(patchRoute, /planId\s*===\s*["']STARTER["']\s*&&\s*parsed\.data\.role\s*!==\s*["']CASHIER["']/);
   assert.match(patchRoute, /reactivating\s*&&\s*target\.role\s*!==\s*["']OWNER["'][\s\S]*?planId\s*===\s*["']STARTER["'][\s\S]*?parsed\.data\.role\s*\?\?\s*target\.role/);
   assert.match(patchRoute, /ROLE_LOCKED_STARTER/);
+  assert.match(patchRoute, /Paket Starter hanya mendukung 1 akun Kasir/);
   assert.match(patchRoute, /reactivating[\s\S]*?max_staff\s*===\s*0/);
   assert.match(patchRoute, /reactivating[\s\S]*?activeStaff[\s\S]*?>=\s*planLimit\.max_staff/);
 });
