@@ -19,10 +19,10 @@ test("receivables phase 1 schema is tenant scoped, RLS protected and atomic",()=
 });
 test("receivables API enforces owner, paid plans, tenant scoping and idempotent payments",()=>{
  const api=read("apps/api/src/routes/receivables.ts");
- assert.match(api,/function todayWib\\(\\): string/);
+ assert.ok(api.includes("function todayWib(): string"));
  assert.ok(api.includes('timeZone: "Asia/Jakarta"'));
  assert.match(api,/customer_receivables_summary_v1/);
- assert.doesNotMatch(api,/summaryRows|limit\\(2000\\)|toISOString\\(\\)\\.slice\\(0,10\\)/);
+ assert.ok(!api.includes("summaryRows")&&!api.includes(".limit(2000)")&&!api.includes("toISOString().slice(0,10)"));
  assert.match(api,/auth\.user\.role !== "OWNER"/);
  assert.match(api,/\["SALES_PRO", "WHOLESALE"\]\.includes\(auth\.subscription\.plan_id\)/);
  assert.match(api,/Fitur Buku Piutang tersedia di paket Bisnis & Sales Kanvas atau Grosir\./);
@@ -35,7 +35,7 @@ test("receivables UI is owner entitlement gated and ACT is gated by team activit
  const view=read("apps/web/src/components/ReceivablesView.tsx");
  assert.ok(view.includes('timeZone:"Asia/Jakarta"'));
  assert.ok(view.includes("todayWib()"));
- assert.doesNotMatch(view,/toISOString\\(\\)\\.slice\\(0,10\\)/);
+ assert.ok(!view.includes("toISOString().slice(0,10)"));
  const app=read("apps/web/src/App.tsx");
  assert.match(app,/\.\.\.\(teamActivitiesEnabled \? \[\{\s*id: "ACT" as const, label: "Aktivitas", icon: ClipboardList\s*\}\] : \[\]\)/);
  assert.ok((app.match(/\.\.\.\(teamActivitiesEnabled \? \[\{ id: "ACT" as const/g)||[]).length>=3);
