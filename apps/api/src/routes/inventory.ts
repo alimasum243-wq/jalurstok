@@ -5,6 +5,7 @@ import { queryInBatches } from "../lib/query-in-batches.mjs";
 import { z } from "zod";
 import bulkOpnameRoutes from "./bulk-opname";
 import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
+import { calculateReplenishmentSuggestion } from "../lib/replenishment.mjs";
 
 const inventoryRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const inboundSchema = z.object({ idempotency_key:z.string().optional(), location_id:z.string().uuid(), product_id:z.string().uuid(), qty_input:z.number().int().min(1).max(1_000_000), use_purchase_unit:z.boolean().default(false), unit_cost:z.number().finite().positive().max(999_999_999_999.99).refine(value=>Number(value.toFixed(2))===value,"Maksimal 2 angka desimal.").optional().nullable(), notes:z.string().trim().max(200).optional(), supplier_name:z.string().trim().min(2).max(100).optional(), supplier_invoice:z.string().trim().max(60).optional() });
@@ -102,23 +103,39 @@ inventoryRoutes.get("/replenishment",async c=>{
  const {user,subscription}=c.get("auth");
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const admin=createAdminClient(c.env);
- const [products,stocks,locations]=await Promise.all([
-  admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("name").limit(1000),
+ const [products,stocks,locations,purchases]=await Promise.all([
+  admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty,order_multiple").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("name").limit(1000),
   admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).limit(10000),
-  admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).limit(500)
+  admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).limit(500),
+  admin.from("stock_purchases").select("id,location_id,stock_purchase_items(product_id,qty_base,qty_received_base)").eq("tenant_id",user.tenant_id).in("status",["DRAFT","ORDERED","PARTIAL"]).limit(10000)
  ]);
- if(products.error||stocks.error||locations.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
+ if(products.error||stocks.error||locations.error||purchases.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
  const salesEnabled=subscription.plan?.allow_stock_transfer===true;
  const visibleLocations=(locations.data??[]).filter(location=>salesEnabled||location.type!=="SALES_AGENT");
  const visibleIds=new Set(visibleLocations.map(location=>location.id));
  const locationMap=new Map(visibleLocations.map(location=>[location.id,location]));
  const stockRows=stocks.data??[];
+ const incomingByProduct=new Map<string,number>();
+ for(const purchase of purchases.data??[]){
+  if(!visibleIds.has(purchase.location_id))continue;
+  for(const item of purchase.stock_purchase_items??[]){
+   const outstanding=Math.max(0,Number(item.qty_base??0)-Number(item.qty_received_base??0));
+   if(outstanding>0)incomingByProduct.set(item.product_id,(incomingByProduct.get(item.product_id)??0)+outstanding);
+  }
+ }
  const data=(products.data??[]).map(product=>{
   const rows=stockRows.filter(row=>row.product_id===product.id&&visibleIds.has(row.location_id));
   const totalStock=rows.reduce((sum,row)=>sum+Number(row.quantity??0),0);
-  const suggestedQty=Math.max(1,product.reorder_qty??(Number(product.min_stock)*2-totalStock));
-  return {...product,total_stock:totalStock,suggested_qty:suggestedQty,locations:rows.map(row=>({...row,location:locationMap.get(row.location_id)}))};
- }).filter(product=>product.total_stock<=product.min_stock);
+  const incomingQty=incomingByProduct.get(product.id)??0;
+  const {stockPosition,suggestedQty}=calculateReplenishmentSuggestion({
+   minStock:Number(product.min_stock),
+   reorderQty:product.reorder_qty==null?null:Number(product.reorder_qty),
+   totalStock,
+   incomingQty,
+   orderMultiple:product.order_multiple==null?null:Number(product.order_multiple)
+  });
+  return {...product,total_stock:totalStock,incoming_qty:incomingQty,stock_position:stockPosition,suggested_qty:suggestedQty,locations:rows.map(row=>({...row,location:locationMap.get(row.location_id)}))};
+ }).filter(product=>product.stock_position<=product.min_stock);
  return c.json({success:true,data});
 });
 inventoryRoutes.post("/opname",async c=>{
