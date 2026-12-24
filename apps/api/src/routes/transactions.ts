@@ -174,7 +174,7 @@ txRoutes.get("/", async (c) => {
   const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
   const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 1_000_000) : 0;
   const paymentMethod = c.req.query("payment_method");
-  if (paymentMethod && !["CASH", "TRANSFER", "QRIS", "CREDIT"].includes(paymentMethod)) return c.json({ success: false, message: "Filter metode pembayaran tidak valid." }, 400);
+  if (paymentMethod && !["CASH", "TRANSFER", "QRIS", "CREDIT", "NON_CASH"].includes(paymentMethod)) return c.json({ success: false, message: "Filter metode pembayaran tidak valid." }, 400);
   let query = admin.from("transactions").select("*, transaction_items(*), customer_returns(*, customer_return_items(*))").eq("tenant_id", user.tenant_id)
     .order("created_at", { ascending: false }).range(offset, offset + limit);
   if (["CASHIER", "SALES"].includes(user.role)) {
@@ -182,7 +182,7 @@ txRoutes.get("/", async (c) => {
     query = query.eq("location_id", user.assigned_location_id);
   } else if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   if (rawSearch) query = query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%,customer_phone.ilike.%"+rawSearch+"%");
-  if (paymentMethod) query = query.eq("payment_method", paymentMethod);
+  if (paymentMethod === "NON_CASH") query = query.in("payment_method", ["TRANSFER", "QRIS"]);\n  else if (paymentMethod) query = query.eq("payment_method", paymentMethod);
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat transaksi." }, 500);
   const fetchedRows = data ?? [];
