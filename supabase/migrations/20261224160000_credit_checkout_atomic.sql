@@ -244,6 +244,7 @@ DECLARE
   v_total_amount NUMERIC(14,2);
   v_verification_token UUID;
   v_existing_due_date DATE;
+  v_existing_payment_method TEXT;
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
     OR p_customer_id IS NULL OR p_items IS NULL
