@@ -86,7 +86,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
     finally { setVoidBusy(false); }
   }
   if (loading && !rows.length) return <section className="animate-pulse space-y-4" aria-label="Memuat transaksi"><div className="h-9 w-56 rounded-xl bg-slate-200"/><div className="h-28 rounded-2xl bg-slate-200"/><div className="h-20 rounded-2xl bg-slate-100"/><div className="h-32 rounded-2xl bg-slate-100"/></section>;
-  const filteredRows=rows.filter((tx)=>[tx.invoice_number,tx.customer_name??"",tx.cashier?.name??""].some((v)=>v.toLocaleLowerCase("id-ID").includes(query.toLocaleLowerCase("id-ID")))&&(paymentFilter==="ALL"||(paymentFilter==="ALL"||(paymentFilter==="NON_CASH"?tx.payment_method==="TRANSFER"||tx.payment_method==="QRIS":tx.payment_method===paymentFilter)))&&(locationFilter==="ALL"||(tx.location?.id?tx.location.id===locationFilter:tx.location?.name===locations.find(l=>l.id===locationFilter)?.name)));
+  const filteredRows=rows.filter((tx)=>locationFilter==="ALL"||(tx.location?.id?tx.location.id===locationFilter:tx.location?.name===locations.find(l=>l.id===locationFilter)?.name));
   const selectedReturnTx = filteredRows.find(tx => tx.id === returningId) ?? null;
   const selectedVoidTx = filteredRows.find(tx => tx.id === voidingId) ?? null;
   return <section className="space-y-4">
