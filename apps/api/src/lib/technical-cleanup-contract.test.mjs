@@ -59,16 +59,16 @@ test("web QR encoder is fully typed and produces API-identical QR matrices", asy
   const source = await read("apps/web/src/lib/qr-encode.ts");
   assert.doesNotMatch(source, /@ts-nocheck/);
   const compiled = source
-    .replace(/^export interface QrCodeResult \\{[^\\n]*\\}\\n/m, "")
-    .replace(/: boolean\\[\\]\\[\\] \\| null/g, "")
-    .replace(/: boolean\\[\\]\\[\\]/g, "")
-    .replace(/: number\\[\\]/g, "")
-    .replace(/: Array<\\{ data: number\\[\\]; ec: number\\[\\] \\}>/g, "")
-    .replace(/: QrCodeResult/g, "")
-    .replace(/: number/g, "")
-    .replace(/: boolean/g, "")
-    .replace(/: string/g, "")
-    .replace(/: void/g, "");
+    .replace("export interface QrCodeResult { version: number; size: number; modules: boolean[][]; }\\n", "")
+    .replaceAll(": boolean[][] | null", "")
+    .replaceAll(": boolean[][]", "")
+    .replaceAll(": number[]", "")
+    .replaceAll(": Array<{ data: number[]; ec: number[] }>", "")
+    .replaceAll(": QrCodeResult", "")
+    .replaceAll(": number", "")
+    .replaceAll(": boolean", "")
+    .replaceAll(": string", "")
+    .replaceAll(": void", "");
   const webModule = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
   const samples = [
     "00020101021152040000",
