@@ -12,6 +12,8 @@ const receivables = read("apps/api/src/routes/receivables.ts");
 const app = read("apps/web/src/App.tsx");
 const pos = read("apps/web/src/components/PosView.tsx");
 const receipt = read("apps/web/src/lib/receipt.ts");
+const checkoutPolicy = read("apps/api/src/lib/checkout-policy.mjs");
+const { mapCheckoutRpcError } = await import("./checkout-policy.mjs");
 
 test("credit migration expands payment constraint and keeps legacy sale RPCs untouched", () => {
   assert.match(migration, /pg_catalog\.pg_constraint[\s\S]*pg_get_constraintdef[\s\S]*payment_method/i);
@@ -62,6 +64,29 @@ test("API routes CREDIT through the atomic RPC while preserving ordinary checkou
   assert.match(receivables, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*\.eq\("is_active", true\)/);
   assert.match(receivables, /\.select\("id,name,phone"\)[\s\S]*\.limit\(100\)/);
   assert.match(receivables, /\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/);
+});
+
+
+test("POS submits credit customer and due date, then resets both fields", () => {
+  assert.match(pos, /customer_id:\\s*pay === "CREDIT" \\? selectedCustomerId : null/);
+  assert.match(pos, /due_date:\\s*pay === "CREDIT" && dueDate \\? dueDate : null/);
+  assert.match(pos, /if \\(res\\.ok\\) \\{[\\s\\S]*?setSelectedCustomerId\\("\\");\\s*setDueDate\\("\\");/);
+  assert.match(pos, /Transaksi Baru[\\s\\S]*?setSelectedCustomerId\\("\\");\\s*setDueDate\\("\\");/);
+});
+
+test("credit checkout RPC errors map to actionable HTTP status codes", () => {
+  const packageError = mapCheckoutRpcError("Transaksi kredit tersedia pada paket Bisnis & Sales Kanvas atau Grosir.");
+  assert.equal(packageError.status, 403);
+  assert.equal(packageError.code, "SUBSCRIPTION_INACTIVE");
+  const customerError = mapCheckoutRpcError("Pelanggan tidak ditemukan atau tidak aktif.");
+  assert.equal(customerError.status, 400);
+  assert.equal(customerError.code, "TRANSACTION_INVALID");
+  const duplicateError = mapCheckoutRpcError("ID sinkronisasi sudah digunakan oleh transaksi lain.");
+  assert.equal(duplicateError.status, 409);
+  assert.equal(duplicateError.code, "TRANSACTION_CONFLICT");
+  assert.match(checkoutPolicy, /Transaksi kredit tersedia pada paket/);
+  assert.match(checkoutPolicy, /Pelanggan tidak ditemukan atau tidak aktif/);
+  assert.match(checkoutPolicy, /ID sinkronisasi sudah digunakan oleh transaksi lain/);
 });
 
 test("POS credit availability is package-derived and receipt prints credit terms", () => {
