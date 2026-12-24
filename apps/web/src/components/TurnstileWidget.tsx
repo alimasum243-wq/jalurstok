@@ -47,6 +47,8 @@ interface TurnstileWidgetProps {
 
 export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const onTokenRef = useRef(onToken);
+  onTokenRef.current = onToken;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -61,15 +63,15 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
         callback: (token) => {
           if (active) {
             setError("");
-            onToken(token);
+            onTokenRef.current(token);
           }
         },
         "expired-callback": () => {
-          if (active) onToken("");
+          if (active) onTokenRef.current("");
         },
         "error-callback": () => {
           if (active) {
-            onToken("");
+            onTokenRef.current("");
             setError("Verifikasi gagal dimuat. Muat ulang halaman lalu coba kembali.");
           }
         },
@@ -77,7 +79,7 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
       });
     }).catch(() => {
       if (active) {
-        onToken("");
+        onTokenRef.current("");
         setError("Verifikasi keamanan tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.");
       }
     });
@@ -86,7 +88,7 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
       active = false;
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [onToken]);
+  }, []);
 
   if (!TURNSTILE_SITE_KEY) return null;
 
