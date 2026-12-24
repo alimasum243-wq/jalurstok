@@ -71,7 +71,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
  }
  async function shareCatalog(){
   if(catalogBusy)return;setCatalogBusy(true);setError("");setSuccess("");
-  try{const {shareCatalogPdf}=await import("../lib/catalog-pdf");const file=await makeCatalogPdf();await shareCatalogPdf(file,businessName,()=>setSuccess("PDF katalog berhasil diunduh. Lampirkan file PDF tersebut ke WhatsApp pembeli."));}
+  try{const {shareCatalogPdf}=await import("../lib/catalog-pdf");const file=await makeCatalogPdf();await shareCatalogPdf(file,businessName,()=>setSuccess("PDF katalog berhasil diunduh. Teks promosi JalurStok siap ditempel ke WhatsApp pembeli."));}
   catch{setError("Katalog PDF gagal dibuat. Coba kembali.");}
   finally{setCatalogBusy(false);}
  }
