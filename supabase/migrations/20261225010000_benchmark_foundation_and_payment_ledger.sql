@@ -236,14 +236,16 @@ BEGIN
     RAISE EXCEPTION 'Token verifikasi nota gagal dibuat.';
   END IF;
 
-  INSERT INTO public.transaction_payments (
-    tenant_id, transaction_id, payment_method, amount,
-    cash_received, change_amount, created_by
-  ) VALUES (
-    p_tenant_id, v_transaction_id, p_payment_method, v_total,
-    v_cash_received, COALESCE(v_change_amount, 0), p_user_id
-  )
-  ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+  IF v_total > 0 THEN
+    INSERT INTO public.transaction_payments (
+      tenant_id, transaction_id, payment_method, amount,
+      cash_received, change_amount, created_by
+    ) VALUES (
+      p_tenant_id, v_transaction_id, p_payment_method, v_total,
+      v_cash_received, COALESCE(v_change_amount, 0), p_user_id
+    )
+    ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+  END IF;
 
   RETURN v_result || pg_catalog.jsonb_build_object(
     'invoice_number', v_invoice_number,
@@ -384,13 +386,15 @@ BEGIN
   WHERE t.id = v_tx_id
     AND t.tenant_id = p_tenant_id;
 
-  INSERT INTO public.transaction_payments (
-    tenant_id, transaction_id, payment_method, amount,
-    cash_received, change_amount, created_by
-  ) VALUES (
-    p_tenant_id, v_tx_id, 'CREDIT', v_total_amount, NULL, 0, p_user_id
-  )
-  ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+  IF v_total_amount > 0 THEN
+    INSERT INTO public.transaction_payments (
+      tenant_id, transaction_id, payment_method, amount,
+      cash_received, change_amount, created_by
+    ) VALUES (
+      p_tenant_id, v_tx_id, 'CREDIT', v_total_amount, NULL, 0, p_user_id
+    )
+    ON CONFLICT (tenant_id, transaction_id) DO NOTHING;
+  END IF;
 
   INSERT INTO public.customer_receivables (
     tenant_id, customer_id, transaction_id, reference_label,
