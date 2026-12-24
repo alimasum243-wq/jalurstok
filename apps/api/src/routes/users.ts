@@ -40,12 +40,12 @@ routes.post("/", async (c) => {
   if (auth.user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data akun karyawan tidak valid." }, 400);
-  if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const input = parsed.data;
   const admin = createAdminClient(c.env);
   const planId = auth.subscription.plan_id;
   const starterRoleMessage = "Paket Starter hanya mendukung 1 akun Kasir. Upgrade paket untuk menambahkan Admin Gudang atau Sales.";
   if (planId === "STARTER" && parsed.data.role !== "CASHIER") return c.json({ success: false, message: starterRoleMessage }, 403);
+  if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id",planId).maybeSingle();
   if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
   if (planLimit.max_staff === 0) return c.json({ success: false, message: "Paket Starter dirancang untuk Owner yang mengelola usaha sendiri. Upgrade ke Pro untuk mulai menambahkan tim." }, 403);
