@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Card, Field, Input, Modal, Select, Textarea } from "./ui";
@@ -33,6 +33,7 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
   const [history,setHistory]=useState<Payment[]>([]);
   const [voidTarget,setVoidTarget]=useState<Receivable|null>(null);
   const [confirmCustomer,setConfirmCustomer]=useState<Customer|null>(null);
+  const paymentKeyRef=useRef<{signature:string;key:string}|null>(null);
 
   async function load() {
     setLoading(true);
@@ -84,11 +85,13 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
     if(!(amount>0)||amount>remaining){setMessage("Nominal pembayaran harus lebih dari nol dan tidak melebihi sisa piutang.");return;}
     setBusy(true);setMessage("");
     try {
+      const signature=[paymentTarget.id,amount,paymentMethod].join(":");
+      if(paymentKeyRef.current?.signature!==signature)paymentKeyRef.current={signature,key:key()};
       const result=await apiFetch<{message?:string}>(`/api/receivables/${paymentTarget.id}/payments`,{
-        method:"POST",headers:{"Idempotency-Key":key()},body:JSON.stringify({amount,payment_method:paymentMethod})
+        method:"POST",headers:{"Idempotency-Key":paymentKeyRef.current.key},body:JSON.stringify({amount,payment_method:paymentMethod})
       });
       if(!result.ok)throw new Error(result.data.message??"Pembayaran gagal dicatat.");
-      setPaymentTarget(null);setPaymentAmount("");await load();
+      paymentKeyRef.current=null;setPaymentTarget(null);setPaymentAmount("");await load();
     }catch(error){setMessage(error instanceof Error?error.message:"Pembayaran gagal dicatat.");}finally{setBusy(false);}
   }
   async function showHistory(row:Receivable) {
@@ -128,7 +131,7 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
         const remaining=Number(row.total_amount)-Number(row.paid_amount);const overdue=!!row.due_date&&row.due_date<new Date().toISOString().slice(0,10)&&["UNPAID","PARTIAL"].includes(row.status);
         const message=[`Halo ${row.customer?.name??"Pelanggan"}, pengingat tagihan dari ${businessName}.`,`Referensi: ${row.reference_label}`,`Sisa tagihan: ${money(remaining)}`,`Jatuh tempo: ${date(row.due_date)}`].join("\n");
         const wa=buildWhatsAppContactUrl(row.customer?.phone,message);
-        return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
+        return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{paymentKeyRef.current=null;setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
       })}
       {!loading&&!filtered.length&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Belum ada piutang sesuai filter.</p>}
     </div>}
