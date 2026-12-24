@@ -1105,7 +1105,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
   >{traceError}</p>}{traceLoading?<p
     className="py-6 text-center text-sm text-slate-500"
-  >Memuat riwayat...</p>:traceLedgers.length===0?<EmptyState title="Belum ada pergerakan stok" description="Tidak ada pergerakan stok yang sesuai dengan filter ini." action={(filterLoc||filterProduct)?<button type="button" onClick={resetLedgerFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:<ol
+  >Memuat riwayat...</p>:traceLedgers.length===0?<EmptyState title="Belum ada pergerakan stok" description="Tidak ada pergerakan stok yang sesuai dengan filter ini." action={(traceLocation||traceFrom||traceTo)?<button type="button" onClick={()=>{setTraceLocation("");setTraceFrom("");setTraceTo("");}} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:<ol
     className="max-h-[55vh] space-y-3 overflow-y-auto"
   >{traceLedgers.slice().reverse().map(row=>
       <li
