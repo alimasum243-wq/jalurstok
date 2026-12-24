@@ -61,6 +61,7 @@ test("web QR encoder is fully typed and produces API-identical QR matrices", asy
   const compiled = source
     .replace("export interface QrCodeResult { version: number; size: number; modules: boolean[][]; }\\n", "")
     .replaceAll(": boolean[][] | null", "")
+    .replaceAll(": boolean | number", "")
     .replaceAll(": boolean[][]", "")
     .replaceAll(": number[]", "")
     .replaceAll(": Array<{ data: number[]; ec: number[] }>", "")
