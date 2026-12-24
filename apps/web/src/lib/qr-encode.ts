@@ -1,4 +1,3 @@
-// @ts-nocheck
 export interface QrCodeResult { version: number; size: number; modules: boolean[][]; }
 
 export const QR_BLOCK_TABLE = [[26,10,1,16,0,0],[44,16,1,28,0,0],[70,26,1,44,0,0],[100,18,2,32,0,0],[134,24,2,43,0,0],[172,16,4,27,0,0],[196,18,4,31,0,0],[242,22,2,38,2,39],[292,22,3,36,2,37],[346,26,4,43,1,44],[404,30,1,50,4,51],[466,22,6,36,2,37],[532,22,8,37,1,38],[581,24,4,40,5,41],[655,24,5,41,5,42],[733,28,7,45,3,46],[815,28,10,46,1,47],[901,26,9,43,4,44],[991,26,3,44,11,45],[1085,26,3,41,13,42],[1156,26,17,42,0,0],[1258,28,17,46,0,0],[1364,28,4,47,14,48],[1474,28,6,45,14,46],[1588,28,8,47,13,48],[1706,28,19,46,4,47]];
@@ -10,8 +9,8 @@ const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
   for(let i=0;i<255;i++){EXP[i]=value;LOG[value]=i;value<<=1;if(value&0x100)value^=0x11d;}
   for(let i=255;i<512;i++)EXP[i]=EXP[i-255];
 }
-function gfMul(a,b){return a===0||b===0?0:EXP[LOG[a]+LOG[b]];}
-function rsDivisor(degree){
+function gfMul(a: number, b: number): number {return a===0||b===0?0:EXP[LOG[a]+LOG[b]];}
+function rsDivisor(degree: number): number[] {
   let result=[1];
   for(let i=0;i<degree;i++){
     const next=new Array(result.length+1).fill(0);
@@ -20,7 +19,7 @@ function rsDivisor(degree){
   }
   return result;
 }
-function rsRemainder(data,degree){
+function rsRemainder(data: number[], degree: number): number[] {
   const divisor=rsDivisor(degree), result=new Array(degree).fill(0);
   for(const byte of data){
     const factor=byte^result.shift();result.push(0);
@@ -28,15 +27,15 @@ function rsRemainder(data,degree){
   }
   return result;
 }
-function appendBits(bits,value,length){for(let i=length-1;i>=0;i--)bits.push((value>>>i)&1);}
-function bchRemainder(value,poly){let v=value;const degree=31-Math.clz32(poly);while((31-Math.clz32(v))>=degree)v^=poly<<((31-Math.clz32(v))-degree);return v;}
+function appendBits(bits: number[], value: number, length: number): void {for(let i=length-1;i>=0;i--)bits.push((value>>>i)&1);}
+function bchRemainder(value: number, poly: number): number {let v=value;const degree=31-Math.clz32(poly);while((31-Math.clz32(v))>=degree)v^=poly<<((31-Math.clz32(v))-degree);return v;}
 export function formatInformation(mask){
   const data=mask;return ((data<<10)|bchRemainder(data<<10,0x537))^0x5412;
 }
 export function versionInformation(version){
   return (version<<12)|bchRemainder(version<<12,0x1f25);
 }
-function maskBit(mask,x,y){
+function maskBit(mask: number, x: number, y: number): boolean {
   switch(mask){
     case 0:return (x+y)%2===0;
     case 1:return y%2===0;
@@ -48,9 +47,9 @@ function maskBit(mask,x,y){
     default:return ((x+y)%2+(x*y)%3)%2===0;
   }
 }
-function penalty(matrix){
+function penalty(matrix: boolean[][]): number {
   const n=matrix.length;let score=0;
-  const linePenalty=line=>{
+  const linePenalty = (line: boolean[]): number => {
     let p=0,runColor=line[0],run=1;
     for(let i=1;i<line.length;i++){if(line[i]===runColor)run++;else{if(run>=5)p+=3+(run-5);runColor=line[i];run=1;}}
     if(run>=5)p+=3+(run-5);
@@ -67,12 +66,12 @@ function penalty(matrix){
   score+=Math.floor(Math.abs(dark*100/(n*n)-50)/5)*10;
   return score;
 }
-function buildMatrix(version,codewords,remainderBits){
+function buildMatrix(version: number, codewords: number[], remainderBits: number): QrCodeResult {
   const n=17+4*version;
   const modules=Array.from({length:n},()=>Array(n).fill(false));
   const functions=Array.from({length:n},()=>Array(n).fill(false));
-  const set=(x,y,dark)=>{if(x>=0&&y>=0&&x<n&&y<n){modules[y][x]=!!dark;functions[y][x]=true;}};
-  const finder=(cx,cy)=>{
+  const set = (x: number, y: number, dark: boolean): void => {if(x>=0&&y>=0&&x<n&&y<n){modules[y][x]=!!dark;functions[y][x]=true;}};
+  const finder = (cx: number, cy: number): void => {
     for(let dy=-1;dy<=7;dy++)for(let dx=-1;dx<=7;dx++){
       const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=n||y>=n)continue;
       const inside=dx>=0&&dx<=6&&dy>=0&&dy<=6;
@@ -89,7 +88,7 @@ function buildMatrix(version,codewords,remainderBits){
   }
   // Timing patterns are drawn after alignment patterns; shared modules agree.
   for(let i=8;i<n-8;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
-  const format=(mask)=>{
+  const format = (mask: number): void => {
     const bits=formatInformation(mask);
     for(let i=0;i<=5;i++)set(8,i,(bits>>>i)&1);
     set(8,7,(bits>>>6)&1);set(8,8,(bits>>>7)&1);set(7,8,(bits>>>8)&1);
@@ -106,7 +105,7 @@ function buildMatrix(version,codewords,remainderBits){
   const stream=[];
   for(const byte of codewords)appendBits(stream,byte,8);
   for(let i=0;i<remainderBits;i++)stream.push(0);
-  let best=null,bestPenalty=Infinity;
+  let best: boolean[][] | null = null, bestPenalty = Infinity;
   for(let mask=0;mask<8;mask++){
     const candidate=modules.map(row=>row.slice());
     let bitIndex=0,up=true;
@@ -149,7 +148,7 @@ export function encodeQrCode(text){
   while(bits.length%8)bits.push(0);
   const data=[];for(let i=0;i<bits.length;i+=8){let value=0;for(let j=0;j<8;j++)value=(value<<1)|bits[i+j];data.push(value);}
   for(let pad=0;data.length<capacity;pad++)data.push(pad%2===0?0xec:0x11);
-  const row=QR_BLOCK_TABLE[version-1],blocks=[];
+  const row=QR_BLOCK_TABLE[version-1],blocks: Array<{ data: number[]; ec: number[] }> = [];
   const groups=[[row[2],row[3]],[row[4],row[5]]];
   let offset=0;
   for(const [count,length] of groups)for(let i=0;i<count;i++){const chunk=data.slice(offset,offset+length);offset+=length;blocks.push({data:chunk,ec:rsRemainder(chunk,row[1])});}
