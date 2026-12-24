@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fieldClass as field } from "../components/ui";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -33,6 +33,8 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [msg, setMsg] = useState("");
+  const msgRef = useRef(msg);
+  msgRef.current = msg;
   const [isError, setIsError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
@@ -52,13 +54,13 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
     setCaptchaKey(value => value + 1);
   }
 
-  function handleCaptchaToken(token: string) {
+  const handleCaptchaToken = useCallback((token: string) => {
     setCaptchaToken(token);
-    if (token && msg === "Selesaikan verifikasi keamanan terlebih dahulu.") {
+    if (token && msgRef.current === "Selesaikan verifikasi keamanan terlebih dahulu.") {
       setMsg("");
       setIsError(false);
     }
-  }
+  }, []);
 
   async function handleResendVerification() {
     const normalizedEmail = email.trim();
