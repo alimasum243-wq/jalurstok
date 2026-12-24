@@ -65,7 +65,8 @@ BEGIN
     FROM public.users AS u
    WHERE u.tenant_id = NEW.tenant_id
      AND u.is_active IS TRUE
-     AND u.role <> 'OWNER';
+     AND u.role <> 'OWNER'
+     AND (TG_OP = 'INSERT' OR u.id <> NEW.id);
 
   IF v_count >= v_limit THEN
     RAISE EXCEPTION 'QUOTA_EXCEEDED_STAFF:%', v_limit USING ERRCODE = 'P0001';
@@ -76,9 +77,3 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.enforce_staff_quota_v1() FROM PUBLIC, anon, authenticated;
-
-DROP TRIGGER IF EXISTS trg_users_enforce_quota ON public.users;
-CREATE TRIGGER trg_users_enforce_quota
-BEFORE INSERT OR UPDATE OF is_active, role, tenant_id ON public.users
-FOR EACH ROW
-EXECUTE FUNCTION public.enforce_staff_quota_v1();
