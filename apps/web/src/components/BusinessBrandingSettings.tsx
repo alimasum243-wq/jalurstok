@@ -6,15 +6,15 @@ import { detectQrisFromFile, isQrCameraScanSupported } from "../lib/qris-reader"
 import BarcodeScanner from "./BarcodeScanner";
 
 
-interface ApiResponse<T> { message?: string; data?: T; }
+interface ApiResponse<T> { message?: string; data?: T; }\ntype PaymentAccount = { id: string; type: "BANK" | "EWALLET"; provider: string; account_number: string; account_name: string; active: boolean };
 
-export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved }: {
+export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved, paymentAccounts, paymentNote, onPaymentInfoSaved }: {
   businessName: string;
   logoUrl: string | null;
   phone: string | null;
   address: string | null;
   qrisImageUrl: string | null;
-  qrisPayload: string | null;
+  qrisPayload: string | null;\n  paymentAccounts: PaymentAccount[];\n  paymentNote: string | null;\n  onPaymentInfoSaved: (value: { payment_accounts: PaymentAccount[]; payment_note: string | null }) => void;
   onQrisSaved: (qris: { qris_image_url: string | null; qris_payload: string | null }) => void;
   onNameSaved: (name: string) => void;
   onLogoSaved: (url: string | null) => void;
@@ -33,7 +33,7 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
   const [shopAddress, setShopAddress] = useState(address ?? "");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("");\n  const [accounts, setAccounts] = useState<PaymentAccount[]>(paymentAccounts);\n  const [paymentNoteText, setPaymentNoteText] = useState(paymentNote ?? "");\n  useEffect(() => setAccounts(paymentAccounts), [paymentAccounts]);\n  useEffect(() => setPaymentNoteText(paymentNote ?? ""), [paymentNote]);
 
   useEffect(() => setName(businessName), [businessName]);
   useEffect(() => setQrisText(qrisPayload ?? ""), [qrisPayload]);
@@ -43,6 +43,19 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
     if (!preview) return;
     return () => URL.revokeObjectURL(preview);
   }, [preview]);
+
+  async function savePaymentInfo() {
+    if (accounts.length > 10) { setMessage("Maksimal 10 rekening atau e-wallet."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const payload = { payment_accounts: accounts.map(account => ({ ...account, provider: account.provider.trim(), account_number: account.account_number.trim(), account_name: account.account_name.trim() })), payment_note: paymentNoteText.trim() || null };
+      const result = await apiFetch<ApiResponse<typeof payload>>("/api/business-profile/payment-info", { method: "PATCH", body: JSON.stringify(payload) });
+      if (!result.ok || !result.data.data) throw new Error(result.data.message || "Gagal menyimpan informasi pembayaran.");
+      onPaymentInfoSaved(result.data.data);
+      setMessage("Informasi pembayaran toko berhasil disimpan.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Gagal menyimpan informasi pembayaran."); }
+    finally { setBusy(false); }
+  }
 
   async function saveBusinessName() {
     const normalizedName = name.trim();
@@ -266,6 +279,19 @@ export default function BusinessBrandingSettings({ businessName, logoUrl, phone,
       {message && (message.includes("berhasil") || message.includes("tersimpan") ? <ActionFeedback title="Profil usaha tersimpan" description={message} onClose={()=>setMessage("")}/> : <p role="status" aria-live="polite" className="text-xs text-slate-600">{message}</p>)}
 
       <section className="space-y-3 border-t border-slate-100 pt-4"><div><h3 className="text-sm font-semibold text-slate-800">QRIS Toko (Pembayaran Non-Tunai)</h3><p className="mt-1 text-xs leading-5 text-slate-600">Unggah foto QRIS toko Anda — kode QRIS terbaca otomatis di Android Chrome, Edge, dan Chrome Desktop (kecuali Safari iOS & Firefox).</p></div><div className="flex flex-wrap items-center gap-3">{qrisPreview||qrisImageUrl?<img src={qrisPreview||qrisImageUrl||undefined} alt="Foto QRIS toko" referrerPolicy="no-referrer" className="max-h-48 max-w-full rounded-xl border border-slate-200 bg-white p-2 object-contain"/>:<div className="grid h-28 w-40 place-items-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">Belum ada foto QRIS</div>}<div className="flex flex-wrap gap-2"><input ref={qrisInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size<1||file.size>1024*1024){setMessage(file.size>1024*1024?"Ukuran foto QRIS maksimal 1 MB.":"Format foto QRIS harus PNG, JPG, atau WebP.");event.currentTarget.value="";return;}if(qrisPreview)URL.revokeObjectURL(qrisPreview);setQrisPreview(URL.createObjectURL(file));void uploadQris(file);}}/><button type="button" disabled={busy} onClick={()=>qrisInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Unggah foto QRIS</button><button type="button" disabled={busy} onClick={()=>{if(!isQrCameraScanSupported()){setQrisDetectionMessage("Browser belum mendukung pemindaian QR otomatis. Tempel teks QRIS secara manual.");return;}setQrisScanOpen(true);}} className="min-h-11 rounded-xl border border-[#102b5c] px-3 py-2 text-sm font-semibold text-[#102b5c] disabled:opacity-50">Scan QRIS via Kamera</button>{qrisImageUrl&&<button type="button" disabled={busy} onClick={()=>void removeQrisImage()} className="min-h-11 rounded-xl border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Hapus foto</button>}</div></div>{qrisDetectionMessage&&<p role="status" aria-live="polite" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">{qrisDetectionMessage}</p>}{qrisParsed?.valid&&<div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3"><p className="text-sm font-bold text-teal-950">✓ QRIS Dinamis siap dipakai di kasir</p><p className="text-sm text-slate-800">Merchant: <strong>{qrisParsed.merchantName||"Tidak tercantum"}</strong> · Kota: <strong>{qrisParsed.merchantCity||"Tidak tercantum"}</strong></p><p className="text-xs leading-5 text-slate-600">Nama & kota merchant mengikuti akun QRIS Anda (tidak harus sama persis dengan nama nota toko). Pastikan akun ini benar milik Anda.</p></div>}{showManualQrisInput&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Teks QRIS manual (EMVCo)</span><textarea rows={4} maxLength={1000} value={qrisText} disabled={busy} onChange={event=>setQrisText(event.target.value)} placeholder="000201..." className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono text-xs text-slate-900"/></label>}{qrisText.trim()&&!qrisParsed?.valid&&<p role="alert" className="text-xs text-rose-700">{qrisParsed?.error||"Payload QRIS tidak valid."}</p>}<div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!qrisParsed?.valid} onClick={()=>void saveQrisPayload(qrisText.trim())} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">Simpan QRIS</button>{qrisPayload&&<button type="button" disabled={busy} onClick={()=>{setQrisText("");void saveQrisPayload(null);}} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Hapus QRIS</button>}</div></section>
+      <section className="space-y-3 border-t border-slate-100 pt-4">
+        <div><h3 className="text-sm font-semibold text-slate-800">Rekening &amp; E-Wallet Toko (Untuk Tagihan Pelanggan)</h3><p className="text-xs text-slate-600">Informasi ini disertakan pada pengingat WhatsApp Buku Piutang. Maksimal 10 akun.</p></div>
+        {accounts.map((account,index)=><div key={account.id} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs font-semibold">Jenis<select className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={account.type} disabled={busy} onChange={e=>setAccounts(items=>items.map((item,i)=>i===index?{...item,type:e.target.value as PaymentAccount["type"]}:item))}><option value="BANK">Bank</option><option value="EWALLET">E-Wallet</option></select></label>
+          <label className="space-y-1 text-xs font-semibold">Provider<input required maxLength={50} className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={account.provider} disabled={busy} onChange={e=>setAccounts(items=>items.map((item,i)=>i===index?{...item,provider:e.target.value}:item))}/></label>
+          <label className="space-y-1 text-xs font-semibold">Nomor rekening / akun<input required minLength={3} maxLength={50} className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={account.account_number} disabled={busy} onChange={e=>setAccounts(items=>items.map((item,i)=>i===index?{...item,account_number:e.target.value}:item))}/></label>
+          <label className="space-y-1 text-xs font-semibold">Atas nama<input required maxLength={100} className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={account.account_name} disabled={busy} onChange={e=>setAccounts(items=>items.map((item,i)=>i===index?{...item,account_name:e.target.value}:item))}/></label>
+          <div className="flex items-center justify-between sm:col-span-2"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={account.active} disabled={busy} onChange={e=>setAccounts(items=>items.map((item,i)=>i===index?{...item,active:e.target.checked}:item))}/>Aktif</label><button type="button" disabled={busy} onClick={()=>setAccounts(items=>items.filter((_,i)=>i!==index))} className="text-sm font-semibold text-rose-700">Hapus</button></div>
+        </div>)}
+        <button type="button" disabled={busy||accounts.length>=10} onClick={()=>setAccounts(items=>[...items,{id:crypto.randomUUID(),type:"BANK",provider:"",account_number:"",account_name:"",active:true}])} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold disabled:opacity-50">+ Tambah rekening / e-wallet</button>
+        <label className="block space-y-1"><span className="text-sm font-semibold text-slate-800">Catatan pembayaran (opsional)</span><textarea rows={3} maxLength={500} value={paymentNoteText} disabled={busy} onChange={e=>setPaymentNoteText(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" placeholder="Contoh: Cantumkan nomor nota pada berita transfer."/></label>
+        <button type="button" disabled={busy} onClick={()=>void savePaymentInfo()} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?"Menyimpan...":"Simpan informasi pembayaran"}</button>
+      </section>
       <BarcodeScanner open={qrisScanOpen} onClose={()=>setQrisScanOpen(false)} formats={["qr_code"]} title="Scan QRIS via Kamera" hint="Arahkan kamera ke QRIS sampai seluruh kode terlihat." onDetected={value=>{const normalized=value.trim();const parsed=parseQris(normalized);if(normalized.startsWith("000201")&&parsed.valid){setQrisText(normalized);setQrisDetectionMessage("QRIS terbaca dari kamera — periksa nama toko di bawah lalu klik Simpan QRIS.");}else{setQrisDetectionMessage(parsed.error||"QR terbaca, tetapi bukan payload QRIS EMVCo yang valid. Scan QRIS yang benar atau tempel teks 000201... secara manual.");}}}/>
     </div>
   </details>;
