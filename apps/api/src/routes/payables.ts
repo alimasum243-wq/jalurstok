@@ -12,6 +12,8 @@ const payableSchema=z.object({supplier_id:uuid,purchase_id:uuid.nullable().optio
 const paymentSchema=z.object({amount:z.number().finite().positive().max(999999999999.99),payment_method:z.enum(["CASH","TRANSFER","QRIS"]),paid_at:z.string().datetime().optional(),notes:z.string().trim().max(500).nullable().optional()});
 function guard(c:any){const auth=c.get("auth");if(auth.user.role!=="OWNER")return c.json({success:false,message:"Hanya Pemilik yang dapat mengakses Buku Utang Supplier."},403);if(!["SALES_PRO","WHOLESALE"].includes(auth.subscription.plan_id)||auth.subscription.plan?.allow_stock_transfer!==true)return c.json({success:false,message:FEATURE_MESSAGE},403);return null;}
 function todayWib(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());}
+function safeSearch(value:string){return value.replace(/[%,()]/g," ").trim().slice(0,80);}
+function pageNumber(value:string|undefined,fallback:number,maximum:number){const parsed=Number(value);return Number.isInteger(parsed)&&parsed>=0?Math.min(parsed,maximum):fallback;}
 routes.use("*",async(c,next)=>{const denied=guard(c);if(denied)return denied;await next();});
 routes.get("/suppliers",async c=>{
  const {user}=c.get("auth");const admin=createAdminClient(c.env);
@@ -26,13 +28,15 @@ routes.get("/suppliers",async c=>{
 routes.get("/",async c=>{
  const {user}=c.get("auth"),admin=createAdminClient(c.env),today=todayWib();
  const status=c.req.query("status"),supplierId=c.req.query("supplier_id"),overdue=c.req.query("overdue")==="true";
- let query=admin.from("supplier_payables").select("id,supplier_id,purchase_id,reference_label,total_amount,paid_amount,due_date,status,notes,created_at,updated_at,supplier:suppliers(id,name,phone)").eq("tenant_id",user.tenant_id).order("created_at",{ascending:false}).limit(200);
+ const search=safeSearch(c.req.query("q")??""),limit=pageNumber(c.req.query("limit"),50,100)||50,offset=pageNumber(c.req.query("offset"),0,1_000_000);
+ let query=admin.from("supplier_payables").select("id,supplier_id,purchase_id,reference_label,total_amount,paid_amount,due_date,status,notes,created_at,updated_at,supplier:suppliers(id,name,phone)").eq("tenant_id",user.tenant_id).order("created_at",{ascending:false}).range(offset,offset+limit);
  if(status&&["UNPAID","PARTIAL","PAID","VOID"].includes(status))query=query.eq("status",status);
  if(supplierId){const valid=uuid.safeParse(supplierId);if(!valid.success)return c.json({success:false,message:"Filter pemasok tidak valid."},400);query=query.eq("supplier_id",valid.data);}
  if(overdue)query=query.in("status",["UNPAID","PARTIAL"]).lt("due_date",today);
+ if(search){const {data:matched,error:matchError}=await admin.from("suppliers").select("id").eq("tenant_id",user.tenant_id).or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%");if(matchError)return c.json({success:false,message:"Gagal mencari pemasok."},500);const ids=(matched??[]).map(row=>row.id);const clauses=["reference_label.ilike.%"+search+"%"];if(ids.length)clauses.push("supplier_id.in.("+ids.join(",")+")");query=query.or(clauses.join(","));}
  const [{data,error},{data:summary,error:summaryError}]=await Promise.all([query,admin.rpc("supplier_payables_summary_v1",{p_tenant_id:user.tenant_id,p_today:today})]);
  if(error||summaryError)return c.json({success:false,message:"Gagal memuat buku utang."},500);
- return c.json({success:true,data:data??[],summary});
+ const rows=data??[];return c.json({success:true,data:rows.slice(0,limit),summary,pagination:{limit,offset,has_more:rows.length>limit}});
 });
 routes.post("/",async c=>{
  const {user}=c.get("auth"),admin=createAdminClient(c.env),parsed=payableSchema.safeParse(await c.req.json().catch(()=>null));
