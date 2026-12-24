@@ -50,20 +50,25 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
     try {
       const params = new URLSearchParams({ q: search, status: status==="OVERDUE"?"":status, overdue:String(status==="OVERDUE"), limit: "50", offset: "0" });
       const peopleParams = new URLSearchParams({ q: customerSearch, limit: "50", offset: "0" });
-      const eligibleParams = new URLSearchParams({ q: eligibleSearch, limit: "50", offset: "0" });
-      const [ledger,people,eligible]=await Promise.all([
+      const [ledger,people]=await Promise.all([
         apiFetch<{data:Receivable[];summary:Summary;pagination?:Pagination}>("/api/receivables?"+params),
-        apiFetch<{data:Customer[];pagination?:Pagination}>("/api/receivables/customers?"+peopleParams),
-        apiFetch<{data:EligibleTransaction[];pagination?:Pagination}>("/api/receivables/eligible-transactions?"+eligibleParams)
+        apiFetch<{data:Customer[];pagination?:Pagination}>("/api/receivables/customers?"+peopleParams)
       ]);
-      if(!ledger.ok||!people.ok||!eligible.ok)throw new Error("Gagal memuat data buku piutang.");
+      if(!ledger.ok||!people.ok)throw new Error("Gagal memuat data buku piutang.");
       setRows(ledger.data.data??[]);setSummary(ledger.data.summary??{total_outstanding:0,overdue_count:0,unpaid_count:0});
-      setCustomers(people.data.data??[]);setEligibleTransactions(eligible.data.data??[]);
+      setCustomers(people.data.data??[]);
       setLedgerOffset(0);setLedgerHasMore(!!ledger.data.pagination?.has_more);
-      setCustomerOffset(0);setCustomerHasMore(!!people.data.pagination?.has_more);
-      setEligibleOffset(0);setEligibleHasMore(!!eligible.data.pagination?.has_more);setMessage("");
+      setCustomerOffset(0);setCustomerHasMore(!!people.data.pagination?.has_more);setMessage("");
     } catch(error) {setMessage(error instanceof Error?error.message:"Koneksi gagal.");}
     finally {setLoading(false);}
+  }
+  async function loadEligible() {
+    const eligibleParams = new URLSearchParams({ q: eligibleSearch, limit: "50", offset: "0" });
+    const result = await apiFetch<{data:EligibleTransaction[];pagination?:Pagination;message?:string}>("/api/receivables/eligible-transactions?"+eligibleParams);
+    if(!result.ok){setMessage(result.data.message??"Gagal memuat nota POS yang belum tertaut.");return;}
+    setEligibleTransactions(result.data.data??[]);
+    setEligibleOffset(0);
+    setEligibleHasMore(!!result.data.pagination?.has_more);
   }
   async function loadMore(kind:"ledger"|"customers"|"eligible") {
     const current = kind==="ledger"?ledgerOffset:kind==="customers"?customerOffset:eligibleOffset;
@@ -76,7 +81,8 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
     else if(kind==="customers"){setCustomers(v=>[...v,...result.data.data]);setCustomerOffset(current+50);setCustomerHasMore(!!result.data.pagination?.has_more);}
     else{setEligibleTransactions(v=>[...v,...result.data.data]);setEligibleOffset(current+50);setEligibleHasMore(!!result.data.pagination?.has_more);}
   }
-  useEffect(()=>{const timer=window.setTimeout(()=>void load(),300);return()=>window.clearTimeout(timer);},[search,status,customerSearch,eligibleSearch]);
+  useEffect(()=>{const timer=window.setTimeout(()=>void load(),300);return()=>window.clearTimeout(timer);},[search,status,customerSearch]);
+  useEffect(()=>{const timer=window.setTimeout(()=>void loadEligible(),300);return()=>window.clearTimeout(timer);},[eligibleSearch]);
   const filtered=rows;
   async function saveCustomer(event:React.FormEvent) {
     event.preventDefault();if(readOnly||busy)return;setBusy(true);setMessage("");
