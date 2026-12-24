@@ -145,7 +145,7 @@ inventoryRoutes.get("/stock-at-date", async c => {
   const rawDate = c.req.query("date");
   const rawLocationId = c.req.query("location_id");
   if (!rawDate || !z.string().date().safeParse(rawDate).success) {
-    return c.json({ success: false, message: "Tanggal harus berformat YYYY-MM-DD dan valid." }, 400);
+    return c.json({ success: false, message: "Tanggal tidak valid. Gunakan format YYYY-MM-DD, contoh 2026-12-24 untuk 24 Desember 2026." }, 400);
   }
   if (rawLocationId && !z.string().uuid().safeParse(rawLocationId).success) {
     return c.json({ success: false, message: "Filter lokasi tidak valid." }, 400);
@@ -167,6 +167,14 @@ inventoryRoutes.get("/stock-at-date", async c => {
     return c.json({ success: false, message: "Gagal memuat posisi stok historis." }, 500);
   }
 
+  const asOfDate = new Date(`${rawDate}T00:00:00+07:00`);
+  const asOfDateLabel = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta"
+  }).format(asOfDate);
+
   const salesLocationsEnabled = subscription.plan?.allow_stock_transfer === true;
   const visibleData = data.filter((row: { location_id: string; location_type: string }) =>
     (salesLocationsEnabled || row.location_type !== "SALES_AGENT") &&
@@ -175,7 +183,12 @@ inventoryRoutes.get("/stock-at-date", async c => {
   return c.json({
     success: true,
     data: visibleData,
-    meta: { as_of_date: rawDate, valuation_basis: "current_avco_estimate" }
+    meta: {
+      as_of_date: rawDate,
+      as_of_date_label: asOfDateLabel,
+      timezone: "Asia/Jakarta",
+      valuation_basis: "current_avco_estimate"
+    }
   });
 });
 
