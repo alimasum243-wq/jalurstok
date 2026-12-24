@@ -11,4 +11,4 @@ export function validateHeldOrderPayload(input){
  return{ok:true,data:{location_id:input.location_id,items_json:items,...normalized}};
 }
 export function canWriteHeldOrderLocation(role,assigned,requested){if(role==="OWNER")return true;if(["CASHIER","SALES","WAREHOUSE_ADMIN"].includes(role))return Boolean(assigned&&requested===assigned);return false;}
-export function resolveHeldOrderReadLocation(role,assigned,requested){if(role==="CASHIER"||role==="SALES")return assigned||null;if(role==="WAREHOUSE_ADMIN"&&!assigned)return null;return requested||assigned||null;}
+export function resolveHeldOrderReadLocation(role,assigned,requested){if(role==="OWNER")return requested||assigned||null;if(["CASHIER","SALES","WAREHOUSE_ADMIN"].includes(role))return assigned||null;return null;}
