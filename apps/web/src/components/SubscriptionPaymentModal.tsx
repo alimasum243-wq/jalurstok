@@ -159,15 +159,17 @@ export default function SubscriptionPaymentModal({
 
         {tab !== "QRIS" && accounts.length > 0 && <div className="space-y-2">
           {accounts.map(account => <article key={account.id} className={"rounded-xl border p-3 " + (selectedAccountId === account.id ? "border-[#0D9488] bg-emerald-50/50" : "border-slate-200 bg-white")}>
-            <label className="flex cursor-pointer items-start gap-2">
-              <input type="radio" name="subscription-payment-account" checked={selectedAccount?.id === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-[#0D9488]"/>
-              <span className="min-w-0 flex-1">
-                <b className="block text-sm text-slate-900">{account.provider}</b>
-                <span className="mt-1 block break-all text-sm font-semibold tabular-nums text-slate-700">{account.account_number}</span>
-                <span className="block text-xs text-slate-500">Atas nama {account.account_name}</span>
-              </span>
+            <div className="flex items-start gap-2">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+                <input type="radio" name="subscription-payment-account" checked={selectedAccount?.id === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-[#0D9488]"/>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-sm text-slate-900">{account.provider}</b>
+                  <span className="mt-1 block break-all text-sm font-semibold tabular-nums text-slate-700">{account.account_number}</span>
+                  <span className="block text-xs text-slate-500">Atas nama {account.account_name}</span>
+                </span>
+              </label>
               <button type="button" onClick={() => void copyAccount(account)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700"><Copy size={13}/>{copiedId === account.id ? "Tersalin" : "Salin Nomor"}</button>
-            </label>
+            </div>
             {copiedId === account.id && <p role="status" className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check size={13}/> Nomor berhasil disalin.</p>}
           </article>)}
         </div>}
