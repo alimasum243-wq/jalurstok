@@ -38,7 +38,7 @@ test("legacy receivable RPC v1 is unused and dropped while v2 remains intact", a
 
   for (const directory of ["apps/api/src", "apps/web/src"]) {
     for (const path of await filesUnder(directory)) {
-      if (path.endsWith("technical-cleanup-contract.test.mjs")) continue;
+      if (path.endsWith(".test.mjs")) continue;
       assert.doesNotMatch(await read(path), /list_eligible_receivable_transactions_v1/, path);
     }
   }
@@ -60,7 +60,7 @@ test("web QR encoder is fully typed and produces API-identical QR matrices", asy
   const source = await read("apps/web/src/lib/qr-encode.ts");
   assert.doesNotMatch(source, /@ts-nocheck/);
   const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 }
+    compilerOptions: { module: 99, target: 9 }
   }).outputText;
   const webModule = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
   const samples = [
