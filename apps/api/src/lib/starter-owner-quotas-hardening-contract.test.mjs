@@ -7,7 +7,7 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = filePath => readFile(path.join(root, filePath), "utf8");
 
-test("Starter Owner opens profile by default and locks staff creation", async () => {
+test("Starter permits one cashier while preserving zero-staff plans and locked roles", async () => {
   const [team, app, dashboard] = await Promise.all([
     read("apps/web/src/components/TeamLocationsView.tsx"),
     read("apps/web/src/App.tsx"),
@@ -43,7 +43,7 @@ test("Superadmin platform table queries use schema-verified explicit columns", a
   for (const column of [
     "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_by,created_at,updated_at",
     "id,title,body,severity,is_active,starts_at,ends_at,created_by,created_at,updated_at",
-    "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,updated_by,updated_at"
+    "id,brand_name,support_whatsapp,default_trial_days,maintenance_notice,allow_public_signup,payment_accounts,payment_qris_payload,payment_note,updated_by,updated_at"
   ]) assert.ok(columns.includes(column), "missing explicit projection: " + column);
   for (const name of ["PLATFORM_BILLING_RECORDS_WRITE_COLUMNS", "PLATFORM_ANNOUNCEMENTS_COLUMNS", "PLATFORM_SETTINGS_COLUMNS"]) {
     assert.ok(source.includes(name), "superadmin must use " + name);
@@ -68,4 +68,10 @@ test("auth context quota migration preserves service-role-only RPC and safe opti
   assert.match(sql, /pg_catalog\.to_jsonb\(p\)->>'max_products'/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.get_auth_context_v1\(UUID\) FROM PUBLIC, anon, authenticated/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.get_auth_context_v1\(UUID\) TO service_role/);
+  const starter = await read("supabase/migrations/20261224100000_starter_one_cashier.sql");
+  assert.match(starter, /SET max_staff = 1,[\s\S]*?allow_stock_transfer = false[\s\S]*?WHERE id = 'STARTER'/);
+  assert.match(starter, /v_plan_id = 'STARTER' AND NEW\.role <> 'CASHIER'/);
+  assert.match(starter, /pg_catalog\.pg_advisory_xact_lock/);
+  assert.match(starter, /REVOKE ALL ON FUNCTION public\.enforce_staff_quota_v1\(\) FROM PUBLIC, anon, authenticated/);
+  assert.doesNotMatch(starter, /DROP TRIGGER|CREATE TRIGGER/);
 });
