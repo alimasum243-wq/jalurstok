@@ -13,20 +13,24 @@ test("Starter Owner opens profile by default and locks staff creation", async ()
     read("apps/web/src/App.tsx"),
     read("apps/web/src/components/OwnerDashboard.tsx")
   ]);
-  assert.match(team, /starterSoloMode\s*=\s*!salesFeaturesEnabled\s*\|\|\s*maxStaff\s*===\s*0/);
+  assert.match(team, /const isStarterPlan\s*=\s*subscriptionPlan\s*===\s*["']STARTER["']/);
+  assert.match(team, /const noStaffAllowed\s*=\s*maxStaff\s*===\s*0/);
   assert.match(team, /useState<"team"\|"locations"\|"profile">\(\(\)=>starterSoloMode\s*\?\s*"profile"\s*:\s*"team"\)/);
-  assert.match(team, /Paket Starter dirancang untuk usaha yang dikelola langsung oleh Owner/);
+  assert.match(team, /Paket ini belum mengizinkan akun karyawan/);
   assert.match(team, /const locationTypeHelp = salesFeaturesEnabled \? "Gudang = penyimpanan utama · Toko = tempat kasir · Stok Sales = stok yang dibawa tim Sales\."/);
   assert.match(team, /openWhatsAppRenewal\(/);
-  assert.match(team, /starterSoloMode\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp/);
+  assert.match(team, /noStaffAllowed\s*\?\s*<section[\s\S]*?Upgrade via WhatsApp/);
   assert.match(team, /salesFeaturesEnabled&&<option value="SALES_AGENT">Stok Sales<\/option>/);
   assert.match(team, /maxWarehouses/);
   assert.match(team, /maxSalesOrStores/);
+  assert.match(team, /Kasir Aktif/);
+  assert.match(team, /disabled=\{isStarterPlan\}/);
+  assert.match(team, /onOpenSubscriptionPayment/);
   assert.match(app, /max_staff\?: number \| null/);
   assert.match(app, /max_warehouses\?: number \| null/);
   assert.match(app, /max_sales_or_stores\?: number \| null/);
   assert.match(dashboard, /showSalesFeatures\?"Karyawan":"Identitas Usaha"/);
-  assert.match(dashboard, /showSalesFeatures\?"Tim":"Profil & Logo"/);
+  assert.match(dashboard, /subscriptionPlan==="STARTER"\?"Kasir & Profil":showSalesFeatures\?"Tim":"Profil & Logo"/);
   assert.ok(dashboard.includes("Katalog: {totalActiveProducts}"));
 });
 
