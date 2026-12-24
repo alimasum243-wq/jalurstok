@@ -41,6 +41,7 @@ function todayWib(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 }
 function safeSearch(value: string) { return value.replace(/[%,()]/g, " ").trim().slice(0, 80); }
+function pageNumber(value: string | undefined, fallback: number, maximum: number) { const parsed = Number(value); return Number.isInteger(parsed) && parsed >= 0 ? Math.min(parsed, maximum) : fallback; }
 
 routes.get("/customers-lite", async (c) => {
   const { user, subscription } = c.get("auth");
@@ -67,13 +68,15 @@ routes.use("*", async (c, next) => {
 
 routes.get("/eligible-transactions", async (c) => {
   const { user } = c.get("auth");
-  const admin = createAdminClient(c.env);
-  const { data, error } = await admin.rpc("list_eligible_receivable_transactions_v1", {
-    p_tenant_id: user.tenant_id,
-    p_limit: 200
+  const limit = pageNumber(c.req.query("limit"), 50, 200) || 50;
+  const offset = pageNumber(c.req.query("offset"), 0, 1_000_000);
+  const search = safeSearch(c.req.query("q") ?? "");
+  const { data, error } = await createAdminClient(c.env).rpc("list_eligible_receivable_transactions_v2", {
+    p_tenant_id: user.tenant_id, p_search: search || null, p_limit: limit + 1, p_offset: offset
   });
   if (error) return c.json({ success: false, message: "Gagal memuat nota POS yang belum tertaut." }, 500);
-  return c.json({ success: true, data: data ?? [] });
+  const rows = data ?? [];
+  return c.json({ success: true, data: rows.slice(0, limit), pagination: { limit, offset, has_more: rows.length > limit } });
 });
 
 routes.get("/customers", async (c) => {
@@ -81,13 +84,17 @@ routes.get("/customers", async (c) => {
   const admin = createAdminClient(c.env);
   const search = safeSearch(c.req.query("q") ?? "");
   const activeOnly = c.req.query("active_only") === "true";
+  const limit = pageNumber(c.req.query("limit"), 50, 100) || 50;
+  const offset = pageNumber(c.req.query("offset"), 0, 1_000_000);
   let query = admin.from("customers").select("id,name,phone,address,notes,is_active,created_at,updated_at")
-    .eq("tenant_id", user.tenant_id).order("name", { ascending: true }).limit(100);
+    .eq("tenant_id", user.tenant_id).order("name", { ascending: true }).range(offset, offset + limit);
   if (activeOnly) query = query.eq("is_active", true);
   if (search) query = query.or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%");
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat pelanggan." }, 500);
-  const ids = (data ?? []).map(row => row.id);
+  const pageRows = (data ?? []).slice(0, limit);
+  const hasMore = (data ?? []).length > limit;
+  const ids = pageRows.map(row => row.id);
   const { data: debts, error: debtError } = ids.length
     ? await admin.from("customer_receivables").select("customer_id,total_amount,paid_amount,status")
       .eq("tenant_id", user.tenant_id).in("customer_id", ids).in("status", ["UNPAID","PARTIAL"])
@@ -95,7 +102,7 @@ routes.get("/customers", async (c) => {
   if (debtError) return c.json({ success: false, message: "Gagal memuat saldo piutang pelanggan." }, 500);
   const totals = new Map<string, number>();
   for (const debt of debts ?? []) totals.set(debt.customer_id, (totals.get(debt.customer_id) ?? 0) + Number(debt.total_amount) - Number(debt.paid_amount));
-  return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, outstanding_amount: totals.get(row.id) ?? 0 })) });
+  return c.json({ success: true, data: pageRows.map(row => ({ ...row, outstanding_amount: totals.get(row.id) ?? 0 })), pagination: { limit, offset, has_more: hasMore } });
 });
 
 routes.post("/customers", async (c) => {
@@ -131,10 +138,13 @@ routes.get("/", async (c) => {
   const status = c.req.query("status");
   const customerId = c.req.query("customer_id");
   const overdue = c.req.query("overdue") === "true";
+  const search = safeSearch(c.req.query("q") ?? "");
+  const limit = pageNumber(c.req.query("limit"), 50, 100) || 50;
+  const offset = pageNumber(c.req.query("offset"), 0, 1_000_000);
   const today = todayWib();
   let query = admin.from("customer_receivables")
     .select("id,customer_id,transaction_id,reference_label,total_amount,paid_amount,due_date,status,notes,created_at,updated_at,customer:customers(id,name,phone)")
-    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(200);
+    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).range(offset, offset + limit);
   if (status && ["UNPAID","PARTIAL","PAID","VOID"].includes(status)) query = query.eq("status", status);
   if (customerId) {
     const valid = uuidSchema.safeParse(customerId);
@@ -142,12 +152,22 @@ routes.get("/", async (c) => {
     query = query.eq("customer_id", valid.data);
   }
   if (overdue) query = query.in("status", ["UNPAID","PARTIAL"]).lt("due_date", today);
+  if (search) {
+    const { data: matched, error: matchError } = await admin.from("customers").select("id")
+      .eq("tenant_id", user.tenant_id).or("name.ilike.%"+search+"%,phone.ilike.%"+search+"%");
+    if (matchError) return c.json({ success: false, message: "Gagal mencari pelanggan." }, 500);
+    const ids = (matched ?? []).map(row => row.id);
+    const clauses = ["reference_label.ilike.%"+search+"%"];
+    if (ids.length) clauses.push("customer_id.in.("+ids.join(",")+")");
+    query = query.or(clauses.join(","));
+  }
   const [{ data, error }, { data: summary, error: summaryError }] = await Promise.all([
     query,
     admin.rpc("customer_receivables_summary_v1", { p_tenant_id: user.tenant_id, p_today: today })
   ]);
   if (error || summaryError) return c.json({ success: false, message: "Gagal memuat buku piutang." }, 500);
-  return c.json({ success: true, data: data ?? [], summary });
+  const rows = data ?? [];
+  return c.json({ success: true, data: rows.slice(0, limit), summary, pagination: { limit, offset, has_more: rows.length > limit } });
 });
 
 routes.post("/", async (c) => {
@@ -161,11 +181,12 @@ routes.post("/", async (c) => {
   if (!customer) return c.json({ success: false, message: "Pelanggan tidak ditemukan." }, 404);
   let linkedTransaction: { id: string; invoice_number: string; total_amount: number | string; voided_at: string | null } | null = null;
   if (parsed.data.transaction_id) {
-    const { data: tx, error: txError } = await admin.from("transactions").select("id,invoice_number,total_amount,voided_at")
+    const { data: tx, error: txError } = await admin.from("transactions").select("id,invoice_number,total_amount,voided_at,payment_method")
       .eq("tenant_id", user.tenant_id).eq("id", parsed.data.transaction_id).maybeSingle();
     if (txError) return c.json({ success: false, message: "Gagal memeriksa nota transaksi." }, 500);
     if (!tx) return c.json({ success: false, message: "Nota transaksi tidak ditemukan." }, 404);
     if (tx.voided_at) return c.json({ success: false, message: "Nota yang sudah dibatalkan tidak dapat dijadikan piutang." }, 400);
+    if (tx.payment_method !== "CREDIT") return c.json({ success: false, message: "Hanya nota penjualan Kredit / Kasbon yang dapat ditautkan ke Buku Piutang. Gunakan pencatatan piutang manual untuk tagihan di luar nota kredit." }, 400);
     linkedTransaction = tx;
   }
   const { data, error } = await admin.from("customer_receivables").insert({
