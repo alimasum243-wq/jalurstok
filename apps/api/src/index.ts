@@ -15,6 +15,7 @@ import userRoutes from "./routes/users";
 import businessProfileRoutes from "./routes/business-profile";
 import operationsRoutes from "./routes/operations";
 import purchaseRoutes from "./routes/purchases";
+import receivablesRoutes from "./routes/receivables";
 import type { Bindings, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -140,6 +141,7 @@ app.route("/api/superadmin", superRoutes);
 app.route("/api/support", supportRoutes);
 app.route("/api/operations", operationsRoutes);
 app.route("/api/purchases", purchaseRoutes);
+app.route("/api/receivables", receivablesRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError(async (err, c) => {

@@ -1,0 +1,148 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch } from "../lib/api";
+import { buildWhatsAppContactUrl } from "../lib/whatsapp";
+import { Button, Card, Field, Input, Modal, Select, Textarea } from "./ui";
+
+type Customer = { id:string; name:string; phone:string|null; address:string|null; notes:string|null; is_active:boolean; outstanding_amount:number };
+type Receivable = { id:string; customer_id:string; reference_label:string; total_amount:number; paid_amount:number; due_date:string|null; status:"UNPAID"|"PARTIAL"|"PAID"|"VOID"; notes:string|null; customer?:{id:string;name:string;phone:string|null}|null };
+type Payment = { id:string; amount:number; payment_method:string; paid_at:string; notes:string|null };
+type Summary = { total_outstanding:number; overdue_count:number; unpaid_count:number };
+const money=(value:number)=>"Rp"+Number(value||0).toLocaleString("id-ID");
+const date=(value:string|null)=>value?new Date(value+"T00:00:00").toLocaleDateString("id-ID"):"Tanpa jatuh tempo";
+const key=()=>crypto.randomUUID();
+const todayWib=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());
+const emptyCustomer={name:"",phone:"",address:"",notes:""};
+export default function ReceivablesView({businessName,readOnly=false}:{businessName:string;readOnly?:boolean}) {
+  const [section,setSection]=useState<"ledger"|"customers">("ledger");
+  const [rows,setRows]=useState<Receivable[]>([]);
+  const [customers,setCustomers]=useState<Customer[]>([]);
+  const [summary,setSummary]=useState<Summary>({total_outstanding:0,overdue_count:0,unpaid_count:0});
+  const [status,setStatus]=useState("ALL");
+  const [search,setSearch]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [customerModal,setCustomerModal]=useState(false);
+  const [editingCustomer,setEditingCustomer]=useState<Customer|null>(null);
+  const [customerForm,setCustomerForm]=useState(emptyCustomer);
+  const [receivableModal,setReceivableModal]=useState(false);
+  const [receivableForm,setReceivableForm]=useState({customer_id:"",reference_label:"",total_amount:"",due_date:"",notes:""});
+  const [paymentTarget,setPaymentTarget]=useState<Receivable|null>(null);
+  const [paymentAmount,setPaymentAmount]=useState("");
+  const [paymentMethod,setPaymentMethod]=useState<"CASH"|"TRANSFER"|"QRIS">("CASH");
+  const [historyTarget,setHistoryTarget]=useState<Receivable|null>(null);
+  const [history,setHistory]=useState<Payment[]>([]);
+  const [voidTarget,setVoidTarget]=useState<Receivable|null>(null);
+  const [confirmCustomer,setConfirmCustomer]=useState<Customer|null>(null);
+  const paymentKeyRef=useRef<{signature:string;key:string}|null>(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [ledger,people]=await Promise.all([
+        apiFetch<{data:Receivable[];summary:Summary}>("/api/receivables"),
+        apiFetch<{data:Customer[]}>("/api/receivables/customers")
+      ]);
+      if(!ledger.ok||!people.ok)throw new Error("Gagal memuat data buku piutang.");
+      setRows(ledger.data.data??[]);setSummary(ledger.data.summary??{total_outstanding:0,overdue_count:0,unpaid_count:0});
+      setCustomers(people.data.data??[]);setMessage("");
+    } catch(error) {setMessage(error instanceof Error?error.message:"Koneksi gagal.");}
+    finally {setLoading(false);}
+  }
+  useEffect(()=>{void load();},[]);
+  const filtered=useMemo(()=>{
+    const today=todayWib();
+    return rows.filter(row=>{
+      const matchesSearch=(row.reference_label+" "+(row.customer?.name??"")).toLocaleLowerCase("id-ID").includes(search.toLocaleLowerCase("id-ID"));
+      const matchesStatus=status==="ALL"||(status==="OVERDUE"?["UNPAID","PARTIAL"].includes(row.status)&&!!row.due_date&&row.due_date<today:row.status===status);
+      return matchesSearch&&matchesStatus;
+    });
+  },[rows,search,status]);
+  async function saveCustomer(event:React.FormEvent) {
+    event.preventDefault();if(readOnly||busy)return;setBusy(true);setMessage("");
+    try {
+      const result=await apiFetch<{message?:string}>("/api/receivables/customers"+(editingCustomer?"/"+editingCustomer.id:""),{
+        method:editingCustomer?"PATCH":"POST",body:JSON.stringify({...customerForm,is_active:editingCustomer?.is_active??true})
+      });
+      if(!result.ok)throw new Error(result.data.message??"Pelanggan gagal disimpan.");
+      setCustomerModal(false);setEditingCustomer(null);setCustomerForm(emptyCustomer);await load();
+    }catch(error){setMessage(error instanceof Error?error.message:"Pelanggan gagal disimpan.");}finally{setBusy(false);}
+  }
+  async function saveReceivable(event:React.FormEvent) {
+    event.preventDefault();if(readOnly||busy)return;setBusy(true);setMessage("");
+    try {
+      const result=await apiFetch<{message?:string}>("/api/receivables",{method:"POST",body:JSON.stringify({
+        customer_id:receivableForm.customer_id,reference_label:receivableForm.reference_label,total_amount:Number(receivableForm.total_amount),
+        due_date:receivableForm.due_date||null,notes:receivableForm.notes||null
+      })});
+      if(!result.ok)throw new Error(result.data.message??"Piutang gagal dicatat.");
+      setReceivableModal(false);setReceivableForm({customer_id:"",reference_label:"",total_amount:"",due_date:"",notes:""});await load();
+    }catch(error){setMessage(error instanceof Error?error.message:"Piutang gagal dicatat.");}finally{setBusy(false);}
+  }
+  async function recordPayment(full=false) {
+    if(!paymentTarget||readOnly||busy)return;
+    const remaining=Number(paymentTarget.total_amount)-Number(paymentTarget.paid_amount);
+    const amount=full?remaining:Number(paymentAmount);
+    if(!(amount>0)||amount>remaining){setMessage("Nominal pembayaran harus lebih dari nol dan tidak melebihi sisa piutang.");return;}
+    setBusy(true);setMessage("");
+    try {
+      const signature=[paymentTarget.id,amount,paymentMethod].join(":");
+      const idempotencyKey=paymentKeyRef.current?.signature===signature?paymentKeyRef.current.key:key();
+      paymentKeyRef.current={signature,key:idempotencyKey};
+      const result=await apiFetch<{message?:string}>(`/api/receivables/${paymentTarget.id}/payments`,{
+        method:"POST",headers:{"Idempotency-Key":idempotencyKey},body:JSON.stringify({amount,payment_method:paymentMethod})
+      });
+      if(!result.ok)throw new Error(result.data.message??"Pembayaran gagal dicatat.");
+      paymentKeyRef.current=null;setPaymentTarget(null);setPaymentAmount("");await load();
+    }catch(error){setMessage(error instanceof Error?error.message:"Pembayaran gagal dicatat.");}finally{setBusy(false);}
+  }
+  async function showHistory(row:Receivable) {
+    setHistoryTarget(row);setHistory([]);
+    const result=await apiFetch<{data:Payment[];message?:string}>(`/api/receivables/${row.id}/payments`);
+    if(result.ok)setHistory(result.data.data??[]);else setMessage(result.data.message??"Histori gagal dimuat.");
+  }
+  async function voidReceivable() {
+    if(!voidTarget||readOnly||busy)return;setBusy(true);
+    try {
+      const result=await apiFetch<{message?:string}>(`/api/receivables/${voidTarget.id}/void`,{method:"POST",body:"{}"});
+      if(!result.ok)throw new Error(result.data.message??"Piutang gagal dibatalkan.");
+      setVoidTarget(null);await load();
+    }catch(error){setMessage(error instanceof Error?error.message:"Piutang gagal dibatalkan.");}finally{setBusy(false);}
+  }
+  async function toggleCustomer(customer:Customer) {
+    if(readOnly||busy)return;setBusy(true);
+    try {
+      const result=await apiFetch<{message?:string}>(`/api/receivables/customers/${customer.id}`,{method:"PATCH",body:JSON.stringify({is_active:!customer.is_active})});
+      if(!result.ok)throw new Error(result.data.message??"Status pelanggan gagal diubah.");
+      await load();
+    }catch(error){setMessage(error instanceof Error?error.message:"Status pelanggan gagal diubah.");}finally{setBusy(false);setConfirmCustomer(null);}
+  }
+  function openEdit(customer:Customer) {
+    setEditingCustomer(customer);setCustomerForm({name:customer.name,phone:customer.phone??"",address:customer.address??"",notes:customer.notes??""});setCustomerModal(true);
+  }
+  const statusLabel=(value:string)=>({UNPAID:"Belum Lunas",PARTIAL:"Sebagian",PAID:"Lunas",VOID:"Dibatalkan"} as Record<string,string>)[value]??value;
+  return <section className="space-y-4">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-teal-700">Penjualan kredit</p><h1 className="text-2xl font-bold text-slate-950">Buku Piutang</h1><p className="text-sm text-slate-600">Kelola pelanggan, tagihan, cicilan, dan histori pelunasan.</p></div><Button variant="secondary" onClick={()=>void load()}>Muat Ulang</Button></header>
+    <div className="grid grid-cols-2 gap-3"><Card className="p-3 sm:p-4"><p className="text-xs leading-5 text-slate-500">Total Piutang Belum Lunas</p><p className="mt-2 break-words text-lg font-bold tabular-nums text-slate-950 sm:text-2xl">{money(summary.total_outstanding)}</p></Card><Card className="p-3 sm:p-4"><p className="text-xs leading-5 text-slate-500">Lewat Jatuh Tempo</p><p className="mt-2 text-lg font-bold tabular-nums text-rose-700 sm:text-2xl">{summary.overdue_count} tagihan</p></Card></div>
+    <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-2"><Button className="flex-1" variant={section==="ledger"?"primary":"secondary"} onClick={()=>setSection("ledger")}>Buku Piutang</Button><Button className="flex-1" variant={section==="customers"?"primary":"secondary"} onClick={()=>setSection("customers")}>Pelanggan</Button></div>
+    {message&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{message}</p>}
+    {section==="ledger"&&<div className="space-y-3">
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto]"><Field label="Cari pelanggan atau referensi"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nama pelanggan / no nota"/></Field><Button disabled={readOnly} onClick={()=>setReceivableModal(true)}>+ Catat Piutang</Button></div>
+      <Field label="Filter status"><Select value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">Semua</option><option value="UNPAID">Belum Lunas</option><option value="PARTIAL">Sebagian</option><option value="PAID">Lunas</option><option value="OVERDUE">Jatuh Tempo</option></Select></Field>
+      {loading?<p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">Memuat piutang...</p>:filtered.map(row=>{
+        const remaining=Number(row.total_amount)-Number(row.paid_amount);const overdue=!!row.due_date&&row.due_date<todayWib()&&["UNPAID","PARTIAL"].includes(row.status);
+        const message=[`Halo ${row.customer?.name??"Pelanggan"}, pengingat tagihan dari ${businessName}.`,`Referensi: ${row.reference_label}`,`Sisa tagihan: ${money(remaining)}`,`Jatuh tempo: ${date(row.due_date)}`].join("\n");
+        const wa=buildWhatsAppContactUrl(row.customer?.phone,message);
+        return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{paymentKeyRef.current=null;setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
+      })}
+      {!loading&&!filtered.length&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Belum ada piutang sesuai filter.</p>}
+    </div>}
+    {section==="customers"&&<div className="space-y-3"><div className="flex justify-end"><Button disabled={readOnly} onClick={()=>{setEditingCustomer(null);setCustomerForm(emptyCustomer);setCustomerModal(true);}}>+ Tambah Pelanggan</Button></div>{customers.map(customer=><Card key={customer.id} className="flex flex-wrap items-start justify-between gap-3 p-4"><div className="min-w-0"><h3 className="font-bold">{customer.name}</h3><p className="text-xs text-slate-500">{customer.phone??"No. WA belum diisi"}</p><p className="mt-1 text-sm font-semibold">{money(customer.outstanding_amount)} <span className="text-xs font-normal text-slate-500">sisa piutang aktif</span></p><p className="text-xs text-slate-500">{customer.is_active?"Aktif":"Nonaktif"}</p></div><div className="flex gap-2"><Button variant="secondary" disabled={readOnly} onClick={()=>openEdit(customer)}>Edit</Button><Button variant="secondary" disabled={readOnly} onClick={()=>setConfirmCustomer(customer)}>{customer.is_active?"Nonaktifkan":"Aktifkan"}</Button></div></Card>)}</div>}
+    <Modal open={customerModal} onClose={()=>setCustomerModal(false)} title={editingCustomer?"Edit Pelanggan":"Tambah Pelanggan"}><form onSubmit={saveCustomer} className="space-y-3"><Field label="Nama pelanggan"><Input required maxLength={120} value={customerForm.name} onChange={e=>setCustomerForm(v=>({...v,name:e.target.value}))}/></Field><Field label="No. WhatsApp"><Input maxLength={30} value={customerForm.phone} onChange={e=>setCustomerForm(v=>({...v,phone:e.target.value}))}/></Field><Field label="Alamat"><Textarea maxLength={300} value={customerForm.address} onChange={e=>setCustomerForm(v=>({...v,address:e.target.value}))}/></Field><Field label="Catatan"><Textarea maxLength={500} value={customerForm.notes} onChange={e=>setCustomerForm(v=>({...v,notes:e.target.value}))}/></Field><div className="flex gap-2"><Button type="submit" disabled={busy||readOnly}>Simpan</Button><Button type="button" variant="secondary" onClick={()=>setCustomerModal(false)}>Batal</Button></div></form></Modal>
+    <Modal open={receivableModal} onClose={()=>setReceivableModal(false)} title="Catat Piutang"><form onSubmit={saveReceivable} className="space-y-3"><Field label="Pelanggan"><Select required value={receivableForm.customer_id} onChange={e=>setReceivableForm(v=>({...v,customer_id:e.target.value}))}><option value="">Pilih pelanggan</option>{customers.filter(c=>c.is_active).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field><Field label="Referensi / No. nota"><Input required maxLength={120} value={receivableForm.reference_label} onChange={e=>setReceivableForm(v=>({...v,reference_label:e.target.value}))}/></Field><Field label="Total nominal (Rp)"><Input required type="number" min="0.01" step="0.01" value={receivableForm.total_amount} onChange={e=>setReceivableForm(v=>({...v,total_amount:e.target.value}))}/></Field><Field label="Jatuh tempo"><Input type="date" value={receivableForm.due_date} onChange={e=>setReceivableForm(v=>({...v,due_date:e.target.value}))}/></Field><Field label="Catatan"><Textarea maxLength={500} value={receivableForm.notes} onChange={e=>setReceivableForm(v=>({...v,notes:e.target.value}))}/></Field><div className="flex gap-2"><Button type="submit" disabled={busy||readOnly}>Simpan Piutang</Button><Button type="button" variant="secondary" onClick={()=>setReceivableModal(false)}>Batal</Button></div></form></Modal>
+    <Modal open={!!paymentTarget} onClose={()=>setPaymentTarget(null)} title="Catat Pembayaran"><div className="space-y-3"><p className="text-sm text-slate-600">Sisa tagihan {money(paymentTarget?Number(paymentTarget.total_amount)-Number(paymentTarget.paid_amount):0)}.</p><Field label="Nominal pembayaran"><Input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></Field><Field label="Metode pembayaran"><Select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as typeof paymentMethod)}><option value="CASH">Tunai</option><option value="TRANSFER">Transfer</option><option value="QRIS">QRIS</option></Select></Field><div className="flex flex-wrap gap-2"><Button disabled={busy||readOnly} onClick={()=>void recordPayment(false)}>Simpan Cicilan</Button><Button variant="accent" disabled={busy||readOnly} onClick={()=>void recordPayment(true)}>Lunasi Penuh</Button></div></div></Modal>
+    <Modal open={!!historyTarget} onClose={()=>setHistoryTarget(null)} title="Histori Pelunasan"><div className="space-y-2">{history.map(item=><div key={item.id} className="rounded-xl border border-slate-200 p-3"><div className="flex justify-between gap-2"><b>{money(Number(item.amount))}</b><span className="text-xs text-slate-500">{new Date(item.paid_at).toLocaleString("id-ID")}</span></div><p className="text-xs text-slate-600">{item.payment_method==="CASH"?"Tunai":item.payment_method==="TRANSFER"?"Transfer":"QRIS"} · {item.notes??"—"}</p></div>)}{!history.length&&<p className="text-sm text-slate-500">Belum ada pembayaran.</p>}</div></Modal>
+    <Modal open={!!voidTarget} onClose={()=>setVoidTarget(null)} title="Batalkan Piutang"><div className="space-y-3"><p className="text-sm text-slate-700">Batalkan piutang <b>{voidTarget?.reference_label}</b>? Tindakan ini hanya tersedia sebelum pembayaran pertama.</p><div className="flex gap-2"><Button variant="danger" disabled={busy||readOnly} onClick={()=>void voidReceivable()}>Konfirmasi Batalkan</Button><Button variant="secondary" onClick={()=>setVoidTarget(null)}>Kembali</Button></div></div></Modal>
+    <Modal open={!!confirmCustomer} onClose={()=>setConfirmCustomer(null)} title="Ubah Status Pelanggan"><div className="space-y-3"><p className="text-sm">Ubah status pelanggan <b>{confirmCustomer?.name}</b>?</p><div className="flex gap-2"><Button disabled={busy||readOnly} onClick={()=>confirmCustomer&&void toggleCustomer(confirmCustomer)}>Konfirmasi</Button><Button variant="secondary" onClick={()=>setConfirmCustomer(null)}>Batal</Button></div></div></Modal>
+  </section>;
+}
