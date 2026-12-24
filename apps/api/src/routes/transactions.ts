@@ -169,7 +169,7 @@ txRoutes.post("/:id/void", async (c) => {
 txRoutes.get("/", async (c) => {
   const { user } = c.get("auth");
   const admin = createAdminClient(c.env);
-  const rawSearch = (c.req.query("q") ?? "").replace(/[^\\p{L}\\p{N}\\s+@#/-]/gu, " ").trim().slice(0, 80);
+  const rawSearch = (c.req.query("q") ?? "").replace(/[^\p{L}\p{N}\s+@#/-]/gu, " ").trim().slice(0, 80);
   const rawLimit = Number(c.req.query("limit") ?? 50), rawOffset = Number(c.req.query("offset") ?? 0);
   const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
   const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 1_000_000) : 0;
