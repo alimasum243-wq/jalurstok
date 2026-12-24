@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
@@ -35,6 +36,43 @@ function previousObjectPath(url: string | null, tenantId: string, kind: "logo" |
     return null;
   }
 }
+
+
+const paymentAccountSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  type: z.enum(["BANK", "EWALLET"]),
+  provider: z.string().trim().min(1).max(50),
+  account_number: z.string().trim().min(3).max(50),
+  account_name: z.string().trim().min(1).max(100),
+  active: z.boolean()
+}).strict();
+const paymentInfoSchema = z.object({
+  payment_accounts: z.array(paymentAccountSchema).max(10),
+  payment_note: z.string().trim().max(500).nullable()
+}).strict();
+
+routes.patch("/payment-info", async (c) => {
+  const { user } = c.get("auth");
+  if (user.role !== "OWNER") return c.json({ success: false, message: "Hanya pemilik usaha yang dapat mengubah informasi pembayaran." }, 403);
+  const parsed = paymentInfoSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, message: "Data rekening dan catatan pembayaran tidak valid." }, 400);
+  const ids = parsed.data.payment_accounts.map(account => account.id);
+  if (new Set(ids).size !== ids.length) return c.json({ success: false, message: "ID rekening tidak boleh duplikat." }, 400);
+  const paymentNote = parsed.data.payment_note?.trim() || null;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.from("tenants").update({
+    payment_accounts: parsed.data.payment_accounts, payment_note: paymentNote
+  }).eq("id", user.tenant_id).select("payment_accounts,payment_note").maybeSingle();
+  if (error) return c.json({ success: false, message: "Gagal menyimpan informasi pembayaran toko." }, 500);
+  if (!data) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
+  const audited = await writeTenantAuditLog(c.env, {
+    tenantId: user.tenant_id, actorUserId: user.id, action: "BUSINESS_PAYMENT_INFO_UPDATED",
+    entityType: "tenant", entityId: user.tenant_id, summary: "Informasi pembayaran toko diperbarui.",
+    metadata: { payment_account_count: parsed.data.payment_accounts.length, payment_note_updated: true }
+  });
+  if (!audited) return c.json({ success: false, message: "Informasi pembayaran tersimpan, tetapi audit gagal dicatat. Hubungi administrator." }, 503);
+  return c.json({ success: true, data: { payment_accounts: data.payment_accounts, payment_note: data.payment_note } });
+});
 
 routes.patch("/name", async (c) => {
   const { user } = c.get("auth");

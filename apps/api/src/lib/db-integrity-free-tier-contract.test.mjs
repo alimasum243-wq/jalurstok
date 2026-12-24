@@ -82,12 +82,12 @@ test("operational log cleanup has a seven-day minimum and deletes only completed
   assert.match(sql, /'deleted_error_events'/);
 });
 
-test("business profile name, logo, contact and QRIS mutations all write tenant audit events", async () => {
+test("business profile name, logo, contact, QRIS and payment info mutations all write tenant audit events", async () => {
   const route = await read("apps/api/src/routes/business-profile.ts");
-  for (const action of ["BUSINESS_NAME_UPDATED", "BUSINESS_LOGO_UPDATED", "BUSINESS_LOGO_DELETED", "BUSINESS_CONTACT_UPDATED", "BUSINESS_QRIS_IMAGE_UPDATED", "BUSINESS_QRIS_IMAGE_DELETED", "BUSINESS_QRIS_PAYLOAD_UPDATED"]) {
+  for (const action of ["BUSINESS_NAME_UPDATED", "BUSINESS_LOGO_UPDATED", "BUSINESS_LOGO_DELETED", "BUSINESS_CONTACT_UPDATED", "BUSINESS_QRIS_IMAGE_UPDATED", "BUSINESS_QRIS_IMAGE_DELETED", "BUSINESS_QRIS_PAYLOAD_UPDATED", "BUSINESS_PAYMENT_INFO_UPDATED"]) {
     assert.ok(route.includes(action), action + " audit event must be present");
   }
-  assert.equal((route.match(/writeTenantAuditLog\(c\.env/g) ?? []).length, 7);
+  assert.equal((route.match(/writeTenantAuditLog\(c\.env/g) ?? []).length, 8);
 });
 
 test("Superadmin tenant listing supports bounded limit and offset pagination", async () => {
