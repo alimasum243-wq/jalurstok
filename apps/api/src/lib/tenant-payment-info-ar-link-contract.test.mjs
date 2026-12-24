@@ -28,6 +28,19 @@ test("payment info endpoint is owner-only, strict and audited", () => {
   assert.match(api, /BUSINESS_PAYMENT_INFO_UPDATED/);
 });
 
+test("receivables eligible POS notes exclude voided and already-linked transactions through RPC", () => {
+  const sql = read("supabase/migrations/20261224153000_eligible_receivable_transactions_rpc.sql");
+  assert.match(sql, /t\\.voided_at IS NULL/i);
+  assert.match(sql, /NOT EXISTS\\s*\\([\\s\\S]*customer_receivables/i);
+  assert.match(sql, /list_eligible_receivable_transactions_v1/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION[\\s\\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION[\\s\\S]*TO service_role/i);
+  const api = read("apps/api/src/routes/receivables.ts");
+  assert.match(api, /admin\\.rpc\\("list_eligible_receivable_transactions_v1"/);
+  assert.match(api, /select\\("id,invoice_number,total_amount,voided_at"\\)/);
+  assert.match(api, /if \\(tx\\.voided_at\\) return c\\.json\\(\\{ success: false, message: "Nota yang sudah dibatalkan tidak dapat dijadikan piutang\\." \\}, 400\\)/);
+});
+
 test("receivables link POS notes safely and report unique conflicts", () => {
   const api = read("apps/api/src/routes/receivables.ts");
   assert.match(api, /routes\.get\("\/eligible-transactions"/);
