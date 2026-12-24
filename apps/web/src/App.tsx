@@ -378,19 +378,19 @@ export default function App() {
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
       {id:"TX" as const,label:"Riwayat",icon:History},
       {id:"RECON" as const,label:"Tutup Kasir",icon:Receipt},
-      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
+      ...(teamActivitiesEnabled ? [{ id: "ACT" as const, label: "Aktivitas", icon: ClipboardList }] : [])
     ]:[]),
     ...(!isOwner&&role==="SALES"?[
       {id:"POS" as const,label:"Penjualan",icon:ShoppingCart},
       ...(salesFeaturesEnabled?[{id:"OPS" as const,label:"Setoran",icon:ClipboardList}]:[]),
       {id:"TX" as const,label:"Riwayat",icon:History},
-      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
+      ...(teamActivitiesEnabled ? [{ id: "ACT" as const, label: "Aktivitas", icon: ClipboardList }] : [])
     ]:[]),
     ...(!isOwner&&role==="WAREHOUSE_ADMIN"?[
       {id:"WH" as const,label:"Gudang",icon:Warehouse},
       {id:"WOPS" as const,label:"Operasional",icon:Package},
       {id:"TX" as const,label:"Riwayat",icon:History},
-      {id:"ACT" as const,label:"Aktivitas",icon:ClipboardList}
+      ...(teamActivitiesEnabled ? [{ id: "ACT" as const, label: "Aktivitas", icon: ClipboardList }] : [])
     ]:[])
   ];
   return <div className="min-h-[100svh] bg-[var(--color-js-canvas)] pb-24 md:pb-6">{platformBanner}
