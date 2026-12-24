@@ -36,8 +36,8 @@ test("receivables eligible POS notes exclude voided and already-linked transacti
   assert.match(sql, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO service_role/i);
   const api = read("apps/api/src/routes/receivables.ts");
-  assert.match(api, /admin\.rpc\("list_eligible_receivable_transactions_v1"/);
-  assert.match(api, /select\("id,invoice_number,total_amount,voided_at"\)/);
+  assert.match(api, /\.rpc\("list_eligible_receivable_transactions_v2"/);
+  assert.match(api, /select\("id,invoice_number,total_amount,voided_at,payment_method"\)/);
   assert.match(api, /if \(tx\.voided_at\) return c\.json\(\{ success: false, message: "Nota yang sudah dibatalkan tidak dapat dijadikan piutang\." \}, 400\)/);
 });
 

@@ -111,6 +111,14 @@ routes.get("/owner/summary", async (c) => {
     return c.json({ success: false, message: "Gagal memuat laporan keuangan." }, 500);
   }
   const summary = data as Record<string, unknown>;
+  try {
+    const { data: cashFlow, error: cashFlowError } = await createAdminClient(c.env).rpc("owner_cash_flow_summary_v1", {
+      p_tenant_id: user.tenant_id, p_start: start, p_end: end
+    });
+    summary.cash_flow = cashFlowError ? null : cashFlow;
+  } catch {
+    summary.cash_flow = null;
+  }
   if (c.req.query("include_stock_counts") !== "false") {
     try {
     const admin = createAdminClient(c.env);
