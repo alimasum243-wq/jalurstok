@@ -4,6 +4,10 @@ export function openWhatsAppRenewal(params: {
   plan: string;
   status: string;
   remainingDays: number | null;
+  supportWhatsapp?: string | null;
+  billingCycle?: "MONTHLY" | "YEARLY";
+  amount?: number;
+  paymentMethod?: string;
 }) {
   const remaining = params.remainingDays == null
     ? "belum diketahui"
@@ -17,10 +21,14 @@ export function openWhatsAppRenewal(params: {
     "Paket saat ini: " + params.plan,
     "Status langganan: " + params.status,
     "Sisa masa aktif: " + remaining,
+    ...(params.billingCycle ? ["Siklus pembayaran: " + (params.billingCycle === "YEARLY" ? "Tahunan" : "Bulanan")] : []),
+    ...(params.amount != null ? ["Nominal: Rp" + params.amount.toLocaleString("id-ID")] : []),
+    ...(params.paymentMethod ? ["Metode pembayaran: " + params.paymentMethod] : []),
     "",
     "Mohon informasi pembayaran dan bantuan aktivasi/perpanjangan."
   ].join("\n");
-  window.open("https://wa.me/6285777792792?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+  const url = buildWhatsAppContactUrl(params.supportWhatsapp ?? "6285777792792", message);
+  if (url) window.open(url, "_blank", "noopener,noreferrer");
 }
 
 export function normalizeIndonesiaWhatsApp(phone?: string | null): string | null {
