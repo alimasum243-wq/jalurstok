@@ -57,13 +57,29 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
   read("apps/api/src/routes/users.ts"),
   read("apps/api/src/routes/products.ts"),
   read("apps/web/src/components/TeamLocationsView.tsx"),
-  read("supabase/migrations/20261222150000_plan_staff_product_limits.sql")
+  read("supabase/migrations/20261222150000_plan_staff_product_limits.sql"),
+  read("supabase/migrations/20261224110000_platform_payment_methods.sql"),
+  read("apps/web/src/components/SubscriptionPaymentModal.tsx")
  ]);
  assert.doesNotMatch(settings,/JSON\.stringify\(\{\.\.\.value/);
  for(const field of ["brand_name","support_whatsapp","default_trial_days","maintenance_notice","allow_public_signup","payment_accounts","payment_qris_payload","payment_note"])assert.ok(settings.includes(field));
  assert.match(index,/max_staff,max_products/);
  assert.match(index,/payment_accounts:[\s\S]*?filter\(\(account:[\s\S]*?active !== false\)/);
  assert.match(index,/payment_qris_payload/);assert.match(index,/payment_note/);
+ assert.match(paymentMigration,/ADD COLUMN IF NOT EXISTS payment_accounts jsonb NOT NULL DEFAULT '\[\]'::jsonb/);
+ assert.match(paymentMigration,/ADD COLUMN IF NOT EXISTS payment_qris_payload text/);
+ assert.match(paymentMigration,/ADD COLUMN IF NOT EXISTS payment_note text/);
+ assert.match(paymentMigration,/jsonb_array_length\(payment_accounts\) <= 10/);
+ assert.match(paymentMigration,/payment_qris_payload LIKE '000201%'/);
+ assert.match(paymentMigration,/char_length\(payment_note\) <= 500/);
+ assert.match(paymentMigration,/\) NOT VALID;/);
+ assert.doesNotMatch(paymentMigration,/ENABLE ROW LEVEL SECURITY|CREATE POLICY|DROP POLICY/);
+ assert.match(paymentModal,/\/api\/public\/plans/);
+ assert.match(paymentModal,/\/api\/public\/platform-meta/);
+ assert.match(paymentModal,/Salin Nomor/);
+ assert.match(paymentModal,/Tersalin/);
+ assert.match(paymentModal,/Konfirmasi Sudah Bayar via WhatsApp/);
+ assert.match(paymentModal,/buildWhatsAppContactUrl/);
  assert.match(superadmin,/payment_accounts: z\.array\([\s\S]*?\.max\(10\)/);
  assert.match(superadmin,/payment_qris_payload: z\.string\(\)\.trim\(\)\.max\(1000\)/);
  assert.match(superadmin,/payment_note: z\.string\(\)\.trim\(\)\.max\(500\)/);
