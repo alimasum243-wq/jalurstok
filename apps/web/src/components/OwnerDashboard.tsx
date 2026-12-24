@@ -234,6 +234,17 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
 
 
 
+    {summary?.cash_flow&&<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Arus Kas Operasional Sederhana">
+      <div className="mb-3"><h2 className="text-sm font-bold text-slate-900">Arus Kas Operasional Sederhana</h2><p className="text-xs text-slate-500">{periodLabel}</p></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-800">Penjualan Lunas</p><p className="mt-1 break-words text-base font-bold tabular-nums text-emerald-950">{money(summary.cash_flow.sales_cash_in)}</p></div>
+        <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs text-rose-800">Beban Operasional</p><p className="mt-1 break-words text-base font-bold tabular-nums text-rose-950">{money(summary.cash_flow.operating_expenses_out)}</p></div>
+        {showSalesFeatures&&<div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-800">Cicilan Piutang Masuk</p><p className="mt-1 break-words text-base font-bold tabular-nums text-emerald-950">{money(summary.cash_flow.receivable_payments_in)}</p></div>}
+        {showSalesFeatures&&<div className="rounded-xl bg-rose-50 p-3"><p className="text-xs text-rose-800">Pembayaran Utang Supplier</p><p className="mt-1 break-words text-base font-bold tabular-nums text-rose-950">{money(summary.cash_flow.payable_payments_out)}</p></div>}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><span className="text-sm font-semibold text-slate-700">Selisih Arus Kas</span><strong className={`text-lg font-bold tabular-nums ${summary.cash_flow.net_cash_flow>=0?"text-emerald-700":"text-rose-700"}`}>{money(summary.cash_flow.net_cash_flow)}</strong></div>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Belum termasuk pembelian stok tunai langsung (di luar Buku Utang), modal, pajak, dan penyusutan.</p>
+    </section>}
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">
       {([["today","Hari Ini"],["7d","7 Hari"],["month","Bulan Ini"],["custom","Custom"]] as [RangePreset,string][]).map(([value,label]) => <button key={value} type="button" onClick={() => choosePreset(value)} aria-pressed={preset===value} className={"min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold " + (preset===value ? "border-[#102b5c] bg-[#102b5c] text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>)}
     </div>
