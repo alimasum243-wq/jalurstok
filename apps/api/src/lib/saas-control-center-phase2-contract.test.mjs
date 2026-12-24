@@ -50,7 +50,7 @@ test("phase 2B frontend panels connect to platform API endpoints",async()=>{
 });
 
 test("plan entitlements, safe settings patch, and billing extension contracts are present",async()=>{
- const [settings,index,superadmin,users,products,teamView,quotaMigration]=await Promise.all([
+ const [settings,index,superadmin,users,products,teamView,quotaMigration,paymentMigration,paymentModal]=await Promise.all([
   read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
   read("apps/api/src/index.ts"),
   read("apps/api/src/routes/superadmin.ts"),
