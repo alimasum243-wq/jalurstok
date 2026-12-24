@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {canWriteHeldOrderLocation,isUuid,resolveHeldOrderReadLocation,validateHeldOrderPayload} from "./held-orders-validation.mjs";
+const loc="123e4567-e89b-42d3-a456-426614174000",prod="123e4567-e89b-42d3-b456-426614174001";
+const valid={location_id:loc,items_json:[{product_id:prod,qty:1.5}],customer_name:"Pembeli",customer_phone:"08123456789",notes:"Ambil sore"};
+test("validates UUID and bounded positive decimal quantity",()=>{assert.equal(isUuid(loc),true);assert.equal(validateHeldOrderPayload(valid).ok,true);});
+test("rejects empty, excessive, invalid-product, and non-positive item payloads",()=>{for(const items_json of [[],Array.from({length:101},()=>({product_id:prod,qty:1})),[{product_id:"invalid",qty:1}],[{product_id:prod,qty:0}],[{product_id:prod,qty:Infinity}]])assert.equal(validateHeldOrderPayload({...valid,items_json}).ok,false);});
+test("rejects invalid location and excessive optional text",()=>{assert.equal(validateHeldOrderPayload({...valid,location_id:"bad"}).ok,false);assert.equal(validateHeldOrderPayload({...valid,notes:"x".repeat(501)}).ok,false);});
+test("CASHIER and SALES stay within assigned location",()=>{assert.equal(canWriteHeldOrderLocation("CASHIER",loc,loc),true);assert.equal(canWriteHeldOrderLocation("SALES",loc,loc),true);assert.equal(canWriteHeldOrderLocation("CASHIER",loc,prod),false);assert.equal(resolveHeldOrderReadLocation("SALES",loc,prod),loc);assert.equal(resolveHeldOrderReadLocation("CASHIER",null,loc),null);});
+test("WAREHOUSE_ADMIN is restricted to its assigned location for read and write",()=>{assert.equal(canWriteHeldOrderLocation("WAREHOUSE_ADMIN",loc,loc),true);assert.equal(canWriteHeldOrderLocation("WAREHOUSE_ADMIN",loc,prod),false);assert.equal(canWriteHeldOrderLocation("WAREHOUSE_ADMIN",null,loc),false);assert.equal(resolveHeldOrderReadLocation("WAREHOUSE_ADMIN",loc,prod),loc);assert.equal(resolveHeldOrderReadLocation("WAREHOUSE_ADMIN",loc,null),loc);assert.equal(resolveHeldOrderReadLocation("WAREHOUSE_ADMIN",null,loc),null);});
+test("OWNER may select any tenant location",()=>{assert.equal(canWriteHeldOrderLocation("OWNER",null,prod),true);assert.equal(resolveHeldOrderReadLocation("OWNER",null,loc),loc);});

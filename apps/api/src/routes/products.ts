@@ -25,7 +25,8 @@ const productFields = {
   wholesale_min_qty: z.number().int().min(1).max(1_000_000).optional().nullable(),
   min_stock: z.number().int().min(0).max(2147483647).default(0),
   reorder_qty: z.number().int().min(1).max(2147483647).optional().nullable(),
-  is_active: z.boolean().default(true)
+  is_active: z.boolean().default(true),
+  is_pinned: z.boolean().optional()
 };
 const validateWholesalePair = (value: { wholesale_price?: number | null; wholesale_min_qty?: number | null }, context: z.RefinementCtx) => {
   const hasPriceField = Object.prototype.hasOwnProperty.call(value, "wholesale_price");
@@ -102,7 +103,7 @@ productRoutes.get("/", async (c) => {
     .from("products")
     .select(PRODUCT_SELECT_COLUMNS)
     .eq("tenant_id", user.tenant_id)
-    .order("name");
+    .order("is_pinned", { ascending: false }).order("name");
   if (!includeInactive) query = query.eq("is_active", true);
 
   if (c.req.query("page") !== undefined) {

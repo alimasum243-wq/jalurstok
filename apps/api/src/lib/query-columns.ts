@@ -1,5 +1,5 @@
 export const PRODUCT_SELECT_COLUMNS =
-  "id,tenant_id,sku,barcode,brand,name,oem_code,compatible_models,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,created_at";
+  "id,tenant_id,sku,barcode,brand,name,oem_code,compatible_models,base_unit,purchase_unit,conversion_rate,cost_price,retail_price,wholesale_price,wholesale_min_qty,min_stock,reorder_qty,is_active,is_pinned,created_at";
 
 export const PLATFORM_BILLING_RECORDS_LIST_COLUMNS =
   "id,tenant_id,plan_id,billing_cycle,amount,status,payment_method,reference_note,period_start,period_end,paid_at,created_at,updated_at,tenants(business_name),subscription_plans(name)";
