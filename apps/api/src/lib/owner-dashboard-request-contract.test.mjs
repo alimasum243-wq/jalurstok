@@ -39,6 +39,6 @@ test("Owner navigation preserves all tab identifiers and moves analytics/audit i
 });
 test("transaction list uses explicit fields for receipt and return frontend",async()=>{
  const route=await read("apps/api/src/routes/transactions.ts");
- assert.match(route,/\.select\("id,location_id,user_id,invoice_number,customer_name,customer_phone,total_amount,payment_method,created_at,verification_token,cash_received,change_amount,voided_at,void_reason,voided_by,transaction_items\(id,transaction_id,product_id,cost_price_snapshot,selling_price,qty,subtotal\),customer_returns\(id,transaction_id,reason,settlement_type,total_refund,created_at,customer_return_items\(id,return_id,transaction_item_id,product_id,qty,selling_price_snapshot,cost_price_snapshot,refund_subtotal,item_condition\)\)"/);
+ assert.match(route,/\.select\("id,location_id,user_id,invoice_number,customer_name,customer_phone,total_amount,payment_method,created_at,verification_token,cash_received,change_amount,voided_at,void_reason,voided_by,transaction_items\(id,product_id,selling_price,qty,subtotal\),customer_returns\(id,reason,settlement_type,total_refund,created_at,customer_return_items\(transaction_item_id,qty,refund_subtotal\)\)"\)/);
  assert.doesNotMatch(route,/\.select\("\*, transaction_items\(\*\)/);
 });
