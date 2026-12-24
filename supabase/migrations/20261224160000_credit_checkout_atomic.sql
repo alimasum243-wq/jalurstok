@@ -245,6 +245,7 @@ DECLARE
   v_verification_token UUID;
   v_existing_due_date DATE;
   v_existing_payment_method TEXT;
+  v_existing_payment_method TEXT;
 BEGIN
   IF p_tenant_id IS NULL OR p_location_id IS NULL OR p_user_id IS NULL
     OR p_customer_id IS NULL OR p_items IS NULL
@@ -291,8 +292,8 @@ BEGIN
       pg_catalog.hashtextextended(p_tenant_id::TEXT || ':' || p_offline_sync_id, 0)
     );
 
-    SELECT t.id, t.invoice_number, t.total_amount, t.verification_token, r.id, r.due_date
-      INTO v_tx_id, v_invoice_number, v_total_amount, v_verification_token, v_receivable_id, v_existing_due_date
+    SELECT t.id, t.invoice_number, t.total_amount, t.verification_token, t.payment_method, r.id, r.due_date
+      INTO v_tx_id, v_invoice_number, v_total_amount, v_verification_token, v_existing_payment_method, v_receivable_id, v_existing_due_date
     FROM public.transactions AS t
     LEFT JOIN public.customer_receivables AS r
       ON r.transaction_id = t.id
@@ -303,13 +304,16 @@ BEGIN
     LIMIT 1;
 
     IF v_tx_id IS NOT NULL THEN
+      IF v_existing_payment_method <> 'CREDIT' OR v_receivable_id IS NULL THEN
+        RAISE EXCEPTION 'ID sinkronisasi sudah digunakan oleh transaksi lain.';
+      END IF;
       RETURN pg_catalog.jsonb_build_object(
         'payment_method', 'CREDIT',
         'receivable_id', v_receivable_id,
         'transaction_id', v_tx_id,
         'invoice_number', v_invoice_number,
         'total_amount', v_total_amount,
-        'due_date', p_due_date,
+        'due_date', v_existing_due_date,
         'verification_token', v_verification_token,
         'duplicate', TRUE
       );
