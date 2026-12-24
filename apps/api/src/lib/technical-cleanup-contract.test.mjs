@@ -68,7 +68,9 @@ test("web QR encoder is fully typed and produces API-identical QR matrices", asy
     .replaceAll(": number", "")
     .replaceAll(": boolean", "")
     .replaceAll(": string", "")
-    .replaceAll(": void", "");
+    .replaceAll(": void", "")
+    .replace("(line[])", "(line)")
+    .replace("blocks: Array<{ data; ec }> = []", "blocks = [];");
   const webModule = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
   const samples = [
     "00020101021152040000",
