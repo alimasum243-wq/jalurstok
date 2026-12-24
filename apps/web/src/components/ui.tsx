@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 export const fieldClass = "w-full min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60";
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "secondary" | "danger" | "ghost" }) { const variants = { primary: "bg-[#102b5c] text-white hover:bg-[#183c78]", accent: "bg-[#0D9488] text-white hover:bg-teal-700", secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50", danger: "bg-rose-600 text-white hover:bg-rose-700", ghost: "bg-transparent text-slate-700 hover:bg-slate-100" }; return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`} />; }
@@ -23,4 +23,82 @@ export function SkeletonBlock({className=""}:{className?:string}) {
 }
 export function EmptyState({title,description,action,className=""}:{title:string;description?:string;action?:ReactNode;className?:string}) {
   return <div className={`rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center ${className}`}><h3 className="text-sm font-bold text-slate-800">{title}</h3>{description&&<p className="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-500">{description}</p>}{action&&<div className="mt-4 flex justify-center">{action}</div>}</div>;
+}
+
+
+export type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
+export function Badge({ children, tone = "neutral", className = "" }: { children: ReactNode; tone?: BadgeTone; className?: string }) {
+  const tones: Record<BadgeTone, string> = {
+    neutral: "bg-slate-100 text-slate-700",
+    brand: "bg-[#102b5c]/10 text-[#102b5c]",
+    success: "bg-emerald-50 text-emerald-700",
+    warning: "bg-amber-50 text-amber-800",
+    danger: "bg-rose-50 text-rose-700",
+    info: "bg-sky-50 text-sky-700",
+  };
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-4 ${tones[tone]} ${className}`}>{children}</span>;
+}
+
+export function StatCard({ label, value, badge, hint, onClick, className = "" }: { label: ReactNode; value: ReactNode; badge?: ReactNode; hint?: ReactNode; onClick?: () => void; className?: string }) {
+  const content = <><div className="flex min-w-0 items-start justify-between gap-2"><p className="text-xs font-medium text-slate-500">{label}</p>{badge && <div className="shrink-0">{badge}</div>}</div><p className="mt-2 break-words text-[clamp(1.25rem,6cqw,1.85rem)] font-semibold tracking-tight tabular-nums text-slate-950">{value}</p>{hint && <div className="mt-2 text-xs leading-5 text-slate-500">{hint}</div>}</>;
+  const classes = `@container min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`;
+  return onClick ? <button type="button" onClick={onClick} className={`${classes} w-full transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30`}>{content}</button> : <section className={classes}>{content}</section>;
+}
+
+export interface FilterChip { key: string; label: string; onRemove: () => void; }
+export function FilterToolbar({ search, filters, activeChips = [], onReset, hasActiveFilters = false }: { search?: ReactNode; filters?: ReactNode; activeChips?: FilterChip[]; onReset?: () => void; hasActiveFilters?: boolean }) {
+  const showReset = activeChips.length > 0 || Boolean(onReset && hasActiveFilters);
+  return <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-4">
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.2fr)_minmax(0,2fr)]">{search && <div className="min-w-0">{search}</div>}{filters && <div className="grid min-w-0 gap-3 sm:grid-cols-2">{filters}</div>}</div>
+    {(showReset || activeChips.length > 0) && <div className="flex flex-wrap items-center gap-2">{activeChips.map(chip => <button key={chip.key} type="button" onClick={chip.onRemove} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100">{chip.label}<span aria-hidden="true">×</span></button>)}{showReset && <button type="button" onClick={onReset ?? (() => activeChips.forEach(chip => chip.onRemove()))} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#102b5c] underline-offset-2 hover:underline">Reset semua</button>}</div>}
+  </section>;
+}
+
+export interface DataTableColumn<T> {
+  key: string;
+  label: string;
+  align?: "left" | "center" | "right";
+  sortValue?: (row: T) => string | number | null | undefined;
+  render: (row: T) => ReactNode;
+  hideable?: boolean;
+  defaultHidden?: boolean;
+}
+export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.", pageSizeOptions = [10, 15, 30], defaultPageSize = 15, renderMobileCard, defaultSort, loading = false }: {
+  rows: T[];
+  columns: DataTableColumn<T>[];
+  rowKey: (row: T) => string;
+  empty?: ReactNode;
+  pageSizeOptions?: number[];
+  defaultPageSize?: number;
+  renderMobileCard?: (row: T) => ReactNode;
+  defaultSort?: { key: string; direction?: "asc" | "desc" };
+  loading?: boolean;
+}) {
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(defaultSort ? { key: defaultSort.key, direction: defaultSort.direction ?? "asc" } : null);
+  const [hidden, setHidden] = useState<string[]>(() => columns.filter(column => column.hideable && column.defaultHidden).map(column => column.key));
+  const sortedRows = useMemo(() => {
+    if (!sort) return rows;
+    const column = columns.find(item => item.key === sort.key);
+    if (!column?.sortValue) return rows;
+    return [...rows].sort((left, right) => {
+      const a = column.sortValue!(left), b = column.sortValue!(right);
+      const result = typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "id-ID", { numeric: true, sensitivity: "base" });
+      return sort.direction === "asc" ? result : -result;
+    });
+  }, [rows, columns, sort]);
+  const visibleColumns = columns.filter(column => !hidden.includes(column.key));
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = sortedRows.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const toggleSort = (key: string) => setSort(current => current?.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" });
+  const columnSettings = <details className="relative"><summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">Kolom <span className="ml-2 text-slate-400">▾</span></summary><div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">{columns.filter(column => column.hideable).map(column => <label key={column.key} className="flex min-h-9 items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={!hidden.includes(column.key)} onChange={event => setHidden(current => event.target.checked ? current.filter(key => key !== column.key) : [...current, column.key])}/>{column.label}</label>)}</div></details>;
+  return <section className="relative min-w-0 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">{sortedRows.length.toLocaleString("id-ID")} baris</p><div className="flex items-center gap-2">{columns.some(column => column.hideable) && <div className="hidden sm:block">{columnSettings}</div>}<label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600">Baris<select aria-label="Jumlah baris per halaman" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }} className="min-h-9 bg-transparent font-semibold text-slate-800">{pageSizeOptions.map(size => <option key={size} value={size}>{size}</option>)}</select></label></div></div>
+    <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white sm:block"><table className="w-full min-w-[640px] text-sm"><thead className="bg-slate-50 text-xs font-semibold text-slate-500"><tr>{visibleColumns.map(column => <th key={column.key} scope="col" className={`px-3 py-3 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.sortValue ? <button type="button" onClick={() => toggleSort(column.key)} className="inline-flex min-h-8 items-center gap-1 font-semibold hover:text-slate-900">{column.label}<span aria-hidden="true">{sort?.key === column.key ? sort.direction === "asc" ? "↑" : "↓" : "↕"}</span></button> : column.label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{pageRows.map(row => <tr key={rowKey(row)} className="align-top hover:bg-slate-50/70">{visibleColumns.map(column => <td key={column.key} className={`px-3 py-3 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.render(row)}</td>)}</tr>)}</tbody></table>{!pageRows.length && <div className="p-8 text-center text-sm text-slate-500">{empty}</div>}</div>
+    <div className="space-y-3 sm:hidden">{renderMobileCard ? pageRows.map(row => <div key={rowKey(row)}>{renderMobileCard(row)}</div>) : pageRows.map(row => <article key={rowKey(row)} className="rounded-2xl border border-slate-200 bg-white p-4">{visibleColumns.map(column => <div key={column.key} className="flex items-start justify-between gap-3 border-b border-slate-100 py-2 last:border-0"><span className="text-xs text-slate-500">{column.label}</span><span className="min-w-0 text-right text-sm">{column.render(row)}</span></div>)}</article>)}{!pageRows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{empty}</div>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-500">Halaman {safePage + 1} dari {pageCount}</p><div className="flex gap-2"><button type="button" disabled={safePage === 0} onClick={() => setPage(current => Math.max(0, current - 1))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40">Sebelumnya</button><button type="button" disabled={safePage >= pageCount - 1} onClick={() => setPage(current => Math.min(pageCount - 1, current + 1))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40">Berikutnya</button></div></div>
+    {loading && <div className="pointer-events-none absolute inset-0 rounded-2xl bg-white/45" aria-label="Memperbarui data"><div className="h-1 animate-pulse rounded-full bg-teal-500"/></div>}
+  </section>;
 }
