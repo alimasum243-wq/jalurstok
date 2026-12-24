@@ -26,7 +26,8 @@ test("receivables API enforces owner, paid plans, tenant scoping and idempotent 
 });
 test("receivables UI is owner entitlement gated and ACT is gated by team activities",()=>{
  const app=read("apps/web/src/App.tsx");
- assert.match(app,/\{\s*\.\.\.\(teamActivitiesEnabled \? \[\{ id: "ACT" as const, label: "Aktivitas", icon: ClipboardList \}\] : \[\]\)\s*\}/);
+ assert.match(app,/\.\.\.\(teamActivitiesEnabled \? \[\{\s*id: "ACT" as const, label: "Aktivitas", icon: ClipboardList\s*\}\] : \[\]\)/);
+ assert.ok((app.match(/\.\.\.\(teamActivitiesEnabled \? \[\{ id: "ACT" as const/g)||[]).length>=3);
  assert.match(app,/canAccess\(me\.subscription\?\.plan,role,"receivables"\)/);
  assert.match(app,/tab==="AR"&&receivablesEnabled/);
 });
