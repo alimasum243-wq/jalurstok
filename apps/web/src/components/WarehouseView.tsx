@@ -1,5 +1,5 @@
 import ActionFeedback from "./ActionFeedback";
-import { fieldClass as field } from "./ui";
+import { EmptyState, fieldClass as field } from "./ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import type { Product } from "./PosView";
@@ -80,11 +80,12 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
   const [traceTo,setTraceTo]=useState("");
   const [traceLoading,setTraceLoading]=useState(false);
   const [traceError,setTraceError]=useState("");
-  const [filterLoc,setFilterLoc]=useState("");
-  const [productQuery,setProductQuery]=useState("");
+  const [filterLoc,setFilterLoc]=useState(()=>new URLSearchParams(window.location.search).get("wh_loc")??"");
+  const [productQuery,setProductQuery]=useState(()=>new URLSearchParams(window.location.search).get("wh_q")??"");
+  const [productStatusFilter,setProductStatusFilter]=useState<"all"|"active"|"inactive">(()=>{const value=new URLSearchParams(window.location.search).get("wh_status");return value==="active"||value==="inactive"?value:"all";});
   const [inUsePurchaseUnit,setInUsePurchaseUnit]=useState(false);
   const [inNotes,setInNotes]=useState("");
-  const [filterProduct,setFilterProduct]=useState("");
+  const [filterProduct,setFilterProduct]=useState(()=>new URLSearchParams(window.location.search).get("wh_prod")??"");
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
   const [productBusy,setProductBusy]=useState(false);
@@ -124,8 +125,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
   useEffect(()=>{try{if(importOpen)window.sessionStorage.setItem("jalurstok:product-import-open","1");else window.sessionStorage.removeItem("jalurstok:product-import-open");}
     catch{/* In-memory fallback. */}},[importOpen]);
   useEffect(()=>{if(skipFromReloadRef.current){skipFromReloadRef.current=false;return;}void load();},[filterLoc,filterProduct,from]);
+  useEffect(()=>{try{const params=new URLSearchParams(window.location.search);const values:[string,string][]=[["wh_q",productQuery.trim()],["wh_status",productStatusFilter],["wh_loc",filterLoc],["wh_prod",filterProduct]];for(const [key,value] of values){if(!value||(key==="wh_status"&&value==="all"))params.delete(key);else params.set(key,value);}const query=params.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(query?"?"+query:"")+window.location.hash);}catch{/* URL synchronization is best-effort. */}},[productQuery,productStatusFilter,filterLoc,filterProduct]);
   useEffect(()=>{if(from){setInLoc(from);setInitialStockLocation(from);}},[from]);
-  useEffect(()=>{if(!searchMountedRef.current){searchMountedRef.current=true;return;}
+  useEffect(()=>{if(!searchMountedRef.current){searchMountedRef.current=true;if(!productQuery.trim())return;}
     const timer=window.setTimeout(()=>{void load();},250);return()=>window.clearTimeout(timer);},[productQuery]);
   const handleWarehouseScan=(value:string)=>{const code=value.trim().toLocaleLowerCase("id-ID");
     const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));
@@ -276,6 +278,10 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     finally{setCatalogBusy(false);
     }
   }
+  const productFiltersActive=Boolean(productQuery.trim())||productStatusFilter!=="all";
+  const filteredProducts=products.filter(p=>[p.name,p.sku,p.oem_code??"",p.compatible_models??""].some(v=>v.toLowerCase().includes(productQuery.trim().toLowerCase()))&&(productStatusFilter==="all"||(productStatusFilter==="active"?p.is_active!==false:p.is_active===false)));
+  const resetProductFilters=()=>{setProductQuery("");setProductStatusFilter("all");};
+  const resetLedgerFilters=()=>{setFilterLoc("");setFilterProduct("");};
   const tabs=[["products","Produk"],["inbound","Stok Masuk"],...(salesFeaturesEnabled?[["transfer","Transfer Stok"] as const]:[]),["ledger","Kartu Mutasi"]] as const;
   return <div
     className="space-y-4"
@@ -534,21 +540,24 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
             value={l.id}
           >{l.name}</option>)}</select>
     </label>
-    <label
-      className="mb-3 block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Cari nama atau SKU</span>
-      <input
-        className={field}
-        value={productQuery}
-        onChange={e=>setProductQuery(e.target.value)}/
-      >
+    <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+      <label className="block min-w-0 space-y-1">
+        <span className="text-xs font-semibold">Cari nama atau SKU</span>
+        <input className={field} value={productQuery} onChange={e=>setProductQuery(e.target.value)} placeholder="Cari nama atau SKU"/>
       </label>
+      <label className="block space-y-1">
+        <span className="text-xs font-semibold">Status produk</span>
+        <select className={field} value={productStatusFilter} onChange={e=>setProductStatusFilter(e.target.value as "all"|"active"|"inactive")}>
+          <option value="all">Semua status</option>
+          <option value="active">Aktif</option>
+          <option value="inactive">Nonaktif</option>
+        </select>
+      </label>
+      {productFiltersActive&&<button type="button" onClick={resetProductFilters} className="min-h-11 self-end rounded-xl border border-[#102b5c] px-3 text-sm font-semibold text-[#102b5c] hover:bg-slate-50">Reset filter</button>}
+    </div>
     <div
       className="space-y-2"
-    >{products.filter(p=>[p.name,p.sku,p.oem_code??"",p.compatible_models??""].some(v=>v.toLowerCase().includes(productQuery.toLowerCase()))).map(p=>
+    >{filteredProducts.length===0?(products.length>0||productFiltersActive?<EmptyState title="Produk tidak ditemukan" description="Tidak ada produk yang sesuai dengan pencarian atau status yang dipilih." action={productFiltersActive?<button type="button" onClick={resetProductFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:null):filteredProducts.map(p=>
         <div
           key={p.id}
           className="rounded-lg border-b pb-2 text-sm"
@@ -940,6 +949,8 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
           >{p.name}</option>)}</select>
     </label>
     </div>
+    {(filterLoc||filterProduct)&&<div className="flex justify-end"><button type="button" onClick={resetLedgerFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-3 text-sm font-semibold text-[#102b5c]">Reset filter</button></div>}
+    {ledgers.length===0&&(filterLoc||filterProduct)&&<EmptyState title="Tidak ada mutasi untuk filter ini" description="Coba ubah lokasi atau produk yang dipilih." action={<button type="button" onClick={resetLedgerFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>}/>}
     <div
       className="hidden overflow-x-auto sm:block"
     >
@@ -1094,9 +1105,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
   >{traceError}</p>}{traceLoading?<p
     className="py-6 text-center text-sm text-slate-500"
-  >Memuat riwayat...</p>:traceLedgers.length===0?<p
-    className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500"
-  >Belum ada pergerakan stok untuk filter ini.</p>:<ol
+  >Memuat riwayat...</p>:traceLedgers.length===0?<EmptyState title="Belum ada pergerakan stok" description="Tidak ada pergerakan stok yang sesuai dengan filter ini." action={(traceLocation||traceFrom||traceTo)?<button type="button" onClick={()=>{setTraceLocation("");setTraceFrom("");setTraceTo("");}} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:<ol
     className="max-h-[55vh] space-y-3 overflow-y-auto"
   >{traceLedgers.slice().reverse().map(row=>
       <li
