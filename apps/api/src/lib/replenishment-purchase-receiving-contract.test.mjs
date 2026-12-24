@@ -67,7 +67,7 @@ test("replenishment API is tenant-scoped, role guarded and hides Sales locations
   assert.match(endpoint, /subscription\.plan\?\.allow_stock_transfer===true/);
   assert.match(endpoint, /location\.type!==\"SALES_AGENT\"/);
   assert.match(endpoint, /suggested_qty/);
-  assert.match(endpoint, /total_stock<=product\.min_stock/);
+  assert.match(endpoint, /stock_position<=product\.min_stock/);
 });
 
 test("purchase order, receive and cancel routes are tenant-scoped through service RPC arguments and role guarded", async () => {
