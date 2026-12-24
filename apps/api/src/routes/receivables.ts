@@ -178,7 +178,7 @@ routes.post("/:id/payments", async (c) => {
       return { status: 400, body: { success: false, message: "Pembayaran piutang gagal dicatat." } };
     }
     const audited = await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "RECEIVABLE_PAYMENT_RECORDED", entityType: "customer_receivable", entityId: id.data, summary: "Pembayaran piutang berhasil dicatat.", metadata: { amount: parsed.data.amount, payment_method: parsed.data.payment_method } });
-    if (!audited) return { status: 503, body: { success: false, message: "Pembayaran tersimpan, tetapi audit gagal dicatat." } };
+    if (!audited) console.error("Receivable payment audit failed after successful RPC", { receivable_id: id.data });
     return { status: 201, body: { success: true, data } };
   });
   return c.json(result.body, result.status as 200|201|400|404|409|500|503);
@@ -210,9 +210,7 @@ routes.post("/:id/void", async (c) => {
     .select("id,reference_label,status,paid_amount").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal membatalkan piutang." }, 500);
   if (!data) return c.json({ success: false, message: "Hanya piutang belum dibayar yang dapat dibatalkan." }, 409);
-  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "RECEIVABLE_VOIDED", entityType: "customer_receivable", entityId: data.id, summary: "Piutang dibatalkan: " + data.reference_label }))) {
-    return c.json({ success: false, message: "Piutang dibatalkan, tetapi audit gagal dicatat." }, 503);
-  }
+  if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "RECEIVABLE_VOIDED", entityType: "customer_receivable", entityId: data.id, summary: "Piutang dibatalkan: " + data.reference_label }))) console.error("Receivable void audit failed after successful update", { receivable_id: data.id });
   return c.json({ success: true, data });
 });
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-const root=resolve(dirname(fileURLToPath(import.meta.url)),"../../..");
+const root=resolve(dirname(fileURLToPath(import.meta.url)),"../../../..");
 const read=(path)=>readFileSync(resolve(root,path),"utf8");
 test("receivables phase 1 schema is tenant scoped, RLS protected and atomic",()=>{
  const sql=read("supabase/migrations/20261224130000_customers_receivables_phase1.sql");

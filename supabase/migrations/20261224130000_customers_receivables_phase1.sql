@@ -53,6 +53,7 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
+  IF pg_catalog.pg_trigger_depth() > 1 THEN RETURN OLD; END IF;
   RAISE EXCEPTION 'CUSTOMER_RECEIVABLE_PAYMENT_APPEND_ONLY';
 END;
 $$;
@@ -83,7 +84,7 @@ DECLARE
 BEGIN
   IF p_tenant_id IS NULL OR p_receivable_id IS NULL OR p_user_id IS NULL
      OR p_amount IS NULL OR p_amount <= 0
-     OR p_payment_method NOT IN ('CASH','TRANSFER','QRIS')
+     OR p_payment_method IS NULL OR p_payment_method NOT IN ('CASH','TRANSFER','QRIS')
      OR (p_notes IS NOT NULL AND char_length(p_notes) > 500) THEN
     RAISE EXCEPTION 'RECEIVABLE_INVALID_PAYMENT';
   END IF;

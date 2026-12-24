@@ -48,7 +48,7 @@ type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "R
 const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
 const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
 const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
-const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS"];
+const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ACT", "ANALYTICS", "AR"];
 function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   const isAllowed = (candidate: string | null): candidate is Tab =>
     Boolean(candidate && validTabs.includes(candidate as Tab) && (!allowedTabs || allowedTabs.includes(candidate as Tab)));
