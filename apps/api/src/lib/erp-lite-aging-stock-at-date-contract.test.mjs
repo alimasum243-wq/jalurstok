@@ -56,6 +56,8 @@ test("stock_at_date RPC uses WIB end-of-day, deterministic latest ledger and ten
   const definition = sql.slice(start, end);
   assert.match(definition, /DISTINCT ON \(sl\.location_id, sl\.product_id\)/);
   assert.match(definition, /sl\.created_at < \(\(p_as_of_date \+ 1\)::timestamp AT TIME ZONE 'Asia\/Jakarta'\)/);
+  assert.match(definition, /through 23:59:59\.999999\+07:00/);
+  assert.match(definition, /exclude exactly midnight of the next day/);
   assert.match(definition, /ORDER BY sl\.location_id, sl\.product_id, sl\.created_at DESC, sl\.id DESC/);
   assert.match(definition, /sl\.tenant_id = p_tenant_id/);
   assert.match(definition, /pr\.tenant_id = p_tenant_id/);
@@ -83,6 +85,10 @@ test("stock-at-date route validates date and UUID, enforces roles, location assi
   assert.match(route, /admin\.rpc\("stock_at_date_v1"/);
   assert.match(route, /p_tenant_id: user\.tenant_id/);
   assert.match(route, /p_as_of_date: rawDate/);
+  assert.match(route, /new Intl\.DateTimeFormat\("id-ID", \{[\s\S]*?day: "numeric",[\s\S]*?month: "long",[\s\S]*?year: "numeric",[\s\S]*?timeZone: "Asia\/Jakarta"/);
+  assert.match(route, /as_of_date_label: asOfDateLabel/);
+  assert.match(route, /timezone: "Asia\/Jakarta"/);
+  assert.match(route, /Tanggal tidak valid[\s\S]*?YYYY-MM-DD[\s\S]*?2026-12-24[\s\S]*?24 Desember 2026/);
   assert.match(route, /valuation_basis: "current_avco_estimate"/);
   assert.match(route, /as_of_date: rawDate/);
   assert.doesNotMatch(route, /\.insert\(|\.update\(|\.delete\(/);
