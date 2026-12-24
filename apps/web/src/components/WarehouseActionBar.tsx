@@ -50,8 +50,9 @@ export default function WarehouseActionBar(props: Props) {
           <button role="menuitem" type="button" disabled={props.readOnly} onClick={() => { props.onPurchase(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><ShoppingCart size={16}/>Catat Pembelian</button>
           <button role="menuitem" type="button" disabled={props.readOnly} onClick={() => { props.onImport(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><Upload size={16}/>Import Excel</button>
         </div>
-        <button role="menuitem" type="button" disabled={props.catalogBusy} onClick={() => { props.onDownloadCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><FileDown size={16}/>Cetak Katalog PDF</button>
-        <button role="menuitem" type="button" disabled={!props.hasProducts} onClick={() => { props.onShareCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><MessageCircleIcon size={16}/>Bagikan Katalog ke WA</button>
+        <button role="menuitem" type="button" disabled={props.catalogBusy || !props.hasProducts} onClick={() => { props.onShareCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><MessageCircleIcon size={16}/>Bagikan Katalog ke WA</button>
+        <button role="menuitem" type="button" disabled={props.catalogBusy || !props.hasProducts} onClick={() => { props.onDownloadCatalog(); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"><FileDown size={16}/>Cetak Katalog PDF</button>
+        
       </div>}
     </div>
   </div>;
