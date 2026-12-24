@@ -22,7 +22,7 @@ test("CREDIT cash and non-cash refunds are rejected while EXCHANGE remains suppo
  assert.match(migration,/CREATE OR REPLACE FUNCTION public\.process_customer_return[\s\S]*SECURITY DEFINER[\s\S]*SET search_path = ''/);
  assert.match(migration,/REVOKE ALL ON FUNCTION public\.process_customer_return[\s\S]*FROM PUBLIC, anon, authenticated[\s\S]*GRANT EXECUTE ON FUNCTION public\.process_customer_return[\s\S]*TO service_role/);
  assert.match(migration,/p_settlement_type = 'EXCHANGE'/);
- assert.match(migration,/recalculate_weighted_avco[\s\S]*DAMAGED/);
+ assert.match(migration,/DAMAGED[\s\S]*recalculate_weighted_avco/);
 });
 
 test("cash flow refund deductions exclude voided and CREDIT transactions", () => {
