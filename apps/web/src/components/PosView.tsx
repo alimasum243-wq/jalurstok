@@ -232,7 +232,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string}>>("/api/transactions/checkout",{method:"POST",body:JSON.stringify(payload)});
       if (res.ok) {
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,dueDate:pay==="CREDIT"?(res.data.data?.due_date??dueDate||null):null,createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
         setCart([]); setCheckoutKey(crypto.randomUUID()); setCashReceived(""); setCatalogRefreshWarning(false); setMessage({type:"success",text:"Transaksi berhasil disimpan."});
         void loadProducts(false).then(refreshed=>{if(!refreshed)setCatalogRefreshWarning(true);});
         return;
