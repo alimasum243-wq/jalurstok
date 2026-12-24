@@ -156,6 +156,24 @@ inventoryRoutes.get("/stock-at-date", async c => {
     return c.json({ success: false, message: "Akses lokasi ditolak." }, 403);
   }
   const locationId = assignedLocationId ?? rawLocationId ?? null;
+  const asOfDate = new Date(`${rawDate}T00:00:00+07:00`);
+  const asOfDateLabel = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta"
+  }).format(asOfDate);
+  const meta = {
+    as_of_date: rawDate,
+    as_of_date_label: asOfDateLabel,
+    timezone: "Asia/Jakarta",
+    valuation_basis: "current_avco_estimate"
+  };
+
+  if (user.role === "WAREHOUSE_ADMIN" && !assignedLocationId) {
+    return c.json({ success: true, data: [], meta });
+  }
+
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.rpc("stock_at_date_v1", {
     p_tenant_id: user.tenant_id,
@@ -167,14 +185,6 @@ inventoryRoutes.get("/stock-at-date", async c => {
     return c.json({ success: false, message: "Gagal memuat posisi stok historis." }, 500);
   }
 
-  const asOfDate = new Date(`${rawDate}T00:00:00+07:00`);
-  const asOfDateLabel = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta"
-  }).format(asOfDate);
-
   const salesLocationsEnabled = subscription.plan?.allow_stock_transfer === true;
   const visibleData = data.filter((row: { location_id: string; location_type: string }) =>
     (salesLocationsEnabled || row.location_type !== "SALES_AGENT") &&
@@ -183,12 +193,7 @@ inventoryRoutes.get("/stock-at-date", async c => {
   return c.json({
     success: true,
     data: visibleData,
-    meta: {
-      as_of_date: rawDate,
-      as_of_date_label: asOfDateLabel,
-      timezone: "Asia/Jakarta",
-      valuation_basis: "current_avco_estimate"
-    }
+    meta
   });
 });
 
