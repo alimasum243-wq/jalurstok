@@ -6,8 +6,13 @@ export function calculateReplenishmentSuggestion({
   orderMultiple
 }) {
   const stockPosition = Number(totalStock) + Number(incomingQty);
-  const targetStock = reorderQty == null ? Number(minStock) * 2 : Number(reorderQty);
-  const gap = Math.max(1, targetStock - stockPosition);
+  const minimum = Number(minStock);
+  const reorder = reorderQty == null ? null : Number(reorderQty);
+  const gap = reorder == null
+    ? Math.max(1, minimum * 2 - stockPosition)
+    : reorder <= minimum
+      ? Math.max(1, reorder - Number(incomingQty))
+      : Math.max(1, reorder - stockPosition);
   const multiple = Number(orderMultiple ?? 1);
   const suggestedQty = multiple > 1
     ? Math.ceil(gap / multiple) * multiple
