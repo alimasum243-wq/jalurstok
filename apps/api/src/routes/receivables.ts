@@ -196,7 +196,7 @@ routes.post("/", async (c) => {
     total_amount: linkedTransaction ? Number(linkedTransaction.total_amount) : parsed.data.total_amount,
     due_date: parsed.data.due_date ?? null,
     notes: parsed.data.notes ?? null, created_by: user.id
-  }).select("*").single();
+  }).select("id,customer_id,transaction_id,reference_label,total_amount,paid_amount,due_date,status,notes,created_by,created_at,updated_at").single();
   if (error?.code === "23505" && error.message?.includes("customer_receivables_tx_uidx")) return c.json({ success: false, message: "Nota transaksi ini sudah tercatat di Buku Piutang." }, 409);
   if (error || !data) return c.json({ success: false, message: "Gagal mencatat piutang." }, 500);
   if (!(await writeTenantAuditLog(c.env, { tenantId: user.tenant_id, actorUserId: user.id, action: "RECEIVABLE_CREATED", entityType: "customer_receivable", entityId: data.id, summary: "Piutang baru dicatat: " + data.reference_label, metadata: { customer_id: data.customer_id, total_amount: data.total_amount } }))) {
