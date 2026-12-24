@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const read = path => readFileSync(resolve(root, path), "utf8");
+const migration = read("supabase/migrations/20261224160000_credit_checkout_atomic.sql");
+const transactions = read("apps/api/src/routes/transactions.ts");
+const receivables = read("apps/api/src/routes/receivables.ts");
+const app = read("apps/web/src/App.tsx");
+const pos = read("apps/web/src/components/PosView.tsx");
+const receipt = read("apps/web/src/lib/receipt.ts");
+
+test("credit migration expands payment constraint and keeps legacy sale RPCs untouched", () => {
+  assert.match(migration, /pg_catalog\.pg_constraint[\s\S]*pg_get_constraintdef[\s\S]*payment_method/i);
+  assert.match(migration, /CHECK \(payment_method IN \('CASH', 'TRANSFER', 'QRIS', 'CREDIT'\)\)/);
+  assert.doesNotMatch(migration, /CREATE OR REPLACE FUNCTION public\.process_sale_transaction/i);
+  assert.doesNotMatch(migration, /CREATE OR REPLACE FUNCTION public\.process_sale_checkout_v2/i);
+  assert.match(transactions, /admin\.rpc\("process_sale_checkout_v2"/);
+});
+
+test("credit checkout RPC is atomic, locked down, tenant scoped and idempotent", () => {
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.process_sale_checkout_credit_v1/);
+  assert.match(migration, /SECURITY DEFINER[\s\S]*SET search_path = ''/);
+  assert.match(migration, /assert_active_subscription\(p_tenant_id, TRUE\)/);
+  assert.match(migration, /v_plan_id IS NULL OR v_plan_id NOT IN \('SALES_PRO', 'WHOLESALE'\)/);
+  assert.match(migration, /v_allow_stock_transfer IS DISTINCT FROM TRUE/);
+  assert.match(migration, /c\.tenant_id = p_tenant_id[\s\S]*c\.is_active = TRUE/);
+  assert.match(migration, /pg_catalog\.pg_advisory_xact_lock/);
+  assert.match(migration, /t\.tenant_id = p_tenant_id[\s\S]*t\.offline_sync_id = p_offline_sync_id/);
+  assert.match(migration, /r\.tenant_id = p_tenant_id/);
+  assert.match(migration, /'duplicate', TRUE/);
+  assert.match(migration, /'payment_method', 'CREDIT'[\s\S]*'receivable_id'[\s\S]*'transaction_id'[\s\S]*'invoice_number'[\s\S]*'total_amount'[\s\S]*'due_date'[\s\S]*'verification_token'[\s\S]*'duplicate'/);
+  assert.match(migration, /public\.process_sale_transaction\([\s\S]*'TRANSFER'[\s\S]*p_offline_sync_id/);
+  assert.match(migration, /payment_method = 'CREDIT',[\s\S]*cash_received = NULL,[\s\S]*change_amount = 0[\s\S]*IF NOT FOUND THEN/);
+  assert.match(migration, /TRANSFER is only an internal compatibility value/);
+  assert.match(migration, /INSERT INTO public\.customer_receivables/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.process_sale_checkout_credit_v1[\s\S]*FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.process_sale_checkout_credit_v1[\s\S]*TO service_role/);
+});
+
+test("sales deposit and cash reconciliation count only actual transfer and QRIS as non-cash", () => {
+  assert.match(migration, /FILTER \(WHERE t\.payment_method IN \('TRANSFER', 'QRIS'\)\)/);
+  assert.match(migration, /FILTER \(WHERE tx\.payment_method IN \('TRANSFER', 'QRIS'\)\)/);
+  assert.doesNotMatch(migration, /payment_method\s*<>\s*'CASH'/);
+});
+
+test("API routes CREDIT through the atomic RPC while preserving ordinary checkout", () => {
+  assert.match(transactions, /payment_method: z\.enum\(\["CASH", "TRANSFER", "QRIS", "CREDIT"\]\)/);
+  assert.match(transactions, /payment_method === "CREDIT" && !value\.customer_id/);
+  assert.match(transactions, /\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/);
+  assert.match(transactions, /subscription\.plan\?\.allow_stock_transfer !== true/);
+  assert.match(transactions, /admin\.rpc\("process_sale_checkout_credit_v1"/);
+  assert.match(transactions, /admin\.rpc\("process_sale_checkout_v2"/);
+  assert.match(receivables, /routes\.get\("\/customers-lite"/);
+  assert.match(receivables, /\["OWNER", "CASHIER", "SALES"\]\.includes\(user\.role\)/);
+  assert.match(receivables, /\.eq\("tenant_id", user\.tenant_id\)[\s\S]*\.eq\("is_active", true\)/);
+  assert.match(receivables, /\.select\("id,name,phone"\)[\s\S]*\.limit\(100\)/);
+  assert.match(receivables, /\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/);
+});
+
+test("POS credit availability is package-derived and receipt prints credit terms", () => {
+  assert.match(app, /const allowCredit=\["SALES_PRO","WHOLESALE"\]\.includes\(me\.subscription\?\.plan_id\?\?""\) && me\.subscription\?\.plan\?\.allow_stock_transfer===true/);
+  assert.match(app, /allowCredit=\{allowCredit\}/);
+  assert.match(pos, /allowCredit&&<button[\s\S]*setPay\("CREDIT"\)/);
+  assert.match(pos, /api\/receivables\/customers-lite/);
+  assert.match(pos, /Pilih pelanggan aktif/);
+  assert.match(pos, /type="date"/);
+  assert.match(pos, /Jatuh tempo:/);
+  assert.match(receipt, /dueDate\?: string \| null/);
+  assert.match(receipt, /data\.payment==="CREDIT"&&data\.dueDate/);
+});
