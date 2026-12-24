@@ -182,7 +182,8 @@ txRoutes.get("/", async (c) => {
     query = query.eq("location_id", user.assigned_location_id);
   } else if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   if (rawSearch) query = query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%,customer_phone.ilike.%"+rawSearch+"%");
-  if (paymentMethod === "NON_CASH") query = query.in("payment_method", ["TRANSFER", "QRIS"]);\n  else if (paymentMethod) query = query.eq("payment_method", paymentMethod);
+  if (paymentMethod === "NON_CASH") query = query.in("payment_method", ["TRANSFER", "QRIS"]);
+  else if (paymentMethod) query = query.eq("payment_method", paymentMethod);
   const { data, error } = await query;
   if (error) return c.json({ success: false, message: "Gagal memuat transaksi." }, 500);
   const fetchedRows = data ?? [];
