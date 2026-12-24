@@ -138,6 +138,47 @@ inventoryRoutes.get("/replenishment",async c=>{
  }).filter(product=>product.stock_position<=product.min_stock);
  return c.json({success:true,data});
 });
+inventoryRoutes.get("/stock-at-date", async c => {
+  const { user, subscription } = c.get("auth");
+  if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+
+  const rawDate = c.req.query("date");
+  const rawLocationId = c.req.query("location_id");
+  if (!rawDate || !z.string().date().safeParse(rawDate).success) {
+    return c.json({ success: false, message: "Tanggal harus berformat YYYY-MM-DD dan valid." }, 400);
+  }
+  if (rawLocationId && !z.string().uuid().safeParse(rawLocationId).success) {
+    return c.json({ success: false, message: "Filter lokasi tidak valid." }, 400);
+  }
+
+  const assignedLocationId = user.role === "WAREHOUSE_ADMIN" ? user.assigned_location_id ?? null : null;
+  if (assignedLocationId && rawLocationId && rawLocationId !== assignedLocationId) {
+    return c.json({ success: false, message: "Akses lokasi ditolak." }, 403);
+  }
+  const locationId = assignedLocationId ?? rawLocationId ?? null;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.rpc("stock_at_date_v1", {
+    p_tenant_id: user.tenant_id,
+    p_as_of_date: rawDate,
+    p_location_id: locationId
+  });
+  if (error || !Array.isArray(data)) {
+    console.error("Inventory stock-at-date RPC failed", { code: error?.code ?? "empty_result" });
+    return c.json({ success: false, message: "Gagal memuat posisi stok historis." }, 500);
+  }
+
+  const salesLocationsEnabled = subscription.plan?.allow_stock_transfer === true;
+  const visibleData = data.filter((row: { location_id: string; location_type: string }) =>
+    (salesLocationsEnabled || row.location_type !== "SALES_AGENT") &&
+    (!assignedLocationId || row.location_id === assignedLocationId)
+  );
+  return c.json({
+    success: true,
+    data: visibleData,
+    meta: { as_of_date: rawDate, valuation_basis: "current_avco_estimate" }
+  });
+});
+
 inventoryRoutes.post("/opname",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const p=opnameSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data stock opname tidak valid."},400);
