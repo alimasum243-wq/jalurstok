@@ -7,7 +7,8 @@ export type CoreFeature =
   | "owner_expenses"
   | "blind_opname"
   | "cash_reconciliation"
-  | "receivables";
+  | "receivables"
+  | "payables";
 
 export interface EntitlementPlan {
   allow_stock_transfer?: boolean | null;
