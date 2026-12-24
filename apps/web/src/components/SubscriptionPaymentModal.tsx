@@ -4,6 +4,7 @@ import { apiFetch } from "../lib/api";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Modal } from "./ui";
 import QrisCodeSvg from "./QrisCodeSvg";
+import { encodeQrCode } from "../lib/qr-encode";
 
 type PlanId = "STARTER" | "SALES_PRO" | "WHOLESALE";
 type BillingCycle = "MONTHLY" | "YEARLY";
@@ -86,12 +87,17 @@ export default function SubscriptionPaymentModal({
   );
   const selectedAccount = accounts.find(account => account.id === selectedAccountId) ?? accounts[0] ?? null;
   const qrisPayload = meta.payment_qris_payload?.trim() ?? "";
-  const hasPaymentInstruction = (meta.payment_accounts ?? []).some(account => account.active !== false) || qrisPayload.startsWith("000201");
+  let qrisRenderable = false;
+  if (qrisPayload.startsWith("000201") && qrisPayload.length <= 1000) {
+    try { encodeQrCode(qrisPayload); qrisRenderable = true; } catch { qrisRenderable = false; }
+  }
+  const hasPaymentInstruction = (meta.payment_accounts ?? []).some(account => account.active !== false) || qrisRenderable;
 
   async function copyAccount(account: PaymentAccount) {
     setCopyError("");
     try {
-      await navigator.clipboard?.writeText(account.account_number);
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(account.account_number);
       setCopiedId(account.id);
     } catch {
       setCopyError("Clipboard tidak tersedia. Silakan salin nomor secara manual.");
@@ -165,7 +171,7 @@ export default function SubscriptionPaymentModal({
             {copiedId === account.id && <p role="status" className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check size={13}/> Nomor berhasil disalin.</p>}
           </article>)}
         </div>}
-        {tab === "QRIS" && qrisPayload.startsWith("000201") ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+        {tab === "QRIS" && qrisRenderable ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <QrisCodeSvg payload={qrisPayload} label="Kode QRIS pembayaran langganan" className="h-52 w-52"/>
           <p className="text-xs text-slate-600">Pindai QRIS menggunakan aplikasi pembayaran Anda.</p>
         </div> : tab === "QRIS" ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">QRIS belum tersedia. Silakan konfirmasi metode pembayaran melalui WhatsApp.</p> : accounts.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">Belum ada rekening atau E-Wallet aktif untuk metode ini. Silakan konfirmasi melalui WhatsApp.</p> : null}
