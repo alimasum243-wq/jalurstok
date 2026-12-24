@@ -86,9 +86,10 @@ export default function ReceivablesView({businessName,readOnly=false}:{businessN
     setBusy(true);setMessage("");
     try {
       const signature=[paymentTarget.id,amount,paymentMethod].join(":");
-      if(paymentKeyRef.current?.signature!==signature)paymentKeyRef.current={signature,key:key()};
+      const idempotencyKey=paymentKeyRef.current?.signature===signature?paymentKeyRef.current.key:key();
+      paymentKeyRef.current={signature,key:idempotencyKey};
       const result=await apiFetch<{message?:string}>(`/api/receivables/${paymentTarget.id}/payments`,{
-        method:"POST",headers:{"Idempotency-Key":paymentKeyRef.current.key},body:JSON.stringify({amount,payment_method:paymentMethod})
+        method:"POST",headers:{"Idempotency-Key":idempotencyKey},body:JSON.stringify({amount,payment_method:paymentMethod})
       });
       if(!result.ok)throw new Error(result.data.message??"Pembayaran gagal dicatat.");
       paymentKeyRef.current=null;setPaymentTarget(null);setPaymentAmount("");await load();
