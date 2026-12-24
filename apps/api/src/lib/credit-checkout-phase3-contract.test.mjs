@@ -31,6 +31,8 @@ test("credit checkout RPC is atomic, locked down, tenant scoped and idempotent",
   assert.match(migration, /pg_catalog\.pg_advisory_xact_lock/);
   assert.match(migration, /t\.tenant_id = p_tenant_id[\s\S]*t\.offline_sync_id = p_offline_sync_id/);
   assert.match(migration, /r\.tenant_id = p_tenant_id/);
+  assert.match(migration, /v_existing_due_date/);
+  assert.match(migration, /v_existing_payment_method <> 'CREDIT' OR v_receivable_id IS NULL/);
   assert.match(migration, /'duplicate', TRUE/);
   assert.match(migration, /'payment_method', 'CREDIT'[\s\S]*'receivable_id'[\s\S]*'transaction_id'[\s\S]*'invoice_number'[\s\S]*'total_amount'[\s\S]*'due_date'[\s\S]*'verification_token'[\s\S]*'duplicate'/);
   assert.match(migration, /public\.process_sale_transaction\([\s\S]*'TRANSFER'[\s\S]*p_offline_sync_id/);
@@ -52,6 +54,7 @@ test("API routes CREDIT through the atomic RPC while preserving ordinary checkou
   assert.match(transactions, /payment_method === "CREDIT" && !value\.customer_id/);
   assert.match(transactions, /\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/);
   assert.match(transactions, /subscription\.plan\?\.allow_stock_transfer !== true/);
+  assert.match(transactions, /Transaksi kredit tersedia[\s\S]*}, 403\)/);
   assert.match(transactions, /admin\.rpc\("process_sale_checkout_credit_v1"/);
   assert.match(transactions, /admin\.rpc\("process_sale_checkout_v2"/);
   assert.match(receivables, /routes\.get\("\/customers-lite"/);
