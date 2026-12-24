@@ -76,7 +76,8 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   y+=1;doc.setFillColor("#eff6ff");doc.roundedRect(M,y,C,15,1.5,1.5,"F");
   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor("#102b5c");doc.text("TOTAL AKHIR",M+3,y+5.5);
   doc.setFontSize(12);doc.text(money(data.total),W-M-3,y+11,{align:"right"});y+=19;
-  pair("Pembayaran",labelPayment(data.payment));\n  if(data.payment==="CREDIT"&&data.dueDate)pair("Jatuh tempo",new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"));
+  pair("Pembayaran",labelPayment(data.payment));
+  if(data.payment==="CREDIT"&&data.dueDate)pair("Jatuh tempo",new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"));
   if(data.payment==="CASH"&&data.cashReceived!=null)pair("Uang diterima",money(data.cashReceived));
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
