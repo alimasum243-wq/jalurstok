@@ -167,15 +167,15 @@ AS $function$
   )
   SELECT
     lb.location_id,
-    l.name,
-    l.type,
+    l.name::text,
+    l.type::text,
     lb.product_id,
-    pr.name,
-    pr.sku,
-    pr.base_unit,
-    lb.balance_after,
-    pr.cost_price,
-    (lb.balance_after * COALESCE(pr.cost_price, 0))::numeric AS estimated_value,
+    pr.name::text,
+    pr.sku::text,
+    pr.base_unit::text,
+    lb.balance_after::numeric,
+    pr.cost_price::numeric,
+    (lb.balance_after::numeric * COALESCE(pr.cost_price, 0))::numeric AS estimated_value,
     lb.created_at
   FROM latest_balances AS lb
   JOIN public.products AS pr
