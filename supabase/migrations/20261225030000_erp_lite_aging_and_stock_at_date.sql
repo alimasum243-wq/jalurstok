@@ -159,6 +159,8 @@ AS $function$
       sl.created_at
     FROM public.stock_ledgers AS sl
     WHERE sl.tenant_id = p_tenant_id
+      -- Half-open interval: include every instant on p_as_of_date in WIB,
+      -- through 23:59:59.999999+07:00; exclude exactly midnight of the next day.
       AND sl.created_at < ((p_as_of_date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')
       AND (p_location_id IS NULL OR sl.location_id = p_location_id)
     ORDER BY sl.location_id, sl.product_id, sl.created_at DESC, sl.id DESC
