@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { encodeQrCode as encodeApiQrCode } from "./qr-encode.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -59,9 +58,16 @@ test("API and web QRIS EMV implementations remain byte-identical", async () => {
 test("web QR encoder is fully typed and produces API-identical QR matrices", async () => {
   const source = await read("apps/web/src/lib/qr-encode.ts");
   assert.doesNotMatch(source, /@ts-nocheck/);
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: 99, target: 9 }
-  }).outputText;
+  const compiled = source
+    .replace(/^export interface QrCodeResult[^\\n]*\\n/m, "")
+    .replaceAll(": number", "")
+    .replaceAll(": number[]", "")
+    .replaceAll(": boolean", "")
+    .replaceAll(": boolean[][]", "")
+    .replaceAll(": boolean[][] | null", "")
+    .replaceAll(": QrCodeResult", "")
+    .replaceAll(": void", "")
+    .replaceAll("Array<{ data: number[]; ec: number[] }>", "");
   const webModule = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
   const samples = [
     "00020101021152040000",
