@@ -38,7 +38,7 @@ test("POS persists a per-tenant, user, and location key and sends it on checkout
 
 test("POS retains keys across cart edits and clears or rotates them at completion or intentional emptying", () => {
   assert.match(pos, /if \(cart\.length === 1\)[\s\S]*sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*setCheckoutKey\(""/);
-  assert.match(pos, /sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*const nextCheckoutKey = crypto\.randomUUID\(\)[\s\S]*sessionStorage\.setItem\(checkoutStorageKey, nextCheckoutKey\)/);
+  assert.match(pos, /const nextCheckoutKey = crypto\.randomUUID\(\)[\s\S]*sessionStorage\.setItem\(checkoutStorageKey, JSON\.stringify\(\{ key: nextCheckoutKey, fingerprint: null \}\)\)/);
   assert.doesNotMatch(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\);\s*setCart/);
 });
 
