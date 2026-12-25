@@ -190,6 +190,7 @@ export default function App() {
     return()=>{document.removeEventListener("pointerdown",onPointerDown);document.removeEventListener("keydown",onKeyDown);};
   },[menuOpen]);
   useEffect(()=>{
+    if (!session || !me || isAdminPath) return;
     const onShortcut=(event:KeyboardEvent)=>{
       const target=event.target;
       const isTyping=target instanceof HTMLElement && (target.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target.tagName));
@@ -198,7 +199,7 @@ export default function App() {
     };
     window.addEventListener("keydown",onShortcut);
     return()=>window.removeEventListener("keydown",onShortcut);
-  },[]);
+  },[session, me, isAdminPath]);
   const sessionUserId = (session as { user?: { id?: string } } | null)?.user?.id ?? null;
   useEffect(()=>{if(me?.user.role==="SALES"&&me.subscription?.plan_id!=="SALES_PRO"&&me.subscription?.plan?.allow_stock_transfer!==true&&tab==="OPS")setTab("POS");},[me,tab]);
   useEffect(()=>{setMenuOpen(false);},[tab]);
