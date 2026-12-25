@@ -13,13 +13,29 @@ const inboundSchema = z.object({ idempotency_key:z.string().optional(), location
 const transferSchema = z.object({ idempotency_key:z.string().optional(), from_location_id:z.string().uuid(), to_location_id:z.string().uuid(), notes:z.string().trim().max(200).optional(), items:z.array(z.object({product_id:z.string().uuid(),qty:z.number().int().min(1).max(1_000_000)})).min(1).max(200) });
 const opnameSchema = z.object({idempotency_key:z.string().optional(),location_id:z.string().uuid(),product_id:z.string().uuid(),counted_qty:z.number().int().min(0).max(2_147_483_647),notes:z.string().trim().max(500).optional()});
 const returnSchema = z.object({idempotency_key:z.string().optional(),sales_location_id:z.string().uuid(),warehouse_location_id:z.string().uuid(),notes:z.string().trim().max(500).optional(),items:z.array(z.object({product_id:z.string().uuid(),qty_returned:z.number().int().min(0).max(1_000_000),qty_damaged:z.number().int().min(0).max(1_000_000)}).refine(x=>x.qty_returned+x.qty_damaged>0)).min(1).max(200)});
+function inventoryBusinessError(message: string, fallback: string): string {
+  const rules: Array<[RegExp, string]> = [
+    [/^Lokasi penerima tidak ditemukan/, "Lokasi penerima tidak ditemukan."],
+    [/^Lokasi penerima sedang dikunci/, "Lokasi penerima sedang dikunci."],
+    [/^Produk .*tidak ditemukan|^Produk pembelian tidak ditemukan|^Produk ini tidak memiliki satuan/, "Produk tidak tersedia atau data satuannya belum lengkap."],
+    [/^Pengguna tidak berhak/, "Akun Anda tidak memiliki izin untuk operasi ini."],
+    [/^Usaha tidak ditemukan|^Langganan/, "Status usaha atau langganan tidak memenuhi syarat."],
+    [/^Saldo stok melebihi batas|^Saldo stok melebihi/, "Saldo stok melebihi batas penyimpanan."],
+    [/^Jumlah hasil konversi|^Jumlah stok/, "Jumlah stok melebihi batas yang diizinkan."],
+    [/^HPP baru sama|^Harga beli/, "Nilai HPP atau harga beli tidak valid."],
+    [/^Data .*tidak valid|^Detail barang .*tidak valid/, "Data transaksi persediaan tidak valid."],
+    [/^Stok tidak mencukupi|^Stok produk/, "Stok tidak mencukupi untuk operasi ini."]
+  ];
+  return rules.find(([pattern]) => pattern.test(message))?.[1] ?? fallback;
+}
+
 const allowed = (role:string) => ["OWNER","WAREHOUSE_ADMIN"].includes(role);
 
 inventoryRoutes.post("/inbound",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const p=inboundSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data stok masuk tidak valid."},400);
  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,p.data);if(key.error)return c.json({success:false,message:key.error},400);
- const result=await runIdempotent(admin,user,"inventory.inbound",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_inbound",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_qty_input:p.data.qty_input,p_use_purchase_unit:p.data.use_purchase_unit,p_notes:[p.data.supplier_name?`Supplier: ${p.data.supplier_name}`:null,p.data.supplier_invoice?`Faktur: ${p.data.supplier_invoice}`:null,p.data.notes].filter(Boolean).join(" | ").slice(0,200)||null,p_user_id:user.id,p_unit_cost:p.data.unit_cost??null});if(error)return {status:400,body:{success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|HPP stok masuk tidak valid|Saldo stok melebihi batas penyimpanan/.test(error.message)?error.message:"Gagal memproses stok masuk."}};return {status:201,body:{success:true,data}};});
+ const result=await runIdempotent(admin,user,"inventory.inbound",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_inbound",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_qty_input:p.data.qty_input,p_use_purchase_unit:p.data.use_purchase_unit,p_notes:[p.data.supplier_name?`Supplier: ${p.data.supplier_name}`:null,p.data.supplier_invoice?`Faktur: ${p.data.supplier_invoice}`:null,p.data.notes].filter(Boolean).join(" | ").slice(0,200)||null,p_user_id:user.id,p_unit_cost:p.data.unit_cost??null});if(error)return {status:400,body:{success:false,message:inventoryBusinessError(error.message,"Gagal memproses stok masuk.")}};return {status:201,body:{success:true,data}};});
  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 inventoryRoutes.post("/transfer",async c=>{
@@ -27,7 +43,7 @@ inventoryRoutes.post("/transfer",async c=>{
  if(subscription.plan?.allow_stock_transfer!==true)return c.json({success:false,message:"Paket langganan belum mendukung transfer stok."},403);
  const p=transferSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data transfer tidak valid."},400);
  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,p.data);if(key.error)return c.json({success:false,message:key.error},400);
- const result=await runIdempotent(admin,user,"inventory.transfer",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_transfer",{p_tenant_id:user.tenant_id,p_from_location_id:p.data.from_location_id,p_to_location_id:p.data.to_location_id,p_notes:p.data.notes??null,p_items:p.data.items,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|sama/.test(error.message)?error.message:"Gagal memproses transfer stok."}};return {status:201,body:{success:true,data}};});
+ const result=await runIdempotent(admin,user,"inventory.transfer",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_transfer",{p_tenant_id:user.tenant_id,p_from_location_id:p.data.from_location_id,p_to_location_id:p.data.to_location_id,p_notes:p.data.notes??null,p_items:p.data.items,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:inventoryBusinessError(error.message,"Gagal memproses transfer stok.")}};return {status:201,body:{success:true,data}};});
  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
@@ -202,7 +218,7 @@ inventoryRoutes.post("/opname",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const p=opnameSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data stock opname tidak valid."},400);
  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,p.data);if(key.error)return c.json({success:false,message:key.error},400);
- const result=await runIdempotent(admin,user,"inventory.opname",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_opname",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_counted_qty:p.data.counted_qty,p_notes:p.data.notes??null,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|opname/i.test(error.message)?error.message:"Gagal menyimpan hasil stock opname."}};return {status:201,body:{success:true,data}};});
+ const result=await runIdempotent(admin,user,"inventory.opname",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_stock_opname",{p_tenant_id:user.tenant_id,p_location_id:p.data.location_id,p_product_id:p.data.product_id,p_counted_qty:p.data.counted_qty,p_notes:p.data.notes??null,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:inventoryBusinessError(error.message,"Gagal menyimpan hasil stock opname.")}};return {status:201,body:{success:true,data}};});
  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 inventoryRoutes.post("/sales-return",async c=>{
@@ -210,7 +226,7 @@ inventoryRoutes.post("/sales-return",async c=>{
  if(subscription.plan?.allow_stock_transfer!==true)return c.json({success:false,message:"Paket langganan belum mengaktifkan modul Sales."},403);
  const p=returnSchema.safeParse(await c.req.json().catch(()=>null));if(!p.success)return c.json({success:false,message:"Data setoran sisa Sales tidak valid."},400);
  const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,p.data);if(key.error)return c.json({success:false,message:key.error},400);
- const result=await runIdempotent(admin,user,"inventory.sales-return",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_sales_stock_return",{p_tenant_id:user.tenant_id,p_sales_location_id:p.data.sales_location_id,p_warehouse_location_id:p.data.warehouse_location_id,p_items:p.data.items,p_notes:p.data.notes??null,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:/Lokasi|Produk|Stok|Pengguna|Usaha|Sales|sama/i.test(error.message)?error.message:"Gagal menerima setoran sisa Sales."}};return {status:201,body:{success:true,data}};});
+ const result=await runIdempotent(admin,user,"inventory.sales-return",key.key,p.data,async()=>{const {data,error}=await admin.rpc("process_sales_stock_return",{p_tenant_id:user.tenant_id,p_sales_location_id:p.data.sales_location_id,p_warehouse_location_id:p.data.warehouse_location_id,p_items:p.data.items,p_notes:p.data.notes??null,p_user_id:user.id});if(error)return {status:400,body:{success:false,message:inventoryBusinessError(error.message,"Gagal menerima setoran sisa Sales.")}};return {status:201,body:{success:true,data}};});
  return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
@@ -263,8 +279,8 @@ inventoryRoutes.post("/cost-revaluation", async (c) => {
       p_user_id: user.id
     });
     if (error) {
-      const known = /HPP baru sama|alasan|tidak valid|Pemilik|OWNER|Produk tidak ditemukan|Usaha tidak ditemukan|langganan|ditangguhkan/i.test(error.message);
-      return { status: known ? 400 : 500, body: { success: false, message: known ? error.message : "Gagal menyimpan koreksi HPP." } };
+      const message = inventoryBusinessError(error.message, "Gagal menyimpan koreksi HPP.");
+      return { status: message === "Gagal menyimpan koreksi HPP." ? 500 : 400, body: { success: false, message } };
     }
     return { status: 201, body: { success: true, data } };
   });
