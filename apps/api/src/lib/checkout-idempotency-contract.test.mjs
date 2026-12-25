@@ -57,3 +57,14 @@ test("duplicate checkout never shows a receipt when the submitted key fingerprin
   assert.match(pos, /duplicate && \(latestRecord\?\.key !== submitKey \|\| latestRecord\.fingerprint !== submitFingerprint\)/);
   assert.match(pos, /Transaksi ini sudah tersimpan sebelumnya\. Periksa Riwayat Penjualan\./);
 });
+
+
+test("POS quantity input keeps an editable text draft and commits only on blur or Enter", () => {
+  assert.match(pos, /const \[qtyDrafts, setQtyDrafts\] = useState<Record<string, string>>\(\{\}\)/);
+  assert.match(pos, /value=\{qtyDrafts\[item\.id\] \?\? String\(item\.qty\)\}/);
+  assert.match(pos, /onChange=\{event=>setQtyDrafts\(current=>\(\{\.\.\.current,\[item\.id\]:event\.target\.value\}\)\)\}/);
+  assert.match(pos, /onBlur=\{\(\)=>commitQtyDraft\(item\)\}/);
+  assert.match(pos, /event\.key===\"Enter\"\)[\s\S]*event\.currentTarget\.blur\(\)/);
+  assert.match(pos, /updateQty\(item, qty\)/);
+  assert.match(pos, /!\/^\\\\d\+\$\//);
+});
