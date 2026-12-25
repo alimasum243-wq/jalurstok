@@ -4,7 +4,7 @@ export type FetchAllPagesResult<T> = {
   truncated: boolean;
 };
 
-export async function fetchAllPages<T>(
+export async function fetchAllPages<T = any>(
   queryFactory: () => any,
   options: { pageSize?: number; maxRows?: number } = {}
 ): Promise<FetchAllPagesResult<T>> {
