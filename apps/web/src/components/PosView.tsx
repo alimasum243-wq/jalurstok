@@ -88,8 +88,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     }
     const restoreCheckoutKey = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        const userId = data.session?.user?.id;
+        let userId: string | undefined;
+        try {
+          const { data } = await supabase.auth.getSession();
+          userId = data.session?.user?.id;
+        } catch {
+          userId = undefined;
+        }
         const scope = userId || "anonymous-session";
         const storageKey = `jalurstok:pos:checkout:${tenantId}:${scope}:${locationId}`;
         const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(storageKey));
