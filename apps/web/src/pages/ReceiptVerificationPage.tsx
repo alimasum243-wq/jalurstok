@@ -18,6 +18,7 @@ export default function ReceiptVerificationPage({ token }: { token: string }) {
   useEffect(()=>{
     let active=true;
     setLoading(true);setError("");
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)){setError("Tautan verifikasi nota tidak valid. Pindai ulang kode QR pada nota.");setLoading(false);return;}
     apiFetch<{success:boolean;data?:VerificationData;message?:string}>("/api/transactions/verify/"+encodeURIComponent(token))
       .then(result=>{if(!active)return;if(!result.ok||!result.data.data)throw new Error(result.data.message||"Nota tidak dapat diverifikasi.");setData(result.data.data);})
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:"Verifikasi nota gagal.");})

@@ -49,6 +49,11 @@ test("public verification returns only the explicitly allowed receipt facts", as
   assert.match(verifyRoute, /rpc\("verify_transaction_receipt"/);
   assert.match(verifyRoute, /Cache-Control/);
   assert.match(page, /\/api\/transactions\/verify\//);
+  const uuidGuard = page.indexOf("if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token))");
+  const apiCall = page.indexOf('apiFetch<{success:boolean;data?:VerificationData;message?:string}>("/api/transactions/verify/"+encodeURIComponent(token))');
+  assert.ok(uuidGuard >= 0, "malformed receipt tokens must be rejected by UUID validation");
+  assert.ok(apiCall > uuidGuard, "UUID validation must run before the verification API request");
+  assert.match(page.slice(uuidGuard, apiCall), /setError\("Tautan verifikasi nota tidak valid[\s\S]*?setLoading\(false\);return;/);
   assert.match(page, /Nota Terverifikasi/);
   const fn = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.verify_transaction_receipt"), migration.indexOf("-- Keep registration"));
   for (const key of ["business_name","invoice_number","created_at","total_amount","payment_label","status","item_count"]) assert.match(fn,new RegExp("'" + key + "'"));
