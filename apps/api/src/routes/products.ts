@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
-import { importFieldLabels, importIssueReason, loadTenantProducts } from "../lib/product-import-helpers";
+import { importIssueReason, loadTenantProducts } from "../lib/product-import-helpers";
 import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
 import { PRODUCT_SELECT_COLUMNS } from "../lib/query-columns";
