@@ -9,9 +9,9 @@ const read = (path) => readFile(join(root, path), "utf8");
 
 test("business contact validation accepts ordinary phone and address text but rejects control characters", async () => {
   const source = await read("apps/api/src/routes/business-profile.ts");
-  const expectedRegex = String.raw`/[\\u0000-\\u001f\\u007f]/`;
+  const expectedRegex = String.raw`/[\u0000-\u001f\u007f]/`;
   assert.ok(source.includes(expectedRegex), "contact fields must use the correctly escaped control-character regex");
-  assert.ok(!source.includes(String.raw`/[\\\\u0000-\\\\u001f\\\\u007f]/`), "double-escaped regex must not return");
+  assert.ok(!source.includes(String.raw`/[\\u0000-\\u001f\\u007f]/`), "double-escaped regex must not return");
   const controlCharacters = /[\u0000-\u001f\u007f]/;
   assert.equal(controlCharacters.test("08123456789"), false);
   assert.equal(controlCharacters.test("Jl. Sudirman No. 12"), false);
