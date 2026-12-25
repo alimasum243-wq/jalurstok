@@ -15,7 +15,6 @@ import WarehouseNavigation from "./warehouse/WarehouseNavigation";
 import WarehouseActionBar from "./WarehouseActionBar";
 import type { WarehouseLocation as Loc, WarehouseLedger as Ledger } from "./warehouse/types";
 import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./warehouse/formatters";
--800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
 export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",subscriptionPlan="STARTER",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string;subscriptionPlan?:string}){
   const inboundKey=useRef(crypto.randomUUID()),transferKey=useRef(crypto.randomUUID());
   const [products,setProducts]=useState<Product[]>([]);
