@@ -139,7 +139,7 @@ async function parseCsvFile(file:File):Promise<{rows:Record<string,ImportCellVal
     if(values.aktif==null)values.aktif="YA";
     rows.push(values);initialStocks.push(initialStock);
   }
-  if(!rows.length)throw new Error(skippedExampleCount?"Hanya baris contoh CONTOH-HAPUS yang ditemukan. Tambahkan data produk sebelum import.":"Belum ada data produk pada file CSV.");
+  if(!rows.length&&skippedExampleCount===0)throw new Error("Belum ada data produk pada file CSV.");
   if(rows.length>5000)throw new Error("Maksimal 5.000 baris produk dalam satu kali import.");
   return {rows,initialStocks,skippedExampleCount};
 }
@@ -199,9 +199,10 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
       if (pasteText.length > 10 * 1024 * 1024) throw new Error("Teks tempelan maksimal 10 MB.");
       const file = new File([pasteText], "tempelan-produk.csv", { type: "text/csv;charset=utf-8" });
       const parsedRows = await parseCsvFile(file);
+      setSkippedExampleCount(parsedRows.skippedExampleCount);
+      if (!parsedRows.rows.length) return;
       const response = await apiFetch<ApiResult<{ rows: Array<Omit<PreviewRow, "action" | "initial_stock">>; total_rows: number }>>("/api/products/import/preview", { method: "POST", body: JSON.stringify({ rows: parsedRows.rows }) });
       if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan data tempelan gagal.");
-      setSkippedExampleCount(parsedRows.skippedExampleCount);
       setRows(response.data.data.rows.map((row,index) => ({ ...row, action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP", initial_stock: row.status === "NEW" ? (parsedRows.initialStocks[index] ?? 0) : 0 })));
       setIdempotencyKey(crypto.randomUUID());
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Data tempelan tidak dapat dibaca."); }
@@ -222,6 +223,8 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
       if(extension!=="csv")throw new Error("Pilih file .csv Template JalurStok. File .xlsx tidak didukung; simpan sebagai CSV atau tempel langsung dari Excel/Google Sheets.");
       if(file.size>10*1024*1024)throw new Error("Ukuran file maksimal 10 MB.");
       const parsedRows=await parseCsvFile(file);
+      setSkippedExampleCount(parsedRows.skippedExampleCount);
+      if (!parsedRows.rows.length) return;
       const response = await apiFetch<ApiResult<{
         rows: Array<Omit<PreviewRow, "action" | "initial_stock">>;
         total_rows: number;
@@ -230,7 +233,6 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         body: JSON.stringify({ rows: parsedRows.rows })
       });
       if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan file import gagal.");
-      setSkippedExampleCount(parsedRows.skippedExampleCount);
       setRows(response.data.data.rows.map((row,index) => ({
         ...row,
         action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP",
