@@ -149,11 +149,12 @@ app.route("/api/held-orders", heldOrdersRoutes);
 
 app.notFound((c) => c.json({ success: false, message: "Endpoint tidak ditemukan." }, 404));
 app.onError(async (err, c) => {
-  console.error("API request failed", { name: err.name, path: redactErrorPath(c.req.path, 500), method: c.req.method });
+  const safeErrorMessage = redactSensitiveText(err.message || err.name || "Unhandled API error", 500);
+  console.error("API request failed", { name: err.name, code: (err as Error & { code?: string }).code ?? "unknown", message: safeErrorMessage, path: redactErrorPath(c.req.path, 500), method: c.req.method, status: 500 });
   try {
     const auth = c.get("auth");
     const admin = createAdminClient(c.env);
-    const safeMessage = redactSensitiveText(err.message || err.name || "Unhandled API error", 500);
+    const safeMessage = safeErrorMessage;
     const safePath = redactErrorPath(c.req.path, 500);
     await admin.from("system_error_events").insert({
       tenant_id: auth?.user?.tenant_id ?? null,
