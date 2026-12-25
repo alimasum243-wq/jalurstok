@@ -62,7 +62,7 @@ test("product import UI is CSV/paste only without ExcelJS and keeps manual produ
   assert.match(modal, /Tempel dari Excel \/ Google Sheets/);
   assert.match(modal, /handlePasteImport/);
   assert.match(modal, /accept="\.csv,text\/csv"/);
-  assert.match(modal, /initial_stock: 0/);
+  assert.match(modal, /initial_stock: row\\.status === "NEW" \\? \\(parsedRows\\.initialStocks\\[index\\] \\?\\? 0\\) : 0/);
   assert.match(modal, /Lokasi Stok Awal untuk produk baru/);
   assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
