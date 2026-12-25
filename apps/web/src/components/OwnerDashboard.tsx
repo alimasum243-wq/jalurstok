@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Eye, EyeOff, Info, RefreshCw, TrendingUp, Plus } from "lucide-react";
+import { Eye, EyeOff, Info, RefreshCw, TrendingUp, Plus } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { exportCsv } from "../lib/csv";
 import { openWhatsAppRenewal } from "../lib/whatsapp";
