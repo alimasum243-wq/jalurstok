@@ -3,7 +3,8 @@ import { apiFetch } from "../lib/api";
 import { labelPayment } from "../lib/labels";
 import { exportCsv } from "../lib/csv";
 import ActionFeedback from "./ActionFeedback";
-import { Modal, Drawer, Input, Select, Textarea, FilterToolbar, Badge, DataTable, SkeletonBlock, EmptyState, useToast } from "./ui";
+import { Modal, Drawer, Input, Select, Textarea, FilterToolbar, Badge, DataTable, SkeletonBlock, EmptyState } from "./ui";
+import { useToast } from "./ui";
 
 
 interface TxItem { id: string; product_id: string; qty: number; selling_price: number; subtotal: number; product?: { name: string; sku: string } | null; }
@@ -88,7 +89,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Pembatalan transaksi gagal."); }
     finally { setVoidBusy(false); }
   }
-  if (loading && !rows.length) return <section className="space-y-4" aria-label="Memuat transaksi"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-28"/><SkeletonBlock className="h-20"/><SkeletonBlock className="h-32"/></section>;
+  if (loading && !rows.length) return <section className="animate-pulse motion-reduce:animate-none space-y-4" aria-label="Memuat transaksi"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-28"/><SkeletonBlock className="h-20"/><SkeletonBlock className="h-32"/></section>;
   const filteredRows=rows.filter((tx)=>(paymentFilter==="ALL"||(paymentFilter==="NON_CASH"?tx.payment_method==="TRANSFER"||tx.payment_method==="QRIS":tx.payment_method===paymentFilter))&&(locationFilter==="ALL"||(tx.location?.id?tx.location.id===locationFilter:tx.location?.name===locations.find(l=>l.id===locationFilter)?.name)));
   const selectedReturnTx = filteredRows.find(tx => tx.id === returningId) ?? null;
   const selectedVoidTx = filteredRows.find(tx => tx.id === voidingId) ?? null;
