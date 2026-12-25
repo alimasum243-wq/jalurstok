@@ -27,11 +27,14 @@ test("product import migration is tenant-scoped, idempotent, and does not touch 
 });
 
 test("product import endpoints enforce owner and warehouse-admin roles and tenant scope", async () => {
-  const source = await read("apps/api/src/routes/products.ts");
+  const [source, helpers] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/lib/product-import-helpers.ts")
+  ]);
   assert.match(source, /productRoutes\.post\("\/import\/preview"/);
   assert.match(source, /productRoutes\.post\("\/import\/commit"/);
   assert.match(source, /\["OWNER", "WAREHOUSE_ADMIN"\]\.includes\(user\.role\)/);
-  assert.match(source, /\.eq\("tenant_id", tenantId\)/);
+  assert.match(helpers, /\.eq\("tenant_id", tenantId\)/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
   assert.match(source, /p_user_id: user\.id/);
   assert.match(source, /p_location_id: parsed\.data\.location_id/);
