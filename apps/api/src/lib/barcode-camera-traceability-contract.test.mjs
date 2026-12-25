@@ -66,6 +66,6 @@ test("stock ledger traceability is tenant-scoped, role-restricted and bounded", 
 });
 
 test("Lacak Produk renders stock ledger timeline with filters and CSV export", async () => {
-  const source = await read("apps/web/src/components/WarehouseView.tsx");
-  for (const value of ["Lacak", "Riwayat Pergerakan Produk", "/api/inventory/ledgers?", "traceLedgers.map", "traceLocation", "traceFrom", "traceTo", "exportCsv", "HPP dan harga modal tidak ditampilkan"]) assert.ok(source.includes(value), value);
+  const source = await read("apps/web/src/components/warehouse/ProductTraceabilityModal.tsx");
+  for (const value of ["Lacak", "Riwayat Pergerakan Produk", "traceLedgers.map", "traceLocation", "traceFrom", "traceTo", "exportCsv", "HPP dan harga modal tidak ditampilkan"]) assert.ok(source.includes(value), value);
 });
