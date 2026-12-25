@@ -1,4 +1,4 @@
 project_id = "jalurstok"
 
 [api]
-db_max_rows = 1000
+max_rows = 1000
