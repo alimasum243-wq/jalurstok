@@ -64,7 +64,7 @@ test("landing, auth, admin and receipt use official vector assets", async () => 
   assert.ok(landing.includes('sm:hidden">Daftar Trial</span>'));
   assert.ok(landing.includes('hidden sm:inline">Daftar Trial 14 Hari</span>'));
   assert.ok(landing.includes("/logo/jalurstok-logo-tagline-dark.svg"));
-  assert.ok(admin.includes("/favicon.svg"));
+  assert.ok(admin.includes("<BrandLoader"));
   assert.ok(receipt.includes("/logo/jalurstok-logo.svg"));
   assert.ok(landing.includes("/logo/jalurstok-logo-tagline-dark.svg"));
   assert.doesNotMatch(landing, /brightness-0 invert/);
