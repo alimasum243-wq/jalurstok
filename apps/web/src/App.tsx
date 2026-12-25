@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import BrandLoader from "./components/BrandLoader";
 import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal, LogOut, Search } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
@@ -62,7 +63,7 @@ function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   } catch { /* URL fallback. */ }
   return null;
 }
-function BrandedLoading({ label }: { label: string }) { return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section role="status" aria-live="polite" className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><div className="relative grid h-20 w-20 place-items-center"><span aria-hidden="true" className="absolute inset-0 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-12 w-12"/></div><p className="text-sm font-medium text-slate-600">{label}</p></section></main>; }
+function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-slate-50 p-4"><section className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><BrandLoader label={label} size="md" /></section></main>; }
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
