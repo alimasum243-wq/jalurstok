@@ -22,7 +22,7 @@ function inventoryBusinessError(message: string, fallback: string): string {
     [/^Usaha tidak ditemukan|^Langganan/, "Status usaha atau langganan tidak memenuhi syarat."],
     [/^Saldo stok melebihi batas|^Saldo stok melebihi/, "Saldo stok melebihi batas penyimpanan."],
     [/^Jumlah hasil konversi|^Jumlah stok/, "Jumlah stok melebihi batas yang diizinkan."],
-    [/^HPP baru sama|^Harga beli/, "Nilai HPP atau harga beli tidak valid."],
+    [/^HPP baru sama|^HPP stok masuk tidak valid|^Harga beli/, "Nilai HPP atau harga beli tidak valid."],
     [/^Data .*tidak valid|^Detail barang .*tidak valid/, "Data transaksi persediaan tidak valid."],
     [/^Stok tidak mencukupi|^Stok produk/, "Stok tidak mencukupi untuk operasi ini."]
   ];
