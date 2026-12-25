@@ -1,2 +1,0 @@
-export const formatWarehouseMoney=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
-export const getWarehouseStockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
