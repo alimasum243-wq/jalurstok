@@ -235,14 +235,14 @@ routes.post("/qris-image", async (c) => {
   if (!(file instanceof File)) return c.json({ success: false, message: "Pilih foto QRIS terlebih dahulu." }, 400);
   if (file.size < 1 || file.size > MAX_LOGO_BYTES) return c.json({ success: false, message: "Ukuran foto QRIS maksimal 1 MB." }, 400);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const extension = imageExtension(file.type, bytes);
+  const extension = imageExtension(bytes);
   if (!extension) return c.json({ success: false, message: "Format foto QRIS harus PNG, JPG, atau WebP yang valid." }, 400);
   const admin = createAdminClient(c.env);
   const { data: current, error: currentError } = await admin.from("tenants").select("qris_image_url").eq("id", user.tenant_id).maybeSingle<{ qris_image_url: string | null }>();
   if (currentError) return c.json({ success: false, message: "Gagal memeriksa pengaturan QRIS." }, 500);
   if (!current) return c.json({ success: false, message: "Usaha tidak ditemukan." }, 404);
   const objectPath = `${user.tenant_id}/qris-${crypto.randomUUID()}.${extension}`;
-  const { error: uploadError } = await admin.storage.from(BUCKET).upload(objectPath, bytes, { contentType: file.type, cacheControl: "3600", upsert: false });
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(objectPath, bytes, { contentType: extension === "png" ? "image/png" : extension === "jpg" ? "image/jpeg" : "image/webp", cacheControl: "3600", upsert: false });
   if (uploadError) return c.json({ success: false, message: "Gagal mengunggah foto QRIS." }, 500);
   const imageUrl = admin.storage.from(BUCKET).getPublicUrl(objectPath).data.publicUrl;
   const { data: updated, error: updateError } = await admin.from("tenants").update({ qris_image_url: imageUrl }).eq("id", user.tenant_id).select("qris_image_url").single<{ qris_image_url: string }>();
