@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { Modal } from "./ui";
 import { apiFetch } from "../lib/api";
-import { Download, FileSpreadsheet, Upload, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Download, Upload, CheckCircle2, AlertTriangle } from "lucide-react";
 
 type DuplicateMode = "SKIP" | "UPDATE";
 type ImportAction = "INSERT" | "UPDATE" | "SKIP" | "INVALID";
@@ -44,44 +44,7 @@ const fieldLabels: Record<string, string> = {
   min_qty_grosir: "Minimal Qty Grosir", aktif: "Aktif"
 };
 
-type ExcelCellValue = string | number | boolean | Date | null;
-interface ExcelWorksheet {
-  rowCount: number;
-  addRow(values: unknown[]): { font: Record<string, unknown>; height: number };
-  getRow(row: number): { getCell(column: number): { value: unknown; text?: string } };
-  getColumn(column: number): { width: number; numFmt?: string };
-  dataValidations: { add(address: string, validation: Record<string, unknown>): void };
-  views: Array<Record<string, unknown>>;
-  autoFilter?: string;
-}
-interface ExcelWorkbook {
-  creator: string;
-  created: Date;
-  worksheets: ExcelWorksheet[];
-  addWorksheet(name: string): ExcelWorksheet;
-  getWorksheet(name: string): ExcelWorksheet | undefined;
-  xlsx: {
-    load(buffer: ArrayBuffer): Promise<void>;
-    writeBuffer(): Promise<ArrayBuffer>;
-  };
-}
-interface ExcelJsConstructor { Workbook: new () => ExcelWorkbook; }
-
-let excelJsPromise: Promise<ExcelJsConstructor> | null = null;
-async function loadExcelJs(): Promise<ExcelJsConstructor> {
-  if (!excelJsPromise) {
-    excelJsPromise = import("exceljs").then((loaded: unknown) => {
-      const module = loaded as { default?: ExcelJsConstructor; Workbook?: ExcelJsConstructor["Workbook"] };
-      const excel = module.default ?? module as ExcelJsConstructor;
-      if (!excel.Workbook) throw new Error("Library Excel tidak dapat dimuat.");
-      return excel;
-    }).catch((error) => {
-      excelJsPromise = null;
-      throw error;
-    });
-  }
-  return excelJsPromise;
-}
+type ImportCellValue = string | number | boolean | Date | null;
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -128,14 +91,14 @@ function parseCsvNumber(value:string,field:string):number|null{
   const parsed=Number(normalized);if(!Number.isFinite(parsed))throw new Error(field+" harus berupa angka pada file CSV.");
   return parsed;
 }
-async function parseCsvFile(file:File):Promise<Record<string,ExcelCellValue>[]>{
+async function parseCsvFile(file:File):Promise<Record<string,ImportCellValue>[]>{
   const records=parseCsvRecords(await file.text());if(!records.length)throw new Error("File CSV masih kosong.");
   const headers=records[0].map(value=>value.trim().toLocaleLowerCase("id-ID"));
   if(headers.length!==columns.length||headers.some((value,index)=>value!==columns[index]))throw new Error("Header CSV tidak sesuai Template JalurStok. Gunakan 12 kolom standar dan jangan mengubah urutannya.");
   const numericColumns=new Set(["isi_per_satuan_beli","harga_modal","harga_ecer","harga_grosir","min_qty_grosir"]);
   const rows=records.slice(1).map((record,index)=>{
     if(record.length>columns.length)throw new Error("Jumlah kolom pada baris "+(index+2)+" tidak sesuai template.");
-    const values:Record<string,ExcelCellValue>={};
+    const values:Record<string,ImportCellValue>={};
     columns.forEach((column,columnIndex)=>{const raw=(record[columnIndex]??"").trim();values[column]=numericColumns.has(column)?parseCsvNumber(raw,fieldLabels[column]??column):raw===""?null:raw;});
     if(values.isi_per_satuan_beli==null)values.isi_per_satuan_beli=1;
     if(values.aktif==null)values.aktif="YA";
@@ -145,95 +108,6 @@ async function parseCsvFile(file:File):Promise<Record<string,ExcelCellValue>[]>{
   if(rows.length>5000)throw new Error("Maksimal 5.000 baris produk dalam satu kali import.");
   return rows;
 }
-async function downloadTemplate() {
-  const ExcelJS = await loadExcelJs();
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "JalurStok";
-  workbook.created = new Date();
-
-  const sheet = workbook.addWorksheet("Produk");
-  sheet.addRow(columns);
-  sheet.addRow([
-    "CONTOH-HAPUS", "8990000000001", "Contoh Kampas Rem Depan", "Honda",
-    "PCS", "BOX", 10, 25000, 35000, 32000, 10, "YA"
-  ]);
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = "A1:L1";
-  const widths = [18, 20, 34, 20, 18, 18, 22, 18, 18, 18, 20, 12];
-  widths.forEach((width, index) => { sheet.getColumn(index + 1).width = width; });
-  sheet.getColumn(1).numFmt = "@";
-  sheet.getColumn(2).numFmt = "@";
-  const header = sheet.getRow(1) as unknown as { font: Record<string, unknown>; height: number; fill: Record<string, unknown>; alignment: Record<string, unknown> };
-  header.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF102B5C" } };
-  header.alignment = { vertical: "middle", horizontal: "center" };
-  header.height = 28;
-  sheet.dataValidations.add("E2:E5001", { type: "list", allowBlank: true, formulae: ['"PCS,BOX,BOTOL,SET"'] });
-  sheet.dataValidations.add("L2:L5001", { type: "list", allowBlank: true, formulae: ['"YA,TIDAK"'] });
-
-  const guide = workbook.addWorksheet("Panduan");
-  guide.addRow(["PANDUAN IMPORT PRODUK JALURSTOK"]);
-  guide.addRow(["1", "Isi data pada sheet Produk. Baris CONTOH-HAPUS hanya contoh dan wajib dihapus sebelum upload."]);
-  guide.addRow(["2", "Kolom wajib: sku, nama_produk, satuan_dasar, harga_modal, harga_ecer."]);
-  guide.addRow(["3", "SKU harus unik dalam satu usaha. Barcode opsional, tetapi tidak boleh dipakai dua produk."]);
-  guide.addRow(["4", "Harga diisi angka tanpa mengetik simbol Rp. Nilai 0 diperbolehkan."]);
-  guide.addRow(["5", "isi_per_satuan_beli default 1. aktif diisi YA atau TIDAK."]);
-  guide.addRow(["6", "Import Batch 1 hanya mengelola katalog dan harga. Import ini TIDAK mengubah stok."]);
-  guide.addRow(["7", "Stok masuk dan penyesuaian tetap dilakukan melalui menu stok JalurStok."]);
-  guide.addRow(["8", "Simpan file sebagai .xlsx dan jangan mengubah nama header pada baris pertama."]);
-  guide.getColumn(1).width = 12;
-  guide.getColumn(2).width = 110;
-  guide.views = [{ state: "frozen", ySplit: 1 }];
-  const guideHeader = guide.getRow(1) as unknown as { font: Record<string, unknown>; height: number };
-  guideHeader.font = { bold: true, color: { argb: "FF102B5C" }, size: 14 };
-  guideHeader.height = 28;
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  downloadBlob(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "Template-Produk-JalurStok.xlsx");
-}
-
-function readCell(value: unknown): ExcelCellValue {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return value;
-  if (typeof value === "object") {
-    const cell = value as { text?: unknown; result?: unknown; richText?: Array<{ text?: string }> };
-    if (typeof cell.text === "string") return cell.text;
-    if (cell.result !== undefined) return readCell(cell.result);
-    if (Array.isArray(cell.richText)) return cell.richText.map(item => item.text ?? "").join("");
-  }
-  return String(value);
-}
-
-async function parseWorkbook(file: File): Promise<Record<string, ExcelCellValue>[]> {
-  const ExcelJS = await loadExcelJs();
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(await file.arrayBuffer());
-  const sheet = workbook.getWorksheet("Produk");
-  if (!sheet) throw new Error("Sheet Produk tidak ditemukan. Gunakan Template Resmi JalurStok.");
-  const headerValues = columns.map((_, index) => {
-    const value = readCell(sheet.getRow(1).getCell(index + 1).value);
-    return String(value ?? "").trim().toLocaleLowerCase("id-ID");
-  });
-  if (headerValues.some((value, index) => value !== columns[index])) {
-    throw new Error("Header Excel tidak sesuai Template Resmi JalurStok. Jangan mengubah nama atau urutan kolom.");
-  }
-  const rows: Record<string, ExcelCellValue>[] = [];
-  for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
-    const row = sheet.getRow(rowNumber);
-    const values: Record<string, ExcelCellValue> = {};
-    let hasValue = false;
-    columns.forEach((column, index) => {
-      const value = readCell(row.getCell(index + 1).value);
-      values[column] = value;
-      if (value !== null && String(value).trim() !== "") hasValue = true;
-    });
-    if (hasValue) rows.push(values);
-  }
-  if (!rows.length) throw new Error("Belum ada data produk pada sheet Produk.");
-  if (rows.length > 5000) throw new Error("Maksimal 5.000 baris produk dalam satu kali import.");
-  return rows;
-}
-
 function downloadFailureReport(rows: ImportSummary["rows"]) {
   const quote = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
   const csv = [
@@ -307,9 +181,9 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
     setLoading(true);
     try {
       const extension=file.name.toLocaleLowerCase("id-ID").split(".").pop();
-      if(extension!=="xlsx"&&extension!=="csv")throw new Error("Pilih file .xlsx atau .csv Template JalurStok.");
+      if(extension!=="csv")throw new Error("Pilih file .csv Template JalurStok. File .xlsx tidak didukung; simpan sebagai CSV atau tempel langsung dari Excel/Google Sheets.");
       if(file.size>10*1024*1024)throw new Error("Ukuran file maksimal 10 MB.");
-      const parsedRows=extension==="csv"?await parseCsvFile(file):await parseWorkbook(file);
+      const parsedRows=await parseCsvFile(file);
       const response = await apiFetch<ApiResult<{
         rows: Array<Omit<PreviewRow, "action" | "initial_stock">>;
         total_rows: number;
@@ -391,18 +265,15 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
             <div className="flex justify-end"><button type="button" disabled={loading||!pasteText.trim()} onClick={()=>void handlePasteImport()} className={buttonClass+" bg-[#0D9488] text-white disabled:opacity-50"}>{loading?"Memeriksa tempelan...":"Periksa Tempelan"}</button></div>
           </section>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" disabled={loading} onClick={() => void downloadTemplate().catch(caught => setError(caught instanceof Error ? caught.message : "Template Excel gagal dibuat."))} className={buttonClass + " flex items-center justify-center gap-2 border border-slate-300 text-slate-700 disabled:opacity-50"}>
-              <FileSpreadsheet size={18}/> Download Template Excel
-            </button>
             <button type="button" disabled={loading} onClick={downloadCsvTemplate} className={buttonClass + " flex items-center justify-center gap-2 border border-emerald-300 text-emerald-800 disabled:opacity-50"}>
               <Download size={18}/> Download Template CSV
             </button>
-            <label className={buttonClass + " flex cursor-pointer items-center justify-center gap-2 bg-[#102b5c] text-white sm:col-span-2 " + (loading ? "pointer-events-none opacity-50" : "")}>
-              <Upload size={18}/> {loading ? "Memeriksa file..." : "Pilih File .xlsx atau .csv"}
-              <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" disabled={loading} onChange={handleFileChange} className="sr-only"/>
+            <label className={buttonClass + " flex cursor-pointer items-center justify-center gap-2 bg-[#102b5c] text-white " + (loading ? "pointer-events-none opacity-50" : "")}>
+              <Upload size={18}/> {loading ? "Memeriksa file..." : "Pilih File .csv"}
+              <input type="file" accept=".csv,text/csv" disabled={loading} onChange={handleFileChange} className="sr-only"/>
             </label>
           </div>
-          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jika pemilih file di HP sering menutup halaman, gunakan file .csv yang lebih ringan atau lakukan import melalui browser laptop/PC.</p>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Import hanya menerima file .csv atau tempelan langsung dari Excel/Google Sheets. Punya file .xlsx? Buka di Excel/Google Sheets lalu simpan sebagai CSV, atau salin seluruh tabel dan tempel di kolom di atas.</p>
           {fileName && <p className="text-xs text-slate-500">File: {fileName}</p>}
           <p className="text-xs leading-5 text-slate-500">Maksimal 10 MB dan 5.000 baris. Hapus baris contoh CONTOH-HAPUS sebelum mengunggah. Jangan mengubah nama atau urutan header.</p>
         </>}

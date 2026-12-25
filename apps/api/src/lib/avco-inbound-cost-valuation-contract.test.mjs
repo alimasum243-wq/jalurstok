@@ -33,10 +33,11 @@ test("valuation endpoint is role guarded, tenant scoped, and removes Sales locat
 
 test("WarehouseView sends optional inbound unit cost and presents edit HPP as read-only", async () => {
   const source = await read("apps/web/src/components/WarehouseView.tsx");
+  const inboundForm = await read("apps/web/src/components/warehouse/InboundStockForm.tsx");
   assert.match(source, /unit_cost:inUnitCost\.trim\(\)===""\?undefined:Number\(inUnitCost\)/);
-  assert.match(source, /Harga Beli \/ HPP per satuan input \(Rp\) · Opsional/);
-  assert.match(source, /step="0\.01"\s+min="0\.01"/);
-  assert.match(source, /HPP rata-rata \(AVCO\) diperbarui otomatis/);
+  assert.match(inboundForm, /Harga Beli \/ HPP per satuan input \(Rp\) · Opsional/);
+  assert.match(inboundForm, /step="0\.01"\s+min="0\.01"/);
+  assert.match(inboundForm, /HPP rata-rata \(AVCO\) diperbarui otomatis/);
   assert.match(source, /readOnly=\{k==="cost_price"&&Boolean\(editing\)\}/);
   assert.match(source, /HPP berubah otomatis melalui Pembelian atau Stok Masuk/);
 });

@@ -46,22 +46,25 @@ test("product import endpoints enforce owner and warehouse-admin roles and tenan
   assert.doesNotMatch(source, /active === "NO" \|\| active === "FALSE"/);
 });
 
-test("product import UI uses a pinned ExcelJS browser module and keeps manual product entry", async () => {
+test("product import UI is CSV/paste only without ExcelJS and keeps manual product entry", async () => {
   const [modal, warehouse] = await Promise.all([
     read("apps/web/src/components/ProductImportModal.tsx"),
     read("apps/web/src/components/WarehouseView.tsx")
   ]);
   const webPackage = JSON.parse(await read("apps/web/package.json"));
-  assert.equal(webPackage.dependencies.exceljs, "^4.4.0");
-  assert.match(modal, /import\("exceljs"\)/);
+  assert.equal(webPackage.dependencies?.exceljs, undefined);
+  assert.equal(webPackage.devDependencies?.exceljs, undefined);
+  assert.doesNotMatch(modal, /exceljs|ExcelJS|addWorksheet|parseWorkbook/i);
+  assert.doesNotMatch(modal, /accept="[^"]*\.xlsx/);
   assert.doesNotMatch(modal, /esm\.sh|vite-ignore/);
-  assert.match(modal, /addWorksheet\("Produk"\)/);
-  assert.match(modal, /addWorksheet\("Panduan"\)/);
+  assert.match(modal, /function downloadCsvTemplate\(\)/);
+  assert.match(modal, /async function parseCsvFile\(file:File\)/);
+  assert.match(modal, /Tempel dari Excel \/ Google Sheets/);
+  assert.match(modal, /handlePasteImport/);
+  assert.match(modal, /accept="\.csv,text\/csv"/);
   assert.match(modal, /initial_stock: 0/);
   assert.match(modal, /Lokasi Stok Awal untuk produk baru/);
   assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/);
-  assert.match(modal, /getColumn\(1\)\.numFmt = "@"/);
-  assert.match(modal, /getColumn\(2\)\.numFmt = "@"/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(modal.includes(column), "missing template column " + column);
   }
@@ -94,14 +97,16 @@ test("superadmin UUID path parameters are validated before database access", asy
 });
 
 test("warehouse can edit imported inactive products while stock actions only offer active products", async () => {
-  const [warehouse, products, pos] = await Promise.all([
+  const [warehouse, products, pos, inboundForm, transferForm] = await Promise.all([
     read("apps/web/src/components/WarehouseView.tsx"),
     read("apps/api/src/routes/products.ts"),
-    read("apps/web/src/components/PosView.tsx")
+    read("apps/web/src/components/PosView.tsx"),
+    read("apps/web/src/components/warehouse/InboundStockForm.tsx"),
+    read("apps/web/src/components/warehouse/StockTransferForm.tsx")
   ]);
   assert.match(warehouse, /include_inactive=true/);
   assert.match(warehouse, /is_active/);
-  assert.match(warehouse, /products\.filter\(product=>product\.is_active!==false\)/);
+  for (const form of [inboundForm, transferForm]) assert.match(form, /products\.filter\(product=>product\.is_active!==false\)/);
   assert.match(products, /const includeInactive = canViewAllLocations && c\.req\.query\("include_inactive"\) === "true"/);
   assert.match(pos, /is_active\?:boolean/);
 });
