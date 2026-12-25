@@ -132,3 +132,12 @@ test("warehouse valuation shows non-sales and gated sales totals alongside locat
   assert.match(source, /salesFeaturesEnabled&&<article[\s\S]*?valuation\.sales_value/);
   assert.match(source, /valuation\?\.locations/);
 });
+
+test("product import accepts pasted Excel and Google Sheets TSV through the same preview validation", async () => {
+  const modal = await read("apps/web/src/components/ProductImportModal.tsx");
+  assert.ok(modal.includes("Tempel dari Excel / Google Sheets"));
+  assert.ok(modal.includes("handlePasteImport"));
+  assert.ok(modal.includes('countDelimiter("\\t")'));
+  assert.ok(modal.includes('new File([pasteText], "tempelan-produk.csv"'));
+  assert.ok(modal.includes('"/api/products/import/preview"'));
+});
