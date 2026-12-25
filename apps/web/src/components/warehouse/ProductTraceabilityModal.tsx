@@ -14,7 +14,7 @@ type Props = {
 export default function ProductTraceabilityModal({traceProduct,onClose,locs,traceLedgers,traceLocation,setTraceLocation,traceFrom,setTraceFrom,traceTo,setTraceTo,traceLoading,traceError}: Props) {
  return <Modal
     open={Boolean(traceProduct)}
-    onClose={()=>setTraceProduct(null)}
+    onClose={onClose}
     title={traceProduct?"Riwayat Pergerakan Produk — "+traceProduct.name:"Lacak Produk"}
     className="max-w-4xl"
   >
