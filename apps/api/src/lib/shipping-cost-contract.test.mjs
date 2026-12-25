@@ -48,8 +48,8 @@ test("shipping-cost API is optional, bounded, and gated to Pro and Wholesale", a
   assert.match(route, /p_shipping_cost:parsed\.data\.shipping_cost/);
   assert.match(route, /shipping_cost,created_by/);
   const receive = route.slice(route.indexOf('purchaseRoutes.post("/:id/receive"'));
-  assert.match(receive, /shipping_cost: z\\.number\\(\\)\\.finite\\(\\)\\.min\\(0\\)\\.max\\(999_999_999_999\\.99\\)\\.optional\\(\\)\\.default\\(0\\)/);
-  assert.match(receive, /\\["SALES_PRO", "WHOLESALE"\\]\\.includes\\(subscription\\.plan_id\\)/);
-  assert.match(receive, /Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale\\." }, 403\\)/);
-  assert.match(receive, /receive_stock_purchase_items[\\s\\S]*?p_shipping_cost:parsed\\.data\\.shipping_cost/);
+  assert.match(receive, /shipping_cost: z\.number\(\)\.finite\(\)\.min\(0\)\.max\(999_999_999_999\.99\)\.optional\(\)\.default\(0\)/);
+  assert.match(receive, /\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/);
+  assert.match(receive, /Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale\." }, 403\)/);
+  assert.match(receive, /receive_stock_purchase_items[\s\S]*?p_shipping_cost:parsed\.data\.shipping_cost/);
 });
