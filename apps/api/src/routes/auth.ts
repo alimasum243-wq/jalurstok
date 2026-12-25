@@ -53,6 +53,7 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
+    console.error("Tenant auth signup failed", { operation: "auth.tenant.signup", code: signUpError?.code ?? "unknown", status });
     const errorText = `${signUpError?.code ?? ""} ${signUpError?.message ?? ""}`.toLowerCase();
     const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(errorText);
     const captchaFailure = errorText.includes("captcha");
