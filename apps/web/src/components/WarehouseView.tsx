@@ -12,6 +12,8 @@ import ProductImportModal from "./ProductImportModal";
 import PurchaseView from "./PurchaseView";
 import { Modal, SegmentedTabs } from "./ui";
 import WarehouseActionBar from "./WarehouseActionBar";
+import ProductTraceabilityModal from "./warehouse/ProductTraceabilityModal";
+import { useToast } from "./ToastProvider";
 type Loc={id:string;
   name:string;
   type:string;
@@ -30,6 +32,7 @@ type Ledger={id:string;
 const money=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
 const stockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
 export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string}){
+  const {toast}=useToast();
   const inboundKey=useRef(crypto.randomUUID()),transferKey=useRef(crypto.randomUUID());
   const [products,setProducts]=useState<Product[]>([]);
   const [locs,setLocs]=useState<Loc[]>([]);
@@ -161,23 +164,23 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
       const payload={...editableForm,conversion_rate:Number(form.conversion_rate),...(editing?{}:{cost_price:Number(cost_price)}),retail_price:Number(form.retail_price),wholesale_price:form.wholesale_price===""?null:Number(form.wholesale_price),wholesale_min_qty:form.wholesale_min_qty===""?null:Number(form.wholesale_min_qty),min_stock:Number(form.min_stock||0),reorder_qty:form.reorder_qty===""?null:Number(form.reorder_qty),is_active:form.is_active==="true"};
       const r=await apiFetch<{data:Product;
         message?:string}>(editing?"/api/products/"+editing:"/api/products",{method:editing?"PATCH":"POST",body:JSON.stringify(payload)});
-      if(!r.ok){setError(r.data.message||"Gagal menyimpan produk.");
+      if(!r.ok){const message=r.data.message||"Gagal menyimpan produk.";setError(message);toast({title:"Gagal menyimpan produk",description:message,variant:"error"});
         return;
       }if(!editing&&Number(initialStock)>0){const inboundResult=await apiFetch<{message?:string}>("/api/inventory/inbound",{method:"POST",body:JSON.stringify({location_id:initialStockLocation||from,product_id:r.data.data.id,qty_input:Number(initialStock),use_purchase_unit:false,notes:"Stok awal saat produk dibuat"})});
         if(!inboundResult.ok){setEditing(null);
           setProductFormOpen(false);
           await load();
-          setError("Produk berhasil dibuat, tetapi stok awal gagal dicatat: "+(inboundResult.data.message||"Periksa kembali melalui Stok Masuk."));
+          const message="Produk berhasil dibuat, tetapi stok awal gagal dicatat: "+(inboundResult.data.message||"Periksa kembali melalui Stok Masuk.");setError(message);toast({title:"Stok awal belum tercatat",description:message,variant:"error"});
           return;
         }}setEditing(null);
       setForm(emptyForm());
       setInitialStock("0");
       setAdvancedOptionsOpen(false);
       setProductFormOpen(false);
-      setSuccess(editing?"Produk berhasil diperbarui":"Produk berhasil ditambahkan");
+      const message=editing?"Produk berhasil diperbarui":"Produk berhasil ditambahkan";setSuccess(message);toast({title:editing?"Produk diperbarui":"Produk ditambahkan",description:message,variant:"success"});
       await load();
     }
-    catch{setError("Koneksi gagal. Periksa status produk dan stok sebelum mengulangi pencatatan.");
+    catch{const message="Koneksi gagal. Periksa status produk dan stok sebelum mengulangi pencatatan.";setError(message);toast({title:"Gagal menyimpan produk",description:message,variant:"error"});
     }
     finally{setProductBusy(false);
     }}
@@ -193,7 +196,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     setError("");
     setSuccess("");
     try{const r=await apiFetch<{message?:string}>("/api/inventory/inbound",{method:"POST",headers:{"Idempotency-Key":inboundKey.current},body:JSON.stringify({location_id:inLoc,product_id:inProd,qty_input:Number(inQty),use_purchase_unit:inUsePurchaseUnit,unit_cost:inUnitCost.trim()===""?undefined:Number(inUnitCost),supplier_name:inSupplier.trim()||undefined,supplier_invoice:inInvoice.trim()||undefined,notes:inNotes})});
-      if(!r.ok){setError(r.data.message||"Stok masuk gagal diproses.");
+      if(!r.ok){const message=r.data.message||"Stok masuk gagal diproses.";setError(message);toast({title:"Stok masuk gagal",description:message,variant:"error"});
         return;
       }setInQty("1");
       inboundKey.current=crypto.randomUUID();
@@ -202,10 +205,10 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
       setInNotes("");
       setInSupplier("");
       setInInvoice("");
-      setSuccess("Stok berhasil ditambahkan.");
+      setSuccess("Stok berhasil ditambahkan.");toast({title:"Stok masuk berhasil",description:"Saldo stok telah diperbarui.",variant:"success"});
       await load();
     }
-    catch{setError("Koneksi gagal. Stok belum ditambahkan; input tetap tersimpan.");
+    catch{const message="Koneksi gagal. Stok belum ditambahkan; input tetap tersimpan.";setError(message);toast({title:"Stok masuk gagal",description:message,variant:"error"});
     }
     finally{setInboundBusy(false);
     }}
@@ -216,15 +219,15 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     setSuccess("");
     try{const items=transferItems.filter(i=>i.product_id&&Number(i.qty)>0).map(i=>({product_id:i.product_id,qty:Number(i.qty)}));
       const r=await apiFetch<{message?:string}>("/api/inventory/transfer",{method:"POST",headers:{"Idempotency-Key":transferKey.current},body:JSON.stringify({from_location_id:from,to_location_id:to,notes,items})});
-      if(!r.ok){setError(r.data.message||"Transfer gagal. Periksa lokasi, stok, dan paket langganan.");
+      if(!r.ok){const message=r.data.message||"Transfer gagal. Periksa lokasi, stok, dan paket langganan.";setError(message);toast({title:"Transfer stok gagal",description:message,variant:"error"});
         return;
       }setTransferItems([{product_id:"",qty:"1"}]);
       transferKey.current=crypto.randomUUID();
       setNotes("");
-      setSuccess("Transfer stok berhasil diproses.");
+      setSuccess("Transfer stok berhasil diproses.");toast({title:"Transfer stok berhasil",description:"Mutasi stok antar lokasi telah dicatat.",variant:"success"});
       await load();
     }
-    catch{setError("Koneksi gagal. Transfer belum diproses; input tetap dipertahankan.");
+    catch{const message="Koneksi gagal. Transfer belum diproses; input tetap dipertahankan.";setError(message);toast({title:"Transfer stok gagal",description:message,variant:"error"});
     }
     finally{setTransferBusy(false);
     }}
@@ -257,9 +260,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     try{const {downloadCatalogPdf}=await import("../lib/catalog-pdf");
       const file=await makeCatalogPdf();
       downloadCatalogPdf(file);
-      setSuccess("Katalog harga PDF berhasil dibuat.");
+      setSuccess("Katalog harga PDF berhasil dibuat.");toast({title:"Katalog PDF siap",description:"Katalog harga berhasil dibuat dan diunduh.",variant:"success"});
     }
-    catch{setError("Katalog PDF gagal dibuat. Coba kembali.");
+    catch{const message="Katalog PDF gagal dibuat. Coba kembali.";setError(message);toast({title:"Katalog PDF gagal",description:message,variant:"error"});
     }
     finally{setCatalogBusy(false);
     }
@@ -271,9 +274,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     setSuccess("");
     try{const {shareCatalogPdf}=await import("../lib/catalog-pdf");
       const file=await makeCatalogPdf();
-      await shareCatalogPdf(file,businessName,()=>setSuccess("PDF katalog berhasil diunduh. Teks promosi JalurStok siap ditempel ke WhatsApp pembeli."));
+      await shareCatalogPdf(file,businessName,()=>{const message="PDF katalog berhasil diunduh. Teks promosi JalurStok siap ditempel ke WhatsApp pembeli.";setSuccess(message);toast({title:"Katalog PDF siap",description:message,variant:"success"});});
     }
-    catch{setError("Katalog PDF gagal dibuat. Coba kembali.");
+    catch{const message="Katalog PDF gagal dibuat. Coba kembali.";setError(message);toast({title:"Katalog PDF gagal",description:message,variant:"error"});
     }
     finally{setCatalogBusy(false);
     }
@@ -1056,88 +1059,20 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
         className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600"
       >Catatan: {l.notes}</p>}</article>)}</div>
     </section>}
-  <Modal
-    open={Boolean(traceProduct)}
-    onClose={()=>setTraceProduct(null)}
-    title={traceProduct?"Riwayat Pergerakan Produk — "+traceProduct.name:"Lacak Produk"}
-    className="max-w-4xl"
-  >
-    <div
-      className="space-y-3"
-    >
-      <p
-        className="text-xs text-slate-500"
-      >{traceProduct?.sku} · Timeline mutasi stok dari Kartu Mutasi. HPP dan harga modal tidak ditampilkan.</p>
-      <div
-        className="grid gap-2 sm:grid-cols-3"
-      >
-        <label
-          className="space-y-1 text-xs font-semibold"
-        >Lokasi<select className={field} value={traceLocation} onChange={e=>setTraceLocation(e.target.value)}>
-          <option
-            value=""
-          >Semua lokasi</option>{locs.map(location=>
-            <option
-              key={location.id}
-              value={location.id}
-            >{location.name}</option>)}</select>
-      </label>
-    <label
-      className="space-y-1 text-xs font-semibold"
-    >Dari tanggal<input type="date" className={field} value={traceFrom} onChange={e=>setTraceFrom(e.target.value)}/>
-    </label>
-  <label
-    className="space-y-1 text-xs font-semibold"
-  >Sampai tanggal<input type="date" className={field} value={traceTo} onChange={e=>setTraceTo(e.target.value)}/>
-  </label>
-  </div>
-  <div
-    className="flex justify-end"
-  >
-    <button
-      type="button"
-      disabled={!traceLedgers.length}
-      onClick={()=>exportCsv("jalurstok-traceability-"+(traceProduct?.sku??"produk"),["Waktu","Jenis Mutasi","SKU","Produk","Lokasi","Reference Type","Reference ID","Perubahan","Saldo Setelah","Catatan","Pelaku"],traceLedgers.map(row=>[new Date(row.created_at).toLocaleString("id-ID"),labelMovement(row.reference_type),row.product?.sku??"",row.product?.name??"",row.location?.name??"",row.reference_type,row.reference_id??"",row.qty_change,row.balance_after,row.notes??"",row.actor?.name??""]))}
-      className="min-h-10 rounded-lg border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]"
-    >Ekspor CSV</button>
-  </div>{traceError&&<p
-    role="alert"
-    className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
-  >{traceError}</p>}{traceLoading?<p
-    className="py-6 text-center text-sm text-slate-500"
-  >Memuat riwayat...</p>:traceLedgers.length===0?<EmptyState title="Belum ada pergerakan stok" description="Tidak ada pergerakan stok yang sesuai dengan filter ini." action={(traceLocation||traceFrom||traceTo)?<button type="button" onClick={()=>{setTraceLocation("");setTraceFrom("");setTraceTo("");}} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:<ol
-    className="max-h-[55vh] space-y-3 overflow-y-auto"
-  >{traceLedgers.slice().reverse().map(row=>
-      <li
-        key={row.id}
-        className="relative rounded-xl border border-slate-200 p-3"
-      >
-        <div
-          className="flex flex-wrap items-start justify-between gap-2"
-        >
-          <div>
-            <b
-              className="text-sm"
-            >{labelMovement(row.reference_type)}</b>
-            <p
-              className="text-xs text-slate-500"
-            >{row.location?.name??"Lokasi"} · {new Date(row.created_at).toLocaleString("id-ID")}</p>
-          </div>
-        <span
-          className={"rounded-full px-2 py-1 text-xs font-semibold "+(row.qty_change>=0?"bg-emerald-50 text-emerald-800":"bg-rose-50 text-rose-800")}
-        >{row.qty_change>0?"+":""}{row.qty_change}</span>
-      </div>
-      <div
-        className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600"
-      >
-        <p>Saldo setelah: <b>{row.balance_after}</b>
-        </p>
-      <p>Pelaku: <b>{row.actor?.name??"—"}</b>
-      </p>
-      </div>{row.notes&&<p
-        className="mt-2 text-xs text-slate-600"
-      >{row.notes}</p>}</li>)}</ol>}</div>
-  </Modal>
+  <ProductTraceabilityModal
+    traceProduct={traceProduct}
+    setTraceProduct={setTraceProduct}
+    locs={locs}
+    traceLedgers={traceLedgers}
+    traceLocation={traceLocation}
+    setTraceLocation={setTraceLocation}
+    traceFrom={traceFrom}
+    setTraceFrom={setTraceFrom}
+    traceTo={traceTo}
+    setTraceTo={setTraceTo}
+    traceLoading={traceLoading}
+    traceError={traceError}
+  />
   <Modal
     open={role === "OWNER" && Boolean(costProduct)}
     onClose={()=>setCostProduct(null)}
@@ -1161,9 +1096,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
                 setCostKey(crypto.randomUUID());
                 setCostValue("");
                 setCostReason("");
-                setSuccess("Koreksi HPP berhasil disimpan.");
+                setSuccess("Koreksi HPP berhasil disimpan.");toast({title:"Koreksi HPP berhasil",description:"Penyesuaian biaya produk telah dicatat.",variant:"success"});
               }
-              catch(error){setCostError(error instanceof Error?error.message:"Koreksi HPP gagal.");
+              catch(error){const message=error instanceof Error?error.message:"Koreksi HPP gagal.";setCostError(message);toast({title:"Koreksi HPP gagal",description:message,variant:"error"});
               }
               finally{setCostBusy(false);
               }}}
