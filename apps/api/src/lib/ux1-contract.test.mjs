@@ -62,6 +62,7 @@ test("purchase and warehouse actions use the shared toast context and retain liv
  assert.ok(purchase.includes('toast({title:"Berhasil",message,variant:"success"})'));
  assert.match(warehouse, /useToast/);
  assert.ok(warehouse.includes('toast({title:"Berhasil",message,variant:"success"})'));
- assert.match(feedback, /role="alert"/);
+ assert.match(warehouse, /role="alert"/);
+ assert.match(feedback, /role="status"/);
  assert.match(feedback, /aria-live="polite"/);
 });
