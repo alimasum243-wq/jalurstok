@@ -26,6 +26,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test
+        run: npm test
+
+      - name: Typecheck API
+        run: npm run typecheck:api
+
       - name: Deploy Worker
         run: npm run deploy:api
         env:
