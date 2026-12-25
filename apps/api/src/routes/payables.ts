@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { fetchAllPages } from "../lib/fetch-all-pages";
 import type { Bindings, Variables } from "../types";
 
 const routes=new Hono<{Bindings:Bindings;Variables:Variables}>();
@@ -17,12 +18,12 @@ function pageNumber(value:string|undefined,fallback:number,maximum:number){const
 routes.use("*",async(c,next)=>{const denied=guard(c);if(denied)return denied;await next();});
 routes.get("/suppliers",async c=>{
  const {user}=c.get("auth");const admin=createAdminClient(c.env);
- const [{data:suppliers,error},{data:debts,error:debtError}]=await Promise.all([
+ const [{data:suppliers,error},debtsResult]=await Promise.all([
   admin.from("suppliers").select("id,name,phone,is_active").eq("tenant_id",user.tenant_id).eq("is_active",true).order("name").limit(500),
-  admin.from("supplier_payables").select("supplier_id,total_amount,paid_amount").eq("tenant_id",user.tenant_id).in("status",["UNPAID","PARTIAL"])
+  fetchAllPages(() => admin.from("supplier_payables").select("supplier_id,total_amount,paid_amount").eq("tenant_id",user.tenant_id).in("status",["UNPAID","PARTIAL"]).order("id",{ascending:true}))
  ]);
- if(error||debtError)return c.json({success:false,message:"Gagal memuat pemasok."},500);
- const totals=new Map<string,number>();for(const row of debts??[])totals.set(row.supplier_id,(totals.get(row.supplier_id)??0)+Number(row.total_amount)-Number(row.paid_amount));
+ if(error||debtsResult.error)return c.json({success:false,message:"Gagal memuat pemasok."},500);
+ const totals=new Map<string,number>();for(const row of debtsResult.data)totals.set(row.supplier_id,(totals.get(row.supplier_id)??0)+Number(row.total_amount)-Number(row.paid_amount));
  return c.json({success:true,data:(suppliers??[]).map(row=>({...row,outstanding_amount:totals.get(row.id)??0}))});
 });
 routes.get("/",async c=>{
