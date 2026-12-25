@@ -12,7 +12,12 @@ test("self-hosting, MIT license and demo-only seed are present",async()=>{const 
 
 test("warehouse catalog workflow and shared domain helpers are split into focused modules",async()=>{
  const [view,hook,types,formatters]=await Promise.all([read("apps/web/src/components/WarehouseView.tsx"),read("apps/web/src/components/warehouse/useWarehouseCatalog.ts"),read("apps/web/src/components/warehouse/types.ts"),read("apps/web/src/components/warehouse/formatters.ts")]);
- assert.match(view,/useWarehouseCatalog/);assert.doesNotMatch(view,/async function makeCatalogPdf/);assert.match(hook,/page<=100/);assert.match(hook,/downloadCatalogPdf/);assert.match(hook,/shareCatalogPdf/);assert.match(types,/WarehouseLocation/);assert.match(types,/WarehouseLedger/);assert.match(formatters,/getWarehouseStockBadge/);assert.match(view,/role === "OWNER"[\s\S]*?Koreksi HPP/);assert.match(view,/costKey/);assert.match(view,/Idempotency-Key/);
+ assert.match(view,/useWarehouseCatalog/);assert.doesNotMatch(view,/async function makeCatalogPdf/);assert.match(hook,/page<=100/);assert.match(hook,/downloadCatalogPdf/);assert.match(hook,/shareCatalogPdf/);assert.match(types,/WarehouseLocation/);assert.match(types,/WarehouseLedger/);assert.match(formatters,/getWarehouseStockBadge/);assert.match(view,/role === "OWNER"[\s\S]*?Koreksi HPP/);assert.match(view,/Idempotency-Key/);
+ const [costModal,inboundForm,transferForm]=await Promise.all([read("apps/web/src/components/warehouse/CostCorrectionModal.tsx"),read("apps/web/src/components/warehouse/InboundStockForm.tsx"),read("apps/web/src/components/warehouse/StockTransferForm.tsx")]);
+ assert.match(view,/CostCorrectionModal/);assert.match(view,/InboundStockForm/);assert.match(view,/StockTransferForm/);
+ assert.match(costModal,/role === "OWNER"/);assert.match(costModal,/costKey/);assert.match(costModal,/"Idempotency-Key":costKey/);
+ assert.match(view,/"Idempotency-Key":inboundKey\.current/);assert.match(view,/"Idempotency-Key":transferKey\.current/);
+ assert.match(inboundForm,/Catat Stok Masuk/);assert.match(transferForm,/Proses Transfer/);
 });
 
 test("desktop sidebar starts below compact header and duplicate horizontal nav is hidden on large screens",async()=>{

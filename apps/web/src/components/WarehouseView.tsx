@@ -7,7 +7,9 @@ import { labelMovement } from "../lib/labels";
 import { exportCsv } from "../lib/csv";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
-import ProductQuickSearch from "./ProductQuickSearch";
+import CostCorrectionModal from "./warehouse/CostCorrectionModal";
+import InboundStockForm from "./warehouse/InboundStockForm";
+import StockTransferForm from "./warehouse/StockTransferForm";
 import ProductImportModal from "./ProductImportModal";
 import PurchaseView from "./PurchaseView";
 import { Modal } from "./ui";
@@ -56,13 +58,6 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
   const [transferItems,setTransferItems]=useState([{product_id:"",qty:"1"}]);
   const [traceProduct,setTraceProduct]=useState<Product|null>(null);
   const [costProduct,setCostProduct]=useState<Product|null>(null);
-  const [costValue,setCostValue]=useState("");
-  const [costReason,setCostReason]=useState("");
-  const [costHistory,setCostHistory]=useState<{adjustments:Array<Record<string,unknown>>;
-    movements:Array<Record<string,unknown>>}>({adjustments:[],movements:[]});
-  const [costBusy,setCostBusy]=useState(false);
-  const [costError,setCostError]=useState("");
-  const [costKey,setCostKey]=useState(()=>crypto.randomUUID());
   const [traceLedgers,setTraceLedgers]=useState<Ledger[]>([]);
   const [traceLocation,setTraceLocation]=useState("");
   const [traceFrom,setTraceFrom]=useState("");
@@ -519,7 +514,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
         >Lacak</button>{role === "OWNER"&&<button
           type="button"
           disabled={readOnly}
-          onClick={()=>{setCostProduct(p);setCostValue("");setCostReason("");setCostError("");setCostKey(crypto.randomUUID());}}
+          onClick={()=>{setCostProduct(p);}}
           className="rounded border border-[#102b5c] px-2 py-1 text-xs font-semibold text-[#102b5c]"
         >Koreksi HPP</button>}{p.is_active!==false&&<button
           type="button"
@@ -553,280 +548,8 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
         </div>
         </div>}</div>)}</div>
     </div>
-    </div>}{tab==="inbound"&&<form
-      onSubmit={inbound}
-      className="max-w-xl space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-    >
-    <h2
-      className="font-bold"
-    >Stok Masuk</h2>
-    <label
-      className="block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Lokasi</span>
-      <select
-        className={field}
-        value={inLoc}
-        onChange={e=>{setInLoc(e.target.value);
-            setFrom(e.target.value);
-          }}
-      >{locs.map(l=>
-          <option
-            key={l.id}
-            value={l.id}
-          >{l.name}</option>)}</select>
-    </label>
-    <div
-      className="space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Cari Produk</span>
-      <div
-        className="flex gap-2"
-      >
-        <div
-          className="min-w-0 flex-1"
-        >
-          <ProductQuickSearch
-            products={products.filter(product=>product.is_active!==false)}
-            value={inProd}
-            onChange={setInProd}/
-          >
-          </div>
-        <button
-          type="button"
-          onClick={()=>{setScannerPurpose("inbound");
-              setScannerOpen(true);
-            }}
-          className="min-h-11 shrink-0 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]"
-        >Scan Kamera HP</button>
-      </div>
-    </div>
-    <p
-      className="rounded-lg bg-blue-50 p-3 text-xs font-semibold text-blue-900"
-    >Stok saat ini di {locs.find(location=>location.id===inLoc)?.name||"lokasi"}: {products.find(product=>product.id===inProd)?.stock_qty??0} {products.find(product=>product.id===inProd)?.base_unit||""}</p>
-    <label
-      className="block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Jumlah</span>
-      <input
-        className={field}
-        type="number"
-        min="1"
-        required
-        value={inQty}
-        onChange={e=>setInQty(e.target.value)}/
-      >
-      </label>
-    <label
-      className="block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Harga Beli / HPP per satuan input (Rp) · Opsional</span>
-      <input
-        className={field}
-        type="number"
-        step="0.01"
-        min="0.01"
-        value={inUnitCost}
-        onChange={e=>setInUnitCost(e.target.value)}
-        placeholder="Kosongkan jika tidak ingin mengubah HPP"/
-      >
-        <span
-          className="text-xs leading-5 text-slate-500"
-        >Jika diisi, HPP rata-rata (AVCO) diperbarui otomatis. Harga mengikuti satuan input yang dipilih, termasuk konversi satuan beli.</span>
-      </label>{products.find(p=>p.id===inProd)?.purchase_unit&&Number(products.find(p=>p.id===inProd)?.conversion_rate)>1&&<label
-        className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm"
-      >
-        <input
-          type="checkbox"
-          checked={inUsePurchaseUnit}
-          onChange={e=>setInUsePurchaseUnit(e.target.checked)}/
-        >Gunakan satuan pembelian ({products.find(p=>p.id===inProd)?.purchase_unit})</label>}<p className="text-xs text-slate-500">Jumlah stok dasar: {Number(inQty)*(inUsePurchaseUnit?Number(products.find(p=>p.id===inProd)?.conversion_rate||1):1)} {products.find(p=>p.id===inProd)?.base_unit||""}</p>
-    <div
-      className="grid gap-3 sm:grid-cols-2"
-    >
-      <label
-        className="block space-y-1"
-      >
-        <span
-          className="text-xs font-semibold"
-        >Nama Supplier (opsional)</span>
-        <input
-          minLength={2}
-          maxLength={100}
-          className={field}
-          value={inSupplier}
-          onChange={e=>setInSupplier(e.target.value)}
-          placeholder="Nama pemasok"/
-        >
-        </label>
-      <label
-        className="block space-y-1"
-      >
-        <span
-          className="text-xs font-semibold"
-        >Nomor Faktur / Surat Jalan (opsional)</span>
-        <input
-          maxLength={60}
-          className={field}
-          value={inInvoice}
-          onChange={e=>setInInvoice(e.target.value)}
-          placeholder="Nomor dokumen"/
-        >
-        </label>
-    </div>
-    <label
-      className="block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Catatan (opsional)</span>
-      <textarea
-        maxLength={200}
-        className={field}
-        value={inNotes}
-        onChange={e=>setInNotes(e.target.value)}/
-      >
-      </label>
-    <button
-      disabled={readOnly||inboundBusy}
-      className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78]"
-    >{inboundBusy?"Memproses...":"Catat Stok Masuk"}</button>
-    </form>}
-  {tab==="transfer"&&<div
-    className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"
-  >
-      <form
-        onSubmit={transfer}
-        className="max-w-2xl space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-      >
-        <h2
-          className="font-bold"
-        >Transfer Antar Lokasi</h2>
-        <div
-          className="grid gap-2 sm:grid-cols-2"
-        >
-          <label
-            className="block space-y-1"
-          >
-            <span
-              className="text-xs font-semibold"
-            >Lokasi Asal</span>
-            <select
-              className={field}
-              value={from}
-              onChange={e=>setFrom(e.target.value)}
-            >{locs.map(l=>
-                <option
-                  key={l.id}
-                  value={l.id}
-                >{l.name}</option>)}</select>
-          </label>
-        <label
-          className="block space-y-1"
-        >
-          <span
-            className="text-xs font-semibold"
-          >Lokasi Tujuan</span>
-          <select
-            className={field}
-            value={to}
-            onChange={e=>setTo(e.target.value)}
-          >{locs.map(l=>
-              <option
-                key={l.id}
-                value={l.id}
-              >{l.name}</option>)}</select>
-        </label>
-    </div>{transferItems.map((item,index)=>
-      <div
-        key={index}
-        className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-end gap-2"
-      >
-        <label
-          className="min-w-0 space-y-1"
-        >
-          <span
-            className="text-xs font-semibold"
-          >Produk · Stok asal: {products.find(p=>p.id===item.product_id)?.stock_qty??"-"}</span>
-          <div
-            className="flex gap-2"
-          >
-            <div
-              className="min-w-0 flex-1"
-            >
-              <ProductQuickSearch
-                products={products.filter(product=>product.is_active!==false)}
-                value={item.product_id}
-                onChange={product_id=>setTransferItems(transferItems.map((v,i)=>i===index?{...v,product_id}:v))}/
-              >
-              </div>
-            <button
-              type="button"
-              onClick={()=>{setScannerPurpose("transfer");setScannerTransferIndex(index);setScannerOpen(true);}}
-              className="min-h-11 shrink-0 rounded-xl border border-[#102b5c] px-2 text-xs font-semibold text-[#102b5c]"
-            >Scan</button>
-          </div>
-      </label>
-      <label
-        className="space-y-1"
-      >
-        <span
-          className="text-xs font-semibold"
-        >Jumlah</span>
-        <input
-          className={field}
-          type="number"
-          min="1"
-          value={item.qty}
-          onChange={e=>setTransferItems(transferItems.map((v,i)=>i===index?{...v,qty:e.target.value}:v))}/
-        >
-        </label>
-      <button
-        type="button"
-        disabled={transferItems.length===1}
-        onClick={()=>setTransferItems(transferItems.length>1?transferItems.filter((_,i)=>i!==index):transferItems)}
-        className="rounded border px-2 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
-      >Hapus</button>
-      </div>)}<button type="button" onClick={()=>setTransferItems([...transferItems,{product_id:"",qty:"1"}])} className="rounded border px-3 py-2 text-sm">Tambah Barang</button>
-    <label
-      className="block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Catatan Transfer (opsional)</span>
-      <textarea
-        className={field}
-        value={notes}
-        onChange={e=>setNotes(e.target.value)}/
-      >
-      </label>
-    <button
-      disabled={readOnly||transferBusy||from===to||transferItems.length===0||transferItems.some(item=>!item.product_id||!Number.isFinite(Number(item.qty))||Number(item.qty)<1)}
-      className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:cursor-not-allowed disabled:opacity-50"
-    >{transferBusy?"Memproses...":"Proses Transfer"}</button>
-    </form>
-    <aside
-      className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
-    >
-      <h3
-        className="font-bold text-[#102b5c]"
-      >Panduan Transfer Stok</h3>
-      <p
-        className="mt-2 text-sm leading-6 text-slate-600"
-      >Pilih lokasi asal dan tujuan, lalu tambahkan produk serta jumlah yang dipindahkan. Pastikan stok tersedia dan lokasi tujuan benar sebelum memproses transfer.</p>
-      <p
-        className="mt-3 text-xs text-slate-500"
-      >Transfer akan tercatat pada Kartu Mutasi di kedua lokasi.</p>
-    </aside>
-    </div>}{tab==="ledger"&&<section
+    </div>}{tab==="inbound"&&<InboundStockForm readOnly={readOnly} busy={inboundBusy} products={products} locs={locs} location={inLoc} onLocationChange={value=>{setInLoc(value);setFrom(value);}} productId={inProd} onProductChange={setInProd} onScan={()=>{setScannerPurpose("inbound");setScannerOpen(true);}} qty={inQty} onQtyChange={setInQty} unitCost={inUnitCost} onUnitCostChange={setInUnitCost} usePurchaseUnit={inUsePurchaseUnit} onUsePurchaseUnitChange={setInUsePurchaseUnit} supplier={inSupplier} onSupplierChange={setInSupplier} invoice={inInvoice} onInvoiceChange={setInInvoice} notes={inNotes} onNotesChange={setInNotes} onSubmit={inbound}/>}
+  {tab==="transfer"&&<StockTransferForm readOnly={readOnly} busy={transferBusy} products={products} locs={locs} from={from} onFromChange={setFrom} to={to} onToChange={setTo} items={transferItems} onItemsChange={setTransferItems} onScanItem={index=>{setScannerPurpose("transfer");setScannerTransferIndex(index);setScannerOpen(true);}} notes={notes} onNotesChange={setNotes} onSubmit={transfer}/>}{tab==="ledger"&&<section
       className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
     >
     <div
@@ -991,83 +714,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
       >Catatan: {l.notes}</p>}</article>)}</div>
     </section>}
   <ProductTraceabilityModal traceProduct={traceProduct} onClose={()=>setTraceProduct(null)} locs={locs} traceLedgers={traceLedgers} traceLocation={traceLocation} setTraceLocation={setTraceLocation} traceFrom={traceFrom} setTraceFrom={setTraceFrom} traceTo={traceTo} setTraceTo={setTraceTo} traceLoading={traceLoading} traceError={traceError}/>
-  <Modal
-    open={role === "OWNER" && Boolean(costProduct)}
-    onClose={()=>setCostProduct(null)}
-    title="Koreksi HPP"
-    className="max-w-2xl"
-  >
-    <div
-      className="space-y-3"
-    >{costProduct&&<>
-        <p
-          className="text-sm font-semibold"
-        >{costProduct.name} · {costProduct.sku}</p>
-        <form
-          className="space-y-3"
-          onSubmit={async event=>{event.preventDefault();
-              if(costBusy||costReason.trim().length<5)return;
-              setCostBusy(true);
-              setCostError("");
-              try{const result=await apiFetch<{message?:string}>("/api/inventory/cost-revaluation",{method:"POST",headers:{"Idempotency-Key":costKey},body:JSON.stringify({product_id:costProduct.id,new_cost:Number(costValue),reason:costReason.trim()})});
-                if(!result.ok)throw new Error(result.data.message||"Koreksi HPP gagal.");
-                setCostKey(crypto.randomUUID());
-                setCostValue("");
-                setCostReason("");
-                notifySuccess("Koreksi HPP berhasil disimpan.");
-              }
-              catch(error){setCostError(error instanceof Error?error.message:"Koreksi HPP gagal.");
-              }
-              finally{setCostBusy(false);
-              }}}
-        >
-          <label
-            className="block space-y-1 text-sm font-semibold"
-          >HPP baru<input required min="0" step="0.01" type="number" className={field} value={costValue} onChange={e=>setCostValue(e.target.value)}/>
-          </label>
-        <label
-          className="block space-y-1 text-sm font-semibold"
-        >Alasan koreksi<textarea required minLength={5} maxLength={500} className={field} value={costReason} onChange={e=>setCostReason(e.target.value)} placeholder="Minimal 5 karakter"/>
-        </label>
-      <button
-        type="submit"
-        disabled={costBusy||Number(costValue)<0||costReason.trim().length<5}
-        aria-busy={costBusy}
-        className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50"
-      >{costBusy?"Menyimpan...":"Simpan Koreksi HPP"}</button>
-    </form>
-    <div
-      className="border-t pt-3"
-    >
-      <button
-        type="button"
-        onClick={async()=>{setCostError("");
-            try{const response=await apiFetch<{data:{adjustments?:Array<Record<string,unknown>>;
-                  movements?:Array<Record<string,unknown>>};
-                message?:string}>("/api/inventory/cost-history?product_id="+encodeURIComponent(costProduct.id));
-              if(!response.ok)throw new Error(response.data.message||"Riwayat HPP gagal dimuat.");
-              setCostHistory({adjustments:response.data.data.adjustments??[],movements:response.data.data.movements??[]});
-            }
-            catch(error){setCostError(error instanceof Error?error.message:"Riwayat HPP gagal dimuat.");
-            }}}
-        className="min-h-10 rounded-lg border px-3 text-xs"
-      >Muat riwayat HPP</button>
-      <div
-        className="mt-2 max-h-56 space-y-2 overflow-y-auto text-xs"
-      >{costHistory.adjustments.map((row,index)=>
-          <p
-            key={"a"+index}
-            className="rounded-lg bg-slate-50 p-2"
-          >Koreksi · {String(row.reason??"")} · {money(Number(row.new_cost_price??row.new_cost??0))}</p>)}{costHistory.movements.map((row,index)=>
-          <p
-            key={"m"+index}
-            className="rounded-lg bg-slate-50 p-2"
-          >{String(row.reference_type??"Mutasi")} · HPP {money(Number(row.unit_cost_snapshot??0))} · Perubahan nilai {money(Number(row.value_change??0))}</p>)}</div>
-    </div>{costError&&<p
-      role="alert"
-      className="text-sm text-rose-700"
-    >{costError}</p>}</>}</div>
-  </Modal>
+  <CostCorrectionModal key={costProduct?.id??"none"} product={costProduct} role={role} onClose={()=>setCostProduct(null)} onSuccess={notifySuccess}/>
   <PurchaseView
     planId={subscriptionPlan}
     open={purchaseOpen}

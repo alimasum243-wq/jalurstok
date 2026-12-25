@@ -360,7 +360,8 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(app, /Menyiapkan ruang kerja/);
   assert.match(app, /border-t-\[#0D9488\]/);
   assert.match(app, /motion-reduce:animate-none/);
-  assert.match(warehouse, /ProductQuickSearch/);
+  assert.match(await read("apps/web/src/components/warehouse/InboundStockForm.tsx"), /ProductQuickSearch/);
+  assert.match(await read("apps/web/src/components/warehouse/StockTransferForm.tsx"), /ProductQuickSearch/);
   assert.match(warehouse, /supplier_name:inSupplier/);
   assert.match(warehouse, /supplier_invoice:inInvoice/);
   assert.match(operations, /ProductQuickSearch/);
@@ -559,11 +560,14 @@ test("CSV product import uses a lightweight parser and preserves the 12-column t
   assert.ok(source.includes('countDelimiter(";")>countDelimiter(",")'));
   assert.match(source, /if\(quoted&&text\[i\+1\]==='"'\)/);
   assert.ok(source.includes("async function parseCsvFile(file:File)"));
-  assert.ok(source.includes('extension==="csv"?await parseCsvFile(file):await parseWorkbook(file)'));
+  assert.ok(source.includes("const parsedRows=await parseCsvFile(file);"));
   assert.match(source, /function downloadCsvTemplate\(\)/);
   assert.match(source, /Download Template CSV/);
-  assert.match(source, /Jika pemilih file di HP sering menutup halaman/);
-  assert.match(source, /import\("exceljs"\)/);
+  assert.match(source, /Import hanya menerima file \.csv atau tempelan langsung dari Excel\/Google Sheets/);
+  assert.match(source, /Tempel dari Excel \/ Google Sheets/);
+  assert.doesNotMatch(source, /exceljs|parseWorkbook/);
+  const webManifest = JSON.parse(await read("apps/web/package.json"));
+  assert.equal(webManifest.dependencies?.exceljs, undefined);
   const expected = ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"];
   for (const column of expected) assert.ok(source.includes('"' + column + '"'), "missing CSV column " + column);
 });
