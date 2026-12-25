@@ -26,7 +26,10 @@ test("checkout keeps ONLINE_ONLY rejection and forwards key to both checkout RPC
 });
 
 test("POS persists a per-tenant, user, and location key and sends it on checkout", () => {
-  assert.match(pos, /jalurstok:pos:checkout:\$\{tenantId\}:\$\{data\.user\.id\}:\$\{locationId\}/);
+  assert.match(pos, /jalurstok:pos:checkout:\$\{tenantId\}:\$\{scope\}:\$\{locationId\}/);
+  assert.match(pos, /const \{ data \} = await supabase\.auth\.getSession\(\)/);
+  assert.match(pos, /const scope = userId \|\| "anonymous-session"/);
+  assert.doesNotMatch(pos, /supabase\.auth\.getUser\(\)/);
   assert.match(pos, /sessionStorage\.getItem\(storageKey\)/);
   assert.match(pos, /sessionStorage\.setItem\(storageKey, key\)/);
   assert.match(pos, /headers:\{"Idempotency-Key":checkoutKey\}/);
@@ -67,4 +70,12 @@ test("POS quantity input keeps an editable text draft and commits only on blur o
   assert.match(pos, /event\.key===\"Enter\"\)[\s\S]*event\.currentTarget\.blur\(\)/);
   assert.match(pos, /updateQty\(item, qty\)/);
   assert.match(pos, /!\/^\\\\d\+\$\//);
+});
+
+
+test("checkout key restoration does not require a network user lookup and has a tenant/location fallback scope", () => {
+  assert.match(pos, /supabase\.auth\.getSession\(\)/);
+  assert.match(pos, /const scope = userId \|\| "anonymous-session"/);
+  assert.match(pos, /jalurstok:pos:checkout:\$\{tenantId\}:\$\{scope\}:\$\{locationId\}/);
+  assert.match(pos, /setCheckoutKeyReady\(true\)/);
 });
