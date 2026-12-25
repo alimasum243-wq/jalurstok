@@ -327,7 +327,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
           const cartQty = cart.find((item) => item.id === p.id)?.qty ?? 0;
           return <article key={p.id} className={`relative min-w-0 rounded-2xl border border-slate-200/80 bg-white p-3 transition-shadow hover:shadow-sm ${recentlyAdded === p.id ? "ring-2 ring-emerald-300 bg-emerald-50/40" : ""}`}>
             <button type="button" onClick={() => add(p)} disabled={navigator.onLine && p.stock_qty === 0} className="flex min-h-[150px] w-full flex-col items-stretch justify-between gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700 disabled:opacity-50">
-              <div className="min-w-0 space-y-1.5 pr-8">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex min-w-0 items-start gap-1.5">
                   <span className="line-clamp-2 min-h-11 break-words text-sm font-semibold leading-5 text-slate-900">{p.name}</span>
                 </div>
