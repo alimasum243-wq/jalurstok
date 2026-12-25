@@ -51,6 +51,7 @@ const purchaseOrderSchema = purchaseSchema.extend({
 const receiveSchema = z.object({
   idempotency_key: z.string().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  shipping_cost: z.number().finite().min(0).max(999_999_999_999.99).optional().default(0),
   items: z.array(z.object({
     product_id: z.string().uuid(),
     qty_receive_base: z.number().int().min(1).max(2147483647)
@@ -164,14 +165,15 @@ purchaseRoutes.post("/orders", async c => {
 });
 
 purchaseRoutes.post("/:id/receive", async c => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = receiveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data penerimaan barang tidak valid." }, 400);
+  if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
   const payload={purchase_id:c.req.param("id"),...parsed.data};
   const result=await runIdempotent(admin,user,"purchases.receive",key.key,payload,async()=>{const {data,error}=await admin.rpc("receive_stock_purchase_items",{
-    p_tenant_id:user.tenant_id,p_purchase_id:c.req.param("id"),p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null
+    p_tenant_id:user.tenant_id,p_purchase_id:c.req.param("id"),p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null,p_shipping_cost:parsed.data.shipping_cost
   });if(error){const mapped=purchaseBusinessError(error.message,"Penerimaan barang gagal diproses.");return {status:mapped.conflict?409:400,body:{success:false,message:mapped.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
