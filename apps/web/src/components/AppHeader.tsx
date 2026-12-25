@@ -1,4 +1,4 @@
-import { LogOut, MapPin, WifiOff } from "lucide-react";
+import { LogOut, MapPin, Search, WifiOff } from "lucide-react";
 import BugReportButton from "./BugReportButton";
 
 type AppHeaderProps = {
@@ -11,9 +11,10 @@ type AppHeaderProps = {
   onSignOut?: () => void;
   signOutLoading?: boolean;
   showSignOut?: boolean;
+  onSearchMenu?: () => void;
 };
 
-export default function AppHeader({ businessName, logoUrl, locationName, userName, roleLabel, isOnline, onSignOut, signOutLoading = false, showSignOut = false }: AppHeaderProps) {
+export default function AppHeader({ businessName, logoUrl, locationName, userName, roleLabel, isOnline, onSignOut, signOutLoading = false, showSignOut = false, onSearchMenu }: AppHeaderProps) {
   return <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-4">
     <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
       <img
@@ -39,6 +40,7 @@ export default function AppHeader({ businessName, logoUrl, locationName, userNam
     </div>
     <div className="flex shrink-0 items-center gap-1.5">
       {!isOnline && <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700 sm:gap-1.5 sm:px-3"><WifiOff size={14}/>Koneksi terputus</span>}
+      {onSearchMenu && <button type="button" onClick={onSearchMenu} aria-label="Cari menu" title="Cari menu" className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 md:hidden"><Search size={18}/></button>}
       <BugReportButton compact iconOnly />
       {showSignOut && onSignOut && <button type="button" onClick={onSignOut} disabled={signOutLoading} aria-label="Keluar dari JalurStok" title="Keluar" className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 sm:px-3"><LogOut size={18}/><span className="hidden sm:inline">Keluar</span></button>}
     </div>

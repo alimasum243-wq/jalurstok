@@ -108,11 +108,9 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <main>
         <section className="relative isolate overflow-hidden bg-gradient-to-br from-slate-50 via-white to-blue-50">
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-emerald-100/60 blur-3xl" />
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:px-8 lg:py-24">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:px-8 lg:py-24">
             <div className="max-w-2xl">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0D9488] shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Satu aplikasi untuk operasional usaha
-              </div>
+              <p className="mb-4 text-xs font-semibold tracking-wide text-[#0D9488]">Satu aplikasi untuk operasional usaha</p>
               <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-[#102b5c] sm:text-5xl lg:text-6xl">
                 Kasir, Gudang, dan Sales Kanvas <span className="text-[#0D9488]">dalam Satu Alur.</span>
               </h1>
