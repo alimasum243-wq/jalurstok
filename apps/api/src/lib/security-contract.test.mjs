@@ -529,11 +529,14 @@ test("Supabase token refresh and same-account focus preserve the active page and
 });
 
 test("product import preview validates wholesale price and minimum quantity as a pair", async () => {
-  const source = await read("apps/api/src/routes/products.ts");
+  const [source, helpers] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/lib/product-import-helpers.ts")
+  ]);
   assert.match(source, /const importRowSchema = z\.object\([\s\S]*?\.superRefine\(\(row, context\) =>/);
   assert.ok(source.includes("hasWholesalePrice !== hasWholesaleMinimum"));
   assert.ok(source.includes("Harga grosir dan minimal jumlah grosir harus diisi berpasangan."));
-  assert.ok(source.includes('issue.code === "custom" && issue.message'));
+  assert.ok(helpers.includes('issue.code === "custom" && issue.message'));
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(source.includes(column), "missing official Excel column " + column);
   }
