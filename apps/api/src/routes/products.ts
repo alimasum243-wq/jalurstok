@@ -5,6 +5,7 @@ import type { Bindings, Variables } from "../types";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
 import { PRODUCT_SELECT_COLUMNS } from "../lib/query-columns";
 import { buildProductDuplicateIndex, findProductDuplicate, normalizeDuplicateText } from "../lib/product-import-rules.mjs";
+import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
 
 
 const productRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -492,6 +493,8 @@ productRoutes.post("/import/commit", async (c) => {
     return c.json({ success: false, message: "Hanya Pemilik dan Admin Gudang yang dapat mengimpor produk." }, 403);
   }
 
+  const rate = consumeRateLimit("product-import-commit", user.id + ":" + (c.req.header("CF-Connecting-IP") ?? ""), 10, 5 * 60_000);
+  if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
   const parsed = importCommitSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Konfirmasi import produk tidak valid." }, 400);
 
