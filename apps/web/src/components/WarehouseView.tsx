@@ -13,23 +13,9 @@ import PurchaseView from "./PurchaseView";
 import { Modal } from "./ui";
 import WarehouseNavigation from "./warehouse/WarehouseNavigation";
 import WarehouseActionBar from "./WarehouseActionBar";
-type Loc={id:string;
-  name:string;
-  type:string;
-  is_locked:boolean};
-type Ledger={id:string;
-  created_at:string;
-  reference_type:string;
-  reference_id:string|null;
-  qty_change:number;
-  balance_after:number;
-  notes:string|null;
-  product?:{name:string;
-    sku:string}|null;
-  location?:{name:string}|null;
-  actor?:{name:string}|null};
-const money=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
-const stockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
+import type { WarehouseLocation as Loc, WarehouseLedger as Ledger } from "./warehouse/types";
+import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./warehouse/formatters";
+-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
 export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",subscriptionPlan="STARTER",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string;subscriptionPlan?:string}){
   const inboundKey=useRef(crypto.randomUUID()),transferKey=useRef(crypto.randomUUID());
   const [products,setProducts]=useState<Product[]>([]);
@@ -90,7 +76,6 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
   const [productBusy,setProductBusy]=useState(false);
-  const [catalogBusy,setCatalogBusy]=useState(false);
   const [inboundBusy,setInboundBusy]=useState(false);
   const [transferBusy,setTransferBusy]=useState(false);
   const load=async()=>{try{setError("");
@@ -229,56 +214,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     }
     finally{setTransferBusy(false);
     }}
-  async function makeCatalogPdf(){
-    const {generateCatalogPdf}=await import("../lib/catalog-pdf");
-    const allProducts:Product[]=[];
-    for(let page=1;page<=100;page++){
-      const result=await apiFetch<{data:Product[];
-        message?:string}>("/api/products?limit=1000&page="+page);
-      if(!result.ok)throw new Error(result.data.message||"Gagal memuat seluruh produk aktif.");
-      const rows=result.data.data??[];
-      allProducts.push(...rows);
-      if(rows.length<1000)break;
-      if(page===100)throw new Error("Jumlah produk melebihi batas aman untuk satu katalog PDF.");
-    }
-    return generateCatalogPdf({
-      businessName,businessLogoUrl,businessPhone,businessAddress,isTrial:subscriptionStatus==="TRIALING",
-      products:allProducts.filter(product=>product.is_active!==false).map(product=>({
-        sku:product.sku,name:product.name,brand:product.brand??null,unit:product.base_unit,
-        retailPrice:Number(product.retail_price),wholesalePrice:product.wholesale_price==null?null:Number(product.wholesale_price),
-        wholesaleMinQty:product.wholesale_min_qty==null?null:Number(product.wholesale_min_qty)
-      }))
-    });
-  }
-  async function downloadCatalog(){
-    if(catalogBusy)return;
-    setCatalogBusy(true);
-    setError("");
-    setSuccess("");
-    try{const {downloadCatalogPdf}=await import("../lib/catalog-pdf");
-      const file=await makeCatalogPdf();
-      downloadCatalogPdf(file);
-      setSuccess("Katalog harga PDF berhasil dibuat.");
-    }
-    catch{setError("Katalog PDF gagal dibuat. Coba kembali.");
-    }
-    finally{setCatalogBusy(false);
-    }
-  }
-  async function shareCatalog(){
-    if(catalogBusy)return;
-    setCatalogBusy(true);
-    setError("");
-    setSuccess("");
-    try{const {shareCatalogPdf}=await import("../lib/catalog-pdf");
-      const file=await makeCatalogPdf();
-      await shareCatalogPdf(file,businessName,()=>setSuccess("PDF katalog berhasil diunduh. Teks promosi JalurStok siap ditempel ke WhatsApp pembeli."));
-    }
-    catch{setError("Katalog PDF gagal dibuat. Coba kembali.");
-    }
-    finally{setCatalogBusy(false);
-    }
-  }
+  const {catalogBusy,downloadCatalog,shareCatalog}=useWarehouseCatalog({businessName,businessLogoUrl,businessPhone,businessAddress,subscriptionStatus,onError:setError,onSuccess:setSuccess});
   const productFiltersActive=Boolean(productQuery.trim())||productStatusFilter!=="all";
   const filteredProducts=products.filter(p=>[p.name,p.sku,p.oem_code??"",p.compatible_models??""].some(v=>v.toLowerCase().includes(productQuery.trim().toLowerCase()))&&(productStatusFilter==="all"||(productStatusFilter==="active"?p.is_active!==false:p.is_active===false)));
   const resetProductFilters=()=>{setProductQuery("");setProductStatusFilter("all");};
