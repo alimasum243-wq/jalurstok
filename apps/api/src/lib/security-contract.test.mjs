@@ -353,7 +353,8 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.ok(pos.includes("setCartModalOpen(true)"));
   assert.ok(pos.includes("grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-3"));
   assert.ok(pos.includes("line-clamp-2"));
-  assert.ok(pos.includes("event.stopPropagation()"));
+  assert.match(pos, /onClick=\{\(\) => add\(p\)\}/);
+  assert.doesNotMatch(pos, /togglePinned|is_pinned|<Pin/);
   assert.match(pos, /recentlyAdded/);
   for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);
   assert.match(app, /function BrandedLoading/);

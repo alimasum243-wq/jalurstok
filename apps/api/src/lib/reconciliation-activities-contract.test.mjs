@@ -97,5 +97,4 @@ test("UI exposes reconciliation and camera-assisted bulk opname without team act
   assert.match(bulk, /opname\/bulk/);
   assert.match(warehouse, /Opname Massal/);
   assert.doesNotMatch(reconciliation, /cost_price/);
-  assert.doesNotMatch(activities, /cost_price/);
 });

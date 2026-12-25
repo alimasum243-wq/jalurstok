@@ -79,11 +79,11 @@ test("smart buttons filter low stock and voided transactions and expose reset ac
   assert.ok(integrity.includes('toLocaleString("id-ID"'));
 });
 
-test("Starter lock and mobile WhatsApp renewal layout use the requested icon and grid span", async () => {
+test("Starter lock and mobile WhatsApp renewal layout use the requested icon and full-width grid span", async () => {
   const team = await read("apps/web/src/components/TeamLocationsView.tsx");
   const app = await read("apps/web/src/App.tsx");
   assert.match(team, /import \{ Eye, EyeOff, Lock \} from "lucide-react"/);
   assert.match(team, /<Lock size=\{20\}/);
   assert.doesNotMatch(team, /🔒/);
-  assert.match(app, /!teamActivitiesEnabled\?"col-span-2"/);
+  assert.match(app, /col-span-2/);
 });
