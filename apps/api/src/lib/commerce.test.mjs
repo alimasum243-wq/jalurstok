@@ -63,7 +63,7 @@ test("owner summary exposes top products, all-time transaction history and prese
     readFile(new URL("../../../../supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql", import.meta.url), "utf8")
   ]);
   assert.match(route, /rpc\("owner_dashboard_summary_v1"/);
-  assert.match(route, /fetchAllPages<any>\(\(\) => returnsQuery\.order\("created_at", \{ ascending: true \}\)\)/);
+  assert.match(route, /fetchAllPages<any>\(\(\) => returnsQuery\.order\("created_at", \{ ascending: false \}\)\.order\("id", \{ ascending: true \}\)\)/);
   assert.match(migration, /'top_products'/);
   assert.match(migration, /'has_any_transactions'/);
   assert.match(migration, /'has_any_products'/);
