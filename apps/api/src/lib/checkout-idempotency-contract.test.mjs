@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const read = path => readFileSync(resolve(root, path), "utf8");
+const transactions = read("apps/api/src/routes/transactions.ts");
+const pos = read("apps/web/src/components/PosView.tsx");
+
+test("checkout requires a valid idempotency key from body or Idempotency-Key header", () => {
+  assert.match(transactions, /offline_sync_id:\s*z\.string\(\)\.trim\(\)\.min\(8\)\.max\(64\)\.regex\(\/\^\[A-Za-z0-9_-\]\+\$\/\)/);
+  assert.match(transactions, /c\.req\.header\("Idempotency-Key"\)/);
+  assert.match(transactions, /bodyKey\s*\|\|\s*headerKey/);
+  assert.match(transactions, /IDEMPOTENCY_KEY_REQUIRED/);
+  assert.match(transactions, /IDEMPOTENCY_KEY_INVALID/);
+  assert.match(transactions, /Kunci idempotensi wajib dikirim/);
+});
+
+test("checkout keeps ONLINE_ONLY rejection and forwards key to both checkout RPCs", () => {
+  assert.match(transactions, /is_offline_sync === true[\s\S]*code:\s*"ONLINE_ONLY"/);
+  assert.match(transactions, /admin\.rpc\("process_sale_checkout_credit_v1"[\s\S]*p_offline_sync_id:\s*parsed\.data\.offline_sync_id/);
+  assert.match(transactions, /admin\.rpc\("process_sale_checkout_v2"[\s\S]*p_offline_sync_id:\s*parsed\.data\.offline_sync_id/);
+  assert.doesNotMatch(transactions, /p_offline_sync_id:\s*parsed\.data\.offline_sync_id\s*\?\?\s*null/);
+});
+
+test("POS persists a per-tenant, user, and location key and sends it on checkout", () => {
+  assert.match(pos, /jalurstok:pos:checkout:\$\{tenantId\}:\$\{data\.user\.id\}:\$\{locationId\}/);
+  assert.match(pos, /sessionStorage\.getItem\(storageKey\)/);
+  assert.match(pos, /sessionStorage\.setItem\(storageKey, key\)/);
+  assert.match(pos, /headers:\{"Idempotency-Key":checkoutKey\}/);
+  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+});
+
+test("POS retains keys across cart edits and clears or rotates them at completion or intentional emptying", () => {
+  assert.match(pos, /if \(cart\.length === 1\)[\s\S]*sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*setCheckoutKey\(""/);
+  assert.match(pos, /sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*const nextCheckoutKey = crypto\.randomUUID\(\)[\s\S]*sessionStorage\.setItem\(checkoutStorageKey, nextCheckoutKey\)/);
+  assert.doesNotMatch(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\);\s*setCart/);
+});
