@@ -9,13 +9,13 @@ const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const BUCKET = "tenant-logos";
 const MAX_LOGO_BYTES = 1024 * 1024;
 
-function imageExtension(type: string, bytes: Uint8Array): "png" | "jpg" | "webp" | null {
-  if (type === "image/png" && bytes.length >= 8 &&
+function imageExtension(bytes: Uint8Array): "png" | "jpg" | "webp" | null {
+  if (bytes.length >= 8 &&
       bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
       bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "png";
-  if (type === "image/jpeg" && bytes.length >= 3 &&
+  if (bytes.length >= 3 &&
       bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (type === "image/webp" && bytes.length >= 12 &&
+  if (bytes.length >= 12 &&
       String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
       String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "webp";
   return null;
@@ -151,7 +151,7 @@ routes.post("/logo", async (c) => {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const extension = imageExtension(file.type, bytes);
+  const extension = imageExtension(bytes);
   if (!extension) {
     return c.json({ success: false, message: "Format logo harus PNG, JPG, atau WebP yang valid." }, 400);
   }
@@ -164,7 +164,7 @@ routes.post("/logo", async (c) => {
 
   const objectPath = `${user.tenant_id}/${crypto.randomUUID()}.${extension}`;
   const { error: uploadError } = await admin.storage.from(BUCKET).upload(objectPath, bytes, {
-    contentType: file.type,
+    contentType: extension === "png" ? "image/png" : extension === "jpg" ? "image/jpeg" : "image/webp",
     cacheControl: "3600",
     upsert: false
   });
