@@ -29,6 +29,14 @@ test("AppRole excludes SUPER_ADMIN and audit logs validate inputs and redact met
   assert.match(endpoint, /select\("id,created_at,action,target_tenant_id,metadata"/);
 });
 
+test("Super Admin dashboard selects the latest subscription per tenant", async () => {
+  const source = await read("apps/api/src/routes/superadmin.ts");
+  const dashboard = source.slice(source.indexOf('superRoutes.get("/dashboard"'), source.indexOf("function redactAuditMetadata"));
+  assert.match(dashboard, /\.order\("created_at", \{ ascending: true \}\)\.order\("id", \{ ascending: true \}\)/);
+  assert.match(dashboard, /for \(const row of subscriptions \?\? \[\]\) latest\.set\(row\.tenant_id, row\)/);
+  assert.doesNotMatch(dashboard, /if \(!latest\.has\(row\.tenant_id\)\)/);
+});
+
 test("SaaS Control Center renders responsive sidebar and real-data sections", async () => {
   const page = await read("apps/web/src/pages/AdminPage.tsx");
   assert.match(page, /SaaS Control Center/);

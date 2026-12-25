@@ -50,9 +50,10 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     return c.json({ success: false, message: "Paket langganan usaha belum mengaktifkan fitur tim Sales." }, 403);
   }
 
+  const periodEndMs = Date.parse(subscription.current_period_end);
   const readOnly =
     !["ACTIVE", "TRIALING"].includes(subscription.status) ||
-    new Date(subscription.current_period_end).getTime() <= Date.now();
+    !Number.isFinite(periodEndMs) || periodEndMs <= Date.now();
 
   if (profile.assigned_location_id && !assignedLocation) {
     return c.json({ success: false, message: "Lokasi penugasan tidak valid." }, 403);
@@ -70,7 +71,8 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: Bindings; Variables: 
     readOnly
   });
 
-  if (readOnly && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+  const isSupportReport = c.req.method === "POST" && c.req.path === "/api/support/reports";
+  if (readOnly && !["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !isSupportReport) {
     return c.json({ success: false, code: "SUBSCRIPTION_READ_ONLY", message: "Masa langganan habis." }, 423);
   }
 

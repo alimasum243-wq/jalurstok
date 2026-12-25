@@ -1,1 +1,4 @@
 project_id = "jalurstok"
+
+[api]
+max_rows = 1000

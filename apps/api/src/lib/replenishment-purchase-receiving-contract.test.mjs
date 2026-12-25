@@ -84,7 +84,7 @@ test("purchase order, receive and cancel routes are tenant-scoped through servic
   }
   assert.match(source, /status,expected_date,received_at,updated_at/);
   assert.match(source, /qty_base,qty_received_base/);
-  assert.match(source, /over-receive/);
+  assert.match(source, /purchaseBusinessError\(error\.message,\s*"Penerimaan barang gagal diproses\."\)/);
 });
 
 test("UI exposes restock settings, one-click prefilled PO, direct purchase and staged receiving progress", async () => {

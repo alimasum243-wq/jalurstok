@@ -48,7 +48,7 @@ routes.post("/", async (c) => {
   if (parsed.data.role === "SALES" && auth.subscription.plan?.allow_stock_transfer !== true) return c.json({ success: false, message: "Paket langganan belum mengaktifkan akun tim Sales." }, 403);
   const { data: planLimit, error: planLimitError } = await admin.from("subscription_plans").select("id,max_staff").eq("id",planId).maybeSingle();
   if (planLimitError || !planLimit) return c.json({ success: false, message: "Kuota staf paket belum dapat diverifikasi." }, 500);
-  if (planLimit.max_staff === 0) return c.json({ success: false, message: "Paket Starter dirancang untuk Owner yang mengelola usaha sendiri. Upgrade ke Pro untuk mulai menambahkan tim." }, 403);
+  if (planLimit.max_staff === 0) return c.json({ success: false, message: starterRoleMessage }, 403);
   const { count: activeStaff, error: staffCountError } = await admin.from("users").select("id", { count: "exact", head: true }).eq("tenant_id", auth.user.tenant_id).eq("is_active", true).neq("role", "OWNER");
   if (staffCountError) return c.json({ success: false, message: "Kuota staf aktif belum dapat diperiksa." }, 500);
   if ((activeStaff ?? 0) >= planLimit.max_staff) return c.json({ success: false, message: "Kuota paket saat ini maksimal " + planLimit.max_staff + " staf aktif. Upgrade paket untuk menambah tim." }, 403);
@@ -123,7 +123,9 @@ routes.delete("/:id", async (c) => {
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("assigned_to", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("created_by", userId).limit(1),
     admin.from("team_activities").select("id").eq("tenant_id", auth.user.tenant_id).eq("completed_by", userId).limit(1),
-    admin.from("tenant_audit_logs").select("id").eq("tenant_id", auth.user.tenant_id).eq("actor_user_id", userId).limit(1)
+    admin.from("tenant_audit_logs").select("id").eq("tenant_id", auth.user.tenant_id).eq("actor_user_id", userId).limit(1),
+    admin.from("held_orders").select("id").eq("tenant_id", auth.user.tenant_id).eq("user_id", userId).limit(1),
+    admin.from("cash_drawer_movements").select("id").eq("tenant_id", auth.user.tenant_id).eq("user_id", userId).limit(1)
   ]);
   if (historyChecks.some(result => result.error)) {
     console.error("Employee history check failed", { userId, tenantId: auth.user.tenant_id });
@@ -218,44 +220,50 @@ routes.patch("/:id", async (c) => {
     if (!location) return c.json({ success: false, message: "Lokasi bukan milik usaha ini." }, 400);
   }
 
-  if (changesEmail && email) {
-    const { error: emailError } = await admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
-    if (emailError) {
-      const duplicateEmail = /already registered|user exists|email.*exists|already been registered|duplicate/i.test(emailError.message);
-      return c.json({ success: false, message: duplicateEmail ? "Email sudah digunakan akun lain. Gunakan email berbeda." : "Gagal mengubah email akun karyawan." }, duplicateEmail ? 409 : 400);
-    }
-  }
-
-  if (password) {
-    const { error: passwordError } = await admin.auth.admin.updateUserById(userId, { password });
-    if (passwordError) return c.json({ success: false, message: "Gagal mengubah kata sandi akun. Tidak ada perubahan profil yang disimpan." }, 500);
-  }
-
   let data = target;
   if (Object.keys(profileUpdates).length > 0) {
     const { data: updated, error } = await admin.from("users").update(profileUpdates)
       .eq("id", userId).eq("tenant_id", auth.user.tenant_id)
       .select("id, tenant_id, name, email, role, assigned_location_id, is_active, created_at").maybeSingle();
     if (error) {
-      if (changesEmail && email) {
-        const { error: rollbackError } = await admin.auth.admin.updateUserById(userId, { email: target.email, email_confirm: true });
-        if (rollbackError) console.error("Failed to roll back employee auth email after profile update failure");
-      }
       if (error.message.includes("ROLE_LOCKED_STARTER")) return c.json({ success: false, message: starterRoleMessage }, 403);
       if (error.message.includes("QUOTA_EXCEEDED_STAFF")) {
         const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
         return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk mengaktifkan staf ini." }, 403);
       }
-      return c.json({ success: false, message: changesEmail ? "Profil gagal diperbarui. Email autentikasi dikembalikan ke alamat sebelumnya." : password ? "Kata sandi telah diubah, tetapi profil gagal diperbarui. Muat ulang data sebelum mencoba kembali." : "Gagal memperbarui akun." }, 500);
+      return c.json({ success: false, message: "Gagal memperbarui akun." }, 500);
     }
-    if (!updated) {
-      if (changesEmail && email) {
-        const { error: rollbackError } = await admin.auth.admin.updateUserById(userId, { email: target.email, email_confirm: true });
-        if (rollbackError) console.error("Failed to roll back employee auth email after missing profile update");
-      }
-      return c.json({ success: false, message: "Akun tidak ditemukan. Email autentikasi dikembalikan ke alamat sebelumnya jika sudah berubah." }, 404);
-    }
+    if (!updated) return c.json({ success: false, message: "Akun tidak ditemukan." }, 404);
     data = updated;
+  }
+
+  const authUpdates: { email?: string; email_confirm?: boolean; password?: string } = {};
+  if (changesEmail && email) {
+    authUpdates.email = email;
+    authUpdates.email_confirm = true;
+  }
+  if (password) authUpdates.password = password;
+  if (Object.keys(authUpdates).length > 0) {
+    const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, authUpdates);
+    if (authUpdateError) {
+      if (Object.keys(profileUpdates).length > 0) {
+        const rollback = {
+          name: target.name,
+          email: target.email,
+          role: target.role,
+          assigned_location_id: target.assigned_location_id,
+          is_active: target.is_active
+        };
+        const { error: rollbackError } = await admin.from("users").update(rollback)
+          .eq("id", userId).eq("tenant_id", auth.user.tenant_id);
+        if (rollbackError) console.error("Failed to roll back employee profile after Auth update failure");
+      }
+      const duplicateEmail = changesEmail && /already registered|user exists|email.*exists|already been registered|duplicate/i.test(authUpdateError.message);
+      return c.json({
+        success: false,
+        message: duplicateEmail ? "Email sudah digunakan akun lain. Gunakan email berbeda." : "Gagal memperbarui autentikasi. Perubahan profil telah dibatalkan."
+      }, duplicateEmail ? 409 : 500);
+    }
   }
 
   const metadata = { ...otherProfileUpdates, ...(changesEmail ? { email_changed: true } : {}), ...(password ? { password_reset: true } : {}) };

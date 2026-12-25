@@ -11,7 +11,7 @@ test("inbound accepts optional two-decimal unit cost and forwards the eight-argu
   const source = await read("apps/api/src/routes/inventory.ts");
   assert.match(source, /unit_cost:z\.number\(\)\.finite\(\)\.positive\(\)\.max\(999_999_999_999\.99\)\.refine\(value=>Number\(value\.toFixed\(2\)\)===value[\s\S]*?\.optional\(\)\.nullable\(\)/);
   assert.match(source, /p_unit_cost:p\.data\.unit_cost\?\?null/);
-  assert.match(source, /HPP stok masuk tidak valid\|Saldo stok melebihi batas penyimpanan/);
+  assert.match(source, /inventoryBusinessError\(error\.message,\s*"Gagal memproses stok masuk\."\)/);
 });
 
 test("product PATCH rejects manual HPP changes while POST and import retain initial cost support", async () => {

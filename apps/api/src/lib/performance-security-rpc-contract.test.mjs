@@ -17,7 +17,7 @@ test("checkout route uses one atomic checkout RPC and no separate invoice/update
 test("owner summary delegates all financial rollups to the SQL RPC", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   assert.match(source, /rpc\("owner_dashboard_summary_v1"/);
-  assert.doesNotMatch(source, /fetchAllPages/);
+  assert.match(source, /fetchAllPages<any>\(\(\) => \{[\s\S]*?admin\.from\("customer_returns"\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)\.order\("id", \{ ascending: true \}\)[\s\S]*?\}\)/);
 });
 
 test("new SQL RPCs are SECURITY DEFINER with empty search_path and service_role-only execution", async () => {

@@ -16,6 +16,7 @@ const purchaseSchema = z.object({
   supplier_id: z.string().uuid().optional().nullable(),
   supplier_invoice: z.string().trim().max(80).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  shipping_cost: z.number().finite().min(0).max(999_999_999_999.99).optional().default(0),
   items: z.array(z.object({
     product_id: z.string().uuid(),
     qty_input: z.number().int().min(1).max(1_000_000),
@@ -23,6 +24,25 @@ const purchaseSchema = z.object({
     unit_cost: z.number().finite().positive().max(999_999_999_999.99).optional().nullable()
   })).min(1).max(200)
 });
+function purchaseBusinessError(message: string, fallback: string): { message: string; conflict: boolean } {
+  const rules: Array<[RegExp, string, boolean]> = [
+    [/^Usaha tidak ditemukan|^Langganan/, "Status usaha atau langganan tidak memenuhi syarat.", false],
+    [/^Pengguna tidak berhak/, "Akun Anda tidak memiliki izin untuk operasi pembelian.", false],
+    [/^Lokasi penerima tidak ditemukan/, "Lokasi penerima tidak ditemukan.", false],
+    [/^Lokasi penerima sedang dikunci/, "Lokasi penerima sedang dikunci.", true],
+    [/^Pemasok tidak ditemukan/, "Pemasok tidak ditemukan atau tidak aktif.", false],
+    [/^Produk .*tidak ditemukan|^Produk ini tidak memiliki satuan/, "Produk tidak tersedia atau data satuannya belum lengkap.", false],
+    [/^Jumlah hasil konversi|^Jumlah penerimaan/, "Jumlah penerimaan melebihi batas yang diizinkan.", false],
+    [/^Penerimaan melebihi sisa/, "Jumlah penerimaan melebihi sisa pesanan.", true],
+    [/^Status pesanan tidak dapat menerima|^Pesanan pembelian tidak ditemukan/, "Pesanan tidak dapat menerima barang pada status saat ini.", true],
+    [/^Produk .*duplikat|^Data .*tidak valid|^Detail barang .*tidak valid/, "Data barang pembelian tidak valid.", false],
+    [/^Saldo stok melebihi batas|^Saldo stok melebihi batas atau data tenant/, "Saldo stok melebihi batas atau data tenant tidak konsisten.", true],
+    [/^Produk pesanan tidak boleh duplikat/, "Produk dalam pesanan tidak boleh duplikat.", false]
+  ];
+  const match = rules.find(([pattern]) => pattern.test(message));
+  return match ? { message: match[1], conflict: match[2] } : { message: fallback, conflict: false };
+}
+
 const allowed = (role: string) => ["OWNER", "WAREHOUSE_ADMIN"].includes(role);
 const purchaseOrderSchema = purchaseSchema.extend({
   expected_date: z.string().date().optional().nullable(),
@@ -95,7 +115,7 @@ purchaseRoutes.get("/", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
   const { data: purchases, error } = await admin.from("stock_purchases")
-    .select("id,location_id,supplier_id,supplier_invoice,notes,total_cost,created_by,created_at,status,expected_date,received_at,updated_at")
+    .select("id,location_id,supplier_id,supplier_invoice,notes,total_cost,shipping_cost,created_by,created_at,status,expected_date,received_at,updated_at")
     .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat pembelian." }, 500);
   const rows = purchases ?? [];
@@ -129,16 +149,17 @@ purchaseRoutes.get("/", async c => {
 });
 
 purchaseRoutes.post("/orders", async c => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseOrderSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pesanan pembelian tidak valid." }, 400);
+  if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
   const result=await runIdempotent(admin,user,"purchases.orders",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("create_purchase_order",{
     p_tenant_id:user.tenant_id,p_location_id:parsed.data.location_id,p_supplier_id:parsed.data.supplier_id??null,
     p_supplier_invoice:parsed.data.supplier_invoice??null,p_notes:parsed.data.notes??null,
-    p_expected_date:parsed.data.expected_date??null,p_items:parsed.data.items,p_user_id:user.id,p_status:parsed.data.status
-  });if(error){const known=/Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|pesanan|harga beli|satuan dasar/i.test(error.message);return {status:400,body:{success:false,message:known?error.message:"Pesanan pembelian gagal dibuat."}};}return {status:201,body:{success:true,data}};});
+    p_expected_date:parsed.data.expected_date??null,p_items:parsed.data.items,p_user_id:user.id,p_status:parsed.data.status,p_shipping_cost:parsed.data.shipping_cost
+  });if(error){const mapped=purchaseBusinessError(error.message,"Pesanan pembelian gagal dibuat.");return {status:mapped.conflict?409:400,body:{success:false,message:mapped.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
@@ -151,7 +172,7 @@ purchaseRoutes.post("/:id/receive", async c => {
   const payload={purchase_id:c.req.param("id"),...parsed.data};
   const result=await runIdempotent(admin,user,"purchases.receive",key.key,payload,async()=>{const {data,error}=await admin.rpc("receive_stock_purchase_items",{
     p_tenant_id:user.tenant_id,p_purchase_id:c.req.param("id"),p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null
-  });if(error){const conflict=/over-receive|melebihi sisa|Status pesanan|tidak dapat menerima|tidak ditemukan|dikunci|Saldo stok|tenant tidak konsisten/i.test(error.message);const known=conflict||/Usaha|Langganan|Pengguna|Produk|penerimaan|Jumlah|duplikat/i.test(error.message);return {status:conflict?409:400,body:{success:false,message:known?error.message:"Penerimaan barang gagal diproses."}};}return {status:201,body:{success:true,data}};});
+  });if(error){const mapped=purchaseBusinessError(error.message,"Penerimaan barang gagal diproses.");return {status:mapped.conflict?409:400,body:{success:false,message:mapped.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
 
@@ -164,22 +185,23 @@ purchaseRoutes.patch("/:id/cancel", async c => {
     p_user_id: user.id
   });
   if (error) {
-    const conflict = /sudah menerima|tidak dapat dibatalkan|tidak ditemukan/i.test(error.message);
-    return c.json({ success: false, message: /Pengguna/i.test(error.message) ? error.message : conflict ? error.message : "Pesanan gagal dibatalkan." }, conflict ? 409 : 400);
+    const mapped = purchaseBusinessError(error.message, "Pesanan gagal dibatalkan.");
+    return c.json({ success: false, message: mapped.message }, mapped.conflict ? 409 : 400);
   }
   return c.json({ success: true, data });
 });
 
 purchaseRoutes.post("/", async c => {
-  const { user } = c.get("auth");
+  const { user, subscription } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pembelian tidak valid." }, 400);
+  if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
   const result=await runIdempotent(admin,user,"purchases.direct",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("process_stock_purchase",{
     p_tenant_id:user.tenant_id,p_location_id:parsed.data.location_id,p_supplier_id:parsed.data.supplier_id??null,
-    p_supplier_invoice:parsed.data.supplier_invoice??null,p_notes:parsed.data.notes??null,p_items:parsed.data.items,p_user_id:user.id
-  });if(error){const known=/Usaha|Langganan|Pengguna|Lokasi|Pemasok|Produk|Jumlah|stok|pembelian|konversi/i.test(error.message);return {status:400,body:{success:false,message:known?error.message:"Pembelian gagal diproses."}};}return {status:201,body:{success:true,data}};});
+    p_supplier_invoice:parsed.data.supplier_invoice??null,p_notes:parsed.data.notes??null,p_items:parsed.data.items,p_user_id:user.id,p_shipping_cost:parsed.data.shipping_cost
+  });if(error){const mapped=purchaseBusinessError(error.message,"Pembelian gagal diproses.");return {status:mapped.conflict?409:400,body:{success:false,message:mapped.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { fetchAllPages } from "../lib/fetch-all-pages";
 import { canAccess } from "../lib/entitlements";
 import reconciliationActivityRoutes from "./reconciliation-activities";
 
@@ -379,19 +380,21 @@ routes.get("/owner/sales-performance", async (c) => {
     return c.json({ success: false, message: "Gagal menghitung performa Sales dan barang rusak." }, 500);
   }
   const transactions = txResult.data ?? [];
-  let returnsQuery = admin.from("customer_returns")
-    .select("total_refund,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,user_id,voided_at)")
-    .eq("tenant_id", user.tenant_id)
-    .eq("transaction.tenant_id", user.tenant_id)
-    .in("transaction.user_id", salesIds)
-    .is("transaction.voided_at", null);
-  if (from) returnsQuery = returnsQuery.gte("created_at", from);
-  if (to) returnsQuery = returnsQuery.lte("created_at", to);
-  const returnsResult = await returnsQuery;
-  if (returnsResult.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
+  const returnsPages = await fetchAllPages<any>(() => {
+    let query = admin.from("customer_returns")
+      .select("total_refund,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,user_id,voided_at)")
+      .eq("tenant_id", user.tenant_id)
+      .eq("transaction.tenant_id", user.tenant_id)
+      .in("transaction.user_id", salesIds)
+      .is("transaction.voided_at", null);
+    if (from) query = query.gte("created_at", from);
+    if (to) query = query.lte("created_at", to);
+    return query.order("created_at", { ascending: false }).order("id", { ascending: true });
+  });
+  if (returnsPages.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
   const netBySales = new Map<string, number>();
   for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));
-  for (const row of returnsResult.data ?? []) {
+  for (const row of returnsPages.data) {
     const linkedTx = Array.isArray(row.transaction) ? row.transaction[0] : row.transaction;
     const salesId = linkedTx?.user_id;
     if (salesId) netBySales.set(salesId, (netBySales.get(salesId) ?? 0) - Number(row.total_refund ?? 0));
@@ -423,11 +426,16 @@ routes.get("/owner/sales-performance", async (c) => {
       product.qty_damaged += qty;
       product.loss += qty * unitCost;
       damagedProducts.set(productId, product);
-      for (const salesId of owners) {
-        const totals = damagedBySales.get(salesId) ?? { qty: 0, loss: 0 };
-        totals.qty += qty;
-        totals.loss += qty * unitCost;
-        damagedBySales.set(salesId, totals);
+      const ownerCount = owners.length;
+      if (ownerCount > 0) {
+        const allocatedQty = qty / ownerCount;
+        const allocatedLoss = (qty * unitCost) / ownerCount;
+        for (const salesId of owners) {
+          const totals = damagedBySales.get(salesId) ?? { qty: 0, loss: 0 };
+          totals.qty += allocatedQty;
+          totals.loss += allocatedLoss;
+          damagedBySales.set(salesId, totals);
+        }
       }
     }
   }
@@ -476,10 +484,13 @@ routes.get("/damaged-goods", async (c) => {
     products.set(id, row);
   }
   const items = [...products.values()].sort((a, b) => b.loss - a.loss);
-  const { data: returnRows, error: returnError } = await createAdminClient(c.env).from("customer_return_items")
+  let returnQuery = createAdminClient(c.env).from("customer_return_items")
     .select("id,qty,product:products(id,name),customer_return:customer_returns!inner(id,tenant_id,transaction_id,created_at)")
-    .eq("item_condition", "DAMAGED").eq("customer_return.tenant_id", user.tenant_id)
-    .limit(100);
+    .eq("item_condition", "DAMAGED").eq("customer_return.tenant_id", user.tenant_id);
+  if (from) returnQuery = returnQuery.gte("customer_return.created_at", from);
+  if (to) returnQuery = returnQuery.lte("customer_return.created_at", to);
+  const { data: returnRows, error: returnError } = await returnQuery
+    .order("created_at", { referencedTable: "customer_returns", ascending: false }).limit(100);
   if (returnError) return c.json({ success: false, message: "Gagal memuat retur pelanggan rusak." }, 500);
   const customer_return_damaged = (returnRows ?? []).map(row => {
     const product = Array.isArray(row.product) ? row.product[0] : row.product;

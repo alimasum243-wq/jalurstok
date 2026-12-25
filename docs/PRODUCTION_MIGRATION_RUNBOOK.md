@@ -59,3 +59,10 @@ This migration:
 **Deployment order:** 1) review/apply this migration and verify it appears in Supabase migration history; 2) run repository tests/typechecks/build; 3) deploy Worker and Pages. The API will fail to cancel sales and audit endpoints will fail until the migration is applied. Do not deploy the API first.
 
 **Post-migration verification:** confirm the three tables have RLS enabled; verify no anon/authenticated table privileges and service_role grants; verify the RPC has no public EXECUTE; test an OWNER void on a non-production tenant and confirm one return header, matching item rows, positive SALE_VOID stock ledger rows, increased location stock, and an audit event; retry the same transaction and confirm it is rejected without a second stock increase. Verify tenant A cannot void tenant B's transaction.
+
+## Gelombang 2 — Production parity notes (2026-12-26)
+
+- `system_error_events_tenant_created_idx` intentionally has no partial predicate in Production: the index was created earlier by migration `20261217000001`; do not recreate or replace it as part of history repair.
+- Repository migration `20261225010000_benchmark_foundation_and_payment_ledger` corresponds to Production ledger version `20261224181946` (`benchmark_foundation_and_payment_ledger`).
+- Repository migration `20261225030000_erp_lite_aging_and_stock_at_date` corresponds to Production ledger version `20261224184609` (`erp_lite_aging_and_stock_at_date`).
+- These timestamp mappings are documentation only. Do not automatically run or repair either migration; verify exact schema/function effects and use the approved manual workflow after review.
