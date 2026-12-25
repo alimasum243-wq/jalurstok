@@ -109,7 +109,7 @@ function parseCsvRecords(content: string): string[][] {
     }
     return count;
   };
-  const delimiter=countDelimiter("\\t")>Math.max(countDelimiter(";"),countDelimiter(","))?"\\t":countDelimiter(";")>countDelimiter(",")?";":",";
+  const delimiter=countDelimiter("\t")>Math.max(countDelimiter(";"),countDelimiter(","))?"\t":countDelimiter(";")>countDelimiter(",")?";":",";
   const records:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
   for(let i=0;i<text.length;i++){
     const char=text[i];
