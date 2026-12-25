@@ -28,9 +28,9 @@ test("summary-only receivable/payable requests skip list queries",async()=>{
  assert.match(receivables,/summaryOnly \? Promise\.resolve\(\{ data: \[\], error: null \}\) : query/);
  assert.match(payables,/summaryOnly\?Promise\.resolve\(\{data:\[\],error:null\}\):query/);
 });
-test("Owner navigation preserves all tab identifiers and moves analytics/audit into secondary menu",async()=>{
+test("Owner navigation preserves supported tabs and removes the retired ACT tab",async()=>{
  const app=await read("apps/web/src/App.tsx");
- assert.match(app,/type Tab = [^;]*"ANALYTICS"/);assert.match(app,/type Tab = [^;]*"AUDIT"/);assert.match(app,/type Tab = [^;]*"ACT"/);
+ assert.match(app,/type Tab = [^;]*"ANALYTICS"/);assert.match(app,/type Tab = [^;]*"AUDIT"/);assert.doesNotMatch(app,/type Tab = [^;]*"ACT"/);
  assert.match(app,/id:"TX" as const,label:"Laporan"/);
  assert.doesNotMatch(app.match(/const nav:[\s\S]*?\];/)?.[0]??"",/id:"ANALYTICS"/);
  assert.match(app,/setTab\("ANALYTICS"\)[\s\S]*?Analisis Bisnis/);

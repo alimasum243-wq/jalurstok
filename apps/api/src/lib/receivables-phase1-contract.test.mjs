@@ -31,14 +31,13 @@ test("receivables API enforces owner, paid plans, tenant scoping and idempotent 
  assert.match(api,/runIdempotent/);
  assert.doesNotMatch(api,/stock_ledgers|process_sale_checkout_v2/);
 });
-test("receivables UI is owner entitlement gated and ACT is gated by team activities",()=>{
+test("receivables UI remains owner entitlement gated without ACT navigation",()=>{
  const view=read("apps/web/src/components/ReceivablesView.tsx");
  assert.ok(view.includes('timeZone:"Asia/Jakarta"'));
  assert.ok(view.includes("todayWib()"));
  assert.ok(!view.includes("toISOString().slice(0,10)"));
  const app=read("apps/web/src/App.tsx");
- assert.match(app,/\.\.\.\(teamActivitiesEnabled \? \[\{\s*id: "ACT" as const, label: "Aktivitas", icon: ClipboardList\s*\}\] : \[\]\)/);
- assert.ok((app.match(/\.\.\.\(teamActivitiesEnabled \? \[\{ id: "ACT" as const/g)||[]).length>=3);
+ assert.doesNotMatch(app,/teamActivitiesEnabled|team_activities|tab==="ACT"|ActivitiesView/);
  assert.match(app,/canAccess\(me\.subscription\?\.plan,role,"receivables"\)/);
  assert.match(app,/tab==="AR"&&receivablesEnabled/);
 });
