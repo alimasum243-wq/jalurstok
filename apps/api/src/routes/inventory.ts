@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createAdminClient } from "../lib/supabase";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { fetchAllPages } from "../lib/fetch-all-pages";
 import { z } from "zod";
 import bulkOpnameRoutes from "./bulk-opname";
 import { getIdempotencyKey, runIdempotent } from "../lib/idempotency";
@@ -91,9 +92,9 @@ inventoryRoutes.patch("/shelf", async c => {
 });
 inventoryRoutes.get("/balances",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
- const admin=createAdminClient(c.env);const {data,error}=await admin.from("location_stocks").select("product_id,location_id,quantity,shelf_code").eq("tenant_id",user.tenant_id).order("product_id").limit(5000);
- if(error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
- const rows=data??[];const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
+ const admin=createAdminClient(c.env);const page=await fetchAllPages(() => admin.from("location_stocks").select("product_id,location_id,quantity,shelf_code").eq("tenant_id",user.tenant_id).order("id",{ascending:true}));
+ if(page.error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
+ const rows=page.data;const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
  const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku,cost_price").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);
  if(products.error||locations.error)return c.json({success:false,message:"Gagal melengkapi ringkasan stok."},500);
  const pm=new Map((products.data??[]).map(x=>[x.id,x]));const lm=new Map((locations.data??[]).map(x=>[x.id,x]));
@@ -104,26 +105,26 @@ inventoryRoutes.get("/replenishment",async c=>{
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const admin=createAdminClient(c.env);
  const [products,stocks,locations,purchases]=await Promise.all([
-  admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty,order_multiple").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("name").limit(1000),
-  admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).limit(10000),
-  admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).limit(500),
-  admin.from("stock_purchases").select("id,location_id,stock_purchase_items(product_id,qty_base,qty_received_base)").eq("tenant_id",user.tenant_id).in("status",["DRAFT","ORDERED","PARTIAL"]).limit(10000)
+  fetchAllPages(() => admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty,order_multiple").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("id",{ascending:true})),
+  fetchAllPages(() => admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("id",{ascending:true})),
+  admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).order("id",{ascending:true}).limit(500),
+  fetchAllPages(() => admin.from("stock_purchases").select("id,location_id,stock_purchase_items(product_id,qty_base,qty_received_base)").eq("tenant_id",user.tenant_id).in("status",["DRAFT","ORDERED","PARTIAL"]).order("id",{ascending:true}))
  ]);
- if(products.error||stocks.error||locations.error||purchases.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
+ if(products.error||stocks.error||purchases.error||locations.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
  const salesEnabled=subscription.plan?.allow_stock_transfer===true;
  const visibleLocations=(locations.data??[]).filter(location=>salesEnabled||location.type!=="SALES_AGENT");
  const visibleIds=new Set(visibleLocations.map(location=>location.id));
  const locationMap=new Map(visibleLocations.map(location=>[location.id,location]));
- const stockRows=stocks.data??[];
+ const stockRows=stocks.data;
  const incomingByProduct=new Map<string,number>();
- for(const purchase of purchases.data??[]){
+ for(const purchase of purchases.data){
   if(!visibleIds.has(purchase.location_id))continue;
   for(const item of purchase.stock_purchase_items??[]){
    const outstanding=Math.max(0,Number(item.qty_base??0)-Number(item.qty_received_base??0));
    if(outstanding>0)incomingByProduct.set(item.product_id,(incomingByProduct.get(item.product_id)??0)+outstanding);
   }
  }
- const data=(products.data??[]).map(product=>{
+ const data=products.data.map(product=>{
   const rows=stockRows.filter(row=>row.product_id===product.id&&visibleIds.has(row.location_id));
   const totalStock=rows.reduce((sum,row)=>sum+Number(row.quantity??0),0);
   const incomingQty=incomingByProduct.get(product.id)??0;
