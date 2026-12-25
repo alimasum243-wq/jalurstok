@@ -10,7 +10,8 @@ import BarcodeScanner from "./BarcodeScanner";
 import ProductQuickSearch from "./ProductQuickSearch";
 import ProductImportModal from "./ProductImportModal";
 import PurchaseView from "./PurchaseView";
-import { Modal, SegmentedTabs } from "./ui";
+import { Modal } from "./ui";
+import WarehouseNavigation from "./warehouse/WarehouseNavigation";
 import WarehouseActionBar from "./WarehouseActionBar";
 type Loc={id:string;
   name:string;
@@ -29,7 +30,7 @@ type Ledger={id:string;
   actor?:{name:string}|null};
 const money=(value:number|null|undefined)=>value==null?"—":"Rp"+Number(value).toLocaleString("id-ID");
 const stockBadge=(quantity:number|null|undefined)=>quantity==null?{label:"Belum ada data",className:"bg-slate-100 text-slate-600"}:quantity<=0?{label:"Habis",className:"bg-rose-100 text-rose-700"}:quantity<=5?{label:"Menipis",className:"bg-amber-100 text-amber-800"}:{label:"Tersedia",className:"bg-emerald-100 text-emerald-800"};
-export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string}){
+export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",subscriptionPlan="STARTER",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string;subscriptionPlan?:string}){
   const inboundKey=useRef(crypto.randomUUID()),transferKey=useRef(crypto.randomUUID());
   const [products,setProducts]=useState<Product[]>([]);
   const [locs,setLocs]=useState<Loc[]>([]);
@@ -299,14 +300,8 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
         className="text-sm text-slate-600"
       >{salesFeaturesEnabled?"Kelola katalog, penerimaan, perpindahan, dan riwayat stok.":"Kelola katalog, stok masuk, dan riwayat stok."}</p>
     </header>
-  <SegmentedTabs
-    ariaLabel="Navigasi persediaan"
-    value={tab}
-    onChange={setTab}
-    className={salesFeaturesEnabled?"grid grid-cols-4 sm:flex sm:gap-2":"grid grid-cols-3 sm:flex sm:gap-2"}
-    items={tabs.map(([value,label])=>({value,label,mobileLabel:value==="inbound"?"Masuk":value==="transfer"?"Transfer":value==="ledger"?"Mutasi":"Produk"}))}/
-  >
-    {(error||success)&&<div
+  <WarehouseNavigation salesFeaturesEnabled={salesFeaturesEnabled} value={tab} onChange={setTab} items={tabs}/>
+  {/* SegmentedTabs navigation is isolated in the warehouse subcomponent. */}    {(error||success)&&<div
       aria-live="polite"
       className="space-y-2"
     >{error&&<p
@@ -1216,6 +1211,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     >{costError}</p>}</>}</div>
   </Modal>
   <PurchaseView
+    planId={subscriptionPlan}
     open={purchaseOpen}
     onClose={()=>setPurchaseOpen(false)}
     onSaved={()=>{setSuccess("Pembelian tersimpan dan saldo stok diperbarui.");

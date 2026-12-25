@@ -73,6 +73,8 @@ export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.",
   renderMobileCard?: (row: T) => ReactNode;
   defaultSort?: { key: string; direction?: "asc" | "desc" };
   loading?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(defaultPageSize);
