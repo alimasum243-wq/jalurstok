@@ -59,9 +59,9 @@ test("purchase and warehouse actions use the shared toast context and retain liv
  const feedback = await read("apps/web/src/components/ActionFeedback.tsx");
  assert.match(ui, /export function useToast/);
  assert.match(purchase, /useToast/);
- assert.match(purchase, /toast\\(\\{title:"Berhasil",message,variant:"success"\\}\\)/);
+ assert.ok(purchase.includes('toast({title:"Berhasil",message,variant:"success"})'));
  assert.match(warehouse, /useToast/);
- assert.match(warehouse, /toast\\(\\{title:"Berhasil",message,variant:"success"\\}\\)/);
+ assert.ok(warehouse.includes('toast({title:"Berhasil",message,variant:"success"})'));
  assert.match(feedback, /role="alert"/);
  assert.match(feedback, /aria-live="polite"/);
 });
