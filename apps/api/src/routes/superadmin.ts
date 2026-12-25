@@ -87,7 +87,7 @@ superRoutes.get("/system", async (c) => {
     admin.from("platform_admin_audit_logs")
       .select("created_at,action")
       .order("created_at", { ascending: false }).limit(20),
-    fetchAllPages(() => admin.from("users").select("last_device_type").eq("role", "OWNER").order("id", { ascending: true }))
+    fetchAllPages<any>(() => admin.from("users").select("last_device_type").eq("role", "OWNER").order("id", { ascending: true }))
   ]);
   if (errorsResult.error || auditResult.error || ownersResult.error) {
     return c.json({ success: false, message: "Gagal memuat ringkasan sistem." }, 500);
@@ -115,8 +115,8 @@ superRoutes.get("/dashboard", async (c) => {
   const admin = createAdminClient(c.env);
   const [{ count: total, error: tenantError }, tenantsResult, subscriptionsResult, { data: plans, error: plansError }] = await Promise.all([
     admin.from("tenants").select("id", { count: "exact", head: true }),
-    fetchAllPages(() => admin.from("tenants").select("id,is_suspended").order("id", { ascending: true })),
-    fetchAllPages(() => admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").order("created_at", { ascending: true }).order("id", { ascending: true })),
+    fetchAllPages<any>(() => admin.from("tenants").select("id,is_suspended").order("id", { ascending: true })),
+    fetchAllPages<any>(() => admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").order("created_at", { ascending: true }).order("id", { ascending: true })),
     admin.from("subscription_plans").select("id,price_monthly,price_yearly")
   ]);
   const tenants = tenantsResult.data;
@@ -227,7 +227,7 @@ superRoutes.get("/tenants", async (c) => {
   if (tenantIds.length === 0) return c.json({ success: true, data: [] });
 
   const [usersResult, subscriptionsResult] = await Promise.all([
-    fetchAllPages(() => admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
+    fetchAllPages<any>(() => admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
       .in("tenant_id", tenantIds).order("created_at", { ascending: true }).order("id", { ascending: true })),
     queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
       .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
@@ -324,7 +324,7 @@ superRoutes.get("/analytics", async (c) => {
   const admin = createAdminClient(c.env);
   const [{ data, error }, { data: subscriptions, error: subscriptionError }] = await Promise.all([
     admin.rpc("platform_admin_sales_analytics", { p_from: from ?? null, p_to: to ?? null }),
-    fetchAllPages(() => admin.from("tenant_subscriptions").select("tenant_id,status,created_at").order("created_at", { ascending: true }).order("id", { ascending: true }))
+    fetchAllPages<any>(() => admin.from("tenant_subscriptions").select("tenant_id,status,created_at").order("created_at", { ascending: true }).order("id", { ascending: true }))
   ]);
   if (error || !data || subscriptionError) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
   const latestStatus = new Map<string, string>();
