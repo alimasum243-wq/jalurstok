@@ -187,7 +187,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
   const quickStartStockReady = summary?.has_any_stock === true || (summary?.transaction_count ?? 0) > 0;
   const quickStartTransactionReady = summary?.has_any_transactions === true || (summary?.transaction_count ?? 0) > 0;
   const quickStartLogoReady = Boolean(logoUrl?.trim());
-  const showQuickStart = summary?.has_any_products === false || summary?.has_any_stock === false || summary?.has_any_transactions === false || !quickStartLogoReady;
+  const showQuickStart = summary?.has_any_products === false || summary?.has_any_transactions === false || summary?.has_any_stock === false || !quickStartLogoReady;
   const showRenewal = (remainingDays != null && remainingDays <= 3) || !["ACTIVE", "TRIALING"].includes(subscriptionStatus);
   const previousProfit = summary?.previous_operating_profit;
   const profitChange = previousProfit == null ? null : (summary?.operating_profit ?? 0) - previousProfit;
