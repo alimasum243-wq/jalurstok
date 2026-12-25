@@ -4,6 +4,7 @@ import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 import ProductQuickSearch from "./ProductQuickSearch";
+import { useToast } from "./ToastProvider";
 
 type Product = { id:string; name:string; sku:string; base_unit:string; purchase_unit?:string|null; conversion_rate?:number; is_active?:boolean };
 type Location = { id:string; name:string; is_locked:boolean };
@@ -14,6 +15,7 @@ type Api<T> = { data?:T; message?:string };
 const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
 
 export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null;prefillItems?:Array<{product_id:string;qty:number}>|null}){
+ const {toast}=useToast();
  const [locations,setLocations]=useState<Location[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);
@@ -58,8 +60,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems}
  async function addSupplier(){
   if(!newSupplier.trim())return;
   setBusy(true);setError("");
-  try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);setSuccess("Pemasok berhasil ditambahkan.");}
-  catch(e){setError(e instanceof Error?e.message:"Gagal menambah pemasok.");}finally{setBusy(false);}
+  try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);setSuccess("Pemasok berhasil ditambahkan.");toast({title:"Pemasok ditambahkan",description:"Data pemasok berhasil disimpan.",variant:"success"});}
+  catch(e){const message=e instanceof Error?e.message:"Gagal menambah pemasok.";setError(message);toast({title:"Gagal menambah pemasok",description:message,variant:"error"});}finally{setBusy(false);}
  }
  async function submit(event:FormEvent){
   event.preventDefault();if(busy)return;
@@ -69,10 +71,10 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems}
    const payload={location_id:locationId,supplier_id:supplierId||null,supplier_invoice:invoice||null,notes:notes||null,items:items.map(x=>({product_id:x.product_id,qty_input:Number(x.qty_input),use_purchase_unit:x.use_purchase_unit,unit_cost:x.unit_cost.trim()?Number(x.unit_cost):null}))};
    const r=await apiFetch<Api<{purchase_id:string}>>(mode==="po"?"/api/purchases/orders":"/api/purchases",{method:"POST",headers:{"Idempotency-Key":purchaseKey.current},body:JSON.stringify(mode==="po"?{...payload,status:"ORDERED",expected_date:expectedDate||null}:payload)});
    if(!r.ok)throw new Error(r.data.message||"Pembelian gagal disimpan.");
-   setSuccess(mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.");
+   const successMessage=mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.";setSuccess(successMessage);toast({title:mode==="po"?"Pesanan pembelian tersimpan":"Pembelian tersimpan",description:successMessage,variant:"success"});
    setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");setExpectedDate("");purchaseKey.current=crypto.randomUUID();
    await load();onSaved();
-  }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
+  }catch(e){const message=e instanceof Error?e.message:"Pembelian gagal diproses.";setError(message);toast({title:"Gagal menyimpan pembelian",description:message,variant:"error"});}finally{setBusy(false);}
  }
  async function receivePurchase(row:Purchase){
   setBusy(true);setError("");setSuccess("");
@@ -81,8 +83,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems}
    if(!receiveItems.length)throw new Error("Masukkan jumlah barang yang diterima.");
    const receiveKey=receiveKeys.current.get(row.id)??crypto.randomUUID();receiveKeys.current.set(row.id,receiveKey);const r=await apiFetch<Api<unknown>>("/api/purchases/"+row.id+"/receive",{method:"POST",headers:{"Idempotency-Key":receiveKey},body:JSON.stringify({items:receiveItems,notes:"Penerimaan barang dari PO"})});
    if(!r.ok)throw new Error(r.data.message||"Penerimaan barang gagal.");
-   setSuccess("Penerimaan barang berhasil dicatat.");receiveKeys.current.delete(row.id);setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
-  }catch(e){setError(e instanceof Error?e.message:"Penerimaan barang gagal.");}finally{setBusy(false);}
+   setSuccess("Penerimaan barang berhasil dicatat.");toast({title:"Penerimaan barang berhasil",description:"Jumlah stok yang diterima sudah dicatat.",variant:"success"});receiveKeys.current.delete(row.id);setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
+  }catch(e){const message=e instanceof Error?e.message:"Penerimaan barang gagal.";setError(message);toast({title:"Penerimaan barang gagal",description:message,variant:"error"});}finally{setBusy(false);}
  }
  async function cancelPurchase(id:string){
   setBusy(true);setError("");setSuccess("");
