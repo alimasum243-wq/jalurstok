@@ -4,6 +4,7 @@ import { platformAdminMiddleware } from "../middleware/platform-admin";
 import { z } from "zod";
 import type { Bindings, Variables } from "../types";
 import { queryInBatches } from "../lib/query-in-batches.mjs";
+import { fetchAllPages } from "../lib/fetch-all-pages";
 import { redactErrorPath, redactSensitiveText } from "../lib/error-redaction.mjs";
 import {
   PLATFORM_ANNOUNCEMENTS_COLUMNS,
@@ -86,7 +87,7 @@ superRoutes.get("/system", async (c) => {
     admin.from("platform_admin_audit_logs")
       .select("created_at,action")
       .order("created_at", { ascending: false }).limit(20),
-    admin.from("users").select("last_device_type").eq("role", "OWNER").limit(5000)
+    fetchAllPages(() => admin.from("users").select("last_device_type").eq("role", "OWNER").order("id", { ascending: true }))
   ]);
   if (errorsResult.error || auditResult.error || ownersResult.error) {
     return c.json({ success: false, message: "Gagal memuat ringkasan sistem." }, 500);
@@ -99,7 +100,7 @@ superRoutes.get("/system", async (c) => {
     message: redactSensitiveText(row.message ?? "Kesalahan tidak diketahui", 240)
   }));
   const devices = { HP: 0, TABLET: 0, PC: 0, UNKNOWN: 0 };
-  for (const owner of ownersResult.data ?? []) {
+  for (const owner of ownersResult.data) {
     const type = owner.last_device_type as string | null;
     if (type === "HP" || type === "TABLET" || type === "PC") devices[type] += 1;
     else devices.UNKNOWN += 1;
@@ -112,13 +113,15 @@ superRoutes.get("/dashboard", async (c) => {
   const auditFailure = await requireAudit(c, "VIEW_PLATFORM_DASHBOARD_REQUESTED");
   if (auditFailure) return auditFailure;
   const admin = createAdminClient(c.env);
-  const [{ count: total, error: tenantError }, { data: tenants, error: tenantsError }, { data: subscriptions, error: subscriptionsError }, { data: plans, error: plansError }] = await Promise.all([
+  const [{ count: total, error: tenantError }, tenantsResult, subscriptionsResult, { data: plans, error: plansError }] = await Promise.all([
     admin.from("tenants").select("id", { count: "exact", head: true }),
-    admin.from("tenants").select("id,is_suspended"),
-    admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").order("created_at", { ascending: false }).limit(10000),
+    fetchAllPages(() => admin.from("tenants").select("id,is_suspended").order("id", { ascending: true })),
+    fetchAllPages(() => admin.from("tenant_subscriptions").select("tenant_id,plan_id,status,billing_cycle,current_period_end,created_at").order("created_at", { ascending: true }).order("id", { ascending: true })),
     admin.from("subscription_plans").select("id,price_monthly,price_yearly")
   ]);
-  if (tenantError || tenantsError || subscriptionsError || plansError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
+  const tenants = tenantsResult.data;
+  const subscriptions = subscriptionsResult.data;
+  if (tenantError || tenantsResult.error || subscriptionsResult.error || plansError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
   const latest = new Map<string, NonNullable<typeof subscriptions>[number]>();
   for (const row of subscriptions ?? []) if (!latest.has(row.tenant_id)) latest.set(row.tenant_id, row);
   const now = Date.now();
@@ -224,8 +227,8 @@ superRoutes.get("/tenants", async (c) => {
   if (tenantIds.length === 0) return c.json({ success: true, data: [] });
 
   const [usersResult, subscriptionsResult] = await Promise.all([
-    admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
-      .in("tenant_id", tenantIds).order("created_at", { ascending: false }).limit(5000),
+    fetchAllPages(() => admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
+      .in("tenant_id", tenantIds).order("created_at", { ascending: true }).order("id", { ascending: true })),
     queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
       .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
       .in("tenant_id", batch).order("created_at", { ascending: false }))
@@ -321,11 +324,11 @@ superRoutes.get("/analytics", async (c) => {
   const admin = createAdminClient(c.env);
   const [{ data, error }, { data: subscriptions, error: subscriptionError }] = await Promise.all([
     admin.rpc("platform_admin_sales_analytics", { p_from: from ?? null, p_to: to ?? null }),
-    admin.from("tenant_subscriptions").select("tenant_id,status,created_at").order("created_at", { ascending: false }).limit(5000)
+    fetchAllPages(() => admin.from("tenant_subscriptions").select("tenant_id,status,created_at").order("created_at", { ascending: true }).order("id", { ascending: true }))
   ]);
   if (error || !data || subscriptionError) return c.json({ success: false, message: "Gagal menghitung analitik penjualan." }, 500);
   const latestStatus = new Map<string, string>();
-  for (const row of subscriptions ?? []) if (!latestStatus.has(row.tenant_id)) latestStatus.set(row.tenant_id, row.status);
+  for (const row of subscriptions ?? []) latestStatus.set(row.tenant_id, row.status);
   const statuses = [...latestStatus.values()];
   return c.json({ success: true, data: {
     ...data,
