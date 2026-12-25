@@ -36,10 +36,11 @@ test("POS persists a per-tenant, user, and location key and sends it on checkout
   assert.match(pos, /offline_sync_id:\s*submitKey/);
 });
 
-test("POS retains keys across cart edits and clears or rotates them at completion or intentional emptying", () => {
+test("POS preserves keys for identical fingerprints and rotates keys when transaction contents change", () => {
   assert.match(pos, /if \(cart\.length === 1\)[\s\S]*sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*setCheckoutKey\(""/);
-  assert.match(pos, /const nextCheckoutKey = crypto\.randomUUID\(\)[\s\S]*sessionStorage\.setItem\(checkoutStorageKey, JSON\.stringify\(\{ key: nextCheckoutKey, fingerprint: null \}\)\)/);
-  assert.doesNotMatch(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\);\s*setCart/);
+  assert.match(pos, /stored\?\.key === checkoutKey && stored\.fingerprint === fingerprint/);
+  assert.match(pos, /const next = \{ key: crypto\.randomUUID\(\), fingerprint \}/);
+  assert.match(pos, /storedBeforeSubmit\?\.fingerprint !== submitFingerprint/);
 });
 
 
@@ -57,7 +58,8 @@ test("checkout key is reused for an identical fingerprint and rotated for change
 });
 
 test("duplicate checkout never shows a receipt when the submitted key fingerprint changed", () => {
-  assert.ok(pos.includes("Number.isSafeInteger(qty)"));
+  assert.match(pos, /duplicate && \(latestRecord\?\.key !== submitKey \|\| latestRecord\.fingerprint !== submitFingerprint\)/);
+  assert.match(pos, /setReceipt\(null\)/);
   assert.match(pos, /Transaksi ini sudah tersimpan sebelumnya\. Periksa Riwayat Penjualan\./);
 });
 
