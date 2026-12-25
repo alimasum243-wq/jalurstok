@@ -254,7 +254,7 @@ test("all JalurStok roles require an online connection and POS never queues offl
   assert.match(app, /if\(!isOnline\)return[\s\S]*?Koneksi internet diperlukan/);
   assert.match(app, /window\.addEventListener\("offline",onOffline\)/);
   assert.doesNotMatch(app, /offlineDb|offlineTxs|Antrean offline|Sinkronkan Sekarang/);
-  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+  assert.match(pos, /offline_sync_id:\s*submitKey/);
   assert.match(pos, /sessionStorage\.getItem\(storageKey\)[\s\S]*?setCheckoutKey\(key\)/);
   assert.doesNotMatch(pos, /offlineDb|is_offline_sync|queueOfflineTransaction|menunggu sinkronisasi/i);
   assert.match(await read("apps/api/src/routes/transactions.ts"), /p_offline_sync_id:\s*parsed\.data\.offline_sync_id/);
@@ -486,7 +486,7 @@ test("online POS checkout reuses a stable key and database RPC deduplicates by t
     read("apps/api/src/routes/transactions.ts"),
     read("supabase/migrations/20261216000002_batch1_security_tenant_isolation.sql")
   ]);
-  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+  assert.match(pos, /offline_sync_id:\s*submitKey/);
   assert.match(pos, /sessionStorage\.getItem\(storageKey\)[\s\S]*?setCheckoutKey\(key\)/);
   assert.match(route, /p_offline_sync_id:\s*parsed\.data\.offline_sync_id/);
   assert.match(migration, /pg_advisory_xact_lock[\s\S]*?p_tenant_id::TEXT \|\| ':' \|\| p_offline_sync_id/);
