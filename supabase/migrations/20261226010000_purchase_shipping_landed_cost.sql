@@ -424,7 +424,8 @@ BEGIN
       ELSE pg_catalog.round(v_purchase_item.qty_base::NUMERIC / NULLIF(v_total_qty,0) * v_purchase.shipping_cost,2) END;
     v_shipping_alloc := CASE WHEN v_new_received >= v_purchase_item.qty_base
       THEN v_line_shipping_share - COALESCE(v_purchase_item.shipping_cost_allocated,0)
-      ELSE pg_catalog.round(v_line_shipping_share * v_item.qty_receive_base / v_purchase_item.qty_base,2) END;
+      ELSE pg_catalog.round(v_line_shipping_share * v_new_received / v_purchase_item.qty_base,2)
+        - COALESCE(v_purchase_item.shipping_cost_allocated,0) END;
 
     SELECT p.cost_price INTO v_old_cost
     FROM public.products AS p
