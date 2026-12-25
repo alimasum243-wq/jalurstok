@@ -14,3 +14,10 @@ test("warehouse catalog workflow and shared domain helpers are split into focuse
  const [view,hook,types,formatters]=await Promise.all([read("apps/web/src/components/WarehouseView.tsx"),read("apps/web/src/components/warehouse/useWarehouseCatalog.ts"),read("apps/web/src/components/warehouse/types.ts"),read("apps/web/src/components/warehouse/formatters.ts")]);
  assert.match(view,/useWarehouseCatalog/);assert.doesNotMatch(view,/async function makeCatalogPdf/);assert.match(hook,/page<=100/);assert.match(hook,/downloadCatalogPdf/);assert.match(hook,/shareCatalogPdf/);assert.match(types,/WarehouseLocation/);assert.match(types,/WarehouseLedger/);assert.match(formatters,/getWarehouseStockBadge/);assert.match(view,/role === "OWNER"[\s\S]*?Koreksi HPP/);assert.match(view,/costKey/);assert.match(view,/Idempotency-Key/);
 });
+
+test("desktop sidebar starts below compact header and duplicate horizontal nav is hidden on large screens",async()=>{
+ const [app,warehouse]=await Promise.all([read("apps/web/src/App.tsx"),read("apps/web/src/components/WarehouseView.tsx")]);
+ assert.match(warehouse,/import \{ useWarehouseCatalog \} from "\.\/warehouse\/useWarehouseCatalog"/);
+ assert.match(app,/<nav className="mx-auto hidden max-w-7xl flex-wrap items-center gap-1 px-4 pb-2 md:flex lg:hidden">/);
+ assert.match(app,/<aside aria-label="Navigasi desktop" className=\{[^}]*top-\[4\.2rem\]/);
+});
