@@ -417,6 +417,26 @@ superRoutes.delete("/tenants/:id", async (c) => {
     await audit(c, "DELETE_TENANT_PARTIAL_FAILED", undefined, { tenant_id: tenantId, stage: "delete_auth_users", failed_user_ids: failedAuthDeletes });
     return c.json({ success: false, message: "Data usaha dan data aplikasi telah dihapus, tetapi sebagian akun autentikasi gagal dihapus. Perlu pembersihan manual.", failed_auth_user_ids: failedAuthDeletes }, 500);
   }
+  try {
+    const bucket = admin.storage.from("tenant-logos");
+    const { data: logoFiles, error: listError } = await bucket.list(`${tenantId}/`, { limit: 1000, offset: 0 });
+    if (listError) {
+      console.error("Tenant logo cleanup list failed", { operation: "tenant.logo.cleanup", code: "storage_error" });
+      await audit(c, "DELETE_TENANT_LOGO_CLEANUP_FAILED", undefined, { tenant_id: tenantId, stage: "list" });
+    } else if (logoFiles?.length) {
+      const paths = logoFiles.filter(file => file.name && !file.name.includes("/")).map(file => `${tenantId}/${file.name}`);
+      if (paths.length) {
+        const { error: removeError } = await bucket.remove(paths);
+        if (removeError) {
+          console.error("Tenant logo cleanup remove failed", { operation: "tenant.logo.cleanup", code: "storage_error" });
+          await audit(c, "DELETE_TENANT_LOGO_CLEANUP_FAILED", undefined, { tenant_id: tenantId, stage: "remove", count: paths.length });
+        }
+      }
+    }
+  } catch {
+    console.error("Tenant logo cleanup failed", { operation: "tenant.logo.cleanup", code: "unexpected_error" });
+    await audit(c, "DELETE_TENANT_LOGO_CLEANUP_FAILED", undefined, { tenant_id: tenantId, stage: "unexpected" });
+  }
   if (!(await audit(c, "DELETE_TENANT_SUCCEEDED", undefined, { tenant_id: tenantId, deleted_user_count: userIds.length }))) {
     return c.json({ success: false, message: "Usaha dan akun pengguna berhasil dihapus, tetapi pencatatan audit hasil gagal." }, 503);
   }
