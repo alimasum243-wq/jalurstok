@@ -48,7 +48,7 @@ const headerAliases: Record<string, string> = {
   hpp: "harga_modal", modal: "harga_modal", hargabeli: "harga_modal", hargamodal: "harga_modal",
   hargajual: "harga_ecer", ecer: "harga_ecer", harga: "harga_ecer", hargaecer: "harga_ecer",
   hargagrosir: "harga_grosir", grosir: "harga_grosir",
-  minqty: "min_qty_grosir", minimalqty: "min_qty_grosir", qtyminimal: "min_qty_grosir",
+  minqty: "min_qty_grosir", minqtygrosir: "min_qty_grosir", minimalqty: "min_qty_grosir", qtyminimal: "min_qty_grosir",
   aktif: "aktif", status: "aktif", statusaktif: "aktif",
   stok: "stok_awal", stokawal: "stok_awal", qtyawal: "stok_awal", stokawalproduk: "stok_awal"
 };
