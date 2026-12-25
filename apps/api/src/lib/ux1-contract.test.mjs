@@ -34,9 +34,11 @@ test("mobile header uses real online state and has no static Online badge", asyn
 
 test("warehouse action bar is mounted and preserves the HPP privacy contract", async () => {
   const warehouse = await read("apps/web/src/components/WarehouseView.tsx");
+  const trace = await read("apps/web/src/components/warehouse/ProductTraceabilityModal.tsx");
   const bar = await read("apps/web/src/components/WarehouseActionBar.tsx");
   assert.match(warehouse, /<WarehouseActionBar/);
-  assert.match(warehouse, /HPP dan harga modal tidak ditampilkan/);
+  assert.match(warehouse, /<ProductTraceabilityModal/);
+  assert.match(trace, /HPP dan harga modal tidak ditampilkan/);
   assert.match(warehouse, /api\/inventory\/ledgers/);
   assert.match(bar, /Tambah Produk/);
   assert.match(bar, /Cetak Katalog PDF/);
