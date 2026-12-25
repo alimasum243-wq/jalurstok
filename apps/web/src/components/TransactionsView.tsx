@@ -3,7 +3,7 @@ import { apiFetch } from "../lib/api";
 import { labelPayment } from "../lib/labels";
 import { exportCsv } from "../lib/csv";
 import ActionFeedback from "./ActionFeedback";
-import { Modal, Input, Select, Textarea, FilterToolbar, Badge, DataTable } from "./ui";
+import { Modal, Drawer, Input, Select, Textarea, FilterToolbar, Badge, DataTable, SkeletonBlock, EmptyState, useToast } from "./ui";
 
 
 interface TxItem { id: string; product_id: string; qty: number; selling_price: number; subtotal: number; product?: { name: string; sku: string } | null; }
@@ -16,6 +16,8 @@ const money = (v: number) => "Rp" + Number(v || 0).toLocaleString("id-ID");
 const formatInvoiceNumber = (invoice: string) => /^INV-/i.test(invoice) ? invoice : "#" + (invoice.length > 12 ? invoice.slice(-8) : invoice);
 export default function TransactionsView({ businessName, businessLogoUrl = null, businessPhone = null, businessAddress = null, subscriptionStatus = "", role = "CASHIER", readOnly = false }: { businessName: string; businessLogoUrl?: string | null; businessPhone?: string | null; businessAddress?: string | null; subscriptionStatus?: string; role?: string; readOnly?: boolean }) {
   const [rows, setRows] = useState<Tx[]>([]);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const { toast } = useToast();
   const [dailyTotal, setDailyTotal] = useState(0);
   const [dailyCount,setDailyCount]=useState(0);
   const [error, setError] = useState("");
@@ -69,7 +71,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
     try {
       const result = await apiFetch<{message?:string}>("/api/transactions/" + tx.id + "/returns", { method: "POST", body: JSON.stringify({ return_location_id: returnLocationId, reason: returnReason.trim(), settlement_type: returnSettlement, refund_payment_method: returnSettlement === "CASH_REFUND" ? "CASH" : returnSettlement === "NON_CASH_REFUND" ? refundMethod : null, items }) });
       if (!result.ok) throw new Error(result.data.message || "Retur gagal disimpan.");
-      setReturningId(null); setReturnReason(""); setReturnQty({}); setReturnCondition({}); setReturnLocationId(""); setActionMessage("Retur pembeli berhasil dicatat · "+money(items.reduce((sum,item)=>sum+Number(tx.transaction_items.find(row=>row.id===item.transaction_item_id)?.selling_price??0)*item.qty,0))+" dikembalikan."); await load();
+      setReturningId(null); setReturnReason(""); setReturnQty({}); setReturnCondition({}); setReturnLocationId(""); setActionMessage("Retur pembeli berhasil dicatat · "+money(items.reduce((sum,item)=>sum+Number(tx.transaction_items.find(row=>row.id===item.transaction_item_id)?.selling_price??0)*item.qty,0))+" dikembalikan."); toast({ title: "Retur berhasil dicatat", message: tx.invoice_number, variant: "success" }); await load();
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Retur gagal disimpan."); }
     finally { setReturnBusy(false); }
   }
@@ -81,15 +83,18 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
       if (!result.ok) throw new Error(result.data.message || "Pembatalan transaksi gagal.");
       setRows(current => current.map(row => row.id === id ? { ...row, voided_at: new Date().toISOString(), void_reason: voidReason.trim() } : row));
       setVoidingId(null); setVoidReason(""); setActionMessage("Transaksi dibatalkan. Stok barang dikembalikan ke lokasi asal.");
+      toast({ title: "Transaksi dibatalkan", message: "Stok dikembalikan ke lokasi asal.", variant: "success" });
       await load();
     } catch (error) { setActionMessage(error instanceof Error ? error.message : "Pembatalan transaksi gagal."); }
     finally { setVoidBusy(false); }
   }
-  if (loading && !rows.length) return <section className="animate-pulse space-y-4" aria-label="Memuat transaksi"><div className="h-9 w-56 rounded-xl bg-slate-200"/><div className="h-28 rounded-2xl bg-slate-200"/><div className="h-20 rounded-2xl bg-slate-100"/><div className="h-32 rounded-2xl bg-slate-100"/></section>;
+  if (loading && !rows.length) return <section className="space-y-4" aria-label="Memuat transaksi"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-28"/><SkeletonBlock className="h-20"/><SkeletonBlock className="h-32"/></section>;
   const filteredRows=rows.filter((tx)=>(paymentFilter==="ALL"||(paymentFilter==="NON_CASH"?tx.payment_method==="TRANSFER"||tx.payment_method==="QRIS":tx.payment_method===paymentFilter))&&(locationFilter==="ALL"||(tx.location?.id?tx.location.id===locationFilter:tx.location?.name===locations.find(l=>l.id===locationFilter)?.name)));
   const selectedReturnTx = filteredRows.find(tx => tx.id === returningId) ?? null;
   const selectedVoidTx = filteredRows.find(tx => tx.id === voidingId) ?? null;
-  const renderTransactionCard = (tx: Tx) => <article key={tx.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+  const selectedDetailTx = rows.find(tx => tx.id === detailId) ?? null;
+  const renderTransactionCard = (tx: Tx, isDetail = false) => <article key={tx.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      {!isDetail && <div className="mb-2 flex justify-end"><button type="button" onClick={()=>setDetailId(tx.id)} className="min-h-11 rounded-lg border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Detail</button></div>}
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p title={tx.id} className="font-mono text-xs tabular-nums font-semibold">{formatInvoiceNumber(tx.invoice_number)}</p><p className="text-xs text-slate-500">{new Date(tx.created_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} · {tx.location?.name ?? "Lokasi"} · {tx.cashier?.name ?? "Kasir"}</p></div><div className="flex flex-col items-end gap-1"><strong className="tabular-nums">{money(Number(tx.total_amount))}</strong>{tx.voided_at&&<span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800">DIBATALKAN</span>}</div></div>
       <div className="my-3 space-y-1 border-y py-2 text-sm">{tx.transaction_items.map((item) => <div key={item.id} className="flex justify-between gap-3"><span>{item.product?.name ?? item.product_id} ({item.product?.sku ?? "-"}) × {item.qty}</span><span className="tabular-nums">{money(Number(item.subtotal))}</span></div>)}</div>
       {(tx.customer_returns??[]).length>0&&<div className="my-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><strong>{tx.transaction_items.every(item=>remainingQty(tx,item)===0)?"SUDAH DIRETUR":"RETUR SEBAGIAN"}</strong>{(tx.customer_returns??[]).map(ret=><p key={ret.id} className="mt-1">{new Date(ret.created_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} · {ret.settlement_type==="CASH_REFUND"?"Pengembalian Tunai":ret.settlement_type==="NON_CASH_REFUND"?"Pengembalian Non-Tunai":"Tukar Barang"} · {money(Number(ret.total_refund))} · {ret.reason}</p>)}</div>}
@@ -118,7 +123,7 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
       pageSizeOptions={[10,15,30]}
       defaultPageSize={15}
       loading={loading}
-      empty="Belum ada transaksi."
+      empty={<EmptyState title="Belum ada transaksi" description="Nota penjualan akan tampil di sini setelah transaksi pertama."/>}
       renderMobileCard={tx=>renderTransactionCard(tx)}
       columns={[
         {key:"invoice",label:"Nota & Waktu",sortValue:tx=>tx.created_at,render:tx=><div><p title={tx.id} className="font-mono text-xs font-semibold tabular-nums text-slate-900">{formatInvoiceNumber(tx.invoice_number)}</p><p className="text-xs text-slate-500">{new Date(tx.created_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})}</p></div>},
@@ -127,10 +132,17 @@ export default function TransactionsView({ businessName, businessLogoUrl = null,
         {key:"payment",label:"Pembayaran",sortValue:tx=>labelPayment(tx.payment_method),render:tx=><Badge tone={tx.payment_method==="CREDIT"?"warning":tx.payment_method==="CASH"?"neutral":"info"}>{labelPayment(tx.payment_method)}</Badge>},
         {key:"total",label:"Total",align:"right",sortValue:tx=>Number(tx.total_amount),render:tx=><strong className="tabular-nums">{money(Number(tx.total_amount))}</strong>},
         {key:"status",label:"Status",render:tx=>tx.voided_at?<Badge tone="danger">Dibatalkan</Badge>:<Badge tone="success">Aktif</Badge>},
-        {key:"actions",label:"Aksi",hideable:true,defaultHidden:false,render:tx=><div className="flex flex-wrap gap-1">{!readOnly&&!tx.voided_at&&["OWNER","WAREHOUSE_ADMIN","CASHIER"].includes(role)&&<button type="button" onClick={()=>{setReturningId(tx.id);setReturnReason("");setReturnQty({});setReturnLocationId(role==="OWNER"?"":tx.assigned_location_id??locations[0]?.id??"");}} className="min-h-11 rounded-lg border border-amber-300 px-2 text-xs font-semibold text-amber-800">Retur</button>}{!readOnly&&role==="OWNER"&&!tx.voided_at&&(tx.customer_returns??[]).length===0&&<button type="button" onClick={()=>{setVoidingId(tx.id);setVoidReason("");setActionMessage("");}} className="min-h-11 rounded-lg border border-rose-300 px-2 text-xs font-semibold text-rose-700">Batalkan</button>}</div>}
+        {key:"actions",label:"Aksi",hideable:true,defaultHidden:false,render:tx=><div className="flex flex-wrap gap-1"><button type="button" onClick={()=>setDetailId(tx.id)} className="min-h-11 rounded-lg border border-[#102b5c] px-2 text-xs font-semibold text-[#102b5c]">Detail</button>{!readOnly&&!tx.voided_at&&["OWNER","WAREHOUSE_ADMIN","CASHIER"].includes(role)&&<button type="button" onClick={()=>{setReturningId(tx.id);setReturnReason("");setReturnQty({});setReturnLocationId(role==="OWNER"?"":tx.assigned_location_id??locations[0]?.id??"");}} className="min-h-11 rounded-lg border border-amber-300 px-2 text-xs font-semibold text-amber-800">Retur</button>}{!readOnly&&role==="OWNER"&&!tx.voided_at&&(tx.customer_returns??[]).length===0&&<button type="button" onClick={()=>{setVoidingId(tx.id);setVoidReason("");setActionMessage("");}} className="min-h-11 rounded-lg border border-rose-300 px-2 text-xs font-semibold text-rose-700">Batalkan</button>}</div>}
       ]}
     />
     {hasMore&&<button type="button" onClick={loadMore} disabled={loading} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">{loading?"Memuat...":"Muat lebih banyak"}</button>}
+    <Drawer open={!!selectedDetailTx} onClose={()=>setDetailId(null)} title={selectedDetailTx ? "Detail Nota " + selectedDetailTx.invoice_number : "Detail Transaksi"}>
+      {selectedDetailTx && <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-[#f3f6fa] p-3"><p className="text-xs text-slate-500">Lokasi</p><p className="font-semibold text-[#0B1F44]">{selectedDetailTx.location?.name ?? "—"}</p></div><div className="rounded-xl bg-[#f3f6fa] p-3"><p className="text-xs text-slate-500">Kasir</p><p className="font-semibold text-[#0B1F44]">{selectedDetailTx.cashier?.name ?? "—"}</p></div><div className="rounded-xl bg-[#f3f6fa] p-3"><p className="text-xs text-slate-500">Metode bayar</p><p className="font-semibold text-[#0B1F44]">{labelPayment(selectedDetailTx.payment_method)}</p></div><div className="rounded-xl bg-[#f3f6fa] p-3"><p className="text-xs text-slate-500">Status</p><Badge tone={selectedDetailTx.voided_at ? "danger" : "success"}>{selectedDetailTx.voided_at ? "Void" : "Aktif"}</Badge></div></div>
+        <div className="flex items-center justify-between rounded-xl border border-[#102b5c]/15 bg-[#f3f6fa] p-3"><span className="text-sm font-semibold text-[#0B1F44]">Total Nota</span><strong className="text-lg tabular-nums text-[#102b5c]">{money(Number(selectedDetailTx.total_amount))}</strong></div>
+        {renderTransactionCard(selectedDetailTx, true)}
+      </div>}
+    </Drawer>
     <Modal open={!!selectedReturnTx} onClose={()=>setReturningId(null)} title="Retur pembeli" className="max-w-xl">
       {selectedReturnTx&&<div className="space-y-3">
         <p className="text-sm text-slate-600">Nota {selectedReturnTx.invoice_number}. Pilih jumlah barang yang dikembalikan ke lokasi.</p>
