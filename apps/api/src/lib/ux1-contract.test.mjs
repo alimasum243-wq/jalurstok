@@ -34,9 +34,10 @@ test("mobile header uses real online state and has no static Online badge", asyn
 
 test("warehouse action bar is mounted and preserves the HPP privacy contract", async () => {
   const warehouse = await read("apps/web/src/components/WarehouseView.tsx");
+  const trace = await read("apps/web/src/components/warehouse/ProductTraceabilityModal.tsx");
   const bar = await read("apps/web/src/components/WarehouseActionBar.tsx");
   assert.match(warehouse, /<WarehouseActionBar/);
-  assert.match(warehouse, /HPP dan harga modal tidak ditampilkan/);
+  assert.match(trace, /HPP dan harga modal tidak ditampilkan/);
   assert.match(warehouse, /api\/inventory\/ledgers/);
   assert.match(bar, /Tambah Produk/);
   assert.match(bar, /Cetak Katalog PDF/);
@@ -48,4 +49,19 @@ test("audit history renders translated action names", async () => {
   assert.match(audit, /formatAuditAction/);
   assert.match(audit, /EMPLOYEE_DELETED/);
   assert.match(audit, /CUSTOMER_RETURN_CREATED/);
+});
+
+
+test("purchase and warehouse actions use the shared toast context and retain live feedback", async () => {
+ const purchase = await read("apps/web/src/components/PurchaseView.tsx");
+ const warehouse = await read("apps/web/src/components/WarehouseView.tsx");
+ const ui = await read("apps/web/src/components/ui.tsx");
+ const feedback = await read("apps/web/src/components/ActionFeedback.tsx");
+ assert.match(ui, /export function useToast/);
+ assert.match(purchase, /useToast/);
+ assert.match(purchase, /toast\\(\\{title:"Berhasil",message,variant:"success"\\}\\)/);
+ assert.match(warehouse, /useToast/);
+ assert.match(warehouse, /toast\\(\\{title:"Berhasil",message,variant:"success"\\}\\)/);
+ assert.match(feedback, /role="alert"/);
+ assert.match(feedback, /aria-live="polite"/);
 });
