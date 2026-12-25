@@ -5,6 +5,16 @@ import type { Bindings, Variables } from "../types";
 import { consumeRateLimit, rateLimitResponse } from "../middleware/rate-limit.mjs";
 
 const supportRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+function safeRefererPath(referer: string | undefined): string | null {
+  if (!referer) return null;
+  try {
+    const url = new URL(referer);
+    return url.pathname.slice(0, 500);
+  } catch {
+    return null;
+  }
+}
 const reportSchema = z.object({
   category: z.enum(["SUGGESTION", "ISSUE", "UI_UX", "OTHER"]).default("ISSUE"),
   title: z.string().trim().min(4).max(160),
@@ -24,7 +34,7 @@ supportRoutes.post("/reports", async (c) => {
     category: parsed.data.category,
     title: parsed.data.title,
     description: parsed.data.description,
-    page_path: parsed.data.page_path?.startsWith("/") ? parsed.data.page_path : (c.req.header("Referer") ? new URL(c.req.header("Referer")!).pathname.slice(0, 500) : null)
+    page_path: parsed.data.page_path?.startsWith("/") ? parsed.data.page_path : safeRefererPath(c.req.header("Referer"))
   }).select("id, status, created_at").single();
   if (error) return c.json({ success: false, message: "Laporan belum dapat disimpan. Coba lagi setelah pembaruan server." }, 500);
   return c.json({ success: true, data }, 201);
