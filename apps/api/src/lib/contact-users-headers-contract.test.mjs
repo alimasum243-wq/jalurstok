@@ -45,6 +45,7 @@ test("security headers retain cache rules and permit required browser capabiliti
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
   assert.match(headers, /connect-src[^;]*https:\/\/api\.jalurstok\.my\.id/);
+  assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api-staging\.jalurstok\.workers\.dev/);
   assert.match(headers, /\/404\.html\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/sw\.js\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/index\.html\n\s+Cache-Control: no-cache, must-revalidate/);
