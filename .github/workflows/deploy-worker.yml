@@ -12,6 +12,8 @@ permissions:
 jobs:
   deploy:
     name: Deploy jalurstok-api
+    # Release order: migrate Staging -> verify -> migrate Production -> approve Worker deployment.
+    environment: production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
