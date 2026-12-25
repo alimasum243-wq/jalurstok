@@ -300,7 +300,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
           <section className="space-y-2 rounded-xl border border-slate-200 p-3">
             <label htmlFor="product-import-paste" className="block text-sm font-bold text-slate-800">Tempel dari Excel / Google Sheets</label>
             <p className="text-xs leading-5 text-slate-500">Salin header beserta data dari Excel atau Google Sheets, lalu tempel di sini. Header dikenali otomatis dalam bahasa Indonesia; urutan kolom bebas.</p>
-            <textarea id="product-import-paste" value={pasteText} onChange={event=>setPasteText(event.target.value)} rows={5} disabled={loading} placeholder="sku\tbarcode\tnama_produk\t..." className="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono disabled:bg-slate-50"/>
+            <textarea id="product-import-paste" value={pasteText} onChange={event=>setPasteText(event.target.value)} rows={5} disabled={loading} placeholder="SKU; Barcode; Nama Produk; Harga Ecer; Stok Awal (opsional)" className="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono disabled:bg-slate-50"/>
             <div className="flex justify-end"><button type="button" disabled={loading||!pasteText.trim()} onClick={()=>void handlePasteImport()} className={buttonClass+" bg-[#0D9488] text-white disabled:opacity-50"}>{loading?"Memeriksa tempelan...":"Periksa Tempelan"}</button></div>
           </section>
           <div className="grid gap-3 sm:grid-cols-2">
