@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const root=fileURLToPath(new URL("../../../../",import.meta.url));
+const read=path=>readFile(join(root,path),"utf8");
+test("shared UI has toast stack, Drawer, and searchable sticky DataTable",async()=>{const ui=await read("apps/web/src/components/ui.tsx");assert.match(ui,/export function ToastProvider/);assert.match(ui,/aria-live="polite"/);assert.match(ui,/export function Drawer/);assert.match(ui,/role="dialog"/);assert.match(ui,/sticky top-0/);assert.match(ui,/searchable = false/);assert.match(ui,/debouncedSearch/);});
+test("desktop sidebar reuses role-filtered nav and retains quick-jump and mobile navigation",async()=>{const app=await read("apps/web/src/App.tsx");assert.match(app,/Navigasi desktop/);assert.match(app,/desktopSidebarCollapsed/);assert.match(app,/Ctrl K/);assert.match(app,/quickJumpOpen/);assert.match(app,/aria-label="Navigasi utama"/);for(const guard of ["canAccess","receivablesEnabled","payablesEnabled","teamActivitiesEnabled","salesFeaturesEnabled","allowCredit","validTabs"])assert.ok(app.includes(guard),guard);});
+test("purchase UI gates shipping and previews landed cost",async()=>{const view=await read("apps/web/src/components/PurchaseView.tsx");assert.match(view,/planId==="SALES_PRO"\|\|planId==="WHOLESALE"/);assert.match(view,/shipping_cost:shippingEnabled/);assert.match(view,/Ongkos Kirim Pembelian/);assert.match(view,/Estimasi total landed cost/);assert.match(view,/row\.shipping_cost/);});
+test("self-hosting, MIT license and demo-only seed are present",async()=>{const [readme,seed,license]=await Promise.all([read("README.md"),read("supabase/seed-demo.sql"),read("LICENSE")]);assert.match(readme,/Self-Hosting/);assert.match(readme,/\$0\/bulan/);assert.match(seed,/NEVER RUN THIS FILE IN PRODUCTION/);assert.match(seed,/DEMO JalurStok/);assert.match(license,/MIT License/);assert.doesNotMatch(seed,/@gmail\.com|password\s*[:=]|service_role/i);});
+
+test("warehouse catalog workflow and shared domain helpers are split into focused modules",async()=>{
+ const [view,hook,types,formatters]=await Promise.all([read("apps/web/src/components/WarehouseView.tsx"),read("apps/web/src/components/warehouse/useWarehouseCatalog.ts"),read("apps/web/src/components/warehouse/types.ts"),read("apps/web/src/components/warehouse/formatters.ts")]);
+ assert.match(view,/useWarehouseCatalog/);assert.doesNotMatch(view,/async function makeCatalogPdf/);assert.match(hook,/page<=100/);assert.match(hook,/downloadCatalogPdf/);assert.match(hook,/shareCatalogPdf/);assert.match(types,/WarehouseLocation/);assert.match(types,/WarehouseLedger/);assert.match(formatters,/getWarehouseStockBadge/);assert.match(view,/role === "OWNER"[\s\S]*?Koreksi HPP/);assert.match(view,/costKey/);assert.match(view,/Idempotency-Key/);
+});
+
+test("desktop sidebar starts below compact header and duplicate horizontal nav is hidden on large screens",async()=>{
+ const [app,warehouse]=await Promise.all([read("apps/web/src/App.tsx"),read("apps/web/src/components/WarehouseView.tsx")]);
+ assert.match(warehouse,/import \{ useWarehouseCatalog \} from "\.\/warehouse\/useWarehouseCatalog"/);
+ assert.match(app,/<nav className="mx-auto hidden max-w-7xl flex-wrap items-center gap-1 px-4 pb-2 md:flex lg:hidden">/);
+ assert.match(app,/<aside aria-label="Navigasi desktop" className=\{[^}]*top-\[4\.2rem\]/);
+});

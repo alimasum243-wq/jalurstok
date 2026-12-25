@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 export const fieldClass = "w-full min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60";
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "secondary" | "danger" | "ghost" }) { const variants = { primary: "bg-[#102b5c] text-white hover:bg-[#183c78]", accent: "bg-[#0D9488] text-white hover:bg-teal-700", secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50", danger: "bg-rose-600 text-white hover:bg-rose-700", ghost: "bg-transparent text-slate-700 hover:bg-slate-100" }; return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`} />; }
@@ -63,7 +63,7 @@ export interface DataTableColumn<T> {
   hideable?: boolean;
   defaultHidden?: boolean;
 }
-export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.", pageSizeOptions = [10, 15, 30], defaultPageSize = 15, renderMobileCard, defaultSort, loading = false }: {
+export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.", pageSizeOptions = [10, 15, 30], defaultPageSize = 15, renderMobileCard, defaultSort, loading = false, searchable = false, searchPlaceholder = "Cari data..." }: {
   rows: T[];
   columns: DataTableColumn<T>[];
   rowKey: (row: T) => string;
@@ -73,21 +73,27 @@ export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.",
   renderMobileCard?: (row: T) => ReactNode;
   defaultSort?: { key: string; direction?: "asc" | "desc" };
   loading?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(defaultSort ? { key: defaultSort.key, direction: defaultSort.direction ?? "asc" } : null);
   const [hidden, setHidden] = useState<string[]>(() => columns.filter(column => column.hideable && column.defaultHidden).map(column => column.key));
+  const [searchText,setSearchText]=useState("");
+  const [debouncedSearch,setDebouncedSearch]=useState("");
+  useEffect(()=>{const timer=window.setTimeout(()=>setDebouncedSearch(searchText.trim().toLocaleLowerCase("id-ID")),250);return()=>window.clearTimeout(timer);},[searchText]);
+  const filteredRows=useMemo(()=>!debouncedSearch?rows:rows.filter(row=>{try{return JSON.stringify(row).toLocaleLowerCase("id-ID").includes(debouncedSearch);}catch{return false;}}),[rows,debouncedSearch]);
   const sortedRows = useMemo(() => {
-    if (!sort) return rows;
+    if (!sort) return filteredRows;
     const column = columns.find(item => item.key === sort.key);
-    if (!column?.sortValue) return rows;
-    return [...rows].sort((left, right) => {
+    if (!column?.sortValue) return filteredRows;
+    return [...filteredRows].sort((left, right) => {
       const a = column.sortValue!(left), b = column.sortValue!(right);
       const result = typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "id-ID", { numeric: true, sensitivity: "base" });
       return sort.direction === "asc" ? result : -result;
     });
-  }, [rows, columns, sort]);
+  }, [filteredRows, columns, sort]);
   const visibleColumns = columns.filter(column => !hidden.includes(column.key));
   const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
@@ -95,10 +101,30 @@ export function DataTable<T>({ rows, columns, rowKey, empty = "Belum ada data.",
   const toggleSort = (key: string) => setSort(current => current?.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" });
   const columnSettings = <details className="relative"><summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">Kolom <span className="ml-2 text-slate-400">▾</span></summary><div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">{columns.filter(column => column.hideable).map(column => <label key={column.key} className="flex min-h-9 items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={!hidden.includes(column.key)} onChange={event => setHidden(current => event.target.checked ? current.filter(key => key !== column.key) : [...current, column.key])}/>{column.label}</label>)}</div></details>;
   return <section className="relative min-w-0 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">{sortedRows.length.toLocaleString("id-ID")} baris</p><div className="flex items-center gap-2">{columns.some(column => column.hideable) && <div className="hidden sm:block">{columnSettings}</div>}<label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600">Baris<select aria-label="Jumlah baris per halaman" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }} className="min-h-9 bg-transparent font-semibold text-slate-800">{pageSizeOptions.map(size => <option key={size} value={size}>{size}</option>)}</select></label></div></div>
-    <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white sm:block"><table className="w-full min-w-[640px] text-sm"><thead className="bg-slate-50 text-xs font-semibold text-slate-500"><tr>{visibleColumns.map(column => <th key={column.key} scope="col" className={`px-3 py-3 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.sortValue ? <button type="button" onClick={() => toggleSort(column.key)} className="inline-flex min-h-8 items-center gap-1 font-semibold hover:text-slate-900">{column.label}<span aria-hidden="true">{sort?.key === column.key ? sort.direction === "asc" ? "↑" : "↓" : "↕"}</span></button> : column.label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{pageRows.map(row => <tr key={rowKey(row)} className="align-top hover:bg-slate-50/70">{visibleColumns.map(column => <td key={column.key} className={`px-3 py-3 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.render(row)}</td>)}</tr>)}</tbody></table>{!pageRows.length && <div className="p-8 text-center text-sm text-slate-500">{empty}</div>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2">{searchable&&<input type="search" value={searchText} onChange={event=>{setSearchText(event.target.value);setPage(0);}} placeholder={searchPlaceholder} aria-label={searchPlaceholder} className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:max-w-xs"/>}<p className="text-xs text-slate-500">{sortedRows.length.toLocaleString("id-ID")} baris</p><div className="flex items-center gap-2">{columns.some(column => column.hideable) && <div className="hidden sm:block">{columnSettings}</div>}<label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600">Baris<select aria-label="Jumlah baris per halaman" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }} className="min-h-9 bg-transparent font-semibold text-slate-800">{pageSizeOptions.map(size => <option key={size} value={size}>{size}</option>)}</select></label></div></div>
+    <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white sm:block"><table className="w-full min-w-[640px] text-sm"><thead className="sticky top-0 z-10 bg-slate-50 text-xs font-semibold text-slate-500"><tr>{visibleColumns.map(column => <th key={column.key} scope="col" className={`px-3 py-3 tabular-nums ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.sortValue ? <button type="button" onClick={() => toggleSort(column.key)} className="inline-flex min-h-8 items-center gap-1 font-semibold hover:text-slate-900">{column.label}<span aria-hidden="true">{sort?.key === column.key ? sort.direction === "asc" ? "↑" : "↓" : "↕"}</span></button> : column.label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{pageRows.map(row => <tr key={rowKey(row)} className="align-top hover:bg-slate-50/70">{visibleColumns.map(column => <td key={column.key} className={`px-3 py-3 tabular-nums ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left"}`}>{column.render(row)}</td>)}</tr>)}</tbody></table>{!pageRows.length && <div className="p-8 text-center text-sm text-slate-500">{empty}</div>}</div>
     <div className="space-y-3 sm:hidden">{renderMobileCard ? pageRows.map(row => <div key={rowKey(row)}>{renderMobileCard(row)}</div>) : pageRows.map(row => <article key={rowKey(row)} className="rounded-2xl border border-slate-200 bg-white p-4">{visibleColumns.map(column => <div key={column.key} className="flex items-start justify-between gap-3 border-b border-slate-100 py-2 last:border-0"><span className="text-xs text-slate-500">{column.label}</span><span className="min-w-0 text-right text-sm">{column.render(row)}</span></div>)}</article>)}{!pageRows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{empty}</div>}</div>
     <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-500">Halaman {safePage + 1} dari {pageCount}</p><div className="flex gap-2"><button type="button" disabled={safePage === 0} onClick={() => setPage(current => Math.max(0, current - 1))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40">Sebelumnya</button><button type="button" disabled={safePage >= pageCount - 1} onClick={() => setPage(current => Math.min(pageCount - 1, current + 1))} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40">Berikutnya</button></div></div>
     {loading && <div className="pointer-events-none absolute inset-0 rounded-2xl bg-white/45" aria-label="Memperbarui data"><div className="h-1 animate-pulse rounded-full bg-teal-500"/></div>}
   </section>;
+}
+
+export type ToastVariant = "success" | "error" | "info" | "warning";
+export interface ToastInput { title: string; message?: string; variant?: ToastVariant; duration?: number; }
+interface ToastItem extends ToastInput { id: number; }
+interface ToastContextValue { toast: (input: ToastInput) => void; dismissToast: (id: number) => void; }
+const ToastContext = createContext<ToastContextValue | null>(null);
+const toastStyles: Record<ToastVariant,string> = {success:"border-emerald-200 bg-white text-emerald-950",error:"border-rose-200 bg-white text-rose-950",info:"border-sky-200 bg-white text-sky-950",warning:"border-amber-200 bg-white text-amber-950"};
+export function ToastProvider({children}:{children:ReactNode}) {
+ const [items,setItems]=useState<ToastItem[]>([]);
+ const dismissToast=useCallback((id:number)=>setItems(current=>current.filter(item=>item.id!==id)),[]);
+ const toast=useCallback((input:ToastInput)=>{const id=Date.now()+Math.floor(Math.random()*1000);setItems(current=>[...current,{...input,id,variant:input.variant??"info"}].slice(-5));},[]);
+ useEffect(()=>{const timers=items.filter(item=>item.duration!==0).map(item=>window.setTimeout(()=>dismissToast(item.id),item.duration??4500));return()=>timers.forEach(window.clearTimeout);},[items,dismissToast]);
+ return <ToastContext.Provider value={{toast,dismissToast}}>{children}<div className="pointer-events-none fixed right-3 top-3 z-[100] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="polite" aria-relevant="additions text">{items.map(item=><section key={item.id} role="status" className={"pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-lg "+toastStyles[item.variant??"info"]}><div className="min-w-0 flex-1"><p className="text-sm font-bold">{item.title}</p>{item.message&&<p className="mt-1 text-xs leading-5 opacity-80">{item.message}</p>}</div><button type="button" aria-label="Tutup notifikasi" onClick={()=>dismissToast(item.id)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-black/5">×</button></section>)}</div></ToastContext.Provider>;
+}
+export function useToast():ToastContextValue {const context=useContext(ToastContext);if(!context)throw new Error("useToast harus digunakan di dalam ToastProvider.");return context;}
+export function Drawer({open,onClose,title,children,className=""}:{open:boolean;onClose:()=>void;title:string;children:ReactNode;className?:string}) {
+ useEffect(()=>{if(!open)return;const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape")onClose();};document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);},[open,onClose]);
+ if(!open||typeof document==="undefined")return null;
+ return createPortal(<div className="fixed inset-0 z-[75] bg-slate-950/45" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}><section role="dialog" aria-modal="true" aria-label={title} className={"absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-white p-4 shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(32rem,92vw)] sm:rounded-none sm:rounded-l-2xl sm:p-6 "+className}><header className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-slate-900">{title}</h2><button type="button" aria-label="Tutup" onClick={onClose} className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-slate-200">×</button></header>{children}</section></div>,document.body);
 }

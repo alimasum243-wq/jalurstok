@@ -18,7 +18,10 @@ test("signup verification UX keeps the email, offers resend with Turnstile and a
   assert.match(page, /Kirim ulang email verifikasi/);
   assert.match(page, /Sudah verifikasi\? Masuk/);
   assert.match(page, /email not confirmed/);
-  assert.match(page, /TURNSTILE_SITE_KEY && <TurnstileWidget/);
+  assert.match(page, /<TurnstileWidget key=\{captchaKey\}/);
+  assert.match(page, /function requireCaptchaToken\(\): boolean/);
+  assert.match(page, /Verifikasi keamanan belum dikonfigurasi pada deployment ini/);
+  assert.doesNotMatch(page, /TURNSTILE_SITE_KEY && <TurnstileWidget/);
 });
 
 test("tenant signup maps CAPTCHA and email rate-limit errors to safe messages and status codes", async () => {

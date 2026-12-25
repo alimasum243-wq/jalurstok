@@ -1,6 +1,7 @@
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { ToastProvider } from "./components/ui";
 import "./index.css";
 
 type AppErrorBoundaryState = { hasError: boolean; errorCode: string };
@@ -33,4 +34,4 @@ if ("serviceWorker" in navigator) {
 
 const root=document.getElementById("root");
 if(!root)throw new Error("Elemen root JalurStok tidak ditemukan.");
-ReactDOM.createRoot(root).render(<React.StrictMode><AppErrorBoundary><App/></AppErrorBoundary></React.StrictMode>);
+ReactDOM.createRoot(root).render(<React.StrictMode><ToastProvider><AppErrorBoundary><App/></AppErrorBoundary></ToastProvider></React.StrictMode>);

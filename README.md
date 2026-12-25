@@ -124,3 +124,18 @@ JalurStok sedang dalam pengembangan aktif. Struktur, fitur, dan konfigurasi dapa
   <strong>JalurStok</strong><br />
   Operasional toko lebih tertata.
 </p>
+
+
+## Self-Hosting
+
+JalurStok dapat dijalankan dengan biaya infrastruktur **$0/bulan** pada kuota gratis Cloudflare Workers/Pages dan Supabase Free. Batas kuota, kebijakan penggunaan, dan biaya layanan pihak ketiga tetap mengikuti ketentuan penyedia.
+
+**Stack:** React + Vite di Cloudflare Pages, Hono API di Cloudflare Workers, serta PostgreSQL/Auth dari Supabase.
+
+1. Fork repository dan siapkan project Supabase baru khusus development/demo.
+2. Isi environment variables berdasarkan konfigurasi frontend, API, Wrangler, dan workflow CI. Simpan nilainya hanya di dashboard Cloudflare/Supabase atau file lokal yang diabaikan Git.
+3. Terapkan migrasi berurutan hanya pada project milik sendiri setelah meninjau setiap file.
+4. Jalankan npm ci, npm run dev:web, dan npm run dev:api untuk pengembangan lokal.
+5. Gunakan supabase/seed-demo.sql hanya pada database lokal/demo yang dapat dibuang; jangan jalankan pada Production.
+
+Jangan commit SUPABASE_SERVICE_ROLE_KEY, token Cloudflare, access token, atau kredensial lain ke repository, frontend, issue, maupun log.

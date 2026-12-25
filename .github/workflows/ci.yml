@@ -53,3 +53,7 @@ jobs:
           }
           console.log("Verified", files.length, "browser bundles: no bare jspdf/jsbarcode/qrcode imports.");
           NODE
+      # Temporary non-blocking audit while exceljs@4.4.0 remains pending lockfile maintenance.
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev

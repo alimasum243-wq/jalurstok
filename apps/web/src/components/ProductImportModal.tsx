@@ -109,7 +109,7 @@ function parseCsvRecords(content: string): string[][] {
     }
     return count;
   };
-  const delimiter=countDelimiter(";")>countDelimiter(",")?";":",";
+  const delimiter=countDelimiter("\t")>Math.max(countDelimiter(";"),countDelimiter(","))?"\t":countDelimiter(";")>countDelimiter(",")?";":",";
   const records:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
   for(let i=0;i<text.length;i++){
     const char=text[i];
@@ -255,6 +255,7 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [locations, setLocations] = useState<ImportLocation[]>([]);
   const [initialStockLocation, setInitialStockLocation] = useState("");
+  const [pasteText,setPasteText]=useState("");
 
   useEffect(() => {
     let active = true;
@@ -280,6 +281,21 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
     warningCount: rows.filter(row => row.status === "WARNING_SIMILAR").length,
     invalidCount: rows.filter(row => row.status === "INVALID").length
   }), [rows]);
+
+  async function handlePasteImport() {
+    if (!pasteText.trim() || loading) return;
+    setError(""); setSummary(null); setRows([]); setFileName("Tempelan Excel atau Google Sheets"); setLoading(true);
+    try {
+      if (pasteText.length > 10 * 1024 * 1024) throw new Error("Teks tempelan maksimal 10 MB.");
+      const file = new File([pasteText], "tempelan-produk.csv", { type: "text/csv;charset=utf-8" });
+      const parsedRows = await parseCsvFile(file);
+      const response = await apiFetch<ApiResult<{ rows: Array<Omit<PreviewRow, "action" | "initial_stock">>; total_rows: number }>>("/api/products/import/preview", { method: "POST", body: JSON.stringify({ rows: parsedRows }) });
+      if (!response.ok || !response.data.data) throw new Error(response.data.message || "Pemeriksaan data tempelan gagal.");
+      setRows(response.data.data.rows.map(row => ({ ...row, action: row.status === "NEW" ? "INSERT" : row.status === "INVALID" ? "INVALID" : "SKIP", initial_stock: 0 })));
+      setIdempotencyKey(crypto.randomUUID());
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Data tempelan tidak dapat dibaca."); }
+    finally { setLoading(false); }
+  }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -368,6 +384,12 @@ export default function ProductImportModal({ onClose, onImported }: { onClose: (
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
         {!summary && <>
+          <section className="space-y-2 rounded-xl border border-slate-200 p-3">
+            <label htmlFor="product-import-paste" className="block text-sm font-bold text-slate-800">Tempel dari Excel / Google Sheets</label>
+            <p className="text-xs leading-5 text-slate-500">Salin header beserta data (kolom dipisahkan tab), lalu tempel di sini. Header harus sama dengan Template CSV JalurStok.</p>
+            <textarea id="product-import-paste" value={pasteText} onChange={event=>setPasteText(event.target.value)} rows={5} disabled={loading} placeholder="sku\tbarcode\tnama_produk\t..." className="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono disabled:bg-slate-50"/>
+            <div className="flex justify-end"><button type="button" disabled={loading||!pasteText.trim()} onClick={()=>void handlePasteImport()} className={buttonClass+" bg-[#0D9488] text-white disabled:opacity-50"}>{loading?"Memeriksa tempelan...":"Periksa Tempelan"}</button></div>
+          </section>
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" disabled={loading} onClick={() => void downloadTemplate().catch(caught => setError(caught instanceof Error ? caught.message : "Template Excel gagal dibuat."))} className={buttonClass + " flex items-center justify-center gap-2 border border-slate-300 text-slate-700 disabled:opacity-50"}>
               <FileSpreadsheet size={18}/> Download Template Excel

@@ -64,9 +64,10 @@ test("public verification returns only the explicitly allowed receipt facts", as
 });
 
 test("catalog PDF contains public prices only and trial-only branding", async () => {
-  const [catalog, warehouse, receipt, badge] = await Promise.all([
+  const [catalog, warehouse, catalogHook, receipt, badge] = await Promise.all([
     read("apps/web/src/lib/catalog-pdf.ts"),
     read("apps/web/src/components/WarehouseView.tsx"),
+    read("apps/web/src/components/warehouse/useWarehouseCatalog.ts"),
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/lib/verified-badge.ts")
   ]);
@@ -75,7 +76,8 @@ test("catalog PDF contains public prices only and trial-only branding", async ()
   assert.match(badge, /Verified by JalurStok/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
-  assert.match(warehouse, /allProducts\.filter\(product=>product\.is_active!==false\)/);
+  assert.match(warehouse, /useWarehouseCatalog/);
+  assert.ok(catalogHook.includes("allProducts.filter(product=>product.is_active!==false)"));
   assert.match(warehouse, /Cetak Katalog PDF/);
   assert.match(warehouse, /Bagikan Katalog ke WA/);
   assert.match(receipt, /data\.isTrial/);

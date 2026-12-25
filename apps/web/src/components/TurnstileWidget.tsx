@@ -52,7 +52,12 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || !containerRef.current) return;
+    if (!containerRef.current) return;
+    if (!TURNSTILE_SITE_KEY) {
+      setError("Verifikasi keamanan belum dikonfigurasi untuk deployment ini. Login sementara dinonaktifkan.");
+      onTokenRef.current("");
+      return;
+    }
     let active = true;
     let widgetId: string | null = null;
 
@@ -90,10 +95,8 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
     };
   }, []);
 
-  if (!TURNSTILE_SITE_KEY) return null;
-
   return <div className="space-y-1">
     <div ref={containerRef} className="flex min-h-[66px] justify-center" />
-    {error && <p role="alert" className="text-center text-xs text-rose-700">{error}</p>}
+    {error && <p role="alert" aria-live="polite" className="rounded-lg bg-rose-50 px-3 py-2 text-center text-xs text-rose-700">{error}</p>}
   </div>;
 }

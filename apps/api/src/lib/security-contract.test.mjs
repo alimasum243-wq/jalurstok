@@ -283,13 +283,17 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
 });
 
 test("warehouse mobile tabs and optional product pricing fields stay compact", async () => {
-  const source = await read("apps/web/src/components/WarehouseView.tsx");
-  assert.match(source, /SegmentedTabs/);
-  assert.match(source, /grid-cols-4/);
-  assert.match(source, /mobileLabel:/);
-  assert.match(source, /"Masuk"/);
-  assert.match(source, /"Transfer"/);
-  assert.match(source, /"Mutasi"/);
+  const [source, navigation] = await Promise.all([
+    read("apps/web/src/components/WarehouseView.tsx"),
+    read("apps/web/src/components/warehouse/WarehouseNavigation.tsx")
+  ]);
+  assert.match(source, /WarehouseNavigation/);
+  assert.match(navigation, /SegmentedTabs/);
+  assert.match(navigation, /grid-cols-4/);
+  assert.match(navigation, /mobileLabel:/);
+  assert.match(navigation, /"Masuk"/);
+  assert.match(navigation, /"Transfer"/);
+  assert.match(navigation, /"Mutasi"/);
   assert.match(source, /cost_price:"",retail_price:""/);
   assert.match(source, /placeholder=\{\["cost_price","retail_price"\]\.includes\(k\)\?"0":undefined\}/);
   assert.match(source, /Opsi Grosir & Satuan Beli \(Opsional\)/);
