@@ -53,12 +53,12 @@ authRoutes.post("/register-tenant", async (c) => {
   });
 
   if (signUpError || !signUpData.user) {
-    console.error("Tenant auth signup failed", { operation: "auth.tenant.signup", code: signUpError?.code ?? "unknown", status });
     const errorText = `${signUpError?.code ?? ""} ${signUpError?.message ?? ""}`.toLowerCase();
     const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(errorText);
     const captchaFailure = errorText.includes("captcha");
     const emailRateLimit = errorText.includes("rate limit") || errorText.includes("over_email_send_rate_limit");
     const status = captchaFailure ? 400 : emailRateLimit ? 429 : duplicateEmail ? 409 : 400;
+    console.error("Tenant auth signup failed", { operation: "auth.tenant.signup", code: signUpError?.code ?? "unknown", status });
     const message = captchaFailure
       ? "Verifikasi keamanan gagal. Muat ulang halaman lalu coba kembali."
       : emailRateLimit
