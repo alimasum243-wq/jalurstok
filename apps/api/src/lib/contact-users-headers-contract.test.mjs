@@ -45,6 +45,7 @@ test("security headers retain cache rules and permit required browser capabiliti
   assert.match(headers, /img-src[^;]*blob:/);
   assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api\.jalurstok\.workers\.dev/);
   assert.match(headers, /connect-src[^;]*https:\/\/api\.jalurstok\.my\.id/);
+  assert.match(headers, /connect-src[^;]*https:\/\/jalurstok-api-staging\.jalurstok\.workers\.dev/);
   assert.match(headers, /\/404\.html\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/sw\.js\n\s+Cache-Control: no-store/);
   assert.match(headers, /\/index\.html\n\s+Cache-Control: no-cache, must-revalidate/);
@@ -92,7 +93,7 @@ test("API route console errors never log raw external error messages", async () 
       assert.doesNotMatch(call, /\berror\s*\.\s*message\b|\w+Error\s*\.\s*message\b/, path + " must not log raw error.message");
       assert.match(call, /operation:/, path + " logs must include an operation name");
       assert.match(call, /code:/, path + " logs must include an error code");
-      assert.match(call, /status:/, path + " logs must include the HTTP status");
+      assert.match(call, /\bstatus\b/, path + " logs must include the HTTP status");
     }
   }
 });

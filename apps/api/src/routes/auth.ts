@@ -57,7 +57,8 @@ authRoutes.post("/register-tenant", async (c) => {
     const duplicateEmail = /already registered|user exists|email.*exists|already been registered/i.test(errorText);
     const captchaFailure = errorText.includes("captcha");
     const emailRateLimit = errorText.includes("rate limit") || errorText.includes("over_email_send_rate_limit");
-    const status = captchaFailure ? 400 : emailRateLimit ? 429 : duplicateEmail ? 409 : 400;
+    const responseStatus = captchaFailure ? 400 : emailRateLimit ? 429 : duplicateEmail ? 409 : 400;
+    console.error("Tenant auth signup failed", { operation: "auth.tenant.signup", code: signUpError?.code ?? "unknown", status: responseStatus });
     const message = captchaFailure
       ? "Verifikasi keamanan gagal. Muat ulang halaman lalu coba kembali."
       : emailRateLimit
@@ -65,7 +66,7 @@ authRoutes.post("/register-tenant", async (c) => {
         : duplicateEmail
           ? "Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda."
           : "Registrasi gagal. Periksa data Anda dan coba kembali.";
-    return c.json({ success: false, message }, status);
+    return c.json({ success: false, message }, responseStatus);
   }
 
   // Supabase may return an obfuscated existing user with no identities instead of an error.

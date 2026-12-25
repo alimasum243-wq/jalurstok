@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
-import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
+import { Button, Field, Input, Modal, Select, Textarea, useToast } from "./ui";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 import ProductQuickSearch from "./ProductQuickSearch";
@@ -14,6 +14,7 @@ type Api<T> = { data?:T; message?:string };
 const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
 
 export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,planId="STARTER"}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null;prefillItems?:Array<{product_id:string;qty:number}>|null;planId?:string}){
+ const {toast}=useToast();
  const [locations,setLocations]=useState<Location[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);
@@ -31,6 +32,7 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [success,setSuccess]=useState("");
+ const notifySuccess=(message:string)=>{setSuccess(message);toast({title:"Berhasil",message,variant:"success"});};
  const [scannerOpen,setScannerOpen]=useState(false);
  const [mode,setMode]=useState<"direct"|"po">("direct");
  const [expectedDate,setExpectedDate]=useState("");
@@ -39,7 +41,7 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
  const purchaseKey=useRef(crypto.randomUUID());
  const receiveKeys=useRef(new Map<string,string>());
 
- function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");setSuccess("Produk ditemukan: "+product.name);}
+ function handlePurchaseScan(value:string){const code=value.trim().toLocaleLowerCase("id-ID");const matches=products.filter(product=>product.is_active!==false&&(product.sku.trim().toLocaleLowerCase("id-ID")===code||((product as Product&{barcode?:string|null}).barcode??"").trim().toLocaleLowerCase("id-ID")===code));if(matches.length!==1){setError(matches.length?"Barcode cocok dengan lebih dari satu produk. Periksa SKU/barcode.":"Barcode "+value+" belum terdaftar pada produk aktif.");return;}const product=matches[0];const emptyIndex=items.findIndex(item=>!item.product_id);const target=emptyIndex>=0?emptyIndex:items.length; if(emptyIndex<0)setItems(current=>[...current,{product_id:product.id,qty_input:"1",use_purchase_unit:false,unit_cost:""}]);else update(target,{product_id:product.id,use_purchase_unit:false});setError("");notifySuccess("Produk ditemukan: "+product.name);}
  async function load(){
   const [l,p,s,h]=await Promise.all([
    apiFetch<Api<Location[]>>("/api/locations"),
@@ -65,7 +67,7 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
  async function addSupplier(){
   if(!newSupplier.trim())return;
   setBusy(true);setError("");
-  try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);setSuccess("Pemasok berhasil ditambahkan.");}
+  try{const r=await apiFetch<Api<Supplier>>("/api/purchases/suppliers",{method:"POST",body:JSON.stringify({name:newSupplier,phone:supplierPhone||null})});if(!r.ok)throw new Error(r.data.message||"Gagal menambah pemasok.");await load();setSupplierId(r.data.data?.id??"");setNewSupplier("");setSupplierPhone("");setShowSupplier(false);notifySuccess("Pemasok berhasil ditambahkan.");}
   catch(e){setError(e instanceof Error?e.message:"Gagal menambah pemasok.");}finally{setBusy(false);}
  }
  async function submit(event:FormEvent){
@@ -76,7 +78,7 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
    const payload={location_id:locationId,supplier_id:supplierId||null,supplier_invoice:invoice||null,notes:notes||null,shipping_cost:shippingEnabled?Math.max(0,Number(shippingCost)||0):0,items:items.map(x=>({product_id:x.product_id,qty_input:Number(x.qty_input),use_purchase_unit:x.use_purchase_unit,unit_cost:x.unit_cost.trim()?Number(x.unit_cost):null}))};
    const r=await apiFetch<Api<{purchase_id:string}>>(mode==="po"?"/api/purchases/orders":"/api/purchases",{method:"POST",headers:{"Idempotency-Key":purchaseKey.current},body:JSON.stringify(mode==="po"?{...payload,status:"ORDERED",expected_date:expectedDate||null}:payload)});
    if(!r.ok)throw new Error(r.data.message||"Pembelian gagal disimpan.");
-   setSuccess(mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.");
+   notifySuccess(mode==="po"?"Pesanan pembelian dibuat. Stok dan HPP belum berubah.":"Pembelian berhasil dicatat dan stok diperbarui.");
    setItems([{product_id:"",qty_input:"1",use_purchase_unit:false,unit_cost:""}]);setInvoice("");setNotes("");setExpectedDate("");setShippingCost("0");purchaseKey.current=crypto.randomUUID();
    await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Pembelian gagal diproses.");}finally{setBusy(false);}
@@ -88,12 +90,12 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
    if(!receiveItems.length)throw new Error("Masukkan jumlah barang yang diterima.");
    const receiveKey=receiveKeys.current.get(row.id)??crypto.randomUUID();receiveKeys.current.set(row.id,receiveKey);const r=await apiFetch<Api<unknown>>("/api/purchases/"+row.id+"/receive",{method:"POST",headers:{"Idempotency-Key":receiveKey},body:JSON.stringify({items:receiveItems,notes:"Penerimaan barang dari PO"})});
    if(!r.ok)throw new Error(r.data.message||"Penerimaan barang gagal.");
-   setSuccess("Penerimaan barang berhasil dicatat.");receiveKeys.current.delete(row.id);setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
+   notifySuccess("Penerimaan barang berhasil dicatat.");receiveKeys.current.delete(row.id);setReceivingPurchaseId(null);setReceiveAmounts({});await load();onSaved();
   }catch(e){setError(e instanceof Error?e.message:"Penerimaan barang gagal.");}finally{setBusy(false);}
  }
  async function cancelPurchase(id:string){
   setBusy(true);setError("");setSuccess("");
-  try{const r=await apiFetch<Api<unknown>>("/api/purchases/"+id+"/cancel",{method:"PATCH"});if(!r.ok)throw new Error(r.data.message||"Pesanan gagal dibatalkan.");setSuccess("Pesanan berhasil dibatalkan.");await load();onSaved();}
+  try{const r=await apiFetch<Api<unknown>>("/api/purchases/"+id+"/cancel",{method:"PATCH"});if(!r.ok)throw new Error(r.data.message||"Pesanan gagal dibatalkan.");notifySuccess("Pesanan berhasil dibatalkan.");await load();onSaved();}
   catch(e){setError(e instanceof Error?e.message:"Pesanan gagal dibatalkan.");}finally{setBusy(false);}
  }
  return <><BarcodeScanner open={scannerOpen} onClose={()=>setScannerOpen(false)} onDetected={handlePurchaseScan}/><Modal open={open} onClose={onClose} title="Pembelian Stok" className="max-w-3xl">
