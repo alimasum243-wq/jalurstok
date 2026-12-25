@@ -93,7 +93,7 @@ test("API route console errors never log raw external error messages", async () 
       assert.doesNotMatch(call, /\berror\s*\.\s*message\b|\w+Error\s*\.\s*message\b/, path + " must not log raw error.message");
       assert.match(call, /operation:/, path + " logs must include an operation name");
       assert.match(call, /code:/, path + " logs must include an error code");
-      assert.match(call, /status:/, path + " logs must include the HTTP status");
+      assert.match(call, /\\bstatus\\b/, path + " logs must include the HTTP status");
     }
   }
 });
