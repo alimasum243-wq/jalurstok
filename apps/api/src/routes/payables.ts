@@ -20,7 +20,7 @@ routes.get("/suppliers",async c=>{
  const {user}=c.get("auth");const admin=createAdminClient(c.env);
  const [{data:suppliers,error},debtsResult]=await Promise.all([
   admin.from("suppliers").select("id,name,phone,is_active").eq("tenant_id",user.tenant_id).eq("is_active",true).order("name").limit(500),
-  fetchAllPages(() => admin.from("supplier_payables").select("supplier_id,total_amount,paid_amount").eq("tenant_id",user.tenant_id).in("status",["UNPAID","PARTIAL"]).order("id",{ascending:true}))
+  fetchAllPages<any>(() => admin.from("supplier_payables").select("supplier_id,total_amount,paid_amount").eq("tenant_id",user.tenant_id).in("status",["UNPAID","PARTIAL"]).order("id",{ascending:true}))
  ]);
  if(error||debtsResult.error)return c.json({success:false,message:"Gagal memuat pemasok."},500);
  const totals=new Map<string,number>();for(const row of debtsResult.data)totals.set(row.supplier_id,(totals.get(row.supplier_id)??0)+Number(row.total_amount)-Number(row.paid_amount));
