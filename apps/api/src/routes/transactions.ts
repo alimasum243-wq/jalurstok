@@ -45,6 +45,8 @@ txRoutes.get("/verify/:token", async (c) => {
 
 txRoutes.post("/checkout", async (c) => {
   const { user, location } = c.get("auth");
+  const rate = consumeRateLimit("pos-checkout", user.id + ":" + (c.req.header("CF-Connecting-IP") ?? ""), 60, 60_000);
+  if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
   const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
   if (parsed.data.is_offline_sync) return c.json({ success: false, code: "ONLINE_ONLY", message: "Transaksi offline tidak didukung. Hubungkan perangkat ke internet lalu buat transaksi kembali." }, 400);
