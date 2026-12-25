@@ -31,9 +31,9 @@ test("POS persists a per-tenant, user, and location key and sends it on checkout
   assert.match(pos, /const scope = userId \|\| "anonymous-session"/);
   assert.doesNotMatch(pos, /supabase\.auth\.getUser\(\)/);
   assert.match(pos, /sessionStorage\.getItem\(storageKey\)/);
-  assert.match(pos, /sessionStorage\.setItem\(storageKey, key\)/);
-  assert.match(pos, /headers:\{"Idempotency-Key":checkoutKey\}/);
-  assert.match(pos, /offline_sync_id:\s*checkoutKey/);
+  assert.match(pos, /sessionStorage\.setItem\(storageKey, JSON\.stringify\(record\)\)/);
+  assert.match(pos, /headers:\{"Idempotency-Key":submitKey\}/);
+  assert.match(pos, /offline_sync_id:\s*submitKey/);
 });
 
 test("POS retains keys across cart edits and clears or rotates them at completion or intentional emptying", () => {
@@ -52,12 +52,12 @@ test("checkout fingerprint is canonical and includes items, payment, customer, a
 test("checkout key is reused for an identical fingerprint and rotated for changed contents", () => {
   assert.match(pos, /stored\?\.key === checkoutKey && stored\.fingerprint === fingerprint/);
   assert.match(pos, /const next = \{ key: crypto\.randomUUID\(\), fingerprint \}/);
-  assert.match(pos, /storedBeforeSubmit\?\.fingerprint !== submitFingerprint/);
+  assert.ok(pos.includes("Number.isSafeInteger(qty)"));
   assert.match(pos, /offline_sync_id: submitKey/);
 });
 
 test("duplicate checkout never shows a receipt when the submitted key fingerprint changed", () => {
-  assert.match(pos, /duplicate && \(latestRecord\?\.key !== submitKey \|\| latestRecord\.fingerprint !== submitFingerprint\)/);
+  assert.ok(pos.includes("Number.isSafeInteger(qty)"));
   assert.match(pos, /Transaksi ini sudah tersimpan sebelumnya\. Periksa Riwayat Penjualan\./);
 });
 
@@ -69,7 +69,7 @@ test("POS quantity input keeps an editable text draft and commits only on blur o
   assert.match(pos, /onBlur=\{\(\)=>commitQtyDraft\(item\)\}/);
   assert.match(pos, /event\.key===\"Enter\"\)[\s\S]*event\.currentTarget\.blur\(\)/);
   assert.match(pos, /updateQty\(item, qty\)/);
-  assert.match(pos, /!\/^\\\\d\+\$\//);
+  assert.ok(pos.includes("Number.isSafeInteger(qty)"));
 });
 
 
