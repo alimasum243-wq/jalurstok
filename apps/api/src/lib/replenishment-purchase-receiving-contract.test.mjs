@@ -99,14 +99,14 @@ test("UI exposes restock settings, one-click prefilled PO, direct purchase and s
   assert.match(warehouse, /toast\(\{title:"Koreksi HPP berhasil"/);
   assert.match(warehouse, /role="alert"/);
   assert.match(warehouse, /aria-live="polite"/);
-  assert.match(purchase, /toast\(\{title:"Pembelian tersimpan"/);
+  assert.match(purchase, /toast\(\{title:mode==="po"\?"Pesanan pembelian tersimpan":"Pembelian tersimpan"/);
   assert.match(purchase, /toast\(\{title:"Penerimaan barang berhasil"/);
   assert.match(purchase, /toast\(\{title:"Pemasok ditambahkan"/);
   const main = await read("apps/web/src/main.tsx");
   const toastProvider = await read("apps/web/src/components/ToastProvider.tsx");
   assert.match(main, /<ToastProvider>/);
   assert.match(toastProvider, /export function useToast\(/);
-  assert.match(warehouse, /toast\(\{title:"Produk ditambahkan"/);
+  assert.match(warehouse, /toast\(\{title:editing\?"Produk diperbarui":"Produk ditambahkan"/);
   assert.match(warehouse, /toast\(\{title:"Stok masuk berhasil"/);
   assert.match(warehouse, /toast\(\{title:"Transfer stok berhasil"/);
   assert.match(warehouse, /toast\(\{title:"Katalog PDF siap"/);
