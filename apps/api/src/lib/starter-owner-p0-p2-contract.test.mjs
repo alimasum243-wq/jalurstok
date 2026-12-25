@@ -22,7 +22,7 @@ test("Owner dashboard loads summary and expenses independently and never invents
   assert.match(source, /if \(summaryResponse\.ok\) setSummary\(summaryResponse\.data\.data\)/);
   assert.match(source, /if \(expenseResponse\.ok\) setExpenses\(expenseResponse\.data\.data \?\? \[\]\)/);
   assert.match(source, /const loadErrors: string\[\] = \[\]/);
-  assert.match(source, /summary != null && <span className="text-xs text-blue-100">\{summary\.transaction_count\} transaksi<\/span>/);
+  assert.match(source, /summary != null && <span className="text-xs text-white/80">\{summary\.transaction_count\} transaksi<\/span>/);
   assert.match(source, /summary != null && <p className="text-xs text-slate-500">\{payments\.count\} transaksi<\/p>/);
 });
 
