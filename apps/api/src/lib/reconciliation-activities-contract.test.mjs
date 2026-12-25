@@ -83,21 +83,16 @@ test("reconciliation, activities and bulk opname endpoints are tenant and role s
   assert.match(bulk, /process_bulk_stock_opname/);
 });
 
-test("UI exposes reconciliation, activities and camera-assisted bulk opname without HPP fields", async () => {
+test("UI exposes reconciliation and camera-assisted bulk opname without team activity navigation or HPP fields", async () => {
   const app = await read("apps/web/src/App.tsx");
   const reconciliation = await read("apps/web/src/components/ReconciliationView.tsx");
-  const activities = await read("apps/web/src/components/ActivitiesView.tsx");
   const bulk = await read("apps/web/src/components/BulkOpnameView.tsx");
   const warehouse = await read("apps/web/src/components/WarehouseOperationsView.tsx");
   assert.match(app, /tab==="RECON"/);
-  assert.match(app, /tab==="ACT"/);
+  assert.doesNotMatch(app, /tab==="ACT"|ActivitiesView/);
   assert.match(reconciliation, /Uang fisik di laci/);
   assert.match(reconciliation, /Total non-tunai \/ transfer aktual/);
   assert.match(reconciliation, /Tandai Diperiksa/);
-  assert.match(activities, /Tindak Lanjut Tim/);
-  assert.match(activities, /Tugas Saya/);
-  assert.match(activities, /Selesai/);
-  assert.match(activities, /activity-assignees/);
   assert.match(bulk, /BarcodeScanner/);
   assert.match(bulk, /opname\/bulk/);
   assert.match(warehouse, /Opname Massal/);
