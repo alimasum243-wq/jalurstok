@@ -319,7 +319,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     if (raw === undefined) return;
     const normalized = raw.trim();
     const qty = Number(normalized);
-    if (!/^\\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
+    if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
       setQtyDrafts(current => { const next = { ...current }; delete next[item.id]; return next; });
       return;
     }
