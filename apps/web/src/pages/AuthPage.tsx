@@ -54,6 +54,20 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
     setCaptchaKey(value => value + 1);
   }
 
+  function requireCaptchaToken(): boolean {
+    if (!TURNSTILE_SITE_KEY) {
+      setIsError(true);
+      setMsg("Verifikasi keamanan belum dikonfigurasi pada deployment ini. Hubungi administrator; login tidak dikirim.");
+      return false;
+    }
+    if (!captchaToken) {
+      setIsError(true);
+      setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");
+      return false;
+    }
+    return true;
+  }
+
   const handleCaptchaToken = useCallback((token: string) => {
     setCaptchaToken(token);
     if (token && msgRef.current === "Selesaikan verifikasi keamanan terlebih dahulu.") {
@@ -69,11 +83,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
       setMsg("Masukkan alamat email terlebih dahulu.");
       return;
     }
-    if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setIsError(true);
-      setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");
-      return;
-    }
+    if (!requireCaptchaToken()) return;
 
     const token = captchaToken;
     setLoading(true);
@@ -110,11 +120,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
   }
 
   async function handleResetRequest() {
-    if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setIsError(true);
-      setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");
-      return;
-    }
+    if (!requireCaptchaToken()) return;
     const token = captchaToken;
     resetCaptcha();
     setLoading(true);
@@ -137,11 +143,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setIsError(true);
-      setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");
-      return;
-    }
+    if (!requireCaptchaToken()) return;
     const token = captchaToken;
     resetCaptcha();
     setLoading(true);
@@ -151,15 +153,17 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
       if (!isReg) {
         const { error } = await supabase.auth.signInWithPassword({email:email.trim(),password,options:{captchaToken:token||undefined}});
         if (error) {
-          const lower = error.message.toLowerCase();
+          const lower = `${error.code ?? ""} ${error.message}`.toLowerCase();
           setIsError(true);
           if (lower.includes("email not confirmed")) {
             setVerificationPending(true);
             setMsg("Email Anda belum diverifikasi. Kirim ulang tautan verifikasi untuk melanjutkan.");
           } else {
-            setMsg(lower.includes("invalid login credentials")
-              ? "Email atau kata sandi salah."
-              : "Tidak dapat masuk. Periksa email dan kata sandi Anda.");
+            setMsg(lower.includes("captcha")
+              ? "Verifikasi keamanan ditolak atau kedaluwarsa. Selesaikan CAPTCHA lalu coba kembali."
+              : lower.includes("invalid login credentials")
+                ? "Email atau kata sandi salah."
+                : "Tidak dapat masuk. Periksa koneksi dan konfigurasi autentikasi.");
           }
         }
         return;
@@ -213,7 +217,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
           <p className="break-all font-semibold text-[#102b5c]">{email}</p>
         </div>
         <p className="text-sm leading-relaxed text-slate-600">Buka tautan verifikasi di kotak masuk email Anda. Jika belum terlihat, periksa folder Spam atau Promosi. Setelah terverifikasi, kembali ke sini untuk masuk.</p>
-        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />}
+        <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />
         {msg && <p role={isError ? "alert" : "status"} aria-live="polite" className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{msg}</p>}
         <button type="button" disabled={loading || resendCooldown > 0} aria-busy={loading} onClick={() => void handleResendVerification()} className="w-full rounded-xl border border-[#102b5c] py-3 text-sm font-bold text-[#102b5c] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "Mengirim..." : resendCooldown > 0 ? `Kirim ulang tersedia dalam ${resendCooldown} detik` : "Kirim ulang email verifikasi"}
@@ -235,7 +239,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
         <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className={field} /></label>
         {!forgot && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Kata Sandi</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={6} maxLength={72} autoComplete={isReg ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} className={field + " pr-12"} /><button type="button" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></label>}
         {!isReg && !forgot && <button type="button" onClick={() => { setForgot(true); resetCaptcha(); setMsg(""); setIsError(false); }} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
-        {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />}
+        <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />
         {msg && <div className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} role={isError ? "alert" : "status"} aria-live="polite">
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
