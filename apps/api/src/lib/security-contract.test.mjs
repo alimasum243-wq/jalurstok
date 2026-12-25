@@ -288,7 +288,7 @@ test("warehouse mobile tabs and optional product pricing fields stay compact", a
     read("apps/web/src/components/warehouse/WarehouseNavigation.tsx")
   ]);
   assert.match(source, /WarehouseNavigation/);
-  assert.match(source, /SegmentedTabs/);
+  assert.match(navigation, /SegmentedTabs/);
   assert.match(navigation, /grid-cols-4/);
   assert.match(navigation, /mobileLabel:/);
   assert.match(navigation, /"Masuk"/);
