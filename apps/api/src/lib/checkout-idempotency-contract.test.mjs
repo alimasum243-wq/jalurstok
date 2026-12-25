@@ -38,3 +38,22 @@ test("POS retains keys across cart edits and clears or rotates them at completio
   assert.match(pos, /sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*const nextCheckoutKey = crypto\.randomUUID\(\)[\s\S]*sessionStorage\.setItem\(checkoutStorageKey, nextCheckoutKey\)/);
   assert.doesNotMatch(pos, /setCheckoutKey\(crypto\.randomUUID\(\)\);\s*setCart/);
 });
+
+
+test("checkout fingerprint is canonical and includes items, payment, customer, and location", () => {
+  assert.match(pos, /function createCheckoutFingerprint\(cart: CartItem\[\], payment: string, customerId: string, locationId: string\)/);
+  assert.match(pos, /sort\(\(a, b\) => a\.product_id\.localeCompare\(b\.product_id\)\)/);
+  assert.match(pos, /payment_method: payment, customer_id: payment === "CREDIT" \? customerId : null, location_id: locationId/);
+});
+
+test("checkout key is reused for an identical fingerprint and rotated for changed contents", () => {
+  assert.match(pos, /stored\?\.key === checkoutKey && stored\.fingerprint === fingerprint/);
+  assert.match(pos, /const next = \{ key: crypto\.randomUUID\(\), fingerprint \}/);
+  assert.match(pos, /storedBeforeSubmit\?\.fingerprint !== submitFingerprint/);
+  assert.match(pos, /offline_sync_id: submitKey/);
+});
+
+test("duplicate checkout never shows a receipt when the submitted key fingerprint changed", () => {
+  assert.match(pos, /duplicate && \(latestRecord\?\.key !== submitKey \|\| latestRecord\.fingerprint !== submitFingerprint\)/);
+  assert.match(pos, /Transaksi ini sudah tersimpan sebelumnya\. Periksa Riwayat Penjualan\./);
+});

@@ -13,6 +13,26 @@ import { useToast } from "./ui";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; oem_code?:string|null; compatible_models?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
+type CheckoutKeyRecord = { key: string; fingerprint: string | null };
+
+function parseCheckoutKeyRecord(raw: string | null): CheckoutKeyRecord | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<CheckoutKeyRecord>;
+    if (typeof value.key === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(value.key)) {
+      return { key: value.key, fingerprint: typeof value.fingerprint === "string" ? value.fingerprint : null };
+    }
+  } catch {
+    if (/^[A-Za-z0-9_-]{8,64}$/.test(raw)) return { key: raw, fingerprint: null };
+  }
+  return null;
+}
+
+function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string): string {
+  const items = cart.map(item => ({ product_id: item.id, qty: item.qty }))
+    .sort((a, b) => a.product_id.localeCompare(b.product_id));
+  return JSON.stringify({ items, payment_method: payment, customer_id: payment === "CREDIT" ? customerId : null, location_id: locationId });
+}
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
 interface ReceiptState { invoice:string; verificationToken:string|null; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; customerName:string; cashReceived:number; change:number; dueDate:string|null; createdAt:string; }
@@ -67,23 +87,35 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     }
     const restoreCheckoutKey = async () => {
       try {
-        const { data, error } = await supabase.auth.getUser();
-        if (error || !data.user?.id) throw new Error("Sesi pengguna tidak tersedia.");
-        const storageKey = `jalurstok:pos:checkout:${tenantId}:${data.user.id}:${locationId}`;
-        const storedKey = window.sessionStorage.getItem(storageKey);
-        const key = storedKey && /^[A-Za-z0-9_-]{8,64}$/.test(storedKey) ? storedKey : crypto.randomUUID();
-        window.sessionStorage.setItem(storageKey, key);
+        const { data } = await supabase.auth.getSession();
+        const userId = data.session?.user?.id;
+        const scope = userId || "anonymous-session";
+        const storageKey = `jalurstok:pos:checkout:${tenantId}:${scope}:${locationId}`;
+        const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(storageKey));
+        const record = stored ?? { key: crypto.randomUUID(), fingerprint: null };
+        window.sessionStorage.setItem(storageKey, JSON.stringify(record));
         if (!active) return;
         setCheckoutStorageKey(storageKey);
-        setCheckoutKey(key);
+        setCheckoutKey(record.key);
         setCheckoutKeyReady(true);
       } catch {
-        if (active) setMessage({ type: "error", text: "Kunci transaksi tidak dapat disimpan di sesi browser. Aktifkan penyimpanan sesi lalu muat ulang halaman." });
+        if (active) setMessage({ type: "error", text: "Penyimpanan sesi browser tidak tersedia. Aktifkan sessionStorage lalu muat ulang halaman." });
       }
     };
     void restoreCheckoutKey();
     return () => { active = false; };
   }, [tenantId, locationId]);
+
+
+  useEffect(() => {
+    if (!checkoutKeyReady || !checkoutStorageKey || !checkoutKey || !cart.length || !locationId) return;
+    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
+    if (stored?.key === checkoutKey && stored.fingerprint === fingerprint) return;
+    const next = { key: crypto.randomUUID(), fingerprint };
+    window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(next));
+    setCheckoutKey(next.key);
+  }, [cart, pay, selectedCustomerId, locationId, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -282,17 +314,27 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
-    if (!checkoutKeyReady || !checkoutKey || !checkoutStorageKey) {
+    if (!checkoutKeyReady || !checkoutStorageKey) {
       setMessage({ type: "error", text: "Kunci transaksi belum siap disimpan. Muat ulang halaman sebelum mencoba kembali." });
       return;
     }
     if (pay === "CREDIT" && (!allowCredit || !selectedCustomerId)) { setMessage({ type: "error", text: "Pilih pelanggan untuk transaksi kredit." }); return; }
     if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
+    const submitFingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const storedBeforeSubmit = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
+    const submitRecord = storedBeforeSubmit?.key === checkoutKey && storedBeforeSubmit.fingerprint === submitFingerprint
+      ? storedBeforeSubmit
+      : { key: crypto.randomUUID(), fingerprint: submitFingerprint };
+    if (submitRecord.key !== checkoutKey || storedBeforeSubmit?.fingerprint !== submitFingerprint) {
+      window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(submitRecord));
+      setCheckoutKey(submitRecord.key);
+    }
+    const submitKey = submitRecord.key;
     setBusy(true); setMessage(null);
-    const syncId = "SALE-" + checkoutKey;
+    const syncId = "SALE-" + submitKey;
     const payload = {
-      offline_sync_id: checkoutKey,
+      offline_sync_id: submitKey,
       location_id: locationId, payment_method: pay, cash_received: pay === "CASH" ? received : null, customer_name: customerName.trim() || null,
       customer_phone: phone.trim() || null,
       customer_id: pay === "CREDIT" ? selectedCustomerId : null,
@@ -302,15 +344,20 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
     const checkoutTotal = total;
     try {
-      const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string;duplicate?:boolean}>>("/api/transactions/checkout",{method:"POST",headers:{"Idempotency-Key":checkoutKey},body:JSON.stringify(payload)});
+      const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string;duplicate?:boolean}>>("/api/transactions/checkout",{method:"POST",headers:{"Idempotency-Key":submitKey},body:JSON.stringify(payload)});
       if (res.ok) {
+        const duplicate = res.data.data?.duplicate === true;
+        const latestRecord = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
+        if (duplicate && (latestRecord?.key !== submitKey || latestRecord.fingerprint !== submitFingerprint)) {
+          setReceipt(null);
+          setMessage({ type: "info", text: "Transaksi ini sudah tersimpan sebelumnya. Periksa Riwayat Penjualan." });
+          return;
+        }
         setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
-        window.sessionStorage.removeItem(checkoutStorageKey);
         const nextCheckoutKey = crypto.randomUUID();
-        window.sessionStorage.setItem(checkoutStorageKey, nextCheckoutKey);
+        window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify({ key: nextCheckoutKey, fingerprint: null }));
         setCheckoutKey(nextCheckoutKey);
         setSelectedCustomerId(""); setDueDate(""); setCart([]); setCashReceived(""); setCatalogRefreshWarning(false);
-        const duplicate = res.data.data?.duplicate === true;
         setMessage({type:"success",text:duplicate?"Transaksi ini sudah tersimpan sebelumnya.":"Transaksi berhasil disimpan."});
         toast({ title: duplicate ? "Transaksi sudah tersimpan" : "Transaksi tersimpan", message: "Nota " + (res.data.data?.invoice_number || syncId), variant: "success" });
         void loadProducts(false).then(refreshed=>{if(!refreshed)setCatalogRefreshWarning(true);});
