@@ -67,5 +67,10 @@ test("stock ledger traceability is tenant-scoped, role-restricted and bounded", 
 
 test("Lacak Produk renders stock ledger timeline with filters and CSV export", async () => {
   const source = await read("apps/web/src/components/WarehouseView.tsx");
-  for (const value of ["Lacak", "Riwayat Pergerakan Produk", "/api/inventory/ledgers?", "traceLedgers.map", "traceLocation", "traceFrom", "traceTo", "exportCsv", "HPP dan harga modal tidak ditampilkan"]) assert.ok(source.includes(value), value);
+  const trace = await read("apps/web/src/components/warehouse/ProductTraceabilityModal.tsx");
+  assert.match(source, /<ProductTraceabilityModal/);
+  for (const value of ["Lacak", "Riwayat Pergerakan Produk", "/api/inventory/ledgers?", "traceLedgers.map", "traceLocation", "traceFrom", "traceTo", "exportCsv", "HPP dan harga modal tidak ditampilkan"]) assert.ok(trace.includes(value), value);
+  assert.doesNotMatch(trace, /cost_price|unit_cost|new_cost/i, "traceability modal must not expose product cost fields");
+  assert.match(source, /open=\{role === "OWNER" && Boolean\(costProduct\)\}/, "cost correction remains OWNER-only");
+  assert.match(source, /headers:\{\"Idempotency-Key\":costKey\}/, "cost correction keeps its idempotency key");
 });
