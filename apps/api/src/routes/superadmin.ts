@@ -228,7 +228,7 @@ superRoutes.get("/tenants", async (c) => {
 
   const [usersResult, subscriptionsResult] = await Promise.all([
     fetchAllPages<any>(() => admin.from("users").select("id, tenant_id, name, email, role, is_active, created_at, last_device_type, last_active_at")
-      .in("tenant_id", tenantIds).order("created_at", { ascending: true }).order("id", { ascending: true })),
+      .in("tenant_id", tenantIds).order("created_at", { ascending: false }).order("id", { ascending: true })),
     queryInBatches(tenantIds, batch => admin.from("tenant_subscriptions")
       .select("id, tenant_id, plan_id, status, billing_cycle, current_period_end, created_at")
       .in("tenant_id", batch).order("created_at", { ascending: false }))
