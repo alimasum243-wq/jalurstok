@@ -108,7 +108,7 @@ inventoryRoutes.patch("/shelf", async c => {
 });
 inventoryRoutes.get("/balances",async c=>{
  const {user}=c.get("auth");if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
- const admin=createAdminClient(c.env);const page=await fetchAllPages(() => admin.from("location_stocks").select("product_id,location_id,quantity,shelf_code").eq("tenant_id",user.tenant_id).order("id",{ascending:true}));
+ const admin=createAdminClient(c.env);const page=await fetchAllPages<any>(() => admin.from("location_stocks").select("product_id,location_id,quantity,shelf_code").eq("tenant_id",user.tenant_id).order("id",{ascending:true}));
  if(page.error)return c.json({success:false,message:"Gagal memuat ringkasan stok."},500);
  const rows=page.data;const pids=[...new Set(rows.map(x=>x.product_id))];const lids=[...new Set(rows.map(x=>x.location_id))];
  const [products,locations]=await Promise.all([queryInBatches(pids,batch=>admin.from("products").select("id,name,sku,cost_price").eq("tenant_id",user.tenant_id).in("id",batch)),queryInBatches(lids,batch=>admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).in("id",batch))]);
@@ -121,10 +121,10 @@ inventoryRoutes.get("/replenishment",async c=>{
  if(!allowed(user.role))return c.json({success:false,message:"Akses ditolak."},403);
  const admin=createAdminClient(c.env);
  const [products,stocks,locations,purchases]=await Promise.all([
-  fetchAllPages(() => admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty,order_multiple").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("id",{ascending:true})),
-  fetchAllPages(() => admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("id",{ascending:true})),
+  fetchAllPages<any>(() => admin.from("products").select("id,name,sku,base_unit,min_stock,reorder_qty,order_multiple").eq("tenant_id",user.tenant_id).eq("is_active",true).gt("min_stock",0).order("id",{ascending:true})),
+  fetchAllPages<any>(() => admin.from("location_stocks").select("product_id,location_id,quantity").eq("tenant_id",user.tenant_id).order("id",{ascending:true})),
   admin.from("locations").select("id,name,type").eq("tenant_id",user.tenant_id).order("id",{ascending:true}).limit(500),
-  fetchAllPages(() => admin.from("stock_purchases").select("id,location_id,stock_purchase_items(product_id,qty_base,qty_received_base)").eq("tenant_id",user.tenant_id).in("status",["DRAFT","ORDERED","PARTIAL"]).order("id",{ascending:true}))
+  fetchAllPages<any>(() => admin.from("stock_purchases").select("id,location_id,stock_purchase_items(product_id,qty_base,qty_received_base)").eq("tenant_id",user.tenant_id).in("status",["DRAFT","ORDERED","PARTIAL"]).order("id",{ascending:true}))
  ]);
  if(products.error||stocks.error||purchases.error||locations.error)return c.json({success:false,message:"Gagal memuat daftar kebutuhan restock."},500);
  const salesEnabled=subscription.plan?.allow_stock_transfer===true;
