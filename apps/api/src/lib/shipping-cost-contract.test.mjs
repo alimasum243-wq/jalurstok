@@ -43,9 +43,12 @@ test("landed-cost RPCs allocate freight with exact cent reconciliation and quant
 test("shipping-cost API is optional, bounded, and gated to Pro and Wholesale", async () => {
   const route = await read("apps/api/src/routes/purchases.ts");
   assert.match(route, /shipping_cost: z\.number\(\)\.finite\(\)\.min\(0\)\.max\(999_999_999_999\.99\)\.optional\(\)\.default\(0\)/);
-  assert.equal((route.match(/\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/g) ?? []).length, 2);
-  assert.equal((route.match(/Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale\." }, 403\)/g) ?? []).length, 2);
+  assert.equal((route.match(/\["SALES_PRO", "WHOLESALE"\]\.includes\(subscription\.plan_id\)/g) ?? []).length, 3);
+  assert.equal((route.match(/Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale\." }, 403\)/g) ?? []).length, 3);
+  assert.match(route, /const receiveSchema = z\.object\([\s\S]*?shipping_cost: z\.number\(\)\.finite\(\)\.min\(0\)\.max\(999_999_999_999\.99\)\.optional\(\)\.default\(0\)/);
   assert.match(route, /p_shipping_cost:parsed\.data\.shipping_cost/);
+  const receiveRoute = route.slice(route.indexOf('purchaseRoutes.post\("\/:id\/receive"'));
+  assert.match(receiveRoute, /p_shipping_cost:parsed\.data\.shipping_cost/);
   assert.match(route, /shipping_cost,created_by/);
   assert.match(route, /receive_stock_purchase_items/);
 });
