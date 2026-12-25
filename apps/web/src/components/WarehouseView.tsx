@@ -13,6 +13,7 @@ import PurchaseView from "./PurchaseView";
 import { Modal } from "./ui";
 import WarehouseNavigation from "./warehouse/WarehouseNavigation";
 import WarehouseActionBar from "./WarehouseActionBar";
+import { useWarehouseCatalog } from "./warehouse/useWarehouseCatalog";
 import type { WarehouseLocation as Loc, WarehouseLedger as Ledger } from "./warehouse/types";
 import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./warehouse/formatters";
 export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",subscriptionPlan="STARTER",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string;subscriptionPlan?:string}){
