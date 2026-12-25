@@ -251,7 +251,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
             <div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"ACCEPTED")} className="min-h-11 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-50">Terima</button><button type="button" disabled={reviewBusy} onClick={()=>void reviewDeposit(deposit.id,"NEEDS_CORRECTION")} className="min-h-11 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-800 disabled:opacity-50">Minta Perbaikan</button></div>
           </article>)}
         </div>
-      </div>}}
+      </div>}
     </section>
 
     {showSalesFeatures && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
