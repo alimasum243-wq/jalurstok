@@ -12,7 +12,8 @@
     "dev:web": "npm run dev --workspace=@jalurstok/web",
     "build:web": "npm run build --workspace=@jalurstok/web",
     "typecheck:web": "npm run typecheck --workspace=@jalurstok/web",
-    "test": "npm run test --workspace=@jalurstok/api"
+    "test": "npm run test --workspace=@jalurstok/api",
+    "test:staging:e2e": "node scripts/verify-staging-e2e.mjs"
   },
   "engines": {
     "node": ">=20"

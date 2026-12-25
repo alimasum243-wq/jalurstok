@@ -6,6 +6,7 @@ import { apiFetch } from "../lib/api";
 import { labelPlan, labelSubscription } from "../lib/labels";
 import AdminInsights from "./AdminInsights";
 import { Modal, PageHeader } from "../components/ui";
+import BrandLoader from "../components/BrandLoader";
 import IntegrityAuditSummary from "../components/IntegrityAuditSummary";
 import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
 import PlansPanel from "../components/admin/PlansPanel";
@@ -248,7 +249,7 @@ export default function AdminPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:"Gagal mengubah akses usaha.");}
     finally{setLoading(false);}
   }
-  if(checking)return <main className="grid min-h-[100svh] place-items-center bg-slate-50 p-4"><div className="relative grid h-16 w-16 place-items-center" role="status" aria-label="Memuat Control Panel"><div className="absolute inset-0 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-9 w-9 object-contain"/></div></main>;
+  if(checking)return <main className="js-flow-surface grid min-h-[100svh] place-items-center bg-slate-50 p-4"><BrandLoader label="Memuat Control Panel" size="md" /></main>;
 
   if(!admin)return <main className="relative grid min-h-[100svh] items-start justify-items-center overflow-hidden bg-slate-50 px-4 pb-4 pt-5 sm:items-center sm:p-4"><div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-br from-[#102b5c] to-[#0D9488]"/><form onSubmit={handleLogin} className="relative w-full max-w-md space-y-3.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:space-y-4 sm:p-8">
     <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto mb-6 h-auto w-full max-w-[165px] sm:mb-5 sm:max-w-[180px]"/>

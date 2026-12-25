@@ -27,11 +27,14 @@ test("product import migration is tenant-scoped, idempotent, and does not touch 
 });
 
 test("product import endpoints enforce owner and warehouse-admin roles and tenant scope", async () => {
-  const source = await read("apps/api/src/routes/products.ts");
+  const [source, helpers] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/lib/product-import-helpers.ts")
+  ]);
   assert.match(source, /productRoutes\.post\("\/import\/preview"/);
   assert.match(source, /productRoutes\.post\("\/import\/commit"/);
   assert.match(source, /\["OWNER", "WAREHOUSE_ADMIN"\]\.includes\(user\.role\)/);
-  assert.match(source, /\.eq\("tenant_id", tenantId\)/);
+  assert.match(helpers, /\.eq\("tenant_id", tenantId\)/);
   assert.match(source, /p_tenant_id: user\.tenant_id/);
   assert.match(source, /p_user_id: user\.id/);
   assert.match(source, /p_location_id: parsed\.data\.location_id/);
@@ -62,7 +65,7 @@ test("product import UI is CSV/paste only without ExcelJS and keeps manual produ
   assert.match(modal, /Tempel dari Excel \/ Google Sheets/);
   assert.match(modal, /handlePasteImport/);
   assert.match(modal, /accept="\.csv,text\/csv"/);
-  assert.match(modal, /initial_stock: 0/);
+  assert.match(modal, /initial_stock: row\.status === "NEW" \? \(parsedRows\.initialStocks\[index\] \?\? 0\) : 0/);
   assert.match(modal, /Lokasi Stok Awal untuk produk baru/);
   assert.match(modal, /Stok awal opsional hanya diproses untuk baris produk baru/);
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {

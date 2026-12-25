@@ -106,6 +106,7 @@ npm run build:web
 
 ## Dokumentasi
 
+- [Dokumentasi](docs/README.md)
 - [Panduan Platform Superadmin](docs/SUPERADMIN.md)
 - [Website JalurStok](https://jalurstok.my.id)
 - [Issues & pelaporan bug](https://github.com/alimasum243-wq/jalurstok/issues)
@@ -117,13 +118,6 @@ Jika menemukan kerentanan keamanan, jangan publikasikan detail eksploitasi di is
 ## Status proyek
 
 JalurStok sedang dalam pengembangan aktif. Struktur, fitur, dan konfigurasi dapat berubah mengikuti rilis berikutnya.
-
----
-
-<p align="center">
-  <strong>JalurStok</strong><br />
-  Operasional toko lebih tertata.
-</p>
 
 
 ## Self-Hosting
@@ -139,3 +133,10 @@ JalurStok dapat dijalankan dengan biaya infrastruktur **$0/bulan** pada kuota gr
 5. Gunakan supabase/seed-demo.sql hanya pada database lokal/demo yang dapat dibuang; jangan jalankan pada Production.
 
 Jangan commit SUPABASE_SERVICE_ROLE_KEY, token Cloudflare, access token, atau kredensial lain ke repository, frontend, issue, maupun log.
+
+---
+
+<p align="center">
+  <strong>JalurStok</strong><br />
+  Operasional toko lebih tertata.
+</p>

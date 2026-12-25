@@ -338,7 +338,7 @@ test("Control Panel has three business-focused tabs and no technical Error API s
 });
 
 test("cashier floating cart, skeleton loading, and warehouse quick product search are present", async () => {
-  const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app] = await Promise.all([
+  const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app, brandLoader] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/components/OwnerDashboard.tsx"),
     read("apps/web/src/components/TransactionsView.tsx"),
@@ -346,7 +346,8 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
     read("apps/web/src/components/WarehouseView.tsx"),
     read("apps/web/src/components/WarehouseOperationsView.tsx"),
     read("apps/web/src/components/ProductQuickSearch.tsx"),
-    read("apps/web/src/App.tsx")
+    read("apps/web/src/App.tsx"),
+    read("apps/web/src/components/BrandLoader.tsx")
   ]);
   assert.ok(pos.includes("Lihat &amp; Bayar"));
   assert.ok(pos.includes("setCartModalOpen(true)"));
@@ -358,8 +359,10 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(app, /function BrandedLoading/);
   assert.match(app, /Memeriksa sesi/);
   assert.match(app, /Menyiapkan ruang kerja/);
-  assert.match(app, /border-t-\[#0D9488\]/);
-  assert.match(app, /motion-reduce:animate-none/);
+  assert.match(app, /<BrandLoader/);
+  assert.match(brandLoader, /#0D9488/);
+  assert.match(brandLoader, /#102B5C/);
+  assert.match(brandLoader, /motion-reduce:animate-none/);
   assert.match(await read("apps/web/src/components/warehouse/InboundStockForm.tsx"), /ProductQuickSearch/);
   assert.match(await read("apps/web/src/components/warehouse/StockTransferForm.tsx"), /ProductQuickSearch/);
   assert.match(warehouse, /supplier_name:inSupplier/);
@@ -526,11 +529,14 @@ test("Supabase token refresh and same-account focus preserve the active page and
 });
 
 test("product import preview validates wholesale price and minimum quantity as a pair", async () => {
-  const source = await read("apps/api/src/routes/products.ts");
+  const [source, helpers] = await Promise.all([
+    read("apps/api/src/routes/products.ts"),
+    read("apps/api/src/lib/product-import-helpers.ts")
+  ]);
   assert.match(source, /const importRowSchema = z\.object\([\s\S]*?\.superRefine\(\(row, context\) =>/);
   assert.ok(source.includes("hasWholesalePrice !== hasWholesaleMinimum"));
   assert.ok(source.includes("Harga grosir dan minimal jumlah grosir harus diisi berpasangan."));
-  assert.ok(source.includes('issue.code === "custom" && issue.message'));
+  assert.ok(helpers.includes('issue.code === "custom" && issue.message'));
   for (const column of ["sku", "barcode", "nama_produk", "merek", "satuan_dasar", "satuan_beli", "isi_per_satuan_beli", "harga_modal", "harga_ecer", "harga_grosir", "min_qty_grosir", "aktif"]) {
     assert.ok(source.includes(column), "missing official Excel column " + column);
   }

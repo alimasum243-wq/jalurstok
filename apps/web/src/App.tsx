@@ -1,14 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import BrandLoader from "./components/BrandLoader";
 import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal, LogOut, Search } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { labelRole } from "./lib/labels";
 import { canAccess } from "./lib/entitlements";
-import SubscriptionPaymentModal from "./components/SubscriptionPaymentModal";
-import AuthPage from "./pages/AuthPage";
-import LandingPage from "./pages/LandingPage";
+const SubscriptionPaymentModal = lazy(() => import("./components/SubscriptionPaymentModal"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
 
-import PosView from "./components/PosView";
+const PosView = lazy(() => import("./components/PosView"));
 
 
 
@@ -62,7 +63,7 @@ function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   } catch { /* URL fallback. */ }
   return null;
 }
-function BrandedLoading({ label }: { label: string }) { return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section role="status" aria-live="polite" className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><div className="relative grid h-20 w-20 place-items-center"><span aria-hidden="true" className="absolute inset-0 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#0D9488] motion-reduce:animate-none"/><img src="/favicon.svg" alt="" className="h-12 w-12"/></div><p className="text-sm font-medium text-slate-600">{label}</p></section></main>; }
+function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-slate-50 p-4"><section className="js-flow-surface flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><BrandLoader label={label} size="md" /></section></main>; }
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
@@ -372,8 +373,8 @@ export default function App() {
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
   if(isAdminPath)return <Suspense fallback={<BrandedLoading label="Memuat halaman admin..."/>}><div className="min-h-[100svh] bg-slate-50">{platformBanner}<AdminPage/></div></Suspense>;
-  if(!session&&!isAdminPath&&authMode===null)return <div>{platformBanner}<LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/></div>;
-  if(!session)return <div>{platformBanner}<AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/></div>;
+  if(!session&&!isAdminPath&&authMode===null)return <div>{platformBanner}<Suspense fallback={<BrandedLoading label="Memuat halaman utama..."/>}><LandingPage onLogin={()=>setAuthMode("login")} onRegister={(planId)=>{setInitialPlan(planId??"SALES_PRO");setAuthMode("register");}}/></Suspense></div>;
+  if(!session)return <div>{platformBanner}<Suspense fallback={<BrandedLoading label="Memuat autentikasi..."/>}><AuthPage initialMode={authMode??"login"} initialPlan={initialPlan} onBack={!isAdminPath?()=>setAuthMode(null):undefined}/></Suspense></div>;
   if(profileLoading&&!me)return <BrandedLoading label="Menyiapkan ruang kerja..."/>;
   if(profileError||!me)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-3 rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="text-lg font-bold text-slate-900">Profil usaha belum tersedia</h1><p role="alert" className="text-sm text-red-700">{profileError||"Data profil tidak ditemukan."}</p><p className="text-sm leading-6 text-slate-600">Sesi akun sudah dikenali, tetapi akun ini belum aktif atau belum terhubung ke profil usaha. Hubungi pemilik usaha atau pengelola JalurStok jika masalah berlanjut.</p>{signOutError&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Keluar gagal: {signOutError}</p>}<button type="button" onClick={()=>void loadProfile()} disabled={profileLoading||signOutLoading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{profileLoading?"Memeriksa...":"Coba Lagi"}</button><button type="button" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar dari JalurStok"}</button></section></main>;
 
@@ -458,7 +459,7 @@ export default function App() {
       {tab==="ANALYTICS"&&isOwner&&<OwnerAnalyticsView/>}
       {tab==="HOME"&&isOwner&&<OwnerDashboard showSalesFeatures={salesFeaturesEnabled} maxProducts={me.subscription?.plan?.max_products ?? null} onNavigate={(target)=>{if(target==="AR"){if(receivablesEnabled)setTab("AR");return;}if(target==="AP"){if(payablesEnabled)setTab("AP");return;}navigateDashboard(target);}} canShowReceivables={receivablesEnabled} canShowPayables={payablesEnabled} tenantId={String(me.tenant.id)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"} supportWhatsapp={supportWhatsapp} onOpenSubscriptionPayment={()=>setSubscriptionPaymentOpen(true)} remainingDays={days} logoUrl={me.tenant.logo_url} phone={me.tenant.phone} address={me.tenant.address}/> }
       {tab==="OPS"&&role==="SALES"&&<RoleOperationsView readOnly={me.access.read_only}/>}
-      {tab==="POS"&&<PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} qrisImageUrl={me.tenant.qris_image_url} qrisPayload={me.tenant.qris_payload} allowCredit={allowCredit}/ >}
+      {tab==="POS"&&<Suspense fallback={<BrandedLoading label="Memuat kasir..."/>}><PosView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} readOnly={me.access.read_only} tenantId={me.tenant.id} role={role} assignedLocationId={me.user.assigned_location_id??me.location?.id??null} qrisImageUrl={me.tenant.qris_image_url} qrisPayload={me.tenant.qris_payload} allowCredit={allowCredit}/></Suspense>}
       {(tab==="WH"||tab==="WOPS")&&canWh&&<div className="space-y-3">
         {isOwner&&<div className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white p-1">
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
@@ -482,6 +483,6 @@ export default function App() {
       {isOwner?[{id:"HOME" as Tab,label:"Dasbor",icon:LayoutDashboard},{id:"WH" as Tab,label:"Stok",icon:Package},{id:"POS" as Tab,label:"Kasir",icon:ShoppingCart},{id:"TX" as Tab,label:"Laporan",icon:Receipt}].map(item=>{const Icon=item.icon;const active=tab===item.id||(item.id==="WH"&&tab==="WOPS");return <button key={item.id} type="button" onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);setMenuOpen(false);}} aria-current={active?"page":undefined} className={"relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold "+(active?"text-[#102b5c] after:absolute after:bottom-1 after:h-0.5 after:w-8 after:rounded-full after:bg-[#0D9488]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;}):nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" onClick={()=>setTab(item.id)} aria-current={active?"page":undefined} className={"relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold "+(active?"text-[#102b5c] after:absolute after:bottom-1 after:h-0.5 after:w-8 after:rounded-full after:bg-[#0D9488]":"text-slate-500")}><Icon size={20} strokeWidth={active?2.5:2}/><span className="whitespace-nowrap">{item.label}</span></button>;})}
       {isOwner&&<button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className={"flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold "+(menuOpen?"text-[#102b5c]":"text-slate-500")}><MoreHorizontal size={20}/><span className="whitespace-nowrap">Menu</span></button>}
     </nav>
-    {isOwner&&<SubscriptionPaymentModal open={subscriptionPaymentOpen} onClose={()=>setSubscriptionPaymentOpen(false)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} initialPlan={(me.subscription?.plan_id==="STARTER"||me.subscription?.plan_id==="SALES_PRO"||me.subscription?.plan_id==="WHOLESALE"?me.subscription.plan_id:"STARTER")}/>}
+    {isOwner && subscriptionPaymentOpen && <Suspense fallback={<BrandedLoading label="Memuat pembayaran langganan..."/>}><SubscriptionPaymentModal open={subscriptionPaymentOpen} onClose={()=>setSubscriptionPaymentOpen(false)} businessName={me.tenant.business_name} ownerEmail={me.user.email??""} initialPlan={(me.subscription?.plan_id==="STARTER"||me.subscription?.plan_id==="SALES_PRO"||me.subscription?.plan_id==="WHOLESALE"?me.subscription.plan_id:"STARTER")}/></Suspense>}
   </div>;
 }
