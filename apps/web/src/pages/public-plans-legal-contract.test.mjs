@@ -30,6 +30,6 @@ test("registration form sends selected plan and legal routes are wired", async (
 test("robots and sitemap expose only intended public URLs", async () => {
   const robots = await read("apps/web/public/robots.txt");
   const sitemap = await read("apps/web/public/sitemap.xml");
-  assert.match(robots, /Allow: \/\nDisallow: \/admin\nDisallow: \/verify\//);
+  assert.match(robots, /Allow: \/\nDisallow: \/admin\nDisallow: \/cek-nota\//);
   for (const path of ["/", "/privasi", "/ketentuan"]) assert.ok(sitemap.includes("https://jalurstok.my.id" + path));
 });
