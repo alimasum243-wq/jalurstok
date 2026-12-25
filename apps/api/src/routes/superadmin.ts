@@ -123,7 +123,7 @@ superRoutes.get("/dashboard", async (c) => {
   const subscriptions = subscriptionsResult.data;
   if (tenantError || tenantsResult.error || subscriptionsResult.error || plansError) return c.json({ success: false, message: "Gagal memuat ringkasan platform." }, 500);
   const latest = new Map<string, NonNullable<typeof subscriptions>[number]>();
-  for (const row of subscriptions ?? []) if (!latest.has(row.tenant_id)) latest.set(row.tenant_id, row);
+  for (const row of subscriptions ?? []) latest.set(row.tenant_id, row);
   const now = Date.now();
   const suspendedIds = new Set((tenants ?? []).filter(row => row.is_suspended).map(row => row.id));
   const activeRows = [...latest.values()].filter(row => row.status === "ACTIVE" && (!row.current_period_end || Date.parse(row.current_period_end) >= now) && !suspendedIds.has(row.tenant_id));

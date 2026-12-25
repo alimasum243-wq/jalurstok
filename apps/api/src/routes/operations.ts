@@ -380,15 +380,17 @@ routes.get("/owner/sales-performance", async (c) => {
     return c.json({ success: false, message: "Gagal menghitung performa Sales dan barang rusak." }, 500);
   }
   const transactions = txResult.data ?? [];
-  let returnsQuery = admin.from("customer_returns")
-    .select("total_refund,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,user_id,voided_at)")
-    .eq("tenant_id", user.tenant_id)
-    .eq("transaction.tenant_id", user.tenant_id)
-    .in("transaction.user_id", salesIds)
-    .is("transaction.voided_at", null);
-  if (from) returnsQuery = returnsQuery.gte("created_at", from);
-  if (to) returnsQuery = returnsQuery.lte("created_at", to);
-  const returnsPages = await fetchAllPages<any>(() => returnsQuery.order("created_at", { ascending: false }).order("id", { ascending: true }));
+  const returnsPages = await fetchAllPages<any>(() => {
+    let query = admin.from("customer_returns")
+      .select("total_refund,transaction:transactions!customer_returns_transaction_id_fkey!inner(tenant_id,user_id,voided_at)")
+      .eq("tenant_id", user.tenant_id)
+      .eq("transaction.tenant_id", user.tenant_id)
+      .in("transaction.user_id", salesIds)
+      .is("transaction.voided_at", null);
+    if (from) query = query.gte("created_at", from);
+    if (to) query = query.lte("created_at", to);
+    return query.order("created_at", { ascending: false }).order("id", { ascending: true });
+  });
   if (returnsPages.error) return c.json({ success: false, message: "Gagal menghitung retur penjualan Sales." }, 500);
   const netBySales = new Map<string, number>();
   for (const row of transactions) netBySales.set(row.user_id, (netBySales.get(row.user_id) ?? 0) + Number(row.total_amount ?? 0));

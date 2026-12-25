@@ -27,6 +27,7 @@ test("employee PATCH scopes the target to the authenticated tenant and protects 
   assert.match(source, /changesRole \|\| deactivating/);
   assert.match(source, /Owner tidak dapat mengubah peran atau menonaktifkan akunnya sendiri/);
   assert.match(source, /if \(authUpdateError\)/);
+  assert.ok(source.includes("match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)"));
 });
 
 test("employee edit form exposes all requested fields and optional password visibility", async () => {

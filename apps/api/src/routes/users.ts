@@ -228,7 +228,7 @@ routes.patch("/:id", async (c) => {
     if (error) {
       if (error.message.includes("ROLE_LOCKED_STARTER")) return c.json({ success: false, message: starterRoleMessage }, 403);
       if (error.message.includes("QUOTA_EXCEEDED_STAFF")) {
-        const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\\d+)/)?.[1]);
+        const limit = Number(error.message.match(/QUOTA_EXCEEDED_STAFF:(\d+)/)?.[1]);
         return c.json({ success: false, message: Number.isFinite(limit) ? "Kuota paket saat ini maksimal " + limit + " staf aktif. Upgrade paket untuk mengaktifkan staf ini." : "Kuota staf aktif paket Anda sudah penuh. Upgrade paket untuk mengaktifkan staf ini." }, 403);
       }
       return c.json({ success: false, message: "Gagal memperbarui akun." }, 500);
