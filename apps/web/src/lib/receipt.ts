@@ -1,4 +1,4 @@
-import { PaymentAccount } from "../types/payment";
+import type { PaymentAccount } from "../types/payment";
 
 export interface ReceiptPdfData {
   businessName: string; businessLogoUrl?: string | null; invoice: string; createdAt: string;
