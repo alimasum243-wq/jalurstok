@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
+import { PaymentAccount } from "../types/payment";
 import ActionFeedback from "./ActionFeedback";
 import { parseQris } from "../lib/qris-emv";
 import { detectQrisFromFile, isQrCameraScanSupported } from "../lib/qris-reader";
@@ -7,7 +8,6 @@ import BarcodeScanner from "./BarcodeScanner";
 
 
 interface ApiResponse<T> { message?: string; data?: T; }
-type PaymentAccount = { id: string; type: "BANK" | "EWALLET"; provider: string; account_number: string; account_name: string; active: boolean };
 
 export default function BusinessBrandingSettings({ businessName, logoUrl, phone, address, onNameSaved, onLogoSaved, onContactSaved, qrisImageUrl, qrisPayload, onQrisSaved, paymentAccounts, paymentNote, onPaymentInfoSaved }: {
   businessName: string;
