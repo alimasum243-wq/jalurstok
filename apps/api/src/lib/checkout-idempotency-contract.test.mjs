@@ -185,5 +185,8 @@ test("changing the CREDIT due date rotates the checkout fingerprint while an unc
 test("cash received is fingerprinted for CASH because the checkout RPC persists the amount", () => {
   const migration = read("supabase/migrations/20261225010000_benchmark_foundation_and_payment_ledger.sql");
   assert.match(migration, /SET cash_received = CASE WHEN p_payment_method = 'CASH' THEN p_cash_received/);
-  assert.ok(pos.includes('cash_received: payment === "CASH" ? cashReceived : null'));
+  const cash = JSON.parse(createCheckoutFingerprint([{ id: "product-1", qty: 1 }], "CASH", "", "location-1", "", "", "", 25000));
+  const transfer = JSON.parse(createCheckoutFingerprint([{ id: "product-1", qty: 1 }], "TRANSFER", "", "location-1", "", "", "", 25000));
+  assert.equal(cash.cash_received, 25000);
+  assert.equal(transfer.cash_received, null);
 });
