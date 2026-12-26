@@ -24,11 +24,11 @@ async function buildPdf(data:PurchasePdfData,kind:"po"|"grn"):Promise<File>{
   if(kind==="po"){const qty=Number(item.qty_base)||0,cost=item.unit_cost_base==null?null:Number(item.unit_cost_base);doc.text(qty.toLocaleString("id-ID"),cols[1],y,{align:"right"});doc.text(cost==null?"—":money(cost),cols[2],y,{align:"right"});doc.text(cost==null?"—":money(cost*qty),cols[3],y,{align:"right"});}
   else{doc.text((Number(item.qty_base)||0).toLocaleString("id-ID"),cols[1],y,{align:"right"});doc.text((Number(item.qty_received_base)||0).toLocaleString("id-ID"),cols[2],y,{align:"right"});doc.text(item.unit_cost_base==null?"—":money(Number(item.unit_cost_base)),cols[3],y,{align:"right"});}y+=rowH;
  }
- y+=5;ensure(38);const shipping=Math.max(0,Number(p.shipping_cost)||0);if(shipping>0)y=addText(doc,"Ongkos kirim: "+money(shipping)+(kind==="grn"&&p.shipping_cost_locked_at?" (TERKUNCI)":""),right,y,content,9,true);
- if(kind==="grn"){const ordered=p.items.reduce((s,x)=>s+(Number(x.qty_base)||0),0),received=p.items.reduce((s,x)=>s+(Number(x.qty_received_base)||0),0);y=addText(doc,"Total qty dipesan: "+ordered.toLocaleString("id-ID")+"    Total qty diterima: "+received.toLocaleString("id-ID"),left,y,content,9,true);y=addText(doc,"Total landed cost: "+money(Number(p.total_cost)||0),right,y,content,12,true);}
- else y=addText(doc,"Estimasi total: "+money(Number(p.total_cost)||0),right,y,content,12,true);
- if(data.isTrial){try{const badge=await createVerifiedBadgePng(3);doc.addImage(badge,"PNG",w/2-27,278,54,18);}catch{/* Optional Trial seal. */}}
- doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor("#64748b");doc.text("JalurStok · jalurstok.my.id",w/2,292,{align:"center"});
+ y+=5;ensure(38);const shipping=Math.max(0,Number(p.shipping_cost)||0);if(shipping>0)y=addText(doc,"Ongkos kirim: "+money(shipping)+(kind==="grn"&&p.shipping_cost_locked_at?" (TERKUNCI)":""),left,y,content,9,true);
+ if(kind==="grn"){const ordered=p.items.reduce((s,x)=>s+(Number(x.qty_base)||0),0),received=p.items.reduce((s,x)=>s+(Number(x.qty_received_base)||0),0);y=addText(doc,"Total qty dipesan: "+ordered.toLocaleString("id-ID")+"    Total qty diterima: "+received.toLocaleString("id-ID"),left,y,content,9,true);y=addText(doc,"Total landed cost: "+money(Number(p.total_cost)||0),left,y,content,12,true);}
+ else y=addText(doc,"Estimasi total: "+money(Number(p.total_cost)||0),left,y,content,12,true);
+ if(data.isTrial){try{const badge=await createVerifiedBadgePng(3);doc.addImage(badge,"PNG",w/2-27,274,54,18);}catch{/* Optional Trial seal. */}}
+ doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor("#64748b");doc.text("JalurStok · jalurstok.my.id",w/2,295,{align:"center"});
  const suffix=kind==="po"?"PO":"GRN";return new File([doc.output("blob")],suffix+"-"+ref+".pdf",{type:"application/pdf"});
 }
 export function generatePurchaseOrderPdf(data:PurchasePdfData):Promise<File>{return buildPdf(data,"po");}
