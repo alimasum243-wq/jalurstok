@@ -15,15 +15,12 @@ const checkoutSchema = z.object({
   customer_id: z.string().uuid().optional().nullable(),
   due_date: z.string().date().optional().nullable(),
   cash_received: z.number().finite().min(0).max(999_999_999_999.99).optional().nullable(),
-  offline_sync_id: z.string().trim().min(1).max(64).optional().nullable(),
+  offline_sync_id: z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
   is_offline_sync: z.boolean().optional().default(false),
   items: z.array(z.object({ product_id: z.string().uuid(), qty: z.number().int().min(1).max(1_000_000), selling_price: z.number().finite().min(0).max(999_999_999_999.99) })).min(1).max(200)
 }).superRefine((value, context) => {
   if (value.payment_method === "CREDIT" && !value.customer_id) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["customer_id"], message: "Pelanggan wajib dipilih untuk transaksi kredit." });
-  }
-  if (value.is_offline_sync && !value.offline_sync_id?.trim()) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["offline_sync_id"], message: "ID sinkronisasi offline wajib diisi." });
   }
 });
 
@@ -47,9 +44,25 @@ txRoutes.post("/checkout", async (c) => {
   const { user, location } = c.get("auth");
   const rate = consumeRateLimit("pos-checkout", user.id + ":" + (c.req.header("CF-Connecting-IP") ?? ""), 60, 60_000);
   if (!rate.allowed) return rateLimitResponse(c, rate.retryAfterSeconds);
-  const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
+  const requestBody = await c.req.json().catch(() => null);
+  if (!requestBody || typeof requestBody !== "object" || Array.isArray(requestBody)) {
+    return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
+  }
+  if ((requestBody as Record<string, unknown>).is_offline_sync === true) {
+    return c.json({ success: false, code: "ONLINE_ONLY", message: "Transaksi offline tidak didukung. Hubungkan perangkat ke internet lalu buat transaksi kembali." }, 400);
+  }
+  const body = requestBody as Record<string, unknown>;
+  const bodyKey = typeof body.offline_sync_id === "string" ? body.offline_sync_id.trim() : "";
+  const headerKey = c.req.header("Idempotency-Key")?.trim() ?? "";
+  const offlineSyncId = bodyKey || headerKey;
+  if (!offlineSyncId) {
+    return c.json({ success: false, code: "IDEMPOTENCY_KEY_REQUIRED", message: "Kunci idempotensi wajib dikirim melalui offline_sync_id atau header Idempotency-Key." }, 400);
+  }
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(offlineSyncId)) {
+    return c.json({ success: false, code: "IDEMPOTENCY_KEY_INVALID", message: "Format kunci idempotensi tidak valid (8–64 karakter: huruf, angka, garis bawah, atau tanda hubung)." }, 400);
+  }
+  const parsed = checkoutSchema.safeParse({ ...body, offline_sync_id: offlineSyncId });
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
-  if (parsed.data.is_offline_sync) return c.json({ success: false, code: "ONLINE_ONLY", message: "Transaksi offline tidak didukung. Hubungkan perangkat ke internet lalu buat transaksi kembali." }, 400);
   const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
   const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
   const assignedLocationId = location?.id ?? user.assigned_location_id;
@@ -70,7 +83,7 @@ txRoutes.post("/checkout", async (c) => {
     const { data, error } = await admin.rpc("process_sale_checkout_credit_v1", {
       p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
       p_customer_id: parsed.data.customer_id, p_due_date: parsed.data.due_date ?? null,
-      p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
+      p_offline_sync_id: parsed.data.offline_sync_id, p_items: parsed.data.items,
       p_is_offline_sync: false
     });
     if (error) {
@@ -84,7 +97,7 @@ txRoutes.post("/checkout", async (c) => {
     p_tenant_id: user.tenant_id, p_location_id: locationId, p_user_id: user.id,
     p_customer_name: parsed.data.customer_name ?? null,
     p_customer_phone: parsed.data.customer_phone ?? null, p_payment_method: parsed.data.payment_method,
-    p_offline_sync_id: parsed.data.offline_sync_id ?? null, p_items: parsed.data.items,
+    p_offline_sync_id: parsed.data.offline_sync_id, p_items: parsed.data.items,
     p_is_offline_sync: false, p_cash_received: parsed.data.payment_method === "CASH" ? parsed.data.cash_received ?? null : null
   });
   if (error) {

@@ -71,9 +71,8 @@ test("POS submits credit customer and due date, then resets both fields", () => 
   assert.ok(pos.includes('customer_id: pay === "CREDIT" ? selectedCustomerId : null'));
   assert.ok(pos.includes('due_date: pay === "CREDIT" && dueDate ? dueDate : null'));
   const successStart = pos.indexOf("if (res.ok) {");
-  const successEnd = pos.indexOf("return;", successStart);
-  assert.ok(successStart >= 0 && successEnd > successStart);
-  assert.ok(pos.slice(successStart, successEnd).includes('setSelectedCustomerId(""); setDueDate("");'));
+  const successReset = pos.indexOf('setSelectedCustomerId(""); setDueDate("");', successStart);
+  assert.ok(successStart >= 0 && successReset > successStart);
   const newSaleStart = pos.indexOf("Transaksi Baru");
   assert.ok(newSaleStart >= 0);
   assert.ok(pos.slice(newSaleStart - 250, newSaleStart).includes('setSelectedCustomerId("");setDueDate("");'));
