@@ -162,7 +162,7 @@ function renderCreditInvoicePdf(data:CreditInvoicePdfData,doc:PdfDoc,logo:{dataU
  doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(navy);doc.text(doc.splitTextToSize(data.businessName||"Nama Usaha",112),identityX,y+5);
  const contact=[data.businessPhone,data.businessAddress].filter(Boolean).join(" • ");
  if(contact){doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(muted);doc.text(doc.splitTextToSize(contact,116),identityX,y+11);}
- doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(teal);doc.text("JALURSTOK",R,y+5,{align:"right"});
+ doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(navy);const stokWidth=doc.getTextWidth("Stok");doc.text("Jalur",R-stokWidth,y+5,{align:"right"});doc.setTextColor(teal);doc.text("Stok",R,y+5,{align:"right"});
  doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(muted);doc.text("Stok Terlacak, Usaha Tenang.",R,y+10,{align:"right"});
  y=45;rule(y);doc.setFont("helvetica","bold");doc.setFontSize(17);doc.setTextColor(navy);doc.text("DETAIL PENJUALAN",W/2,y+11,{align:"center"});y+=23;
  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(muted);doc.text("Pihak",M,y);
