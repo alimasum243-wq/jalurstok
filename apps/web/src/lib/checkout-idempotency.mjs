@@ -1,4 +1,4 @@
-export function createCheckoutFingerprint(cart, payment, customerId, locationId, dueDate, customerName, cashReceived) {
+export function createCheckoutFingerprint(cart, payment, customerId, locationId, dueDate, customerName, customerPhone, cashReceived) {
   const items = cart.map(item => ({ product_id: item.id, qty: item.qty }))
     .sort((a, b) => a.product_id.localeCompare(b.product_id));
   return JSON.stringify({
@@ -6,6 +6,7 @@ export function createCheckoutFingerprint(cart, payment, customerId, locationId,
     payment_method: payment,
     customer_id: payment === "CREDIT" ? customerId : null,
     customer_name: payment === "CREDIT" ? null : customerName.trim() || null,
+    customer_phone: payment === "CREDIT" ? null : customerPhone.trim() || null,
     due_date: payment === "CREDIT" ? dueDate || null : null,
     cash_received: payment === "CASH" ? cashReceived : null,
     location_id: locationId

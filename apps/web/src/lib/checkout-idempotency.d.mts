@@ -16,6 +16,7 @@ export function createCheckoutFingerprint<T extends { id: string; qty: number }>
   locationId: string,
   dueDate: string,
   customerName: string,
+  customerPhone: string,
   cashReceived: number
 ): string;
 

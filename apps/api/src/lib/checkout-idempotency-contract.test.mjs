@@ -17,9 +17,9 @@ const pos = read("apps/web/src/components/PosView.tsx");
 
 test("CREDIT due-date changes rotate keys and identical fingerprints reuse the stored key", () => {
   const cart = [{ id: "product-1", qty: 2 }];
-  const base = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Buyer", 0);
-  const unchanged = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Other text", 0);
-  const changedDueDate = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-11", "Buyer", 0);
+  const base = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Buyer", "081234567890", 0);
+  const unchanged = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Other text", "089999999999", 0);
+  const changedDueDate = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-11", "Buyer", "081234567890", 0);
   assert.equal(base, unchanged);
   const stored = { key: "stable-key-0001", fingerprint: base };
   let generated = 0;
@@ -46,7 +46,7 @@ test("checkout synchronously applies a pending quantity draft of 48 through upda
   assert.deepEqual(applied, [{ id: "product-1", qty: 48 }]);
   assert.equal(result.invalid, false);
   assert.equal(result.cart[0].qty, 48);
-  const fingerprint = createCheckoutFingerprint(result.cart, "CASH", "", "location-1", "", "", 60000);
+  const fingerprint = createCheckoutFingerprint(result.cart, "CASH", "", "location-1", "", "", "", 60000);
   assert.match(fingerprint, /"qty":48/);
 });
 
@@ -58,6 +58,16 @@ test("checkout quantity drafts reject invalid and over-stock values without invo
   assert.equal(invalid.invalid, true);
   assert.equal(overStock.invalid, true);
   assert.equal(calls, 0);
+});
+
+
+test("persisted non-CREDIT customer name and phone participate in the checkout fingerprint", () => {
+  const cart = [{ id: "product-1", qty: 1 }];
+  const base = createCheckoutFingerprint(cart, "CASH", "", "location-1", "", "Buyer A", "081234567890", 50000);
+  const changedName = createCheckoutFingerprint(cart, "CASH", "", "location-1", "", "Buyer B", "081234567890", 50000);
+  const changedPhone = createCheckoutFingerprint(cart, "CASH", "", "location-1", "", "Buyer A", "089999999999", 50000);
+  assert.notEqual(base, changedName);
+  assert.notEqual(base, changedPhone);
 });
 
 test("checkout requires a valid idempotency key from body or Idempotency-Key header", () => {
@@ -98,11 +108,11 @@ test("POS preserves keys for identical fingerprints and rotates keys when transa
 test("checkout fingerprint is canonical and contains persisted transaction fields", () => {
   const first = createCheckoutFingerprint(
     [{ id: "product-b", qty: 2 }, { id: "product-a", qty: 1 }],
-    "CREDIT", "customer-1", "location-1", "2027-01-10", "Ignored for CREDIT", 0
+    "CREDIT", "customer-1", "location-1", "2027-01-10", "Ignored for CREDIT", "Ignored phone", 0
   );
   const reordered = createCheckoutFingerprint(
     [{ id: "product-a", qty: 1 }, { id: "product-b", qty: 2 }],
-    "CREDIT", "customer-1", "location-1", "2027-01-10", "Different ignored name", 0
+    "CREDIT", "customer-1", "location-1", "2027-01-10", "Different ignored name", "Different ignored phone", 0
   );
   assert.equal(first, reordered);
   assert.deepEqual(JSON.parse(first), {
@@ -110,6 +120,7 @@ test("checkout fingerprint is canonical and contains persisted transaction field
     payment_method: "CREDIT",
     customer_id: "customer-1",
     customer_name: null,
+    customer_phone: null,
     due_date: "2027-01-10",
     cash_received: null,
     location_id: "location-1"
@@ -160,9 +171,9 @@ test("checkout applies synchronous quantity drafts before deriving its fingerpri
 
 test("changing the CREDIT due date rotates the checkout fingerprint while an unchanged fingerprint reuses its key", () => {
   const cart = [{ id: "product-1", qty: 2 }];
-  const first = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "", 0);
-  const same = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "", 0);
-  const changed = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-11", "", 0);
+  const first = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "", "", 0);
+  const same = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "", "", 0);
+  const changed = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-11", "", "", 0);
   const stored = { key: "credit-key-0001", fingerprint: first };
   assert.equal(resolveCheckoutKeyRecord(stored, stored.key, same, () => "unused-key"), stored);
   assert.deepEqual(resolveCheckoutKeyRecord(stored, stored.key, changed, () => "new-credit-key"), {
