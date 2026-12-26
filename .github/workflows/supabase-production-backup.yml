@@ -1,0 +1,113 @@
+name: Supabase Production Backup
+
+on:
+  schedule:
+    # Every Monday at 02:00 UTC (09:00 WIB).
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      confirm_production_backup:
+        description: "Confirm that this run will read the PRODUCTION database."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-production-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Encrypted Production database dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Guard manual runs and require main branch
+        env:
+          EVENT_NAME: \${{ github.event_name }}
+          REF_NAME: \${{ github.ref }}
+          CONFIRM_PRODUCTION: \${{ inputs.confirm_production_backup }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_NAME" != "refs/heads/main" ]; then
+            echo "::error::This workflow is restricted to the main branch."
+            exit 1
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$CONFIRM_PRODUCTION" != "true" ]; then
+            echo "::error::Manual Production backup requires explicit confirmation."
+            exit 1
+          fi
+
+      - name: Install GnuPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends gnupg
+          gpg --version | head -n 1
+          docker --version
+
+      - name: Create encrypted PostgreSQL custom-format dump
+        id: backup
+        env:
+          SUPABASE_PRODUCTION_DB_URL: \${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: \${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          if [ -z "$SUPABASE_PRODUCTION_DB_URL" ]; then
+            echo "::error::Missing GitHub Secret SUPABASE_PRODUCTION_DB_URL."
+            exit 1
+          fi
+          if [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
+            echo "::error::Missing GitHub Secret BACKUP_ENCRYPTION_PASSPHRASE."
+            exit 1
+          fi
+
+          timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          backup_file="$RUNNER_TEMP/jalurstok-production-$timestamp.dump.gpg"
+
+          # pg_dump writes only to stdout; GnuPG encrypts the stream before
+          # it reaches disk. No plaintext dump file is created.
+          docker run --rm \
+            --env SUPABASE_PRODUCTION_DB_URL \
+            -e PGSSLMODE=require \
+            -e PGCONNECT_TIMEOUT=30 \
+            -e PGAPPNAME=jalurstok-github-actions-backup \
+            postgres:17-bookworm \
+            sh -euc 'pg_dump --format=custom --no-owner --no-acl --no-password --dbname="$SUPABASE_PRODUCTION_DB_URL"' \
+            | gpg --batch --yes --no-tty --pinentry-mode loopback \
+                --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+                --output "$backup_file" \
+                3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
+
+          test -s "$backup_file"
+
+          # Verify decryption and PostgreSQL archive readability without
+          # writing decrypted bytes to disk.
+          gpg --batch --no-tty --pinentry-mode loopback \
+            --passphrase-fd 3 --decrypt "$backup_file" \
+            3<<<"$BACKUP_ENCRYPTION_PASSPHRASE" \
+            | docker run --rm -i postgres:17-bookworm pg_restore --list >/dev/null
+
+          echo "file=$backup_file" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=jalurstok-production-db-$timestamp" >> "$GITHUB_OUTPUT"
+          echo "Encrypted backup created and archive integrity verified."
+          ls -lh "$backup_file"
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: \${{ steps.backup.outputs.artifact_name }}
+          path: \${{ steps.backup.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Remove encrypted temporary file
+        if: always()
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'jalurstok-production-*.dump.gpg' -delete
