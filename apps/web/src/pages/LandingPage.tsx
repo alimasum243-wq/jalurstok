@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Barcode, Check, FileText, Package, RefreshCw, ShoppingCart, Truck, Zap } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import InstallAppGuide from "../components/InstallAppGuide";
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -125,6 +126,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   Masuk ke Akun
                 </button>
               </div>
+              <InstallAppGuide />
               <p className="mt-3 text-xs font-medium text-slate-500">Trial otomatis menggunakan paket Bisnis &amp; Sales Kanvas.</p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Gratis 14 hari penuh</span>
