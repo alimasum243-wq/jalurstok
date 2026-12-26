@@ -4,6 +4,7 @@ import { Button, Field, Input, Modal, Select, Textarea, useToast } from "./ui";
 import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 import ProductQuickSearch from "./ProductQuickSearch";
+import { downloadPurchasePdf, generatePurchaseOrderPdf, generateGoodsReceiptPdf, sharePurchaseOrderPdf } from "../lib/purchase-pdf";
 
 type Product = { id:string; name:string; sku:string; base_unit:string; purchase_unit?:string|null; conversion_rate?:number; is_active?:boolean };
 type Location = { id:string; name:string; is_locked:boolean };
@@ -13,7 +14,7 @@ type Purchase = { id:string; supplier_invoice:string|null; total_cost:number; sh
 type Api<T> = { data?:T; message?:string };
 const money=(value:number)=>"Rp"+value.toLocaleString("id-ID",{maximumFractionDigits:2});
 
-export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,planId="STARTER"}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null;prefillItems?:Array<{product_id:string;qty:number}>|null;planId?:string}){
+export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,planId="STARTER",isTrial=false,businessName="",businessLogoUrl=null}:{open:boolean;onClose:()=>void;onSaved:()=>void;prefill?:{product_id:string;qty:number}|null;prefillItems?:Array<{product_id:string;qty:number}>|null;planId?:string;isTrial?:boolean;businessName?:string;businessLogoUrl?:string|null}){
  const {toast}=useToast();
  const [locations,setLocations]=useState<Location[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
@@ -39,6 +40,8 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
  const [receivingPurchaseId,setReceivingPurchaseId]=useState<string|null>(null);
  const [receiveAmounts,setReceiveAmounts]=useState<Record<string,string>>({});
  const [receiveShippingCost,setReceiveShippingCost]=useState("");
+ const [pdfBusyId,setPdfBusyId]=useState<string|null>(null);
+ async function exportPurchasePdf(row:Purchase,kind:"po"|"grn"|"share"){setPdfBusyId(row.id);try{const data={purchase:row,businessName,businessLogoUrl,isTrial};if(kind==="grn"){const file=await generateGoodsReceiptPdf(data);downloadPurchasePdf(file);}else if(kind==="share"){await sharePurchaseOrderPdf(data);}else{const file=await generatePurchaseOrderPdf(data);downloadPurchasePdf(file);}}catch(e){toast({title:"PDF gagal dibuat",message:e instanceof Error?e.message:"Terjadi kesalahan saat membuat PDF.",variant:"error"});}finally{setPdfBusyId(null);}}
  const purchaseKey=useRef(crypto.randomUUID());
  const receiveKeys=useRef(new Map<string,string>());
 
@@ -148,13 +151,19 @@ export default function PurchaseView({open,onClose,onSaved,prefill,prefillItems,
    </form>
    <section className="border-t border-slate-200 pt-4">
     <h3 className="mb-3 font-bold text-slate-900">Riwayat pembelian terakhir</h3>
-    {history.length===0?<p className="text-sm text-slate-500">Belum ada pembelian.</p>:<div className="max-h-64 space-y-2 overflow-y-auto">{history.map(row=><article key={row.id} className="rounded-xl border border-slate-200 p-3">
+    {history.length===0?<p className="text-sm text-slate-500">Belum ada pembelian.</p>:<div className="space-y-2">{history.map(row=><article key={row.id} className="rounded-xl border border-slate-200 p-3">
      <div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-sm">{row.supplier?.name??"Tanpa pemasok"}</b><p className="text-xs text-slate-500">{row.location?.name??"Lokasi"} · {new Date(row.created_at).toLocaleString("id-ID")}</p>{row.supplier_invoice&&<p className="text-xs text-slate-500">Faktur: {row.supplier_invoice}</p>}{Number(row.shipping_cost??0)>0&&<p className="text-xs text-slate-500">Ongkos kirim: <span className="tabular-nums">{money(Number(row.shipping_cost))}</span>{row.shipping_cost_locked_at?" · terkunci":""}</p>}</div><b className="text-sm tabular-nums">{money(Number(row.total_cost))}</b></div>
      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span className={"rounded-full px-2 py-1 font-semibold "+(row.status==="RECEIVED"?"bg-emerald-100 text-emerald-800":row.status==="PARTIAL"?"bg-amber-100 text-amber-800":row.status==="CANCELLED"?"bg-slate-100 text-slate-600":"bg-blue-100 text-blue-800")}>{row.status==="ORDERED"?"Dipesan":row.status==="PARTIAL"?"Diterima Sebagian":row.status==="RECEIVED"?"Selesai":row.status==="CANCELLED"?"Dibatalkan":"Draft"}</span>{row.expected_date&&<span className="text-slate-500">Perkiraan tiba {row.expected_date}</span>}</div>
-     <ul className="mt-2 space-y-2 text-xs text-slate-600">{row.items.map((it,i)=><li key={it.id??i}><div>{it.product?.name??"Produk"} · {it.qty_received_base}/{it.qty_base} unit dasar diterima · {it.unit_cost_base==null?"harga tidak dicatat":money(Number(it.unit_cost_base))+"/unit"}</div>{receivingPurchaseId===row.id&&row.status!=="RECEIVED"&&row.status!=="CANCELLED"&&<label className="mt-1 flex items-center gap-2">Terima sekarang <Input type="number" min="0" max={it.qty_base-it.qty_received_base} value={receiveAmounts[it.id]??String(it.qty_base-it.qty_received_base)} onChange={e=>setReceiveAmounts(current=>({...current,[it.id]:e.target.value}))}/></label>}</li>)}</ul>
-     {receivingPurchaseId===row.id&&shippingEnabled&&!row.shipping_cost_locked_at&&<label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">Ongkos kirim aktual (Rp)<Input type="number" min="0" step="0.01" inputMode="decimal" value={receiveShippingCost} onChange={e=>setReceiveShippingCost(e.target.value)}/></label>}
-     {(row.status==="ORDERED"||row.status==="PARTIAL")&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" onClick={()=>{if(receivingPurchaseId===row.id){void receivePurchase(row);}else{setReceivingPurchaseId(row.id);setReceiveAmounts(Object.fromEntries(row.items.map(it=>[it.id,String(it.qty_base-it.qty_received_base)])));setReceiveShippingCost(String(row.shipping_cost??0));}}}>{receivingPurchaseId===row.id?"Konfirmasi Penerimaan":"Terima Barang"}</Button></div>}
-     {(row.status==="DRAFT"||row.status==="ORDERED")&&row.items.every(it=>it.qty_received_base===0)&&<Button type="button" variant="danger" onClick={()=>void cancelPurchase(row.id)}>Batalkan</Button>}
+     <ul className="mt-2 space-y-2 text-xs text-slate-600">{row.items.map((it,i)=><li key={it.id??i}><div>{it.product?.name??"Produk"} · {it.qty_received_base}/{it.qty_base} unit dasar diterima · {it.unit_cost_base==null?"harga tidak dicatat":money(Number(it.unit_cost_base))+"/unit"}</div>{receivingPurchaseId===row.id&&row.status!=="RECEIVED"&&row.status!=="CANCELLED"&&<label className="mt-2 flex flex-wrap items-center gap-2 whitespace-nowrap">Terima sekarang <Input className="w-24 shrink-0" type="number" min="0" max={it.qty_base-it.qty_received_base} value={receiveAmounts[it.id]??String(it.qty_base-it.qty_received_base)} onChange={e=>setReceiveAmounts(current=>({...current,[it.id]:e.target.value}))}/></label>}</li>)}</ul>
+     {receivingPurchaseId===row.id&&shippingEnabled&&!row.shipping_cost_locked_at&&<label className="mt-2 flex flex-wrap items-center gap-2 whitespace-nowrap text-xs text-slate-600">Ongkos kirim aktual (Rp)<Input type="number" min="0" step="0.01" inputMode="decimal" value={receiveShippingCost} onChange={e=>setReceiveShippingCost(e.target.value)}/></label>}
+     <div className="mt-3 flex flex-wrap gap-2">
+      <Button type="button" variant="secondary" disabled={pdfBusyId===row.id} onClick={()=>void exportPurchasePdf(row,"po")}>{pdfBusyId===row.id?"Menyiapkan...":"Unduh PO PDF"}</Button>
+      <Button type="button" variant="secondary" disabled={pdfBusyId===row.id} onClick={()=>void exportPurchasePdf(row,"share")}>Bagikan PO WA</Button>
+      {(row.status==="PARTIAL"||row.status==="RECEIVED")&&<Button type="button" variant="secondary" disabled={pdfBusyId===row.id} onClick={()=>void exportPurchasePdf(row,"grn")}>Bukti Terima PDF</Button>}
+      {(row.status==="ORDERED"||row.status==="PARTIAL")&&<Button type="button" onClick={()=>{if(receivingPurchaseId===row.id){void receivePurchase(row);}else{setReceivingPurchaseId(row.id);setReceiveAmounts(Object.fromEntries(row.items.map(it=>[it.id,String(it.qty_base-it.qty_received_base)])));setReceiveShippingCost(String(row.shipping_cost??0));}}}>{receivingPurchaseId===row.id?"Konfirmasi Penerimaan":"Terima Barang"}</Button>}
+      {receivingPurchaseId===row.id&&<Button type="button" variant="secondary" onClick={()=>{setReceivingPurchaseId(null);setReceiveAmounts({});setReceiveShippingCost("");}}>Batal Terima</Button>}
+      {receivingPurchaseId!==row.id&&(row.status==="DRAFT"||row.status==="ORDERED")&&row.items.every(it=>it.qty_received_base===0)&&<Button type="button" variant="danger" onClick={()=>void cancelPurchase(row.id)}>Batalkan</Button>}
+     </div>
     </article>)}</div>}
    </section>
   </div>
