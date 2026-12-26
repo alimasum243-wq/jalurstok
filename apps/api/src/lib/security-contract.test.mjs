@@ -100,11 +100,11 @@ test("password minimum remains six characters across API and browser auth flows"
   ];
   for (const path of paths) {
     const source = await read(path);
-    assert.doesNotMatch(source, /(?:min\\(10\\)|minLength=\\{10\\}|length\\s*<\\s*10|minimal 10 karakter)/i, path + " must not enforce a ten-character minimum");
+    assert.doesNotMatch(source, /(?:min\(10\)|minLength=\{10\}|length\s*<\s*10|minimal 10 karakter)/i, path + " must not enforce a ten-character minimum");
   }
-  assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
-  assert.match(await read("apps/api/src/routes/users.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
-  assert.match(await read("apps/web/src/App.tsx"), /newPassword\\.length\\s*<\\s*6/);
+  assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
+  assert.match(await read("apps/api/src/routes/users.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
+  assert.match(await read("apps/web/src/App.tsx"), /newPassword\.length\s*<\s*6/);
   assert.ok((await read("apps/web/src/pages/AuthPage.tsx")).includes("minLength={6}"));
 });
 
