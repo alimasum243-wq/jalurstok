@@ -97,11 +97,10 @@ test("POS persists a per-tenant, user, and location key and sends it on checkout
   assert.match(pos, /offline_sync_id:\s*submitKey/);
 });
 
-test("POS preserves keys for identical fingerprints and rotates keys when transaction contents change", () => {
-  assert.match(pos, /if \(cart\.length === 1\)[\s\S]*sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*setCheckoutKey\(""/);
-  assert.ok(pos.includes("stored?.key === checkoutKey && stored.fingerprint === fingerprint"));
-  assert.ok(pos.includes("const next = { key: crypto.randomUUID(), fingerprint }"));
-  assert.match(pos, /storedBeforeSubmit\?\.fingerprint !== submitFingerprint/);
+test("POS delegates checkout key reuse and rotation to the tested resolver", () => {
+  assert.match(pos, /resolveCheckoutKeyRecord\\(stored, checkoutKey, fingerprint/);
+  assert.match(pos, /resolveCheckoutKeyRecord\\(storedBeforeSubmit, checkoutKey, submitFingerprint/);
+  assert.match(pos, /if \\(cart\\.length === 1\\)[\\s\\S]*sessionStorage\\.removeItem\\(checkoutStorageKey\\)[\\s\\S]*setCheckoutKey\\(\"\"\\)/);
 });
 
 
