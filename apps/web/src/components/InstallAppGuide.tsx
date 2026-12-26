@@ -74,7 +74,7 @@ export default function InstallAppGuide() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-semibold text-[#0D9488] underline decoration-[#0D9488]/50 underline-offset-4 transition hover:text-[#0f766e]"
+        className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-semibold text-[#0D9488] underline decoration-[#0D9488]/50 underline-offset-4 transition hover:text-[#0f766e]"
       >
         <Download size={14} />
         Pasang di layar utama HP
