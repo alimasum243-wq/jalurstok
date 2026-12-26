@@ -27,9 +27,9 @@ jobs:
     steps:
       - name: Guard manual runs and require main branch
         env:
-          EVENT_NAME: \${{ github.event_name }}
-          REF_NAME: \${{ github.ref }}
-          CONFIRM_PRODUCTION: \${{ inputs.confirm_production_backup }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production_backup }}
         run: |
           set -euo pipefail
           if [ "$REF_NAME" != "refs/heads/main" ]; then
@@ -51,8 +51,8 @@ jobs:
       - name: Create encrypted PostgreSQL custom-format dump
         id: backup
         env:
-          SUPABASE_PRODUCTION_DB_URL: \${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
-          BACKUP_ENCRYPTION_PASSPHRASE: \${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          SUPABASE_PRODUCTION_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
           umask 077
@@ -100,8 +100,8 @@ jobs:
       - name: Upload encrypted backup artifact
         uses: actions/upload-artifact@v4
         with:
-          name: \${{ steps.backup.outputs.artifact_name }}
-          path: \${{ steps.backup.outputs.file }}
+          name: ${{ steps.backup.outputs.artifact_name }}
+          path: ${{ steps.backup.outputs.file }}
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
