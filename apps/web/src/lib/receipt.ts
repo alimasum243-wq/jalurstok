@@ -143,7 +143,7 @@ export interface CreditInvoicePdfData {
   invoice:string; createdAt:string; customerName:string; dueDate?:string|null;
   items:Array<{name:string;qty:number;price:number;unit?:string|null}>;
   total:number; paidAmount:number;
-  paymentAccounts?:PaymentAccount[];
+  paymentAccounts?:Array<Omit<PaymentAccount, "id"> & { id?: string }>;
   paymentNote?:string|null; verificationToken?:string|null;
 }
 function creditDate(value:string|null|undefined):string {
