@@ -1,7 +1,7 @@
-export const VERIFIED_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" role="img" aria-label="Verified by JalurStok">
+export const VERIFIED_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" role="img" aria-label="Powered by JalurStok">
   <rect x="4" y="4" width="352" height="112" rx="16" fill="#FFFFFF" stroke="#102B5C" stroke-width="4"/>
   <rect x="10" y="10" width="340" height="100" rx="12" fill="none" stroke="#0D9488" stroke-width="1.5"/>
-  <text x="180" y="26" text-anchor="middle" fill="#0D9488" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8">VERIFIED BY</text>
+  <text x="180" y="26" text-anchor="middle" fill="#0D9488" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8">POWERED BY</text>
   <svg x="20" y="24" width="320" height="72" viewBox="0 0 650 190" preserveAspectRatio="xMidYMid meet">
     <g transform="translate(-41.6 -71.1) scale(1.4)">
     <path d="M58.125 155.9765625C73.994140625 155.9765625 83.3203125 147.626953125 83.3203125 132.63671875V82.24609375H66.328125V132.9296875C66.328125 139.228515625 63.251953125 142.353515625 58.125 142.353515625C52.94921875 142.353515625 49.873046875 139.228515625 49.873046875 133.02734375V128.33984375H32.63671875V132.734375C32.63671875 147.626953125 42.060546875 155.9765625 58.125 155.9765625Z" fill="#102B5C"/>
@@ -18,10 +18,10 @@ export const VERIFIED_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewB
   <text x="180" y="104" text-anchor="middle" fill="#64748B" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="600">jalurstok.my.id</text>
 </svg>`;
 
-export const VERIFIED_BADGE_THERMAL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" role="img" aria-label="Verified by JalurStok">
-  <rect x="4" y="4" width="352" height="112" rx="16" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
-  <text x="180" y="26" text-anchor="middle" fill="#000000" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8">VERIFIED BY</text>
-  <svg x="20" y="24" width="320" height="72" viewBox="0 0 650 190" preserveAspectRatio="xMidYMid meet">
+export const VERIFIED_BADGE_THERMAL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" role="img" aria-label="Powered by JalurStok">
+  <path d="M8 7H352" fill="none" stroke="#000000" stroke-width="1"/>
+  <text x="180" y="24" text-anchor="middle" fill="#000000" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="700" letter-spacing="1.8">POWERED BY</text>
+  <svg x="20" y="29" width="320" height="62" viewBox="0 0 650 190" preserveAspectRatio="xMidYMid meet">
     <g transform="translate(-41.6 -71.1) scale(1.4)">
     <path d="M58.125 155.9765625C73.994140625 155.9765625 83.3203125 147.626953125 83.3203125 132.63671875V82.24609375H66.328125V132.9296875C66.328125 139.228515625 63.251953125 142.353515625 58.125 142.353515625C52.94921875 142.353515625 49.873046875 139.228515625 49.873046875 133.02734375V128.33984375H32.63671875V132.734375C32.63671875 147.626953125 42.060546875 155.9765625 58.125 155.9765625Z" fill="#000000"/>
     <path d="M108.0828125 155.9765625C115.651171875 155.9765625 120.924609375 152.94921875 123.903125 147.333984375H124.342578125V155.0H140.358203125V117.939453125C140.358203125 106.220703125 129.66484375 99.7265625 116.090625 99.7265625C102.41875 99.7265625 93.825 106.123046875 91.6765625 115.44921875L107.10625 117.451171875C108.033984375 114.033203125 111.2078125 111.8359375 115.944140625 111.8359375C120.5828125 111.8359375 123.366015625 113.984375 123.366015625 117.744140625V117.939453125C123.366015625 121.30859375 119.655078125 121.9921875 110.4265625 122.7734375C99.39140625 123.701171875 90.1140625 127.75390625 90.1140625 139.86328125C90.1140625 150.654296875 97.584765625 155.9765625 108.0828125 155.9765625ZM113.25859375 144.697265625C109.15703125 144.697265625 106.22734375 142.744140625 106.22734375 139.08203125C106.22734375 135.46875 109.059375 133.3203125 114.088671875 132.587890625C117.2625 132.099609375 121.559375 131.3671875 123.5125 130.341796875V135.56640625C123.5125 140.9375 118.971484375 144.697265625 113.25859375 144.697265625Z" fill="#000000"/>

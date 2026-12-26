@@ -600,7 +600,7 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
   assert.doesNotMatch(receipt, /jsbarcode/);
   assert.match(receipt, /format:\s*\[80,\s*height\]/);
   assert.match(receipt, /format:\s*\[80,\s*1000\]/);
-  assert.match(await read("apps/web/src/lib/verified-badge.ts"), /Verified by JalurStok/);
+  assert.match(await read("apps/web/src/lib/verified-badge.ts"), /Powered by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.doesNotMatch(receipt, /cek-nota|diterbitkan secara resmi|Nota resmi dari/);
   assert.match(receipt, /Terima kasih atas kepercayaan Anda\./);

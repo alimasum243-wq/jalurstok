@@ -552,6 +552,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
   <ProductTraceabilityModal traceProduct={traceProduct} onClose={()=>setTraceProduct(null)} locs={locs} traceLedgers={traceLedgers} traceLocation={traceLocation} setTraceLocation={setTraceLocation} traceFrom={traceFrom} setTraceFrom={setTraceFrom} traceTo={traceTo} setTraceTo={setTraceTo} traceLoading={traceLoading} traceError={traceError}/>
   <CostCorrectionModal key={costProduct?.id??"none"} product={costProduct} role={role} onClose={()=>setCostProduct(null)} onSuccess={notifySuccess}/>
   <PurchaseView
+    isTrial={subscriptionStatus==="TRIALING"}
+    businessName={businessName}
+    businessLogoUrl={businessLogoUrl}
     planId={subscriptionPlan}
     open={purchaseOpen}
     onClose={()=>setPurchaseOpen(false)}

@@ -39,8 +39,8 @@ const fallbackPlans = [
   {
     id: "STARTER" as const,
     name: "Starter Toko",
-    price: "Rp99.000",
-    period: "/ bulan",
+    priceMonthly: 99000,
+    priceYearly: 990000,
     description: "Kelola sendiri",
     points: ["Pemilik + 1 akun Kasir (role lain terkunci)", "1 gudang, 1 toko", "S.d. 500 produk"],
     featured: false,
@@ -48,8 +48,8 @@ const fallbackPlans = [
   {
     id: "SALES_PRO" as const,
     name: "Bisnis & Sales Kanvas",
-    price: "Rp229.000",
-    period: "/ bulan",
+    priceMonthly: 229000,
+    priceYearly: 2290000,
     description: "Mulai punya tim. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri.",
     points: ["Hingga 8 staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. 2.500 produk"],
     featured: true,
@@ -57,8 +57,8 @@ const fallbackPlans = [
   {
     id: "WHOLESALE" as const,
     name: "Grosir Multi-Gudang",
-    price: "Rp449.000",
-    period: "/ bulan",
+    priceMonthly: 449000,
+    priceYearly: 4490000,
     description: "Grosir multi-gudang",
     points: ["Hingga 25 staf", "3 gudang, 10 toko/Sales", "S.d. 10.000 produk"],
     featured: false,
@@ -67,10 +67,12 @@ const fallbackPlans = [
 
 type PublicPlan = { id: "STARTER" | "SALES_PRO" | "WHOLESALE"; name: string; price_monthly: number; price_yearly: number; max_warehouses: number; max_sales_or_stores: number; max_staff?: number; max_products?: number; allow_stock_transfer: boolean };
 type LandingPlan = (typeof fallbackPlans)[number];
+const formatRupiah = (value: number) => "Rp" + Math.round(value).toLocaleString("id-ID");
 type PublicPlansResponse = { success: boolean; data: PublicPlan[]; message?: string };
 
 export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
   const [plans, setPlans] = useState<LandingPlan[]>(fallbackPlans);
+  const [billingPeriod, setBillingPeriod] = useState<"yearly" | "monthly">("yearly");
   useEffect(() => {
     let active = true;
     void apiFetch<PublicPlansResponse>("/api/public/plans").then(result => {
@@ -85,7 +87,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           SALES_PRO: { description: "Mulai punya tim", points: ["Hingga " + staff + " staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. " + products.toLocaleString("id-ID") + " produk"] },
           WHOLESALE: { description: "Grosir multi-gudang", points: ["Hingga " + staff + " staf", "3 gudang, 10 toko/Sales", "S.d. " + products.toLocaleString("id-ID") + " produk"] }
         };
-        return [{ ...fallback, name: plan.name, price: "Rp" + Number(plan.price_monthly).toLocaleString("id-ID"),
+        return [{ ...fallback, name: plan.name, priceMonthly: Number(plan.price_monthly), priceYearly: Number(plan.price_yearly ?? fallback.priceYearly),
           description: details[plan.id].description, points: details[plan.id].points }];
       });
       if (active && dynamic.length) setPlans(dynamic);
@@ -172,12 +174,30 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Mulai dari kebutuhan usaha Anda.</h2>
               <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Coba semua kebutuhan utama selama 14 hari penuh sebelum memilih paket.</p>
             </div>
-            <div className="mt-10 grid items-stretch gap-5 lg:grid-cols-3">
+            <div className="mx-auto mt-6 max-w-3xl text-center">
+              <p className="text-sm font-semibold leading-6 text-[#102b5c]">Harga Pelopor untuk pengguna awal · flat per usaha, bukan per cabang.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Selama Trial, dokumen menampilkan watermark POWERED BY JalurStok. Watermark otomatis hilang setelah berlangganan paket berbayar.</p>
+              <div className="mt-5 inline-flex w-full max-w-xs rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="group" aria-label="Periode tagihan">
+                <button type="button" aria-pressed={billingPeriod === "yearly"} onClick={() => setBillingPeriod("yearly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "yearly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Tahunan</button>
+                <button type="button" aria-pressed={billingPeriod === "monthly"} onClick={() => setBillingPeriod("monthly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "monthly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Bulanan</button>
+              </div>
+            </div>
+            <div className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
                 {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
-                <p className="mt-5"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{plan.price}</span><span className="text-xs text-slate-500"> {plan.period}</span></p>
+                <div className="mt-5 min-h-[94px]">
+                  {billingPeriod === "yearly" ? <>
+                    <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(Math.round(plan.priceYearly / 12))}</span><span className="text-xs text-slate-500">/ bln</span></p>
+                    <p className="mt-1 text-xs text-slate-500">Ditagih {formatRupiah(plan.priceYearly)}/tahun</p>
+                    {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">Hemat {Math.max(1, Math.round((plan.priceMonthly * 12 - plan.priceYearly) / plan.priceMonthly))} bulan</span>}
+                  </> : <>
+                    <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(plan.priceMonthly)}</span><span className="text-xs text-slate-500">/ bulan</span></p>
+                    <p className="mt-1 text-xs text-slate-500">Tagihan bulanan</p>
+                  </>}
+                </div>
+                {billingPeriod === "yearly" && (plan.id === "SALES_PRO" || plan.id === "WHOLESALE") && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold leading-5 text-emerald-800">Gratis bantu impor Excel produk &amp; panduan setup printer</p>}
                 <ul className="mt-6 flex-1 space-y-3 border-t border-slate-100 pt-5">{plan.points.map(point=><li key={point} className="flex items-start gap-2 text-sm text-slate-600"><Check size={17} className="mt-0.5 shrink-0 text-[#0D9488]"/>{point}</li>)}</ul>
                 <button type="button" onClick={() => onRegister(plan.id)} className={`mt-7 min-h-11 w-full rounded-xl px-4 py-3 text-sm font-bold transition ${plan.featured?"bg-[#102b5c] text-white hover:bg-[#1a3f7a]":"border border-slate-300 text-[#102b5c] hover:bg-slate-50"}`}>Mulai Trial 14 Hari</button>
               </article>)}

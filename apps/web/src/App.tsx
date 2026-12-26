@@ -62,7 +62,7 @@ function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   } catch { /* URL fallback. */ }
   return null;
 }
-function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-slate-50 p-4"><section className="js-flow-surface flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><BrandLoader label={label} size="md" /></section></main>; }
+function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-[#F3F6FA] p-4"><BrandLoader label={label} size="md" /></main>; }
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
@@ -457,7 +457,7 @@ export default function App() {
           <button type="button" onClick={()=>setTab("WH")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WH"?"bg-[#102b5c] text-white":"text-slate-600")}>Kelola Gudang & Produk</button>
           <button type="button" onClick={()=>setTab("WOPS")} className={"min-h-10 rounded-lg px-3 text-sm font-semibold "+(tab==="WOPS"?"bg-[#102b5c] text-white":"text-slate-600")}>Semua Lokasi</button>
         </div>}
-        {tab==="WH"?<WarehouseView role={role} salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"}/>:<WarehouseOperationsView salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialLowStockFilter={warehouseLowStockFilter} onClearLowStockFilter={()=>setWarehouseLowStockFilter(false)} canRunIntegrityAudit={isOwner} canEditShelf={role === "OWNER" || role === "WAREHOUSE_ADMIN"}/>}
+        {tab==="WH"?<WarehouseView role={role} salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialTab={warehouseInitialTab} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} subscriptionPlan={me.subscription?.plan_id??"STARTER"}/>:<WarehouseOperationsView isTrial={me.subscription?.status==="TRIALING"} businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} salesFeaturesEnabled={salesFeaturesEnabled} readOnly={me.access.read_only} initialLowStockFilter={warehouseLowStockFilter} onClearLowStockFilter={()=>setWarehouseLowStockFilter(false)} canRunIntegrityAudit={isOwner} canEditShelf={role === "OWNER" || role === "WAREHOUSE_ADMIN"}/>}
       </div>}
       {tab==="TX"&&<TransactionsView businessName={me.tenant.business_name} businessLogoUrl={me.tenant.logo_url} businessPhone={me.tenant.phone} businessAddress={me.tenant.address} subscriptionStatus={me.subscription?.status??""} role={role} readOnly={me.access.read_only}/>}
       {tab==="AUDIT"&&isOwner&&<AuditLogsView initialActionFilter={auditInitialAction} onClearInitialActionFilter={()=>setAuditInitialAction("")}/>}
