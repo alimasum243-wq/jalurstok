@@ -13,6 +13,7 @@ const dateWib = (value: string) => {
 };
 import { createVerifiedBadgePng, VERIFIED_BADGE_SVG, VERIFIED_BADGE_THERMAL_SVG } from "./verified-badge";
 import { labelPayment } from "./labels";
+import { terbilangRupiah } from "./terbilang.mjs";
 
 async function loadImage(url: string): Promise<HTMLImageElement | null> {
   if (!url) return null;
@@ -134,7 +135,6 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,150));popup.focus();popup.print();
 }
 
-import { terbilangRupiah } from "./terbilang.mjs";
 
 export interface CreditInvoicePdfData {
   businessName:string; businessLogoUrl?:string|null; businessPhone?:string|null; businessAddress?:string|null;
@@ -170,7 +170,7 @@ function renderCreditInvoicePdf(data:CreditInvoicePdfData,doc:PdfDoc,logo:{dataU
  y=Math.max(y+24,my+3);
  const col={no:M+2,name:M+14,qty:M+111,price:M+145,amount:R-3};
  const tableHead=()=>{doc.setFillColor(teal);doc.roundedRect(M,y,C,9,1.2,1.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor("#FFFFFF");doc.text("No",col.no,y+5.8);doc.text("Nama",col.name,y+5.8);doc.text("Qty",col.qty,y+5.8,{align:"right"});doc.text("Harga",col.price,y+5.8,{align:"right"});doc.text("Jumlah",col.amount,y+5.8,{align:"right"});y+=9;};
- tableHead();const items=data.items.length?data.items:[{name:data.invoice,qty:1,price:data.total}];
+ tableHead();const items=data.items.length?data.items:[{name:data.invoice,qty:1,price:data.total,unit:null}];
  items.forEach((item,i)=>{doc.setFont("helvetica","normal");doc.setFontSize(8.5);const nameLines=doc.splitTextToSize(item.name||"Item",88),h=Math.max(9,nameLines.length*4.2+3);if(y+h>BOTTOM){doc.addPage();y=18;tableHead();}doc.setTextColor(muted);doc.text(String(i+1),col.no,y+5.8);doc.setTextColor(ink);doc.text(nameLines,col.name,y+5.8);doc.text(item.qty.toLocaleString("id-ID")+(item.unit?" "+item.unit:""),col.qty,y+5.8,{align:"right"});doc.text(moneyA4(item.price),col.price,y+5.8,{align:"right"});doc.setFont("helvetica","bold");doc.text(moneyA4(item.qty*item.price),col.amount,y+5.8,{align:"right"});y+=h;rule(y);});
  y+=8;const accounts=(data.paymentAccounts??[]).filter(a=>a.active&&a.type==="BANK"),leftX=M,leftW=108,rightX=130,rightW=66;
  if(y+50>BOTTOM){doc.addPage();y=18;}const top=y;
@@ -182,7 +182,7 @@ function renderCreditInvoicePdf(data:CreditInvoicePdfData,doc:PdfDoc,logo:{dataU
  if(data.paymentNote?.trim())bankLines.push("Catatan: "+data.paymentNote.trim());
  for(const value of bankLines){const wrapped=doc.splitTextToSize(value,leftW);if(by+wrapped.length*3.8>BOTTOM){doc.addPage();by=18;doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(teal);doc.text("Bank Detail (lanjutan)",leftX,by);by+=6;doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(ink);}doc.text(wrapped,leftX,by);by+=wrapped.length*3.8+1.2;}
  const total=Math.max(0,Number(data.total)||0),paid=Math.max(0,Number(data.paidAmount)||0),remaining=Math.max(0,total-paid);
- const summary=[["Subtotal",moneyA4(total),false],["Jumlah Total",moneyA4(total),true],["Jumlah Diterima",moneyA4(paid),false]];let sy=top+5;
+ const summary:Array<[string,string,boolean]>=[["Subtotal",moneyA4(total),false],["Jumlah Total",moneyA4(total),true],["Jumlah Diterima",moneyA4(paid),false]];let sy=top+5;
  for(const [label,value,strong] of summary){doc.setFont("helvetica",strong?"bold":"normal");doc.setFontSize(8.5);doc.setTextColor(ink);doc.text(label,rightX,sy);doc.text(value,rightX+rightW,sy,{align:"right"});sy+=8;}
  doc.setDrawColor(teal);doc.setLineWidth(.5);doc.line(rightX,sy-3,rightX+rightW,sy-3);doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(navy);doc.text("Sisa Tagihan",rightX,sy+5);doc.setFontSize(14);doc.setTextColor(teal);doc.text(moneyA4(remaining),rightX+rightW,sy+5,{align:"right"});
  const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(muted);doc.text("Dicatat rapi dengan JalurStok · jalurstok.my.id",M,289);doc.text("Halaman "+p+" / "+pages,R,289,{align:"right"});}

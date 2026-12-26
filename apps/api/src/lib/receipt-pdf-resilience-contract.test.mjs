@@ -37,3 +37,14 @@ test("POS records receipt PDF errors without changing the customer-facing messag
   assert.match(pos, /console\.error\("Receipt PDF failed", err\)/);
   assert.match(pos, /Transaksi tersimpan, tetapi PDF nota gagal disiapkan\. Silakan coba kembali dari Riwayat Penjualan\./);
 });
+
+test("A4 credit invoice is additive and preserves the thermal receipt exports", async () => {
+  const receipt = await read("apps/web/src/lib/receipt.ts");
+  assert.match(receipt, /export async function generateCreditInvoicePdf\(data:CreditInvoicePdfData\)/);
+  assert.match(receipt, /format:"a4"/);
+  assert.match(receipt, /DETAIL PENJUALAN/);
+  assert.match(receipt, /filter\(a=>a\.active&&a\.type==="BANK"\)/);
+  assert.match(receipt, /Math\.max\(0,total-paid\)/);
+  assert.match(receipt, /export async function generateReceiptPdf\(data:ReceiptPdfData\)/);
+  assert.match(receipt, /export async function printReceipt\(data:ReceiptPdfData/);
+});
