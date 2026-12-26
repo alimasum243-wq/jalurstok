@@ -111,13 +111,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   useEffect(() => {
     if (!checkoutKeyReady || !checkoutStorageKey || !checkoutKey || !cart.length || !locationId) return;
-    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId, dueDate, customerName, phone, Number(cashReceived) || 0);
+    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId, dueDate);
     const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
     const next = resolveCheckoutKeyRecord(stored, checkoutKey, fingerprint, () => crypto.randomUUID());
     if (next === stored) return;
     window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(next));
     setCheckoutKey(next.key);
-  }, [cart, pay, selectedCustomerId, locationId, dueDate, customerName, phone, cashReceived, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
+  }, [cart, pay, selectedCustomerId, locationId, dueDate, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -352,7 +352,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     if (pay === "CREDIT" && (!allowCredit || !selectedCustomerId)) { setMessage({ type: "error", text: "Pilih pelanggan untuk transaksi kredit." }); return; }
     if (pay === "CASH" && received < checkoutTotal) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
-    const submitFingerprint = createCheckoutFingerprint(checkoutCart, pay, selectedCustomerId, locationId, dueDate, customerName, phone, received);
+    const submitFingerprint = createCheckoutFingerprint(checkoutCart, pay, selectedCustomerId, locationId, dueDate);
     const storedBeforeSubmit = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
     const submitRecord = resolveCheckoutKeyRecord(storedBeforeSubmit, checkoutKey, submitFingerprint, () => crypto.randomUUID());
     if (submitRecord.key !== checkoutKey || storedBeforeSubmit?.fingerprint !== submitFingerprint) {

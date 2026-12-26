@@ -14,10 +14,7 @@ export function createCheckoutFingerprint<T extends { id: string; qty: number }>
   payment: string,
   customerId: string,
   locationId: string,
-  dueDate: string,
-  customerName: string,
-  customerPhone: string,
-  cashReceived: number
+  dueDate: string
 ): string;
 
 export function resolveCheckoutKeyRecord(
