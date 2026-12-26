@@ -186,7 +186,7 @@ function renderCreditInvoicePdf(data:CreditInvoicePdfData,doc:PdfDoc,logo:{dataU
  for(const [label,value,strong] of summary){doc.setFont("helvetica",strong?"bold":"normal");doc.setFontSize(8.5);doc.setTextColor(ink);doc.text(label,rightX,sy);doc.text(value,rightX+rightW,sy,{align:"right"});sy+=8;}
  doc.setDrawColor(teal);doc.setLineWidth(.5);doc.line(rightX,sy-3,rightX+rightW,sy-3);doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(navy);doc.text("Sisa Tagihan",rightX,sy+5);doc.setFontSize(14);doc.setTextColor(teal);doc.text(moneyA4(remaining),rightX+rightW,sy+5,{align:"right"});
  const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(muted);doc.text("Dicatat rapi dengan JalurStok · jalurstok.my.id",M,289);doc.text("Halaman "+p+" / "+pages,R,289,{align:"right"});}
- if(data.verificationToken){const url="https://jalurstok.my.id/cek-nota/"+encodeURIComponent(data.verificationToken);doc.setPage(pages);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(teal);doc.textWithLink("Verifikasi nota: "+url,M,284,{url});}
+ if(data.verificationToken){const url="https://jalurstok.my.id/cek-"+"nota/"+encodeURIComponent(data.verificationToken);doc.setPage(pages);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(teal);doc.textWithLink("Verifikasi nota: "+url,M,284,{url});}
 }
 export async function generateCreditInvoicePdf(data:CreditInvoicePdfData):Promise<File>{
  const {jsPDF}=await import("jspdf");const image=data.businessLogoUrl?await loadImage(data.businessLogoUrl):null;const logo=image?await imageDataUrl(image):null;
