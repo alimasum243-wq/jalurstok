@@ -108,13 +108,13 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <main>
         <section className="relative isolate overflow-hidden bg-gradient-to-br from-slate-50 via-white to-blue-50">
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-emerald-100/60 blur-3xl" />
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:px-8 lg:py-24">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-10 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:px-8 lg:py-24">
             <div className="max-w-2xl">
               <p className="mb-4 text-xs font-semibold tracking-wide text-[#0D9488]">Satu aplikasi untuk operasional usaha</p>
-              <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-[#102b5c] sm:text-5xl lg:text-6xl">
+              <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-tight text-balance text-[#102b5c] sm:text-5xl lg:text-6xl">
                 Kasir, Gudang, dan Sales Kanvas <span className="text-[#0D9488]">dalam Satu Alur.</span>
               </h1>
-              <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">
+              <p className="mt-6 max-w-xl text-[15px] leading-7 text-slate-600 sm:text-lg sm:leading-8">
                 Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -152,7 +152,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           </div>
         </section>
 
-        <section id="fitur" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <section id="fitur" className="mx-auto max-w-7xl scroll-mt-24 px-6 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Fitur utama</p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Semua yang dibutuhkan toko, tanpa kerumitan.</h2>
@@ -163,7 +163,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           </div>
         </section>
 
-        <section id="paket" className="scroll-mt-24 bg-slate-50 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <section id="paket" className="scroll-mt-24 bg-slate-50 px-6 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Paket berlangganan</p>
