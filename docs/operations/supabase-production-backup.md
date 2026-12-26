@@ -41,7 +41,7 @@ A successful run also decrypts the archive in a pipe and checks its PostgreSQL a
 
 **Never use the Production or Staging database as the restore target.** Use a disposable PostgreSQL 17 database/project with enough disk space. The destination must be empty. For the closest compatibility, use a disposable Supabase project with a compatible PostgreSQL major version and required extensions available.
 
-The database dump does not include Supabase Storage object files. Those objects require a separate Storage backup. PostgreSQL cluster-wide roles and other cluster globals are also not included by pg_dump; this archive is a database-level backup.
+The database dump does not include Supabase Storage object files. Those objects require a separate Storage backup. PostgreSQL cluster-wide roles and other cluster globals are also not included by pg_dump; this archive is a database-level backup. The archive retains database object ownership and ACL metadata. The example restore uses --no-owner and --no-acl so the test can load objects under the target administrator; remove those two restore flags only when the target has matching roles and you explicitly want to test grants/ownership.
 
 ### 1. Prepare the target
 
