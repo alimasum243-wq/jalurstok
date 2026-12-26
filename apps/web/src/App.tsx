@@ -62,7 +62,7 @@ function readSavedTab(allowedTabs?: Tab[]): Tab | null {
   } catch { /* URL fallback. */ }
   return null;
 }
-function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-slate-50 p-4"><section className="js-flow-surface flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><BrandLoader label={label} size="md" /></section></main>; }
+function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-[#F3F6FA] p-4"><BrandLoader label={label} size="md" /></main>; }
 function clearSavedNavigation(): void {
   try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
