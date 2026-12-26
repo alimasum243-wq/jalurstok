@@ -38,16 +38,19 @@ test("POS persists a per-tenant, user, and location key and sends it on checkout
 
 test("POS preserves keys for identical fingerprints and rotates keys when transaction contents change", () => {
   assert.match(pos, /if \(cart\.length === 1\)[\s\S]*sessionStorage\.removeItem\(checkoutStorageKey\)[\s\S]*setCheckoutKey\(""/);
-  assert.match(pos, /stored\?\.key === checkoutKey && stored\.fingerprint === fingerprint/);
-  assert.match(pos, /const next = \{ key: crypto\.randomUUID\(\), fingerprint \}/);
+  assert.ok(pos.includes("stored?.key === checkoutKey && stored.fingerprint === fingerprint"));
+  assert.ok(pos.includes("const next = { key: crypto.randomUUID(), fingerprint }"));
   assert.match(pos, /storedBeforeSubmit\?\.fingerprint !== submitFingerprint/);
 });
 
 
 test("checkout fingerprint is canonical and includes items, payment, customer, and location", () => {
-  assert.match(pos, /function createCheckoutFingerprint\(cart: CartItem\[\], payment: string, customerId: string, locationId: string\)/);
+  assert.ok(pos.includes("function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string, dueDate: string, customerName: string, cashReceived: number)"));
   assert.match(pos, /sort\(\(a, b\) => a\.product_id\.localeCompare\(b\.product_id\)\)/);
-  assert.match(pos, /payment_method: payment, customer_id: payment === "CREDIT" \? customerId : null, location_id: locationId/);
+  assert.ok(pos.includes('customer_id: payment === "CREDIT" ? customerId : null'));
+  assert.ok(pos.includes('customer_name: payment === "CREDIT" ? null : customerName.trim() || null'));
+  assert.ok(pos.includes('due_date: payment === "CREDIT" ? dueDate || null : null'));
+  assert.ok(pos.includes('cash_received: payment === "CASH" ? cashReceived : null'));
 });
 
 test("checkout key is reused for an identical fingerprint and rotated for changed contents", () => {
@@ -80,4 +83,30 @@ test("checkout key restoration does not require a network user lookup and has a 
   assert.match(pos, /const scope = userId \|\| "anonymous-session"/);
   assert.match(pos, /jalurstok:pos:checkout:\$\{tenantId\}:\$\{scope\}:\$\{locationId\}/);
   assert.match(pos, /setCheckoutKeyReady\(true\)/);
+});
+
+
+test("checkout applies every pending quantity draft through updateQty before deriving its fingerprint and payload", () => {
+  const start = pos.indexOf("async function checkout()");
+  const end = pos.indexOf("const receiptPdfData", start);
+  const checkout = pos.slice(start, end);
+  assert.ok(checkout.indexOf("const draftsToApply = qtyDrafts") < checkout.indexOf("updateQty(item, qty)"));
+  assert.ok(checkout.indexOf("updateQty(item, qty)") < checkout.indexOf("createCheckoutFingerprint(checkoutCart"));
+  assert.ok(checkout.indexOf("createCheckoutFingerprint(checkoutCart") < checkout.indexOf("items: checkoutCart.map"));
+  assert.ok(checkout.includes("const checkoutTotal = checkoutCart.reduce("));
+  assert.ok(checkout.includes("const checkoutChange = Math.max(0, received - checkoutTotal)"));
+});
+
+test("changing the CREDIT due date rotates the checkout fingerprint while an unchanged fingerprint reuses its key", () => {
+  assert.ok(pos.includes('due_date: payment === "CREDIT" ? dueDate || null : null'));
+  assert.ok(pos.includes("stored?.key === checkoutKey && stored.fingerprint === fingerprint"));
+  assert.ok(pos.includes("const next = { key: crypto.randomUUID(), fingerprint }"));
+  assert.ok(pos.includes("dueDate, customerName, received"));
+});
+
+
+test("cash received is fingerprinted for CASH because the checkout RPC persists the amount", () => {
+  const migration = read("supabase/migrations/20261225010000_benchmark_foundation_and_payment_ledger.sql");
+  assert.match(migration, /SET cash_received = CASE WHEN p_payment_method = 'CASH' THEN p_cash_received/);
+  assert.ok(pos.includes('cash_received: payment === "CASH" ? cashReceived : null'));
 });

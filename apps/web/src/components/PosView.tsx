@@ -28,10 +28,18 @@ function parseCheckoutKeyRecord(raw: string | null): CheckoutKeyRecord | null {
   return null;
 }
 
-function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string): string {
+function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string, dueDate: string, customerName: string, cashReceived: number): string {
   const items = cart.map(item => ({ product_id: item.id, qty: item.qty }))
     .sort((a, b) => a.product_id.localeCompare(b.product_id));
-  return JSON.stringify({ items, payment_method: payment, customer_id: payment === "CREDIT" ? customerId : null, location_id: locationId });
+  return JSON.stringify({
+    items,
+    payment_method: payment,
+    customer_id: payment === "CREDIT" ? customerId : null,
+    customer_name: payment === "CREDIT" ? null : customerName.trim() || null,
+    due_date: payment === "CREDIT" ? dueDate || null : null,
+    cash_received: payment === "CASH" ? cashReceived : null,
+    location_id: locationId
+  });
 }
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
@@ -115,13 +123,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   useEffect(() => {
     if (!checkoutKeyReady || !checkoutStorageKey || !checkoutKey || !cart.length || !locationId) return;
-    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId, dueDate, customerName, Number(cashReceived) || 0);
     const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
     if (stored?.key === checkoutKey && stored.fingerprint === fingerprint) return;
     const next = { key: crypto.randomUUID(), fingerprint };
     window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(next));
     setCheckoutKey(next.key);
-  }, [cart, pay, selectedCustomerId, locationId, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
+  }, [cart, pay, selectedCustomerId, locationId, dueDate, customerName, cashReceived, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -334,14 +342,47 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
+
+    const draftsToApply = qtyDrafts;
+    let checkoutCart = cart;
+    let invalidQtyDraft = false;
+    for (const item of cart) {
+      const raw = draftsToApply[item.id];
+      if (raw === undefined) continue;
+      const normalized = raw.trim();
+      const qty = Number(normalized);
+      if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
+        invalidQtyDraft = true;
+        continue;
+      }
+      updateQty(item, qty);
+      if (item.stock_qty !== null && qty > item.stock_qty) {
+        invalidQtyDraft = true;
+        continue;
+      }
+      checkoutCart = checkoutCart.map(row => row.id === item.id ? { ...row, qty } : row);
+    }
+    if (Object.keys(draftsToApply).length) setQtyDrafts({});
+    if (invalidQtyDraft) {
+      setMessage({ type: "error", text: "Periksa jumlah produk. Jumlah harus bilangan bulat positif dan tidak melebihi stok." });
+      return;
+    }
+    if (!checkoutCart.length) return;
+    const checkoutTotal = checkoutCart.reduce((sum, item) => {
+      const price = item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty
+        ? item.wholesale_price
+        : item.retail_price;
+      return sum + price * item.qty;
+    }, 0);
+    const checkoutChange = Math.max(0, received - checkoutTotal);
     if (!checkoutKeyReady || !checkoutStorageKey) {
       setMessage({ type: "error", text: "Kunci transaksi belum siap disimpan. Muat ulang halaman sebelum mencoba kembali." });
       return;
     }
     if (pay === "CREDIT" && (!allowCredit || !selectedCustomerId)) { setMessage({ type: "error", text: "Pilih pelanggan untuk transaksi kredit." }); return; }
-    if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
+    if (pay === "CASH" && received < checkoutTotal) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
-    const submitFingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const submitFingerprint = createCheckoutFingerprint(checkoutCart, pay, selectedCustomerId, locationId, dueDate, customerName, received);
     const storedBeforeSubmit = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
     const submitRecord = storedBeforeSubmit?.key === checkoutKey && storedBeforeSubmit.fingerprint === submitFingerprint
       ? storedBeforeSubmit
@@ -359,10 +400,9 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       customer_phone: phone.trim() || null,
       customer_id: pay === "CREDIT" ? selectedCustomerId : null,
       due_date: pay === "CREDIT" && dueDate ? dueDate : null,
-      items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
+      items: checkoutCart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}))
     };
-    const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
-    const checkoutTotal = total;
+    const receiptItems = checkoutCart.map((item)=>({name:item.name,qty:item.qty,price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}));
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string;duplicate?:boolean}>>("/api/transactions/checkout",{method:"POST",headers:{"Idempotency-Key":submitKey},body:JSON.stringify(payload)});
       if (res.ok) {
@@ -373,7 +413,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
           setMessage({ type: "info", text: "Transaksi ini sudah tersimpan sebelumnya. Periksa Riwayat Penjualan." });
           return;
         }
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?checkoutChange:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
         const nextCheckoutKey = crypto.randomUUID();
         window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify({ key: nextCheckoutKey, fingerprint: null }));
         setCheckoutKey(nextCheckoutKey);
