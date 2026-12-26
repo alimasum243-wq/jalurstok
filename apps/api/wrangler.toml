@@ -3,14 +3,47 @@ main = "src/index.ts"
 compatibility_date = "2026-12-16"
 compatibility_flags = ["nodejs_compat"]
 
+workers_dev = false
+preview_urls = false
+
 [placement]
 mode = "smart"
 
 [vars]
 APP_ENV = "production"
 
+[observability]
+enabled = true
+head_sampling_rate = 1.0
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1.0
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = false
+
 [env.staging]
 name = "jalurstok-api-staging"
+workers_dev = true
+preview_urls = true
 
 [env.staging.vars]
 APP_ENV = "staging"
+
+[env.staging.observability]
+enabled = true
+head_sampling_rate = 0.15
+redact_query_string = true
+
+[env.staging.observability.logs]
+enabled = true
+head_sampling_rate = 0.15
+invocation_logs = true
+persist = true
+
+[env.staging.observability.traces]
+enabled = false
