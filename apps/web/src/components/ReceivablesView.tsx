@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
+import { PaymentAccount } from "../types/payment";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Card, Field, Input, Modal, Select, Textarea } from "./ui";
 
 type Customer = { id:string; name:string; phone:string|null; address:string|null; notes:string|null; is_active:boolean; outstanding_amount:number };
 type Receivable = { id:string; customer_id:string; reference_label:string; total_amount:number; paid_amount:number; due_date:string|null; created_at?:string|null; status:"UNPAID"|"PARTIAL"|"PAID"|"VOID"; notes:string|null; customer?:{id:string;name:string;phone:string|null}|null };
 type Payment = { id:string; amount:number; payment_method:string; paid_at:string; notes:string|null };
-type PaymentAccount = { id:string; type:"BANK"|"EWALLET"; provider:string; account_number:string; account_name:string; active:boolean };
 type EligibleTransaction = { id:string; invoice_number:string; total_amount:number|string; created_at:string };
 type Summary = { total_outstanding:number; overdue_count:number; unpaid_count:number };
 type Pagination = { limit:number; offset:number; has_more:boolean };
