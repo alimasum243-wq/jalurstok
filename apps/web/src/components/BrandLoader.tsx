@@ -27,7 +27,7 @@ export default function BrandLoader({ label, size = "md", showTrack = true, clas
           <span className="js-loader-runner absolute inset-y-0 left-0 w-1/2 rounded-full bg-gradient-to-r from-[#102B5C] via-[#0D9488] to-[#10B981] motion-reduce:animate-none" />
         </span>
       )}
-      {label && <span className="text-sm font-medium text-slate-600">{label}</span>}
+      <span className="text-sm font-medium text-slate-600">{label ?? "Memuat JalurStok"}</span>
     </div>
   );
 }
