@@ -89,17 +89,23 @@ test("Superadmin sensitive reads and mutations require durable audit writes", as
   assert.ok((source.match(/if \(auditFailure\) return auditFailure;/g) ?? []).length >= 7);
 });
 
-test("tenant registration requires ten characters while existing password update flows retain six", async () => {
-  const [auth, users, app, page] = await Promise.all([
-    read("apps/api/src/routes/auth.ts"),
-    read("apps/api/src/routes/users.ts"),
-    read("apps/web/src/App.tsx"),
-    read("apps/web/src/pages/AuthPage.tsx")
-  ]);
-  assert.ok(auth.includes("password: z.string().min(10).max(72)"));
-  assert.ok(users.includes("password: z.string().min(6).max(72)"));
-  assert.ok(app.includes("newPassword.length<6") || app.includes("newPassword.length < 6"));
-  assert.ok(page.includes("minLength={isReg ? 10 : 6}"));
+test("password minimum remains six characters across API and browser auth flows", async () => {
+  const paths = [
+    "apps/api/src/routes/auth.ts",
+    "apps/api/src/routes/users.ts",
+    "apps/web/src/App.tsx",
+    "apps/web/src/pages/AuthPage.tsx",
+    "apps/web/src/pages/AdminPage.tsx",
+    "apps/web/src/components/TeamLocationsView.tsx"
+  ];
+  for (const path of paths) {
+    const source = await read(path);
+    assert.doesNotMatch(source, /(?:min\\(10\\)|minLength=\\{10\\}|length\\s*<\\s*10|minimal 10 karakter)/i, path + " must not enforce a ten-character minimum");
+  }
+  assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
+  assert.match(await read("apps/api/src/routes/users.ts"), /password: z\\.string\\(\\)\\.min\\(6\\)\\.max\\(72\\)/);
+  assert.match(await read("apps/web/src/App.tsx"), /newPassword\\.length\\s*<\\s*6/);
+  assert.ok((await read("apps/web/src/pages/AuthPage.tsx")).includes("minLength={6}"));
 });
 
 test("no service-role credential is referenced by browser application source", async () => {

@@ -18,7 +18,7 @@ const registerSchema = z.object({
   company_name: z.string().trim().min(2).max(120),
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
-  password: z.string().min(10).max(72),
+  password: z.string().min(6).max(72),
   phone: z.string().trim().min(1).max(30).transform(value => normalizePhone(value)).refine((value): value is string => value !== null, "Nomor telepon Indonesia tidak valid."),
   plan_id: z.enum(["STARTER", "SALES_PRO", "WHOLESALE"]).default("SALES_PRO"),
   captchaToken: z.string().trim().min(1).max(4096).optional()
