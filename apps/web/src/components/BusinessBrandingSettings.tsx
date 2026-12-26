@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { PaymentAccount } from "../types/payment";
+import type { PaymentAccount } from "../types/payment";
 import ActionFeedback from "./ActionFeedback";
 import { parseQris } from "../lib/qris-emv";
 import { detectQrisFromFile, isQrCameraScanSupported } from "../lib/qris-reader";
