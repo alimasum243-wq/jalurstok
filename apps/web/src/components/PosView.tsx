@@ -10,6 +10,7 @@ import { encodeQrCode } from "../lib/qr-encode";
 import QrisCodeSvg from "./QrisCodeSvg";
 import { Modal } from "./ui";
 import { useToast } from "./ui";
+import { PaymentAccount } from "../types/payment";
 import { applyCheckoutQtyDrafts, createCheckoutFingerprint, resolveCheckoutKeyRecord } from "../lib/checkout-idempotency.mjs";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; oem_code?:string|null; compatible_models?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
@@ -31,9 +32,8 @@ function parseCheckoutKeyRecord(raw: string | null): CheckoutKeyRecord | null {
 
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
-interface ReceiptState { invoice:string; verificationToken:string|null; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; customerName:string; cashReceived:number; change:number; dueDate:string|null; createdAt:string; }
+interface ReceiptState { invoice:string; verificationToken:string|null; items:Array<{name:string;qty:number;price:number;unit?:string|null}>; total:number; payment:string; customerName:string; cashReceived:number; change:number; dueDate:string|null; createdAt:string; }
 interface CustomerLite { id:string; name:string; phone:string|null; }
-type PaymentAccount = { id:string; type:"BANK"|"EWALLET"; provider:string; account_number:string; account_name:string; active:boolean };
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
@@ -65,6 +65,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const [catalogRefreshWarning, setCatalogRefreshWarning] = useState(false);
   const [receiptPdfFile, setReceiptPdfFile] = useState<File|null>(null);
   const [receiptTools, setReceiptTools] = useState<typeof import("../lib/receipt") | null>(null);
+  const [creditInvoicePdf, setCreditInvoicePdf] = useState<{ invoice: string; file: File } | null>(null);
+  const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
+  const [quickCustomerName, setQuickCustomerName] = useState("");
+  const [quickCustomerPhone, setQuickCustomerPhone] = useState("");
+  const [quickCustomerAddress, setQuickCustomerAddress] = useState("");
+  const [quickCustomerError, setQuickCustomerError] = useState("");
+  const [quickCustomerSaving, setQuickCustomerSaving] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [qrisExpanded, setQrisExpanded] = useState(false);
   const [scanDirectAdd, setScanDirectAdd] = useState(true);
@@ -74,6 +81,45 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const checkoutButtonRef = useRef<HTMLButtonElement | null>(null);
   const { toast } = useToast();
+
+  function openQuickCustomer() {
+    if (role !== "OWNER" || readOnly) return;
+    setQuickCustomerName(customerName);
+    setQuickCustomerPhone(phone);
+    setQuickCustomerAddress("");
+    setQuickCustomerError("");
+    setQuickCustomerOpen(true);
+  }
+
+  async function saveQuickCustomer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (role !== "OWNER" || readOnly || quickCustomerSaving) return;
+    const name = quickCustomerName.trim();
+    if (!name || name.length > 120) {
+      setQuickCustomerError(!name ? "Nama pelanggan wajib diisi." : "Nama pelanggan maksimal 120 karakter.");
+      return;
+    }
+    setQuickCustomerSaving(true);
+    setQuickCustomerError("");
+    try {
+      const response = await apiFetch<ApiResponse<CustomerLite>>("/api/receivables/customers", {
+        method: "POST",
+        body: JSON.stringify({ name, phone: quickCustomerPhone.trim() || null, address: quickCustomerAddress.trim() || null })
+      });
+      const created = response.data.data;
+      if (response.status !== 201 || !response.ok || !created?.id) throw new Error(response.data.message || "Pelanggan gagal ditambahkan.");
+      setCustomers(current => [...current.filter(item => item.id !== created.id), created].sort((a,b) => a.name.localeCompare(b.name, "id-ID")));
+      setSelectedCustomerId(created.id);
+      setCustomerName(created.name);
+      setPhone(created.phone ?? "");
+      setQuickCustomerOpen(false);
+      toast({ title: "Pelanggan berhasil ditambahkan", message: created.name, variant: "success" });
+    } catch (error) {
+      setQuickCustomerError(error instanceof Error ? error.message : "Pelanggan gagal ditambahkan.");
+    } finally {
+      setQuickCustomerSaving(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -371,7 +417,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       due_date: pay === "CREDIT" && dueDate ? dueDate : null,
       items: checkoutCart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}))
     };
-    const receiptItems = checkoutCart.map((item)=>({name:item.name,qty:item.qty,price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}));
+    const receiptItems = checkoutCart.map((item)=>({name:item.name,qty:item.qty,price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price,unit:item.base_unit??null}));
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string;duplicate?:boolean}>>("/api/transactions/checkout",{method:"POST",headers:{"Idempotency-Key":submitKey},body:JSON.stringify(payload)});
       if (res.ok) {
@@ -455,21 +501,24 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     void receiptTools.shareReceiptPdf(receiptPdfFile, () => setMessage({type:"info",text:"PDF nota berhasil diunduh. Lampirkan file PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir nota resmi dari " + businessName + ". Terima kasih.");
   }
 
+  async function getCreditInvoicePdf(): Promise<File> {
+    if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) throw new Error("Faktur Kredit tidak tersedia.");
+    if (creditInvoicePdf?.invoice === receipt.invoice) return creditInvoicePdf.file;
+    const tools = await import("../lib/receipt");
+    const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
+    setCreditInvoicePdf({ invoice: receipt.invoice, file });
+    return file;
+  }
+  useEffect(() => { setCreditInvoicePdf(null); }, [receipt?.invoice]);
   async function downloadCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
-    try {
-      const tools = await import("../lib/receipt");
-      const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
-      tools.downloadReceiptPdf(file);
-    } catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibuat."}); }
+    try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); tools.downloadReceiptPdf(file); }
+    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibuat."}); }
   }
   async function shareCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
-    try {
-      const tools = await import("../lib/receipt");
-      const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
-      await tools.shareReceiptPdf(file, () => setMessage({type:"info",text:"Faktur A4 diunduh. Lampirkan PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir Faktur Kredit dari " + businessName + ".");
-    } catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibagikan."}); }
+    try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); await tools.shareReceiptPdf(file, () => setMessage({type:"info",text:"Faktur A4 diunduh. Lampirkan PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir Faktur Kredit dari " + businessName + "."); }
+    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibagikan."}); }
   }
 
   const cartPanel = (
@@ -478,7 +527,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       {cart.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-sm"><div className="min-w-0"><div className="truncate font-medium">{item.name}</div><div className="text-xs tabular-nums text-slate-500">{money(priceOf(item))} × {item.qty.toLocaleString("id-ID")}{item.wholesale_price!=null&&item.wholesale_min_qty!=null&&item.qty>=item.wholesale_min_qty?<span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">Grosir aktif</span>:null}</div></div><div className="flex shrink-0 items-center gap-1"><button type="button" aria-label={`Kurangi ${item.name}`} onClick={()=>updateQty(item,item.qty-1)} className="min-h-11 min-w-11 rounded-xl border border-slate-300 text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">−</button><input type="number" inputMode="numeric" min={1} step={1} aria-label={`Jumlah ${item.name}`} value={qtyDrafts[item.id] ?? String(item.qty)} onChange={event=>setQtyDrafts(current=>({...current,[item.id]:event.target.value}))} onBlur={()=>commitQtyDraft(item)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();event.currentTarget.blur();}}} className="h-11 w-16 rounded-xl border border-slate-300 px-2 text-center text-base font-semibold tabular-nums focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15"/><button type="button" aria-label={`Tambah ${item.name}`} onClick={()=>updateQty(item,item.qty+1)} className="min-h-11 min-w-11 rounded-xl border border-slate-300 text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">+</button></div></div>)}
       {!cart.length&&<div className="rounded-xl border border-dashed bg-slate-50 px-4 py-7 text-center"><p className="font-semibold text-slate-700">Keranjang masih kosong</p><p className="mt-1 text-sm text-slate-500">Pilih produk dari daftar untuk mulai transaksi.</p></div>}
       <div className="space-y-1"><label htmlFor="pos-customer-name" className="block text-xs font-semibold text-slate-600">Nama Pembeli (opsional)</label><div className="flex gap-2"><input id="pos-customer-name" value={customerName} onChange={(e)=>setCustomerName(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-3 text-base focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15"/><button type="button" onClick={()=>void choosePhoneContact()} aria-label="Pilih dari kontak HP" title="Pilih dari kontak HP" className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30"><Contact size={19}/></button></div>{contactInfo&&<p role="status" className="text-xs text-amber-700">{contactInfo}</p>}</div>
-      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nomor WhatsApp (opsional)</span><input value={phone} onChange={(e)=>setPhone(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15" placeholder="Contoh: 081234567890"/></label>{pay==="CREDIT"&&<div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3"><label className="block space-y-1"><span className="text-sm font-semibold text-amber-950">Pelanggan *</span><select required value={selectedCustomerId} onChange={(e)=>{setSelectedCustomerId(e.target.value);const selected=customers.find(c=>c.id===e.target.value);if(selected?.phone)setPhone(selected.phone);}} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"><option value="">Pilih pelanggan aktif</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label><label className="block space-y-1"><span className="text-sm font-semibold text-amber-950">Jatuh tempo (opsional)</span><input type="date" value={dueDate} onChange={(e)=>setDueDate(e.target.value)} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"/></label></div>}
+      <label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Nomor WhatsApp (opsional)</span><input value={phone} onChange={(e)=>setPhone(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15" placeholder="Contoh: 081234567890"/></label>{pay==="CREDIT"&&<div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3"><label className="block space-y-1"><span className="text-sm font-semibold text-amber-950">Pelanggan *</span><select required value={selectedCustomerId} onChange={(e)=>{setSelectedCustomerId(e.target.value);const selected=customers.find(c=>c.id===e.target.value);if(selected?.phone)setPhone(selected.phone);}} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"><option value="">Pilih pelanggan aktif</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label>{role==="OWNER"&&<button type="button" onClick={openQuickCustomer} disabled={readOnly} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#102b5c] underline underline-offset-2 disabled:opacity-50">+ Tambah Pelanggan Baru</button>}{customers.length===0&&<p role="status" className="rounded-lg bg-amber-100 px-3 py-2 text-xs leading-5 text-amber-950">{role==="OWNER"?"Belum ada pelanggan aktif. Tambahkan pelanggan dulu untuk transaksi kredit.":"Belum ada pelanggan aktif. Minta Pemilik menambahkan pelanggan di Buku Piutang."}</p>}<label className="block space-y-1"><span className="text-sm font-semibold text-amber-950">Jatuh tempo (opsional)</span><input type="date" value={dueDate} onChange={(e)=>setDueDate(e.target.value)} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"/></label></div>}
       <div className={`grid gap-2 ${allowCredit?"grid-cols-2 sm:grid-cols-4":"grid-cols-3"}`}><button type="button" onClick={()=>setPay("CASH")} aria-pressed={pay==="CASH"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="CASH"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Tunai</button><button type="button" onClick={()=>setPay("TRANSFER")} aria-pressed={pay==="TRANSFER"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="TRANSFER"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Transfer</button><button type="button" onClick={()=>setPay("QRIS")} aria-pressed={pay==="QRIS"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="QRIS"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>QRIS</button>{allowCredit&&<button type="button" onClick={()=>setPay("CREDIT")} aria-pressed={pay==="CREDIT"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="CREDIT"?"border-amber-700 bg-amber-700 text-white":"text-amber-900"}`}>Kredit</button>}</div>{pay==="TRANSFER"&&<div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Catat pembayaran melalui transfer bank di luar aplikasi. Pastikan dana telah masuk ke rekening usaha sebelum menyimpan transaksi.</div>}{pay==="QRIS"&&<section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-teal-950">Pembayaran QRIS</span><span className="text-lg font-bold tabular-nums text-slate-950">{money(total)}</span></div>{dynamicQrisPayload?<><div className="mx-auto w-full max-w-64 rounded-xl bg-white p-3 shadow-sm"><QrisCodeSvg payload={dynamicQrisPayload} label="QRIS Dinamis Nominal Otomatis" className="h-auto w-full"/></div><p className="text-center text-sm font-semibold text-slate-800">{qrisInfo?.merchantName||"Merchant QRIS"}{qrisInfo?.merchantCity?" · "+qrisInfo.merchantCity:""}</p></>:qrisImageUrl?<img src={qrisImageUrl} alt="QRIS statis toko" referrerPolicy="no-referrer" className="mx-auto max-h-64 max-w-full rounded-lg border border-slate-200 bg-white p-2 object-contain"/>:<p className="text-sm leading-5 text-slate-700">QRIS toko belum diatur. Owner dapat mengunggah foto QRIS di Profil & Struk.</p>}{(dynamicQrisPayload||qrisImageUrl)&&<><button type="button" onClick={()=>setQrisExpanded(true)} className="min-h-11 w-full rounded-xl border border-teal-700 bg-white px-3 text-sm font-semibold text-teal-900">Perbesar QR</button><button type="button" onClick={()=>{const w=window.open("","_blank","width=420,height=620");if(!w){setMessage({type:"error",text:"Pop-up diblokir. Di HP, gunakan tombol Perbesar QR untuk menampilkan kode layar penuh; izinkan pop-up jika ingin mencetak."});return;}const doc=w.document;const style=doc.createElement("style");style.textContent="@page{margin:12mm}body{margin:0;padding:16px;background:#fff;color:#111;font:16px Arial,sans-serif;text-align:center}.sheet{max-width:420px;margin:auto}.sheet svg,.sheet img{display:block;width:100%;max-width:300px;height:auto;margin:20px auto}.amount{font-size:24px;font-weight:700}";doc.head.replaceChildren(style);const sheet=doc.createElement("main");sheet.className="sheet";const heading=doc.createElement("h1");heading.textContent="QRIS Pembayaran";sheet.append(heading);const area=document.querySelector("#pos-qris-print-area");if(area){for(const child of Array.from(area.childNodes)){sheet.append(doc.importNode(child,true));}}const amount=doc.createElement("p");amount.className="amount";amount.textContent=money(total);sheet.append(amount);doc.body.replaceChildren(sheet);doc.title="QRIS Pembayaran";doc.close();w.focus();w.print();}} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700">Cetak QRIS</button></>}{<div id="pos-qris-print-area" className="hidden">{dynamicQrisPayload?<QrisCodeSvg payload={dynamicQrisPayload} label="QRIS untuk dicetak" className="h-auto w-full"/>:qrisImageUrl?<img src={qrisImageUrl} alt="QRIS statis toko"/>:null}</div>}<p className="text-xs font-semibold leading-5 text-amber-900">Cek notifikasi pembayaran masuk di HP merchant/owner sebelum menyimpan transaksi.</p></section>}{pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" inputMode="numeric" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} placeholder="0" className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15"/></label><div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><button type="button" onClick={()=>setCashReceived(String(total))} className="min-h-11 min-w-11 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="min-h-11 min-w-11 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
       {catalogRefreshWarning&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Transaksi tersimpan, tetapi daftar stok belum diperbarui. Muat ulang katalog.</p>}{message&&<p role={message.type==="error"?"alert":"status"} className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-rose-50 text-rose-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button ref={checkoutButtonRef} aria-busy={busy} disabled={!cart.length||readOnly||busy||!checkoutKeyReady||!locationId||(pay==="CASH"&&received<total)||(pay==="CREDIT"&&(!allowCredit||!selectedCustomerId))} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
@@ -487,7 +536,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     </section>
   );
 
-  return <div className="space-y-4 pb-28 lg:pb-0">{receipt && <>      <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
+  return <div className="space-y-4 pb-28 lg:pb-0"><Modal open={quickCustomerOpen} onClose={()=>setQuickCustomerOpen(false)} title="Tambah Pelanggan Cepat"><form onSubmit={saveQuickCustomer} className="space-y-3"><label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Nama *</span><input required maxLength={120} autoFocus value={quickCustomerName} onChange={event=>setQuickCustomerName(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm"/></label><label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Nomor WhatsApp</span><input maxLength={30} value={quickCustomerPhone} onChange={event=>setQuickCustomerPhone(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm"/></label><label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Alamat</span><textarea maxLength={300} value={quickCustomerAddress} onChange={event=>setQuickCustomerAddress(event.target.value)} className="min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm"/></label>{quickCustomerError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{quickCustomerError}</p>}<div className="flex gap-2"><button type="submit" disabled={quickCustomerSaving||readOnly} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white disabled:opacity-50">{quickCustomerSaving?"Menyimpan...":"Simpan Pelanggan"}</button><button type="button" disabled={quickCustomerSaving} onClick={()=>setQuickCustomerOpen(false)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700">Batal</button></div></form></Modal>{receipt && <>      <style>{`@media print { body * { visibility: hidden !important; } .receipt-print, .receipt-print * { visibility: visible !important; } .receipt-print { display: block !important; position: fixed; inset: 0 auto auto 0; width: 80mm; padding: 5mm; background: #fff; color: #000; font: 12px/1.4 Arial, sans-serif; } .receipt-print img { max-width: 48mm; max-height: 22mm; object-fit: contain; } @page { size: 80mm auto; margin: 0; } }`}</style>
       <section className="receipt-print hidden text-black">
         <header className="mb-3 text-center">{businessLogoUrl&&<img src={businessLogoUrl} alt={`Logo ${businessName}`} className="mx-auto mb-2"/>}<h1 className="text-base font-bold">{businessName}</h1><p className="text-xs">Struk Pembelian</p></header>
         <div className="border-y border-dashed border-black py-2 text-xs"><p>No: {receipt.invoice}</p><p>Tanggal: {new Date(receipt.createdAt).toLocaleString("id-ID")}</p></div>
