@@ -65,7 +65,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const [catalogRefreshWarning, setCatalogRefreshWarning] = useState(false);
   const [receiptPdfFile, setReceiptPdfFile] = useState<File|null>(null);
   const [receiptTools, setReceiptTools] = useState<typeof import("../lib/receipt") | null>(null);
-  const [creditInvoicePdf, setCreditInvoicePdf] = useState<{ invoice: string; file: File } | null>(null);
+  const [creditInvoicePdf, setCreditInvoicePdf] = useState<{ receipt: ReceiptState; file: File } | null>(null);
   const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
   const [quickCustomerName, setQuickCustomerName] = useState("");
   const [quickCustomerPhone, setQuickCustomerPhone] = useState("");
@@ -503,13 +503,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   async function getCreditInvoicePdf(): Promise<File> {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) throw new Error("Faktur Kredit tidak tersedia.");
-    if (creditInvoicePdf?.invoice === receipt.invoice) return creditInvoicePdf.file;
+    if (creditInvoicePdf?.receipt === receipt) return creditInvoicePdf.file;
     const tools = await import("../lib/receipt");
     const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
-    setCreditInvoicePdf({ invoice: receipt.invoice, file });
+    setCreditInvoicePdf({ receipt, file });
     return file;
   }
-  useEffect(() => { setCreditInvoicePdf(null); }, [receipt?.invoice]);
+  useEffect(() => { setCreditInvoicePdf(null); }, [receipt]);
   async function downloadCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
     try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); tools.downloadReceiptPdf(file); }
