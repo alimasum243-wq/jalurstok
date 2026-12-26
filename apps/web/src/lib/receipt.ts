@@ -1,3 +1,5 @@
+import type { PaymentAccount } from "../types/payment";
+
 export interface ReceiptPdfData {
   businessName: string; businessLogoUrl?: string | null; invoice: string; createdAt: string;
   businessPhone?: string | null; businessAddress?: string | null; verificationToken?: string | null;
@@ -141,7 +143,7 @@ export interface CreditInvoicePdfData {
   invoice:string; createdAt:string; customerName:string; dueDate?:string|null;
   items:Array<{name:string;qty:number;price:number;unit?:string|null}>;
   total:number; paidAmount:number;
-  paymentAccounts?:Array<{id?:string;type:"BANK"|"EWALLET";provider:string;account_number:string;account_name:string;active:boolean}>;
+  paymentAccounts?:Array<Omit<PaymentAccount, "id"> & { id?: string }>;
   paymentNote?:string|null; verificationToken?:string|null;
 }
 function creditDate(value:string|null|undefined):string {

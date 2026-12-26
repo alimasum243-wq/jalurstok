@@ -46,7 +46,7 @@ test("WarehouseOperationsView uses server valuation and isolates valuation failu
   const source = await read("apps/web/src/components/WarehouseOperationsView.tsx");
   assert.match(source, /apiFetch<Api<Valuation>>\("\/api\/inventory\/valuation"\)/);
   assert.match(source, /async function loadValuation\(\)[\s\S]*?catch\(e\)\{setValuation\(null\);setValuationError/);
-  assert.match(source, /async function load\(\)\{void loadValuation\(\);/);
+  assert.match(source, /async function load\(\)\{(?:setDataLoading\(true\);)?void loadValuation\(\);/);
   assert.match(source, /valuation\?\.locations\?\?\[\]/);
   assert.doesNotMatch(source, /balances\.reduce\(\(sum,row\)=>sum\+Number\(row\.quantity\)\*Number\(row\.product\.cost_price/);
 });
