@@ -3,6 +3,65 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import {
+  applyCheckoutQtyDrafts,
+  createCheckoutFingerprint,
+  resolveCheckoutKeyRecord
+} from "../../../web/src/lib/checkout-idempotency.mjs";
+
+test("CREDIT due-date changes rotate keys and identical fingerprints reuse the stored key", () => {
+  const cart = [{ id: "product-1", qty: 2 }];
+  const base = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Buyer", 0);
+  const unchanged = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-10", "Other text", 0);
+  const changedDueDate = createCheckoutFingerprint(cart, "CREDIT", "customer-1", "location-1", "2027-01-11", "Buyer", 0);
+  assert.equal(base, unchanged);
+  const stored = { key: "stable-key-0001", fingerprint: base };
+  let generated = 0;
+  const reused = resolveCheckoutKeyRecord(stored, stored.key, unchanged, () => {
+    generated += 1;
+    return "unexpected-key";
+  });
+  assert.equal(reused, stored);
+  assert.equal(generated, 0);
+  const rotated = resolveCheckoutKeyRecord(stored, stored.key, changedDueDate, () => {
+    generated += 1;
+    return "rotated-key-0002";
+  });
+  assert.deepEqual(rotated, { key: "rotated-key-0002", fingerprint: changedDueDate });
+  assert.equal(generated, 1);
+});
+
+test("checkout synchronously applies a pending quantity draft of 48 through updateQty", () => {
+  const cart = [{ id: "product-1", qty: 1, stock_qty: 100, retail_price: 1250 }];
+  const applied = [];
+  const result = applyCheckoutQtyDrafts(cart, { "product-1": "48" }, (item, qty) => {
+    applied.push({ id: item.id, qty });
+  });
+  assert.deepEqual(applied, [{ id: "product-1", qty: 48 }]);
+  assert.equal(result.invalid, false);
+  assert.equal(result.cart[0].qty, 48);
+  const fingerprint = createCheckoutFingerprint(result.cart, "CASH", "", "location-1", "", "", 60000);
+  assert.match(fingerprint, /"qty":48/);
+});
+
+test("checkout quantity drafts reject invalid and over-stock values without invoking updateQty", () => {
+  const cart = [{ id: "product-1", qty: 1, stock_qty: 10 }];
+  let calls = 0;
+  const invalid = applyCheckoutQtyDrafts(cart, { "product-1": "1.5" }, () => { calls += 1; });
+  const overStock = applyCheckoutQtyDrafts(cart, { "product-1": "48" }, () => { calls += 1; });
+  assert.equal(invalid.invalid, true);
+  assert.equal(overStock.invalid, true);
+  assert.equal(calls, 0);
+});
+
+test("POS checkout consumes the synchronous draft result before deriving fingerprint and request payload", () => {
+  const start = pos.indexOf("async function checkout()");
+  const end = pos.indexOf("const receiptPdfData", start);
+  const checkout = pos.slice(start, end);
+  assert.ok(checkout.indexOf("applyCheckoutQtyDrafts(cart, qtyDrafts, updateQty)") < checkout.indexOf("createCheckoutFingerprint(checkoutCart"));
+  assert.ok(checkout.indexOf("createCheckoutFingerprint(checkoutCart") < checkout.indexOf("items: checkoutCart.map"));
+});
+
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = path => readFileSync(resolve(root, path), "utf8");

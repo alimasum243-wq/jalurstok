@@ -10,6 +10,7 @@ import { encodeQrCode } from "../lib/qr-encode";
 import QrisCodeSvg from "./QrisCodeSvg";
 import { Modal } from "./ui";
 import { useToast } from "./ui";
+import { applyCheckoutQtyDrafts, createCheckoutFingerprint, resolveCheckoutKeyRecord } from "../lib/checkout-idempotency.mjs";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; oem_code?:string|null; compatible_models?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
@@ -28,19 +29,6 @@ function parseCheckoutKeyRecord(raw: string | null): CheckoutKeyRecord | null {
   return null;
 }
 
-function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string, dueDate: string, customerName: string, cashReceived: number): string {
-  const items = cart.map(item => ({ product_id: item.id, qty: item.qty }))
-    .sort((a, b) => a.product_id.localeCompare(b.product_id));
-  return JSON.stringify({
-    items,
-    payment_method: payment,
-    customer_id: payment === "CREDIT" ? customerId : null,
-    customer_name: payment === "CREDIT" ? null : customerName.trim() || null,
-    due_date: payment === "CREDIT" ? dueDate || null : null,
-    cash_received: payment === "CASH" ? cashReceived : null,
-    location_id: locationId
-  });
-}
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
 interface ReceiptState { invoice:string; verificationToken:string|null; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; customerName:string; cashReceived:number; change:number; dueDate:string|null; createdAt:string; }
@@ -125,8 +113,8 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     if (!checkoutKeyReady || !checkoutStorageKey || !checkoutKey || !cart.length || !locationId) return;
     const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId, dueDate, customerName, Number(cashReceived) || 0);
     const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
-    if (stored?.key === checkoutKey && stored.fingerprint === fingerprint) return;
-    const next = { key: crypto.randomUUID(), fingerprint };
+    const next = resolveCheckoutKeyRecord(stored, checkoutKey, fingerprint, () => crypto.randomUUID());
+    if (next === stored) return;
     window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(next));
     setCheckoutKey(next.key);
   }, [cart, pay, selectedCustomerId, locationId, dueDate, customerName, cashReceived, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
@@ -343,26 +331,8 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
 
-    const draftsToApply = qtyDrafts;
-    let checkoutCart = cart;
-    let invalidQtyDraft = false;
-    for (const item of cart) {
-      const raw = draftsToApply[item.id];
-      if (raw === undefined) continue;
-      const normalized = raw.trim();
-      const qty = Number(normalized);
-      if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
-        invalidQtyDraft = true;
-        continue;
-      }
-      updateQty(item, qty);
-      if (item.stock_qty !== null && qty > item.stock_qty) {
-        invalidQtyDraft = true;
-        continue;
-      }
-      checkoutCart = checkoutCart.map(row => row.id === item.id ? { ...row, qty } : row);
-    }
-    if (Object.keys(draftsToApply).length) setQtyDrafts({});
+    const { cart: checkoutCart, invalid: invalidQtyDraft } = applyCheckoutQtyDrafts(cart, qtyDrafts, updateQty);
+    if (Object.keys(qtyDrafts).length) setQtyDrafts({});
     if (invalidQtyDraft) {
       setMessage({ type: "error", text: "Periksa jumlah produk. Jumlah harus bilangan bulat positif dan tidak melebihi stok." });
       return;
@@ -384,9 +354,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
     const submitFingerprint = createCheckoutFingerprint(checkoutCart, pay, selectedCustomerId, locationId, dueDate, customerName, received);
     const storedBeforeSubmit = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
-    const submitRecord = storedBeforeSubmit?.key === checkoutKey && storedBeforeSubmit.fingerprint === submitFingerprint
-      ? storedBeforeSubmit
-      : { key: crypto.randomUUID(), fingerprint: submitFingerprint };
+    const submitRecord = resolveCheckoutKeyRecord(storedBeforeSubmit, checkoutKey, submitFingerprint, () => crypto.randomUUID());
     if (submitRecord.key !== checkoutKey || storedBeforeSubmit?.fingerprint !== submitFingerprint) {
       window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(submitRecord));
       setCheckoutKey(submitRecord.key);
