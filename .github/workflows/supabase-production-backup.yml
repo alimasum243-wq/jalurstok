@@ -77,7 +77,7 @@ jobs:
             -e PGCONNECT_TIMEOUT=30 \
             -e PGAPPNAME=jalurstok-github-actions-backup \
             postgres:17-bookworm \
-            sh -euc 'pg_dump --format=custom --no-owner --no-acl --no-password --dbname="$SUPABASE_PRODUCTION_DB_URL"' \
+            sh -euc 'pg_dump --format=custom --no-password --dbname="$SUPABASE_PRODUCTION_DB_URL"' \
             | gpg --batch --yes --no-tty --pinentry-mode loopback \
                 --passphrase-fd 3 --symmetric --cipher-algo AES256 \
                 --output "$backup_file" \
