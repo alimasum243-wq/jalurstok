@@ -10,11 +10,7 @@ test("Pages Preview origins are accepted only by the staging CORS branch", async
   const source = await readFile(join(root, "apps/api/src/index.ts"), "utf8");
   const productionOrigins = [
     "https://jalurstok.my.id",
-    "https://www.jalurstok.my.id",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
+    "https://www.jalurstok.my.id"
   ];
 
   for (const origin of productionOrigins) {
@@ -22,8 +18,13 @@ test("Pages Preview origins are accepted only by the staging CORS branch", async
   }
 
   assert.match(source, /origin:\s*\(origin,\s*c\)\s*=>\s*\{/);
+  assert.match(source, /c\.env\.APP_ENV\s*!==\s*"production"\s*&&\s*localDevelopmentOrigin\.test\(origin\)/);
   assert.match(source, /c\.env\.APP_ENV\s*===\s*"staging"\s*&&\s*stagingPagesPreviewOrigin\.test\(origin\)/);
   assert.ok(source.includes("const stagingPagesPreviewOrigin = /^https:\\/\\/[a-z0-9-]+\\.jalurstok-web\\.pages\\.dev$/;"));
+
+  const localOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):(?:3000|5173)$/;
+  for (const local of ["http://localhost:3000", "http://127.0.0.1:5173"]) assert.equal(localOrigin.test(local), true, local);
+  assert.match(source, /APP_ENV\s*!==\s*"production"[\s\S]*?localDevelopmentOrigin/);
 
   const previewOrigin = /^https:\/\/[a-z0-9-]+\.jalurstok-web\.pages\.dev$/;
   for (const valid of [
