@@ -22,6 +22,7 @@ concurrency:
 jobs:
   backup:
     name: Encrypted Production database dump
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -51,14 +52,18 @@ jobs:
       - name: Create encrypted PostgreSQL custom-format dump
         id: backup
         env:
-          SUPABASE_PRODUCTION_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+          PGHOST: aws-1-ap-northeast-1.pooler.supabase.com
+          PGPORT: "5432"
+          PGUSER: postgres.excrhbvkvbgjkzuwbvzc
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
           umask 077
 
-          if [ -z "$SUPABASE_PRODUCTION_DB_URL" ]; then
-            echo "::error::Missing GitHub Secret SUPABASE_PRODUCTION_DB_URL."
+          if [ -z "$PGPASSWORD" ]; then
+            echo "::error::Missing GitHub Secret SUPABASE_DB_PASSWORD."
             exit 1
           fi
           if [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
@@ -72,12 +77,16 @@ jobs:
           # pg_dump writes only to stdout; GnuPG encrypts the stream before
           # it reaches disk. No plaintext dump file is created.
           docker run --rm \
-            --env SUPABASE_PRODUCTION_DB_URL \
+            --env PGHOST \
+            --env PGPORT \
+            --env PGUSER \
+            --env PGDATABASE \
+            --env PGPASSWORD \
             -e PGSSLMODE=require \
             -e PGCONNECT_TIMEOUT=30 \
             -e PGAPPNAME=jalurstok-github-actions-backup \
             postgres:17-bookworm \
-            sh -euc 'pg_dump --format=custom --no-password --dbname="$SUPABASE_PRODUCTION_DB_URL"' \
+            sh -euc 'pg_dump --format=custom --no-password --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE"' \
             | gpg --batch --yes --no-tty --pinentry-mode loopback \
                 --passphrase-fd 3 --symmetric --cipher-algo AES256 \
                 --output "$backup_file" \

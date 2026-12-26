@@ -7,12 +7,16 @@ This workflow creates a weekly, encrypted PostgreSQL custom-format dump of the J
 - Schedule: every Monday at 02:00 UTC (09:00 WIB).
 - Manual: Actions → Supabase Production Backup → Run workflow. Select the confirmation checkbox.
 - Database client: PostgreSQL 17 (pg_dump from the official PostgreSQL container image).
+- Connection: Supabase Production Session Pooler, transaction/session pooler endpoint on port 5432, using the Production project database role.
 - Encryption: GnuPG symmetric encryption using AES-256.
 - Artifact: encrypted .dump.gpg only; retained for 30 days.
 - No plaintext dump file is created. pg_dump streams its custom-format output directly to GnuPG; verification decrypts to a pipe consumed by pg_restore --list.
 - The workflow runs on GitHub-hosted runners and does not require a paid backup service while the repository and Actions usage remain within GitHub Free quotas.
+- The backup job references the GitHub Actions Environment named production.
 
 The workflow is restricted to main. It performs a database dump/read and does not execute SQL migrations, DDL, DML, deletes, or restore operations. PostgreSQL may acquire normal read locks while dumping.
+
+**Environment approval status: not verified.** The repository's required-reviewer/protection settings for the production environment have not been confirmed. If required reviewers are configured, scheduled runs can pause awaiting approval rather than completing unattended. Verify Settings → Environments → production before relying on the weekly schedule.
 
 ## Required GitHub Actions secrets
 
@@ -20,20 +24,31 @@ Open repository Settings → Secrets and variables → Actions → New repositor
 
 | Secret | Value |
 | --- | --- |
-| SUPABASE_PRODUCTION_DB_URL | Production PostgreSQL connection URI from Supabase Dashboard → Connect. Prefer the Session pooler connection string (port 5432) if the direct endpoint is not reachable from GitHub-hosted runners. Use the Production project only and require SSL (sslmode=require). |
+| SUPABASE_DB_PASSWORD | The database password for the JalurStok Production project. The workflow passes it to libpq as PGPASSWORD; it is not embedded in a connection URI or command-line argument. |
 | BACKUP_ENCRYPTION_PASSPHRASE | A long, random encryption passphrase. Generate locally, for example with openssl rand -base64 48. Store it in a password manager as well as GitHub Secrets. |
 
-Use the database password only in the GitHub Secret. Never put the connection URI in workflow YAML, repository variables, logs, or issue comments.
+The Session Pooler connection settings are defined in the workflow from the supplied Production connection string:
 
-**Important:** the workflow itself issues only pg_dump read operations. However, the connection URI may authenticate as a privileged database role (often postgres), because a complete dump must read objects across schemas and bypass row-level security filtering. Protect this secret as a Production credential. The workflow does not issue writes, but the credential is not made read-only merely by using pg_dump.
+| Setting | Value |
+| --- | --- |
+| Host | aws-1-ap-northeast-1.pooler.supabase.com |
+| Port | 5432 |
+| User | postgres.excrhbvkvbgjkzuwbvzc |
+| Database | postgres |
+| SSL | Required |
+
+Do not add the password to the workflow, repository variables, logs, or issue comments. The workflow expects the existing repository secret SUPABASE_DB_PASSWORD to be populated.
+
+**Important:** the workflow issues only pg_dump read operations. However, the database role may be privileged (often postgres), because a complete dump must read objects across schemas and bypass row-level security filtering. Protect this secret as a Production credential. The workflow does not issue writes, but the credential is not made read-only merely by using pg_dump.
 
 ## Run and verify a backup
 
 1. Merge this workflow before expecting the scheduled/manual workflow to be available on main.
-2. Add both secrets above.
-3. Open the Actions tab and run **Supabase Production Backup** manually. Tick the Production confirmation checkbox.
-4. Open the successful run and check Artifacts. The artifact name begins with jalurstok-production-db- and the file ends in .dump.gpg.
-5. Download the artifact and keep the passphrase separately. Artifact retention is 30 days; download and move important backups to a separate encrypted/off-site location if a longer retention period is required.
+2. Confirm the two secrets above exist in repository Actions secrets.
+3. Verify the production environment protection settings. Approval requirements are currently unverified; required reviewers can pause scheduled runs.
+4. Open the Actions tab and run **Supabase Production Backup** manually. Tick the Production confirmation checkbox.
+5. Open the successful run and check Artifacts. The artifact name begins with jalurstok-production-db- and the file ends in .dump.gpg.
+6. Download the artifact and keep the passphrase separately. Artifact retention is 30 days; download and move important backups to a separate encrypted/off-site location if a longer retention period is required.
 
 A successful run also decrypts the archive in a pipe and checks its PostgreSQL archive directory before uploading. It does not perform a full database restore.
 
@@ -60,7 +75,7 @@ Set the passphrase without placing it in shell history:
 ~~~bash
 read -rsp "Backup passphrase: " BACKUP_ENCRYPTION_PASSPHRASE
 export BACKUP_ENCRYPTION_PASSPHRASE
-printf '\n'
+printf '\\n'
 ~~~
 
 Run the restore. Replace the artifact filename with the downloaded .dump.gpg filename:
@@ -68,12 +83,12 @@ Run the restore. Replace the artifact filename with the downloaded .dump.gpg fil
 ~~~bash
 BACKUP_FILE='./jalurstok-production-YYYYMMDDTHHmmssZ.dump.gpg'
 
-gpg --batch --no-tty --pinentry-mode loopback \
-  --passphrase-fd 3 --decrypt "$BACKUP_FILE" \
-  3<<<"$BACKUP_ENCRYPTION_PASSPHRASE" \
-  | docker run --rm -i \
-      --env RESTORE_DATABASE_URL \
-      postgres:17-bookworm \
+gpg --batch --no-tty --pinentry-mode loopback \\
+  --passphrase-fd 3 --decrypt "$BACKUP_FILE" \\
+  3<<<"$BACKUP_ENCRYPTION_PASSPHRASE" \\
+  | docker run --rm -i \\
+      --env RESTORE_DATABASE_URL \\
+      postgres:17-bookworm \\
       sh -euc 'pg_restore --exit-on-error --no-owner --no-acl --dbname="$RESTORE_DATABASE_URL"'
 ~~~
 
@@ -84,10 +99,10 @@ The decrypted dump is streamed into pg_restore; it is not saved as a plaintext f
 Use a PostgreSQL 17 client:
 
 ~~~bash
-psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 \
+psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 \\
   -c "SELECT current_database(), current_setting('server_version');"
 
-psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 \
+psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 \\
   -c "SELECT to_regclass('public.tenants') AS tenants_table;"
 ~~~
 
