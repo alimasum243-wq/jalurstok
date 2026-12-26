@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { apiFetch } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
@@ -91,7 +91,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     setQuickCustomerOpen(true);
   }
 
-  async function saveQuickCustomer(event: React.FormEvent<HTMLFormElement>) {
+  async function saveQuickCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (role !== "OWNER" || readOnly || quickCustomerSaving) return;
     const name = quickCustomerName.trim();
