@@ -24,7 +24,7 @@ test("official receipts omit branch location and editable WhatsApp text", async 
   assert.match(whatsapp, /6285777792792/);
   assert.match(receipt, /await import\("jspdf"\)/);
   assert.doesNotMatch(receipt, /jsbarcode|BARCODE NOMOR NOTA/);
-  assert.match(badge, /Verified by JalurStok/);
+  assert.match(badge, /Powered by JalurStok/);
   assert.match(receipt, /data\.isTrial/);
   assert.match(receipt, /const status=data\.status\|\|\(data\.payment==="CREDIT"\?"BELUM LUNAS":"LUNAS"\),trial=data\.isTrial\?VERIFIED_BADGE_THERMAL_SVG:"";/);
   assert.doesNotMatch(receipt, /cek-nota|diterbitkan secara resmi|Nota resmi dari/);
@@ -78,7 +78,7 @@ test("catalog PDF contains public prices only and trial-only branding", async ()
   ]);
   assert.match(catalog, /await import\("jspdf"\)/);
   assert.match(catalog, /format:\s*"a4"/, "catalog PDF must remain A4");
-  assert.match(badge, /Verified by JalurStok/);
+  assert.match(badge, /Powered by JalurStok/);
   assert.match(catalog, /data\.isTrial/);
   assert.doesNotMatch(catalog, /cost_price|stock_qty|balance_after|quantity/);
   assert.match(warehouse, /useWarehouseCatalog/);
