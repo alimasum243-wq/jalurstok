@@ -25,7 +25,7 @@ export function applyCheckoutQtyDrafts(cart, drafts, updateQty) {
     if (raw === undefined) continue;
     const normalized = raw.trim();
     const qty = Number(normalized);
-    if (!/^\\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
+    if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(qty) || qty < 1) {
       invalid = true;
       continue;
     }
