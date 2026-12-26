@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createAdminClient } from "../lib/supabase";
 import { writeTenantAuditLog } from "../lib/tenant-audit";
+import { canAccess } from "../lib/entitlements";
 import type { Bindings, Variables } from "../types";
 
 const routes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -86,7 +87,9 @@ routes.patch("/reconciliations/:id/review",async c=>{
   return c.json({success:true,data});
 });
 
+function teamActivitiesEnabled(c:any){return canAccess(c.get("auth").subscription?.plan,"OWNER","team_activities");}
 routes.get("/activities",async c=>{
+  if(!teamActivitiesEnabled(c))return c.json({success:false,message:"Fitur Tindak Lanjut Tim tidak tersedia pada paket Anda."},403);
   const {user}=c.get("auth");
   const status=c.req.query("status"),entityType=c.req.query("entity_type"),mine=c.req.query("mine")==="1";
   if(status&&!["OPEN","DONE","CANCELLED"].includes(status))return c.json({success:false,message:"Filter status tidak valid."},400);
@@ -106,6 +109,7 @@ routes.get("/activities",async c=>{
 });
 
 routes.get("/activity-assignees",async c=>{
+  if(!teamActivitiesEnabled(c))return c.json({success:false,message:"Fitur Tindak Lanjut Tim tidak tersedia pada paket Anda."},403);
   const {user}=c.get("auth");
   const {data,error}=await createAdminClient(c.env).from("users")
     .select("id,name,role").eq("tenant_id",user.tenant_id).eq("is_active",true)
@@ -115,6 +119,7 @@ routes.get("/activity-assignees",async c=>{
 });
 
 routes.post("/activities",async c=>{
+  if(!teamActivitiesEnabled(c))return c.json({success:false,message:"Fitur Tindak Lanjut Tim tidak tersedia pada paket Anda."},403);
   const {user}=c.get("auth");
   const parsed=activityCreate.safeParse(await c.req.json().catch(()=>null));
   if(!parsed.success||(parsed.data.due_date&&!validDate(parsed.data.due_date)))return c.json({success:false,message:"Data tindak lanjut tidak valid."},400);
@@ -135,6 +140,7 @@ routes.post("/activities",async c=>{
 });
 
 routes.patch("/activities/:id",async c=>{
+  if(!teamActivitiesEnabled(c))return c.json({success:false,message:"Fitur Tindak Lanjut Tim tidak tersedia pada paket Anda."},403);
   const {user}=c.get("auth");
   const id=z.string().uuid().safeParse(c.req.param("id"));
   if(!id.success)return c.json({success:false,message:"ID tindak lanjut tidak valid."},400);

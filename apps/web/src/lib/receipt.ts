@@ -4,7 +4,8 @@ export interface ReceiptPdfData {
   businessName: string; businessLogoUrl?: string | null; invoice: string; createdAt: string;
   businessPhone?: string | null; businessAddress?: string | null; verificationToken?: string | null;
   customerName?: string | null; dueDate?: string | null; items: Array<{ name: string; qty: number; price: number }>;
-  total: number; payment: string; status?: "LUNAS" | "DIBATALKAN";
+  total: number; payment: string; status?: "LUNAS" | "BELUM LUNAS" | "DIBATALKAN";
+  paidAmount?: number | null; remainingAmount?: number | null;
   cashReceived?: number | null; change?: number | null; isTrial?: boolean;
 }
 const money = (value: number) => "Rp" + Number(value || 0).toLocaleString("id-ID");
@@ -67,7 +68,8 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   centered(data.businessName,12,true,"#102b5c",2);centered("NOTA PENJUALAN",8,true,"#475569",2);
   if(data.businessAddress)centered(data.businessAddress,7,false,"#475569",1);
   if(data.businessPhone)centered("Telp/WA: "+data.businessPhone,7,false,"#475569",2);
-  divider(4);centered(data.status||(data.payment==="CREDIT"?"KREDIT / TEMPO":"LUNAS"),9,true,data.status==="DIBATALKAN"?"#b91c1c":data.payment==="CREDIT"?"#92400e":"#166534",2);
+  const thermalStatus=data.status||(data.payment==="CREDIT"?"BELUM LUNAS":"LUNAS");
+  divider(4);centered(data.payment==="CREDIT"&&thermalStatus==="BELUM LUNAS"?"KREDIT / BELUM LUNAS":thermalStatus,9,true,thermalStatus==="DIBATALKAN"?"#b91c1c":thermalStatus==="BELUM LUNAS"?"#92400e":"#166534",2);
   pair("No. Nota",data.invoice,8);pair("Tanggal",dateWib(data.createdAt));if(data.customerName)pair("Pembeli",data.customerName);
   divider(4);
   for(const item of data.items){
@@ -80,7 +82,7 @@ function renderThermalPdf(data: ReceiptPdfData, doc: PdfDoc, logo: { dataUrl: st
   doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor("#102b5c");doc.text("TOTAL AKHIR",M+3,y+5.5);
   doc.setFontSize(12);doc.text(money(data.total),W-M-3,y+11,{align:"right"});y+=19;
   pair("Pembayaran",labelPayment(data.payment));
-  if(data.payment==="CREDIT"&&data.dueDate)pair("Jatuh tempo",new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"));
+  if(data.payment==="CREDIT"){if(data.dueDate)pair("Jatuh tempo",new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"));const paid=Math.max(0,Number(data.paidAmount??0)||0),remaining=data.remainingAmount!=null?Math.max(0,Number(data.remainingAmount)||0):Math.max(0,Number(data.total||0)-paid);pair("Sudah dibayar",money(paid));pair("Sisa piutang",money(remaining));}
   if(data.payment==="CASH"&&data.cashReceived!=null)pair("Uang diterima",money(data.cashReceived));
   if(data.payment==="CASH"&&data.change!=null)pair("Kembalian",money(data.change));
   divider(5);centered("Terima kasih atas kepercayaan Anda.",8,true,"#334155",2);
@@ -110,6 +112,8 @@ export async function shareReceiptPdf(file:File,onFallback:()=>void,shareText="B
   downloadReceiptPdf(file);onFallback();
 }
 function escapeHtml(value:string):string{return value.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));}
+function safeLogoUrl(value:string|null|undefined):string|null{if(!value)return null;try{const parsed=new URL(value,window.location.origin);return parsed.protocol==="https:"||parsed.protocol==="http:"?parsed.href:null;}catch{return null;}}
+function verificationOrigin():string{return typeof window!=="undefined"&&window.location?.origin?window.location.origin:"https://jalurstok.my.id";}
 async function waitForImages(doc:Document):Promise<void>{
   await Promise.all(Array.from(doc.images,img=>img.complete?Promise.resolve():new Promise<void>(resolve=>{img.onload=()=>resolve();img.onerror=()=>resolve();})));
 }
@@ -117,9 +121,10 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   const popup=popupWindow??window.open("","_blank","width=420,height=720");
   if(!popup)throw new Error("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak nota.");
   const rows=data.items.map(item=>'<div class="item"><div class="name">'+escapeHtml(item.name)+'</div><div class="line"><span>'+item.qty+' × '+money(item.price)+'</span><strong>'+money(item.qty*item.price)+'</strong></div></div>').join("");
-  const logo=data.businessLogoUrl?'<img class="logo" src="'+escapeHtml(data.businessLogoUrl)+'" alt="">':"";
+  const safeLogo=safeLogoUrl(data.businessLogoUrl);
+  const logo=safeLogo?'<img class="logo" src="'+escapeHtml(safeLogo)+'" alt="">':"";
   const identity=[data.businessAddress,data.businessPhone?"Telp/WA: "+data.businessPhone:""].filter((v):v is string=>Boolean(v)).map(v=>'<div class="muted">'+escapeHtml(v)+'</div>').join("");
-  const status=data.status||"LUNAS",trial=data.isTrial?VERIFIED_BADGE_THERMAL_SVG:"";
+  const status=data.status||(data.payment==="CREDIT"?"BELUM LUNAS":"LUNAS"),trial=data.isTrial?VERIFIED_BADGE_THERMAL_SVG:"";
   popup.document.open();
   popup.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota '+escapeHtml(data.invoice)+'</title><style>'+
   '@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{width:80mm;margin:0;padding:5mm;color:#111827;font:12px/1.45 Arial,sans-serif}'+
@@ -127,12 +132,13 @@ export async function printReceipt(data:ReceiptPdfData,popupWindow?:Window):Prom
   'h1,.muted,.meta,.name,.total,.verification span{overflow-wrap:anywhere}h1{font-size:16px;margin:0 0 4px}.muted{color:#475569;font-size:10px}.meta{border-bottom:1px dashed #64748b;padding-bottom:8px;margin-bottom:8px}'+
   '.item{padding:7px 0;border-bottom:1px dotted #cbd5e1}.name{font-weight:600;margin-bottom:3px}.line{display:flex;justify-content:space-between;gap:8px;font-size:11px}'+
   '.total{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px;border-top:1px dashed #111827;padding-top:9px;margin-top:10px}footer{text-align:center;border-top:1px dashed #64748b;margin-top:14px;padding-top:10px;font-size:10px}'+
-  '.paid,.cancelled{display:inline-block;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.paid{background:#dcfce7;color:#166534}.cancelled{background:#fee2e2;color:#991b1b}'+
+  '.paid,.unpaid,.cancelled{display:inline-block;font-weight:700;padding:3px 10px;border-radius:99px;margin:6px}.paid{background:#dcfce7;color:#166534}.unpaid{background:#fef3c7;color:#92400e}.cancelled{background:#fee2e2;color:#991b1b}'+
   '.trial-badge{display:block;margin:8px auto 0}.trial-badge svg{display:block;width:42mm;height:auto;margin:0 auto}@media screen{body{margin:12px auto;box-shadow:0 2px 16px #0002}}@media print{html,body{width:80mm;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
-  '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":"paid")+'">'+status+'</span></header>'+
+  '</style></head><body><header>'+logo+'<h1>'+escapeHtml(data.businessName)+'</h1>'+identity+'<div>NOTA PENJUALAN</div><span class="'+(status==="DIBATALKAN"?"cancelled":status==="BELUM LUNAS"?"unpaid":"paid")+'">'+escapeHtml(data.payment==="CREDIT"&&status==="BELUM LUNAS"?"KREDIT / BELUM LUNAS":status)+'</span></header>'+
   '<div class="meta"><div>No. Nota: '+escapeHtml(data.invoice)+'</div><div>Tanggal: '+escapeHtml(dateWib(data.createdAt))+'</div>'+(data.customerName?'<div>Pelanggan: '+escapeHtml(data.customerName)+'</div>':"")+'</div>'+
   rows+'<div class="total"><span>TOTAL AKHIR</span><span>'+money(data.total)+'</span></div><p>Metode: '+(labelPayment(data.payment))+'</p>'+
   (data.payment==="CASH"&&data.cashReceived!=null?'<p>Uang diterima: '+money(data.cashReceived)+'<br>Kembalian: '+money(data.change??0)+'</p>':"")+
+  (data.payment==="CREDIT"?(function(){const paid=Math.max(0,Number(data.paidAmount??0)||0),remaining=data.remainingAmount!=null?Math.max(0,Number(data.remainingAmount)||0):Math.max(0,Number(data.total||0)-paid),due=data.dueDate?'Jatuh tempo: '+escapeHtml(new Date(data.dueDate+"T00:00:00").toLocaleDateString("id-ID"))+'<br>':"";return '<p>'+due+'Sudah dibayar: '+money(paid)+'<br>Sisa piutang: '+money(remaining)+'</p>';})():"")+
   '<footer>Terima kasih atas kepercayaan Anda.<div class="brand-footer">Dicatat rapi dengan JalurStok · jalurstok.my.id</div>'+(trial?'<div class="trial-badge">'+trial+'</div>':"")+'</footer></body></html>');
   popup.document.close();await waitForImages(popup.document);await new Promise<void>(resolve=>popup.setTimeout(resolve,150));popup.focus();popup.print();
 }
@@ -188,7 +194,7 @@ function renderCreditInvoicePdf(data:CreditInvoicePdfData,doc:PdfDoc,logo:{dataU
  for(const [label,value,strong] of summary){doc.setFont("helvetica",strong?"bold":"normal");doc.setFontSize(8.5);doc.setTextColor(ink);doc.text(label,rightX,sy);doc.text(value,rightX+rightW,sy,{align:"right"});sy+=8;}
  doc.setDrawColor(teal);doc.setLineWidth(.5);doc.line(rightX,sy-3,rightX+rightW,sy-3);doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(navy);doc.text("Sisa Tagihan",rightX,sy+5);doc.setFontSize(moneyA4(remaining).length>=14?12:14);doc.setTextColor(teal);doc.text(moneyA4(remaining),rightX+rightW,sy+5,{align:"right"});
  const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(muted);doc.text("Dicatat rapi dengan JalurStok · jalurstok.my.id",M,289);doc.text("Halaman "+p+" / "+pages,R,289,{align:"right"});}
- if(data.verificationToken){const url="https://jalurstok.my.id/cek-"+"nota/"+encodeURIComponent(data.verificationToken);doc.setPage(pages);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(teal);doc.textWithLink("Verifikasi nota: "+url,M,284,{url});}
+ if(data.verificationToken){const url=verificationOrigin()+"/cek-"+"nota/"+encodeURIComponent(data.verificationToken);doc.setPage(pages);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(teal);doc.textWithLink("Verifikasi nota: "+url,M,284,{url});}
 }
 export async function generateCreditInvoicePdf(data:CreditInvoicePdfData):Promise<File>{
  const {jsPDF}=await import("jspdf");const image=data.businessLogoUrl?await loadImage(data.businessLogoUrl):null;const logo=image?await imageDataUrl(image):null;

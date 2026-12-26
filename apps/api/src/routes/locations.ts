@@ -189,6 +189,13 @@ locationRoutes.patch("/:id/lock", async (c) => {
   if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) {
     return c.json({ success: false, message: "Akses ditolak." }, 403);
   }
+  const id = z.string().uuid().safeParse(c.req.param("id"));
+  if (!id.success) {
+    return c.json({ success: false, message: "ID lokasi tidak valid." }, 400);
+  }
+  if (user.role === "WAREHOUSE_ADMIN" && user.assigned_location_id !== id.data) {
+    return c.json({ success: false, message: "Admin gudang hanya dapat mengunci atau membuka lokasi tugasnya." }, 403);
+  }
 
   const body = await c.req.json<Record<string, unknown>>().catch(() => null);
   if (typeof body?.is_locked !== "boolean") {
@@ -199,7 +206,7 @@ locationRoutes.patch("/:id/lock", async (c) => {
   const { data, error } = await admin
     .from("locations")
     .update({ is_locked: body.is_locked })
-    .eq("id", c.req.param("id"))
+    .eq("id", id.data)
     .eq("tenant_id", user.tenant_id)
     .select("id,tenant_id,name,type,is_locked,created_at")
     .single();

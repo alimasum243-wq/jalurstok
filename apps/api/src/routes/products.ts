@@ -236,7 +236,8 @@ productRoutes.patch("/:id", async (c) => {
     return c.json({ success: false, message: "HPP dikelola otomatis melalui Pembelian atau Stok Masuk." }, 403);
   }
 
-  const unitChanged = (patch.conversion_rate !== undefined && patch.conversion_rate !== current.conversion_rate)
+  const unitChanged = (patch.base_unit !== undefined && patch.base_unit !== current.base_unit)
+    || (patch.conversion_rate !== undefined && patch.conversion_rate !== current.conversion_rate)
     || (patch.purchase_unit !== undefined && patch.purchase_unit !== current.purchase_unit);
   if (unitChanged) {
     const { data: openPurchaseItems, error: purchaseError } = await admin

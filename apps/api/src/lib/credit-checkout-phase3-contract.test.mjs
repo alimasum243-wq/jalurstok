@@ -102,5 +102,5 @@ test("POS credit availability is package-derived and receipt prints credit terms
   assert.match(pos, /type="date"/);
   assert.match(pos, /Jatuh tempo:/);
   assert.match(receipt, /dueDate\?: string \| null/);
-  assert.match(receipt, /data\.payment==="CREDIT"&&data\.dueDate/);
+  assert.match(receipt, /data\.payment==="CREDIT"\)\{if\(data\.dueDate\)/);
 });
