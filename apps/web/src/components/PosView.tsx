@@ -10,6 +10,7 @@ import { encodeQrCode } from "../lib/qr-encode";
 import QrisCodeSvg from "./QrisCodeSvg";
 import { Modal } from "./ui";
 import { useToast } from "./ui";
+import { applyCheckoutQtyDrafts, createCheckoutFingerprint, resolveCheckoutKeyRecord } from "../lib/checkout-idempotency.mjs";
 
 export interface Product { id:string; sku:string; barcode?:string|null; name:string; brand?:string|null; oem_code?:string|null; compatible_models?:string|null; is_active?:boolean; base_unit:string; retail_price:number; wholesale_price?:number|null; wholesale_min_qty?:number|null; stock_qty:number|null; cost_price?:number; purchase_unit?:string|null; conversion_rate?:number; }
 interface CartItem extends Product { qty:number; }
@@ -28,20 +29,16 @@ function parseCheckoutKeyRecord(raw: string | null): CheckoutKeyRecord | null {
   return null;
 }
 
-function createCheckoutFingerprint(cart: CartItem[], payment: string, customerId: string, locationId: string): string {
-  const items = cart.map(item => ({ product_id: item.id, qty: item.qty }))
-    .sort((a, b) => a.product_id.localeCompare(b.product_id));
-  return JSON.stringify({ items, payment_method: payment, customer_id: payment === "CREDIT" ? customerId : null, location_id: locationId });
-}
 interface LocationOption { id:string; name:string; is_locked:boolean; }
 interface ApiResponse<T> { success?: boolean; message?: string; data?: T; }
 interface ReceiptState { invoice:string; verificationToken:string|null; items:Array<{name:string;qty:number;price:number}>; total:number; payment:string; customerName:string; cashReceived:number; change:number; dueDate:string|null; createdAt:string; }
 interface CustomerLite { id:string; name:string; phone:string|null; }
+type PaymentAccount = { id:string; type:"BANK"|"EWALLET"; provider:string; account_number:string; account_name:string; active:boolean };
 
 const money = (value: number) => "Rp" + value.toLocaleString("id-ID");
 
-export default function PosView({ businessName, businessLogoUrl, businessPhone, businessAddress, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, qrisImageUrl = null, qrisPayload = null, allowCredit = false }: {
-  businessName:string; businessLogoUrl:string|null; businessPhone:string|null; businessAddress:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null; qrisImageUrl?:string|null; qrisPayload?:string|null; allowCredit?:boolean;
+export default function PosView({ businessName, businessLogoUrl, businessPhone, businessAddress, subscriptionStatus, readOnly, tenantId, role = "CASHIER", assignedLocationId = null, qrisImageUrl = null, qrisPayload = null, allowCredit = false, paymentAccounts = [], paymentNote = null }: {
+  businessName:string; businessLogoUrl:string|null; businessPhone:string|null; businessAddress:string|null; subscriptionStatus:string; readOnly:boolean; tenantId:string; role?:string; assignedLocationId?:string|null; qrisImageUrl?:string|null; qrisPayload?:string|null; allowCredit?:boolean; paymentAccounts?:PaymentAccount[]; paymentNote?:string|null;
 }) {
   const privileged = role === "OWNER" || role === "WAREHOUSE_ADMIN";
   const [locations, setLocations] = useState<LocationOption[]>([]);
@@ -115,13 +112,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   useEffect(() => {
     if (!checkoutKeyReady || !checkoutStorageKey || !checkoutKey || !cart.length || !locationId) return;
-    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const fingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId, dueDate);
     const stored = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
-    if (stored?.key === checkoutKey && stored.fingerprint === fingerprint) return;
-    const next = { key: crypto.randomUUID(), fingerprint };
+    const next = resolveCheckoutKeyRecord(stored, checkoutKey, fingerprint, () => crypto.randomUUID());
+    if (next === stored) return;
     window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(next));
     setCheckoutKey(next.key);
-  }, [cart, pay, selectedCustomerId, locationId, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
+  }, [cart, pay, selectedCustomerId, locationId, dueDate, checkoutKeyReady, checkoutStorageKey, checkoutKey]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -334,18 +331,31 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
 
   async function checkout() {
     if (!cart.length || readOnly || busy || !locationId || !tenantId) return;
+
+    const { cart: checkoutCart, invalid: invalidQtyDraft } = applyCheckoutQtyDrafts(cart, qtyDrafts, updateQty);
+    if (Object.keys(qtyDrafts).length) setQtyDrafts({});
+    if (invalidQtyDraft) {
+      setMessage({ type: "error", text: "Periksa jumlah produk. Jumlah harus bilangan bulat positif dan tidak melebihi stok." });
+      return;
+    }
+    if (!checkoutCart.length) return;
+    const checkoutTotal = checkoutCart.reduce((sum, item) => {
+      const price = item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty
+        ? item.wholesale_price
+        : item.retail_price;
+      return sum + price * item.qty;
+    }, 0);
+    const checkoutChange = Math.max(0, received - checkoutTotal);
     if (!checkoutKeyReady || !checkoutStorageKey) {
       setMessage({ type: "error", text: "Kunci transaksi belum siap disimpan. Muat ulang halaman sebelum mencoba kembali." });
       return;
     }
     if (pay === "CREDIT" && (!allowCredit || !selectedCustomerId)) { setMessage({ type: "error", text: "Pilih pelanggan untuk transaksi kredit." }); return; }
-    if (pay === "CASH" && received < total) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
+    if (pay === "CASH" && received < checkoutTotal) { setMessage({type:"error",text:"Uang diterima belum mencukupi total belanja."}); return; }
     if (!navigator.onLine) { setMessage({ type:"error", text:"Koneksi internet diperlukan. Transaksi belum disimpan." }); return; }
-    const submitFingerprint = createCheckoutFingerprint(cart, pay, selectedCustomerId, locationId);
+    const submitFingerprint = createCheckoutFingerprint(checkoutCart, pay, selectedCustomerId, locationId, dueDate);
     const storedBeforeSubmit = parseCheckoutKeyRecord(window.sessionStorage.getItem(checkoutStorageKey));
-    const submitRecord = storedBeforeSubmit?.key === checkoutKey && storedBeforeSubmit.fingerprint === submitFingerprint
-      ? storedBeforeSubmit
-      : { key: crypto.randomUUID(), fingerprint: submitFingerprint };
+    const submitRecord = resolveCheckoutKeyRecord(storedBeforeSubmit, checkoutKey, submitFingerprint, () => crypto.randomUUID());
     if (submitRecord.key !== checkoutKey || storedBeforeSubmit?.fingerprint !== submitFingerprint) {
       window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify(submitRecord));
       setCheckoutKey(submitRecord.key);
@@ -359,10 +369,9 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       customer_phone: phone.trim() || null,
       customer_id: pay === "CREDIT" ? selectedCustomerId : null,
       due_date: pay === "CREDIT" && dueDate ? dueDate : null,
-      items: cart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:priceOf(item)}))
+      items: checkoutCart.map((item)=>({product_id:item.id,qty:item.qty,selling_price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}))
     };
-    const receiptItems = cart.map((item)=>({name:item.name,qty:item.qty,price:priceOf(item)}));
-    const checkoutTotal = total;
+    const receiptItems = checkoutCart.map((item)=>({name:item.name,qty:item.qty,price:item.wholesale_price != null && item.wholesale_min_qty != null && item.qty >= item.wholesale_min_qty ? item.wholesale_price : item.retail_price}));
     try {
       const res = await apiFetch<ApiResponse<{invoice_number:string;verification_token:string|null;due_date?:string|null;customer_id?:string;receivable_id?:string;duplicate?:boolean}>>("/api/transactions/checkout",{method:"POST",headers:{"Idempotency-Key":submitKey},body:JSON.stringify(payload)});
       if (res.ok) {
@@ -373,7 +382,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
           setMessage({ type: "info", text: "Transaksi ini sudah tersimpan sebelumnya. Periksa Riwayat Penjualan." });
           return;
         }
-        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?change:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
+        setReceipt({invoice:res.data.data?.invoice_number||syncId,verificationToken:res.data.data?.verification_token??null,items:receiptItems,total:checkoutTotal,payment:pay,customerName:pay==="CREDIT"?(customers.find(c=>c.id===selectedCustomerId)?.name??""):customerName.trim(),cashReceived:pay==="CASH"?received:0,change:pay==="CASH"?checkoutChange:0,dueDate:pay==="CREDIT"?((res.data.data?.due_date ?? dueDate) || null):null,createdAt:new Date().toISOString()});
         const nextCheckoutKey = crypto.randomUUID();
         window.sessionStorage.setItem(checkoutStorageKey, JSON.stringify({ key: nextCheckoutKey, fingerprint: null }));
         setCheckoutKey(nextCheckoutKey);
@@ -446,6 +455,23 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     void receiptTools.shareReceiptPdf(receiptPdfFile, () => setMessage({type:"info",text:"PDF nota berhasil diunduh. Lampirkan file PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir nota resmi dari " + businessName + ". Terima kasih.");
   }
 
+  async function downloadCreditInvoice() {
+    if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
+    try {
+      const tools = await import("../lib/receipt");
+      const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
+      tools.downloadReceiptPdf(file);
+    } catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibuat."}); }
+  }
+  async function shareCreditInvoice() {
+    if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
+    try {
+      const tools = await import("../lib/receipt");
+      const file = await tools.generateCreditInvoicePdf({ businessName, businessLogoUrl, businessPhone, businessAddress, invoice: receipt.invoice, createdAt: receipt.createdAt, customerName: receipt.customerName, dueDate: receipt.dueDate, items: receipt.items, total: receipt.total, paidAmount: 0, paymentAccounts, paymentNote, verificationToken: receipt.verificationToken });
+      await tools.shareReceiptPdf(file, () => setMessage({type:"info",text:"Faktur A4 diunduh. Lampirkan PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir Faktur Kredit dari " + businessName + ".");
+    } catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibagikan."}); }
+  }
+
   const cartPanel = (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:sticky lg:top-24">
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Keranjang</h2><p className="mt-1 text-xs text-slate-500">Periksa barang dan jumlah sebelum menyimpan.</p></div><span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">{cart.length} produk</span></div>
@@ -456,7 +482,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       <div className={`grid gap-2 ${allowCredit?"grid-cols-2 sm:grid-cols-4":"grid-cols-3"}`}><button type="button" onClick={()=>setPay("CASH")} aria-pressed={pay==="CASH"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="CASH"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Tunai</button><button type="button" onClick={()=>setPay("TRANSFER")} aria-pressed={pay==="TRANSFER"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="TRANSFER"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>Transfer</button><button type="button" onClick={()=>setPay("QRIS")} aria-pressed={pay==="QRIS"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="QRIS"?"border-[#102b5c] bg-[#102b5c] text-white":"text-slate-700"}`}>QRIS</button>{allowCredit&&<button type="button" onClick={()=>setPay("CREDIT")} aria-pressed={pay==="CREDIT"} className={`min-h-12 rounded-xl border px-2 py-2 text-sm font-semibold ${pay==="CREDIT"?"border-amber-700 bg-amber-700 text-white":"text-amber-900"}`}>Kredit</button>}</div>{pay==="TRANSFER"&&<div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Catat pembayaran melalui transfer bank di luar aplikasi. Pastikan dana telah masuk ke rekening usaha sebelum menyimpan transaksi.</div>}{pay==="QRIS"&&<section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-teal-950">Pembayaran QRIS</span><span className="text-lg font-bold tabular-nums text-slate-950">{money(total)}</span></div>{dynamicQrisPayload?<><div className="mx-auto w-full max-w-64 rounded-xl bg-white p-3 shadow-sm"><QrisCodeSvg payload={dynamicQrisPayload} label="QRIS Dinamis Nominal Otomatis" className="h-auto w-full"/></div><p className="text-center text-sm font-semibold text-slate-800">{qrisInfo?.merchantName||"Merchant QRIS"}{qrisInfo?.merchantCity?" · "+qrisInfo.merchantCity:""}</p></>:qrisImageUrl?<img src={qrisImageUrl} alt="QRIS statis toko" referrerPolicy="no-referrer" className="mx-auto max-h-64 max-w-full rounded-lg border border-slate-200 bg-white p-2 object-contain"/>:<p className="text-sm leading-5 text-slate-700">QRIS toko belum diatur. Owner dapat mengunggah foto QRIS di Profil & Struk.</p>}{(dynamicQrisPayload||qrisImageUrl)&&<><button type="button" onClick={()=>setQrisExpanded(true)} className="min-h-11 w-full rounded-xl border border-teal-700 bg-white px-3 text-sm font-semibold text-teal-900">Perbesar QR</button><button type="button" onClick={()=>{const w=window.open("","_blank","width=420,height=620");if(!w){setMessage({type:"error",text:"Pop-up diblokir. Di HP, gunakan tombol Perbesar QR untuk menampilkan kode layar penuh; izinkan pop-up jika ingin mencetak."});return;}const doc=w.document;const style=doc.createElement("style");style.textContent="@page{margin:12mm}body{margin:0;padding:16px;background:#fff;color:#111;font:16px Arial,sans-serif;text-align:center}.sheet{max-width:420px;margin:auto}.sheet svg,.sheet img{display:block;width:100%;max-width:300px;height:auto;margin:20px auto}.amount{font-size:24px;font-weight:700}";doc.head.replaceChildren(style);const sheet=doc.createElement("main");sheet.className="sheet";const heading=doc.createElement("h1");heading.textContent="QRIS Pembayaran";sheet.append(heading);const area=document.querySelector("#pos-qris-print-area");if(area){for(const child of Array.from(area.childNodes)){sheet.append(doc.importNode(child,true));}}const amount=doc.createElement("p");amount.className="amount";amount.textContent=money(total);sheet.append(amount);doc.body.replaceChildren(sheet);doc.title="QRIS Pembayaran";doc.close();w.focus();w.print();}} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700">Cetak QRIS</button></>}{<div id="pos-qris-print-area" className="hidden">{dynamicQrisPayload?<QrisCodeSvg payload={dynamicQrisPayload} label="QRIS untuk dicetak" className="h-auto w-full"/>:qrisImageUrl?<img src={qrisImageUrl} alt="QRIS statis toko"/>:null}</div>}<p className="text-xs font-semibold leading-5 text-amber-900">Cek notifikasi pembayaran masuk di HP merchant/owner sebelum menyimpan transaksi.</p></section>}{pay==="CASH"&&<div className="space-y-2 rounded-xl bg-slate-50 p-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Uang diterima</span><input type="number" inputMode="numeric" min="0" value={cashReceived} onChange={(e)=>setCashReceived(e.target.value)} placeholder="0" className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15"/></label><div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><button type="button" onClick={()=>setCashReceived(String(total))} className="min-h-11 min-w-11 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">Uang Pas</button>{[20000,50000,100000].map((v)=><button key={v} type="button" onClick={()=>setCashReceived(String(v))} className="min-h-11 min-w-11 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30">{money(v)}</button>)}</div><div className="flex justify-between text-sm"><span>Kembalian</span><strong className="text-xl tabular-nums text-emerald-700">{money(change)}</strong></div></div>}
       {catalogRefreshWarning&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Transaksi tersimpan, tetapi daftar stok belum diperbarui. Muat ulang katalog.</p>}{message&&<p role={message.type==="error"?"alert":"status"} className={`rounded-xl p-3 text-sm ${message.type==="error"?"bg-rose-50 text-rose-700":message.type==="success"?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-900"}`}>{message.text}</p>}
       <button ref={checkoutButtonRef} aria-busy={busy} disabled={!cart.length||readOnly||busy||!checkoutKeyReady||!locationId||(pay==="CASH"&&received<total)||(pay==="CREDIT"&&(!allowCredit||!selectedCustomerId))} onClick={()=>void checkout()} className="min-h-12 w-full rounded-xl bg-emerald-700 py-3 text-base font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:bg-slate-300">{busy?"Menyimpan transaksi...":"Simpan & Selesaikan Transaksi"}</button>
-      {receipt&&<div className="js-success-enter space-y-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm"><div className="flex items-start gap-3"><span className="js-check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 size={25}/></span><div className="min-w-0"><h3 className="text-base font-bold text-emerald-950">Transaksi berhasil disimpan</h3><p className="mt-0.5 text-xs font-semibold text-emerald-800">Nota {receipt.invoice}</p><p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-slate-950">{money(receipt.total)}</p><p className="text-xs text-slate-500">Total akhir · {receipt.payment==="CREDIT"?"Kredit / Tempo":labelPayment(receipt.payment)}</p>{receipt.dueDate&&<p className="mt-1 text-xs font-semibold text-amber-800">Jatuh tempo: {new Date(receipt.dueDate+"T00:00:00").toLocaleDateString("id-ID")}</p>}</div></div><p className="text-xs text-slate-600">Jika jendela cetak diblokir di HP, gunakan Unduh PDF sebagai alternatif.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={downloadPdf} className="min-h-11 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{receiptPdfFile?"Unduh PDF":"Menyiapkan PDF..."}</button><button type="button" disabled={!receiptPdfData||!receiptTools} onClick={printThermal} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Cetak Struk</button><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={sharePdf} className="min-h-11 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Bagikan PDF ke WA</button><button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setSelectedCustomerId("");setDueDate("");setMessage(null);}} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
+      {receipt&&<div className="js-success-enter space-y-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm"><div className="flex items-start gap-3"><span className="js-check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 size={25}/></span><div className="min-w-0"><h3 className="text-base font-bold text-emerald-950">Transaksi berhasil disimpan</h3><p className="mt-0.5 text-xs font-semibold text-emerald-800">Nota {receipt.invoice}</p><p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-slate-950">{money(receipt.total)}</p><p className="text-xs text-slate-500">Total akhir · {receipt.payment==="CREDIT"?"Kredit / Tempo":labelPayment(receipt.payment)}</p>{receipt.dueDate&&<p className="mt-1 text-xs font-semibold text-amber-800">Jatuh tempo: {new Date(receipt.dueDate+"T00:00:00").toLocaleDateString("id-ID")}</p>}</div></div><p className="text-xs text-slate-600">Jika jendela cetak diblokir di HP, gunakan Unduh PDF sebagai alternatif.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={downloadPdf} className="min-h-11 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{receiptPdfFile?"Unduh PDF":"Menyiapkan PDF..."}</button><button type="button" disabled={!receiptPdfData||!receiptTools} onClick={printThermal} className="min-h-11 rounded-xl bg-[#102b5c] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Cetak Struk</button><button type="button" disabled={!receiptPdfFile||!receiptTools} onClick={sharePdf} className="min-h-11 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Bagikan PDF ke WA</button>{receipt.payment==="CREDIT"&&receipt.cashReceived===0&&<><button type="button" onClick={()=>void downloadCreditInvoice()} className="min-h-11 rounded-xl border border-[#102b5c] bg-white px-3 py-2 text-xs font-semibold text-[#102b5c]">Unduh Faktur A4</button><button type="button" onClick={()=>void shareCreditInvoice()} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800">Bagikan Faktur WA</button></>}<button type="button" onClick={()=>{setReceipt(null);setPhone("");setCustomerName("");setSelectedCustomerId("");setDueDate("");setMessage(null);}} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900">Transaksi Baru</button></div>
 </div>}
     </section>
   );

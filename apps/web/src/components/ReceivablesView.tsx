@@ -4,7 +4,7 @@ import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Card, Field, Input, Modal, Select, Textarea } from "./ui";
 
 type Customer = { id:string; name:string; phone:string|null; address:string|null; notes:string|null; is_active:boolean; outstanding_amount:number };
-type Receivable = { id:string; customer_id:string; reference_label:string; total_amount:number; paid_amount:number; due_date:string|null; status:"UNPAID"|"PARTIAL"|"PAID"|"VOID"; notes:string|null; customer?:{id:string;name:string;phone:string|null}|null };
+type Receivable = { id:string; customer_id:string; reference_label:string; total_amount:number; paid_amount:number; due_date:string|null; created_at?:string|null; status:"UNPAID"|"PARTIAL"|"PAID"|"VOID"; notes:string|null; customer?:{id:string;name:string;phone:string|null}|null };
 type Payment = { id:string; amount:number; payment_method:string; paid_at:string; notes:string|null };
 type PaymentAccount = { id:string; type:"BANK"|"EWALLET"; provider:string; account_number:string; account_name:string; active:boolean };
 type EligibleTransaction = { id:string; invoice_number:string; total_amount:number|string; created_at:string };
@@ -15,7 +15,7 @@ const date=(value:string|null)=>value?new Date(value+"T00:00:00").toLocaleDateSt
 const key=()=>crypto.randomUUID();
 const todayWib=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());
 const emptyCustomer={name:"",phone:"",address:"",notes:""};
-export default function ReceivablesView({businessName,readOnly=false,paymentAccounts=[],paymentNote=null,qrisImageUrl=null}:{businessName:string;readOnly?:boolean;paymentAccounts?:PaymentAccount[];paymentNote?:string|null;qrisImageUrl?:string|null}) {
+export default function ReceivablesView({businessName,businessLogoUrl=null,businessPhone=null,businessAddress=null,readOnly=false,paymentAccounts=[],paymentNote=null,qrisImageUrl=null}:{businessName:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;readOnly?:boolean;paymentAccounts?:PaymentAccount[];paymentNote?:string|null;qrisImageUrl?:string|null}) {
   const [section,setSection]=useState<"ledger"|"customers">("ledger");
   const [rows,setRows]=useState<Receivable[]>([]);
   const [customers,setCustomers]=useState<Customer[]>([]);
@@ -44,6 +44,21 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
   const [voidTarget,setVoidTarget]=useState<Receivable|null>(null);
   const [confirmCustomer,setConfirmCustomer]=useState<Customer|null>(null);
   const paymentKeyRef=useRef<{signature:string;key:string}|null>(null);
+
+  async function downloadCreditInvoice(row: Receivable) {
+    try {
+      const tools = await import("../lib/receipt");
+      const total = Math.max(0, Number(row.total_amount) || 0);
+      const file = await tools.generateCreditInvoicePdf({
+        businessName, businessLogoUrl, businessPhone, businessAddress,
+        invoice: row.reference_label, createdAt: row.created_at ?? new Date().toISOString(),
+        customerName: row.customer?.name ?? "Pelanggan", dueDate: row.due_date,
+        items: [{ name: row.reference_label || "Tagihan Kredit", qty: 1, price: total }],
+        total, paidAmount: Number(row.paid_amount) || 0, paymentAccounts, paymentNote
+      });
+      tools.downloadReceiptPdf(file);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Faktur Kredit A4 gagal dibuat."); }
+  }
 
   async function load() {
     setLoading(true);
@@ -159,7 +174,7 @@ export default function ReceivablesView({businessName,readOnly=false,paymentAcco
         const remaining=Number(row.total_amount)-Number(row.paid_amount);const overdue=!!row.due_date&&row.due_date<todayWib()&&["UNPAID","PARTIAL"].includes(row.status);
         const message=[`Halo ${row.customer?.name??"Pelanggan"}, pengingat tagihan dari ${businessName}.`,`Referensi: ${row.reference_label}`,`Sisa tagihan: ${money(remaining)}`,`Jatuh tempo: ${date(row.due_date)}`,...paymentAccounts.filter(account=>account.active).map(account=>`${account.type==="BANK"?"Bank":"E-Wallet"} ${account.provider}: ${account.account_number} (a.n. ${account.account_name})`),...(qrisImageUrl?[`Foto QRIS toko: ${qrisImageUrl}`]:[]),...(paymentNote?.trim()?[`Catatan pembayaran: ${paymentNote.trim()}`]:[]),"Mohon kirim bukti transfer setelah pembayaran."].join("\n");
         const wa=buildWhatsAppContactUrl(row.customer?.phone,message);
-        return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{paymentKeyRef.current=null;setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
+        return <Card key={row.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-slate-900">{row.customer?.name??"Pelanggan"}</h3><p className="text-xs text-slate-500">{row.reference_label}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${overdue?"bg-rose-100 text-rose-800":"bg-slate-100 text-slate-700"}`}>{overdue?"Lewat jatuh tempo":statusLabel(row.status)}</span></div><div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm"><div><p className="text-xs text-slate-500">Sisa tagihan</p><p className="font-bold tabular-nums">{money(remaining)}</p></div><div><p className="text-xs text-slate-500">Jatuh tempo</p><p className="font-semibold">{date(row.due_date)}</p></div></div><div className="flex flex-wrap gap-2">{["UNPAID","PARTIAL"].includes(row.status)&&<Button disabled={readOnly} onClick={()=>{paymentKeyRef.current=null;setPaymentTarget(row);setPaymentAmount(String(remaining));}}>Catat Bayar</Button>}<Button variant="secondary" onClick={()=>void showHistory(row)}>Histori</Button><Button variant="secondary" onClick={()=>void downloadCreditInvoice(row)}>Unduh Faktur A4</Button><a aria-disabled={!wa} href={wa??undefined} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!wa)e.preventDefault();}} className={`inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${wa?"border-emerald-300 text-emerald-800":"pointer-events-none border-slate-200 text-slate-400"}`}>Ingatkan WA</a>{row.status==="UNPAID"&&Number(row.paid_amount)===0&&<Button variant="danger" disabled={readOnly} onClick={()=>setVoidTarget(row)}>Batalkan</Button>}</div></Card>;
       })}
       {!loading&&!filtered.length&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Belum ada piutang sesuai filter.</p>}{ledgerHasMore&&<Button variant="secondary" onClick={()=>void loadMore("ledger")}>Muat lebih banyak</Button>}
     </div>}

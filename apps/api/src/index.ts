@@ -24,18 +24,19 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 const allowedOrigins = [
   "https://jalurstok.my.id",
-  "https://www.jalurstok.my.id",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173"
+  "https://www.jalurstok.my.id"
 ] as const;
 
+const localDevelopmentOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):(?:3000|5173)$/;
 const stagingPagesPreviewOrigin = /^https:\/\/[a-z0-9-]+\.jalurstok-web\.pages\.dev$/;
 
 app.use("/api/*", cors({
   origin: (origin, c) => {
     if (allowedOrigins.includes(origin as (typeof allowedOrigins)[number])) {
+      return origin;
+    }
+
+    if (c.env.APP_ENV !== "production" && localDevelopmentOrigin.test(origin)) {
       return origin;
     }
 
