@@ -219,7 +219,7 @@ return <div className="space-y-4">
                   </section>}
                   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 lg:col-span-2">{error}</p>}
                   
-                    <Modal open={!!editingLocation} onClose={()=>{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}setEditingLocation(null)} title="Edit Lokasi" className="max-w-lg">{editingLocation&&<form onSubmit={saveLocation} className="space-y-3">
+                    <Modal open={!!editingLocation} onClose={()=>setEditingLocation(null)} title="Edit Lokasi" className="max-w-lg">{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{editingLocation&&<form onSubmit={saveLocation} className="space-y-3">
                         <label className="block space-y-1">
                           <span className="text-sm font-semibold">Nama Lokasi</span>
                           <input className={field} required minLength={2} maxLength={120} value={editingLocation.name} onChange={e=>setEditingLocation({...editingLocation,name:e.target.value})}/>
@@ -234,14 +234,14 @@ return <div className="space-y-4">
                             <button type="button" disabled={busy} onClick={()=>setEditingLocation(null)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button>
                           </div>
                         </form>}</Modal>
-                      <Modal open={!!deactivateUser} onClose={()=>{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}setDeactivateUser(null)} title="Nonaktifkan Akun Karyawan" className="max-w-lg">{deactivateUser&&<div className="space-y-3">
+                      <Modal open={!!deactivateUser} onClose={()=>setDeactivateUser(null)} title="Nonaktifkan Akun Karyawan" className="max-w-lg">{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{deactivateUser&&<div className="space-y-3">
                           <p className="text-sm text-slate-700">Nonaktifkan akun <b>{deactivateUser.name}</b>? Akun tidak dapat digunakan untuk masuk, tetapi riwayat operasional tetap tersimpan.</p>
                           <div className="flex flex-wrap gap-2">
                             <button type="button" disabled={busy||readOnly} onClick={async()=>{const ok=await patchUser(deactivateUser.id,{is_active:false});if(ok)setDeactivateUser(null);}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Nonaktifkan Akun</button>
                             <button type="button" disabled={busy} onClick={()=>setDeactivateUser(null)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button>
                           </div>
                         </div>}</Modal>
-                      <Modal open={!!deletingUser} onClose={()=>{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{setDeletingUser(null);setDeleteConflict("");}} title="Hapus Akun Karyawan" className="max-w-lg">{deletingUser&&<div className="space-y-3">
+                      <Modal open={!!deletingUser} onClose={()=>{setDeletingUser(null);setDeleteConflict("");}} title="Hapus Akun Karyawan" className="max-w-lg">{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{deletingUser&&<div className="space-y-3">
                           <p className="text-sm text-slate-700">Hapus permanen akun <b>{deletingUser.name}</b>? Email akun akan dapat digunakan kembali.</p>{deleteConflict&&<div role="alert" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                             <p>{deleteConflict}</p>
                             <button type="button" disabled={busy||readOnly} onClick={async()=>{const ok=await patchUser(deletingUser.id,{is_active:false});if(ok){setDeletingUser(null);setDeleteConflict("");}}} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Nonaktifkan Akun</button>
@@ -250,7 +250,7 @@ return <div className="space-y-4">
                             <button type="button" disabled={busy} onClick={()=>{setDeletingUser(null);setDeleteConflict("");}} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button>
                           </div>
                         </div>}</Modal>
-                      <Modal open={!!deletingLocation} onClose={()=>{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}setDeletingLocation(null)} title="Hapus Lokasi" className="max-w-lg">{deletingLocation&&<div className="space-y-3">
+                      <Modal open={!!deletingLocation} onClose={()=>setDeletingLocation(null)} title="Hapus Lokasi" className="max-w-lg">{error&&<p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{deletingLocation&&<div className="space-y-3">
                           <p className="text-sm text-slate-700">Hapus lokasi <b>{deletingLocation.name}</b>?</p>
                           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Lokasi hanya dapat dihapus jika tidak memiliki transaksi, retur, stok, riwayat pergerakan stok, atau karyawan yang ditugaskan. Jika masih digunakan, penghapusan akan ditolak dan data tetap aman.</p>
                           <div className="flex flex-wrap gap-2">
