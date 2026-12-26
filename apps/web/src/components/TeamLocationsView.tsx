@@ -78,8 +78,8 @@ return <div className="space-y-4">
             <span className="text-xs leading-5 text-slate-500">{locationTypeHelp}</span>
           </label>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
-            <span className={"rounded-full px-2.5 py-1 "+(warehouseOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{warehouseCount} / {maxWarehouses??"—"} Gudang</span>
-            <span className={"rounded-full px-2.5 py-1 "+(salesOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{salesStoreCount} / {effectiveSalesQuota??"—"} Toko</span>
+            <span className={"rounded-full px-2.5 py-1 tabular-nums "+(warehouseOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{warehouseCount} / {maxWarehouses??"—"} Gudang</span>
+            <span className={"rounded-full px-2.5 py-1 tabular-nums "+(salesOverQuota?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700")}>{salesStoreCount} / {effectiveSalesQuota??"—"} Toko</span>
           </div>
           <button disabled={readOnly||busy||locationQuotaFull} aria-busy={busy} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78] disabled:opacity-50">Tambah Lokasi</button>
         </form>
@@ -105,7 +105,7 @@ return <div className="space-y-4">
         <button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Upgrade via WhatsApp</button>
       </section> : <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="font-bold">Akun karyawan</h2>
-        {maxStaff!=null&&<p className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{isStarterPlan?"Kasir Aktif":"Staf Aktif"}: {activeStaffCount} / {maxStaff}</p>}
+        {maxStaff!=null&&<p className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold tabular-nums text-slate-700">{isStarterPlan?"Kasir Aktif":"Staf Aktif"}: {activeStaffCount} / {maxStaff}</p>}
         {staffQuotaFull&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><span>Kuota staf aktif telah penuh ({activeStaffCount} / {maxStaff}). Upgrade paket untuk menambah tim.</span><button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-10 shrink-0 rounded-lg bg-[#102b5c] px-3 font-semibold text-white">Upgrade Paket</button></div>}
         <form onSubmit={addUser} className="space-y-2">
           <label className="block space-y-1">
@@ -209,7 +209,7 @@ return <div className="space-y-4">
                         <h2 className="font-bold text-[#102b5c]">Riwayat Audit</h2>
                         <p className="text-xs text-slate-500">Aktivitas penting usaha, maksimal 100 catatan terbaru.</p>
                       </div>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{auditLogs.length} aktivitas</span>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold tabular-nums">{auditLogs.length} aktivitas</span>
                     </div>
                     <div className="mt-3 space-y-2">{auditLogs.slice(0,12).map(row=>
                       <article key={row.id} className="rounded-xl border border-slate-100 p-3">
