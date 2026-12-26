@@ -37,13 +37,20 @@ function purchaseBusinessError(message: string, fallback: string): { message: st
     [/^Status pesanan tidak dapat menerima|^Pesanan pembelian tidak ditemukan/, "Pesanan tidak dapat menerima barang pada status saat ini.", true],
     [/^Produk .*duplikat|^Data .*tidak valid|^Detail barang .*tidak valid/, "Data barang pembelian tidak valid.", false],
     [/^Saldo stok melebihi batas|^Saldo stok melebihi batas atau data tenant/, "Saldo stok melebihi batas atau data tenant tidak konsisten.", true],
-    [/^Produk pesanan tidak boleh duplikat/, "Produk dalam pesanan tidak boleh duplikat.", false]
+    [/^Produk pesanan tidak boleh duplikat/, "Produk dalam pesanan tidak boleh duplikat.", false],
+    [/^Harga beli wajib diisi/, "Harga beli wajib diisi jika ongkos kirim lebih dari 0.", false],
+    [/^Landed cost sudah dikunci/, "Landed cost sudah dikunci setelah penerimaan barang dimulai.", true],
+    [/^Ongkos kirim tidak boleh lebih kecil/, "Ongkos kirim tidak boleh lebih kecil dari biaya yang sudah dialokasikan sebelumnya.", false],
+    [/^Ongkos kirim pembelian tersedia/, "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale.", false]
   ];
   const match = rules.find(([pattern]) => pattern.test(message));
   return match ? { message: match[1], conflict: match[2] } : { message: fallback, conflict: false };
 }
 
 const allowed = (role: string) => ["OWNER", "WAREHOUSE_ADMIN"].includes(role);
+function isAssignedLocation(user: { role: string; assigned_location_id?: string | null }, locationId: string): boolean {
+  return user.role !== "WAREHOUSE_ADMIN" || Boolean(user.assigned_location_id && user.assigned_location_id === locationId);
+}
 const purchaseOrderSchema = purchaseSchema.extend({
   expected_date: z.string().date().optional().nullable(),
   status: z.enum(["DRAFT", "ORDERED"]).default("ORDERED")
@@ -51,7 +58,7 @@ const purchaseOrderSchema = purchaseSchema.extend({
 const receiveSchema = z.object({
   idempotency_key: z.string().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
-  shipping_cost: z.number().finite().min(0).max(999_999_999_999.99).optional().default(0),
+  shipping_cost: z.number().finite().min(0).max(999_999_999_999.99).optional(),
   items: z.array(z.object({
     product_id: z.string().uuid(),
     qty_receive_base: z.number().int().min(1).max(2147483647)
@@ -99,12 +106,14 @@ purchaseRoutes.patch("/suppliers", async c => {
 purchaseRoutes.patch("/suppliers/:id", async c => {
   const { user } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const supplierId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!supplierId.success) return c.json({ success: false, message: "ID pemasok tidak valid." }, 400);
   const parsed = supplierSchema.partial().extend({ is_active: z.boolean().optional() })
     .refine(value => Object.keys(value).length > 0)
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pemasok tidak valid." }, 400);
   const { data, error } = await createAdminClient(c.env).from("suppliers")
-    .update(parsed.data).eq("tenant_id", user.tenant_id).eq("id", c.req.param("id"))
+    .update(parsed.data).eq("tenant_id", user.tenant_id).eq("id", supplierId.data)
     .select("id,name,phone,notes,is_active,created_at").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal memperbarui pemasok." }, 400);
   if (!data) return c.json({ success: false, message: "Pemasok tidak ditemukan." }, 404);
@@ -115,9 +124,14 @@ purchaseRoutes.get("/", async c => {
   const { user } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const admin = createAdminClient(c.env);
-  const { data: purchases, error } = await admin.from("stock_purchases")
-    .select("id,location_id,supplier_id,supplier_invoice,notes,total_cost,shipping_cost,created_by,created_at,status,expected_date,received_at,updated_at")
-    .eq("tenant_id", user.tenant_id).order("created_at", { ascending: false }).limit(100);
+  let purchaseQuery = admin.from("stock_purchases")
+    .select("id,location_id,supplier_id,supplier_invoice,notes,total_cost,shipping_cost,shipping_cost_locked_at,created_by,created_at,status,expected_date,received_at,updated_at")
+    .eq("tenant_id", user.tenant_id);
+  if (user.role === "WAREHOUSE_ADMIN") {
+    if (!user.assigned_location_id) return c.json({ success: true, data: [] });
+    purchaseQuery = purchaseQuery.eq("location_id", user.assigned_location_id);
+  }
+  const { data: purchases, error } = await purchaseQuery.order("created_at", { ascending: false }).limit(100);
   if (error) return c.json({ success: false, message: "Gagal memuat riwayat pembelian." }, 500);
   const rows = purchases ?? [];
   const purchaseIds = rows.map(row => row.id);
@@ -154,6 +168,7 @@ purchaseRoutes.post("/orders", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseOrderSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pesanan pembelian tidak valid." }, 400);
+  if (!isAssignedLocation(user, parsed.data.location_id)) return c.json({ success: false, message: "Admin gudang hanya dapat mengelola pembelian di lokasi tugasnya." }, 403);
   if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
   const result=await runIdempotent(admin,user,"purchases.orders",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("create_purchase_order",{
@@ -167,13 +182,22 @@ purchaseRoutes.post("/orders", async c => {
 purchaseRoutes.post("/:id/receive", async c => {
   const { user, subscription } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const purchaseId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!purchaseId.success) return c.json({ success: false, message: "ID pembelian tidak valid." }, 400);
+  if (user.role === "WAREHOUSE_ADMIN") {
+    const { data: purchase, error: purchaseError } = await createAdminClient(c.env).from("stock_purchases")
+      .select("location_id").eq("tenant_id", user.tenant_id).eq("id", purchaseId.data).maybeSingle();
+    if (purchaseError) return c.json({ success: false, message: "Gagal memeriksa lokasi pesanan pembelian." }, 500);
+    if (!purchase) return c.json({ success: false, message: "Pesanan pembelian tidak ditemukan." }, 404);
+    if (!isAssignedLocation(user, purchase.location_id)) return c.json({ success: false, message: "Admin gudang hanya dapat memproses pembelian di lokasi tugasnya." }, 403);
+  }
   const parsed = receiveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data penerimaan barang tidak valid." }, 400);
-  if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
+  if (parsed.data.shipping_cost !== undefined && parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
-  const payload={purchase_id:c.req.param("id"),...parsed.data};
+  const payload={purchase_id:purchaseId.data,...parsed.data};
   const result=await runIdempotent(admin,user,"purchases.receive",key.key,payload,async()=>{const {data,error}=await admin.rpc("receive_stock_purchase_items",{
-    p_tenant_id:user.tenant_id,p_purchase_id:c.req.param("id"),p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null,p_shipping_cost:parsed.data.shipping_cost
+    p_tenant_id:user.tenant_id,p_purchase_id:purchaseId.data,p_items:parsed.data.items,p_user_id:user.id,p_notes:parsed.data.notes??null,p_shipping_cost:parsed.data.shipping_cost??null
   });if(error){const mapped=purchaseBusinessError(error.message,"Penerimaan barang gagal diproses.");return {status:mapped.conflict?409:400,body:{success:false,message:mapped.message}};}return {status:201,body:{success:true,data}};});
   return c.json(result.body,result.status as 200|201|400|409|500);
 });
@@ -181,9 +205,18 @@ purchaseRoutes.post("/:id/receive", async c => {
 purchaseRoutes.patch("/:id/cancel", async c => {
   const { user } = c.get("auth");
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
+  const purchaseId = z.string().uuid().safeParse(c.req.param("id"));
+  if (!purchaseId.success) return c.json({ success: false, message: "ID pembelian tidak valid." }, 400);
+  if (user.role === "WAREHOUSE_ADMIN") {
+    const { data: purchase, error: purchaseError } = await createAdminClient(c.env).from("stock_purchases")
+      .select("location_id").eq("tenant_id", user.tenant_id).eq("id", purchaseId.data).maybeSingle();
+    if (purchaseError) return c.json({ success: false, message: "Gagal memeriksa lokasi pesanan pembelian." }, 500);
+    if (!purchase) return c.json({ success: false, message: "Pesanan pembelian tidak ditemukan." }, 404);
+    if (!isAssignedLocation(user, purchase.location_id)) return c.json({ success: false, message: "Admin gudang hanya dapat memproses pembelian di lokasi tugasnya." }, 403);
+  }
   const { data, error } = await createAdminClient(c.env).rpc("cancel_purchase_order", {
     p_tenant_id: user.tenant_id,
-    p_purchase_id: c.req.param("id"),
+    p_purchase_id: purchaseId.data,
     p_user_id: user.id
   });
   if (error) {
@@ -198,6 +231,7 @@ purchaseRoutes.post("/", async c => {
   if (!allowed(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
   const parsed = purchaseSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, message: "Data pembelian tidak valid." }, 400);
+  if (!isAssignedLocation(user, parsed.data.location_id)) return c.json({ success: false, message: "Admin gudang hanya dapat mengelola pembelian di lokasi tugasnya." }, 403);
   if (parsed.data.shipping_cost > 0 && !["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id)) return c.json({ success: false, message: "Ongkos kirim pembelian tersedia pada paket Pro dan Wholesale." }, 403);
   const admin=createAdminClient(c.env);const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
   const result=await runIdempotent(admin,user,"purchases.direct",key.key,parsed.data,async()=>{const {data,error}=await admin.rpc("process_stock_purchase",{

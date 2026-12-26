@@ -256,9 +256,14 @@ routes.post("/:id/void", async (c) => {
   const id = uuidSchema.safeParse(c.req.param("id"));
   if (!id.success) return c.json({ success: false, message: "ID piutang tidak valid." }, 400);
   const admin = createAdminClient(c.env);
+  const { data: existing, error: existingError } = await admin.from("customer_receivables")
+    .select("id,transaction_id,status,paid_amount").eq("tenant_id", user.tenant_id).eq("id", id.data).maybeSingle();
+  if (existingError) return c.json({ success: false, message: "Gagal memeriksa data piutang." }, 500);
+  if (!existing) return c.json({ success: false, message: "Piutang tidak ditemukan." }, 404);
+  if (existing.transaction_id) return c.json({ success: false, message: "Piutang dari transaksi penjualan tidak dapat dibatalkan langsung. Gunakan pembatalan transaksi penjualan." }, 409);
   const { data, error } = await admin.from("customer_receivables").update({
     status: "VOID", updated_at: new Date().toISOString()
-  }).eq("tenant_id", user.tenant_id).eq("id", id.data).eq("status", "UNPAID").eq("paid_amount", 0)
+  }).eq("tenant_id", user.tenant_id).eq("id", id.data).is("transaction_id", null).eq("status", "UNPAID").eq("paid_amount", 0)
     .select("id,reference_label,status,paid_amount").maybeSingle();
   if (error) return c.json({ success: false, message: "Gagal membatalkan piutang." }, 500);
   if (!data) return c.json({ success: false, message: "Hanya piutang belum dibayar yang dapat dibatalkan." }, 409);

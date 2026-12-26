@@ -63,8 +63,8 @@ txRoutes.post("/checkout", async (c) => {
   }
   const parsed = checkoutSchema.safeParse({ ...body, offline_sync_id: offlineSyncId });
   if (!parsed.success) return c.json({ success: false, message: "Data transaksi tidak valid." }, 400);
-  const privileged = ["OWNER", "WAREHOUSE_ADMIN"].includes(user.role);
-  const assignedOnly = ["CASHIER", "SALES"].includes(user.role);
+  const privileged = user.role === "OWNER";
+  const assignedOnly = ["WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role);
   const assignedLocationId = location?.id ?? user.assigned_location_id;
   if (!privileged && !assignedOnly) return c.json({ success: false, message: "Akses ditolak." }, 403);
   if (assignedOnly && !assignedLocationId) return c.json({ success: false, message: "Akun belum ditugaskan ke lokasi." }, 403);
@@ -115,7 +115,7 @@ txRoutes.get("/summary", async (c) => {
   const jakartaNow = new Date(Date.now() + jakartaOffsetMs);
   const start = new Date(Date.UTC(jakartaNow.getUTCFullYear(), jakartaNow.getUTCMonth(), jakartaNow.getUTCDate()) - jakartaOffsetMs);
   let locationId: string | null = null;
-  if (["CASHIER", "SALES"].includes(user.role)) {
+  if (["WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: { total: 0, count: 0 } });
     locationId = user.assigned_location_id;
   }
@@ -158,6 +158,7 @@ txRoutes.post("/:id/returns", async (c) => {
   if (!targetLocation) return c.json({ success: false, message: "Lokasi retur tidak ditemukan." }, 404);
   if (targetLocation.is_locked) return c.json({ success: false, message: "Lokasi retur sedang dikunci." }, 409);
   const key=getIdempotencyKey(c,parsed.data);if(key.error)return c.json({success:false,message:key.error},400);
+  if(!key.key)return c.json({success:false,code:"IDEMPOTENCY_KEY_REQUIRED",message:"Idempotency-Key wajib diisi untuk retur pembeli."},400);
   const payload={transaction_id:id.data,...parsed.data};
   const result=await runIdempotent(admin,user,"transactions.return",key.key,payload,async()=>{const {data,error}=await admin.rpc("process_customer_return",{
     p_tenant_id:user.tenant_id,p_user_id:user.id,p_transaction_id:id.data,
@@ -192,11 +193,13 @@ txRoutes.get("/", async (c) => {
   if (paymentMethod && !["CASH", "TRANSFER", "QRIS", "CREDIT", "NON_CASH"].includes(paymentMethod)) return c.json({ success: false, message: "Filter metode pembayaran tidak valid." }, 400);
   let query = admin.from("transactions").select("id,location_id,user_id,invoice_number,customer_name,customer_phone,total_amount,payment_method,created_at,verification_token,cash_received,change_amount,voided_at,void_reason,voided_by,transaction_items(id,product_id,selling_price,qty,subtotal),customer_returns(id,reason,settlement_type,total_refund,created_at,customer_return_items(transaction_item_id,qty,refund_subtotal))").eq("tenant_id", user.tenant_id)
     .order("created_at", { ascending: false }).range(offset, offset + limit);
-  if (["CASHIER", "SALES"].includes(user.role)) {
+  if (["WAREHOUSE_ADMIN", "CASHIER", "SALES"].includes(user.role)) {
     if (!user.assigned_location_id) return c.json({ success: true, data: [], pagination: { limit, offset, has_more: false } });
     query = query.eq("location_id", user.assigned_location_id);
-  } else if (!["OWNER", "WAREHOUSE_ADMIN"].includes(user.role)) return c.json({ success: false, message: "Akses ditolak." }, 403);
-  if (rawSearch) query = query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%,customer_phone.ilike.%"+rawSearch+"%");
+  } else if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
+  if (rawSearch) query = user.role === "WAREHOUSE_ADMIN"
+    ? query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%")
+    : query.or("invoice_number.ilike.%"+rawSearch+"%,customer_name.ilike.%"+rawSearch+"%,customer_phone.ilike.%"+rawSearch+"%");
   if (paymentMethod === "NON_CASH") query = query.in("payment_method", ["TRANSFER", "QRIS"]);
   else if (paymentMethod) query = query.eq("payment_method", paymentMethod);
   const { data, error } = await query;
@@ -207,19 +210,36 @@ txRoutes.get("/", async (c) => {
   const locationIds = [...new Set(rows.map((r) => r.location_id))];
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const productIds = [...new Set(rows.flatMap((r) => (r.transaction_items ?? []).map((i: { product_id: string }) => i.product_id)))];
-  const [locations, users, products] = await Promise.all([
+  const creditTxIds = rows.filter((r) => r.payment_method === "CREDIT").map((r) => r.id);
+  const [locations, users, products, receivables] = await Promise.all([
     queryInBatches(locationIds, batch => admin.from("locations").select("id, name").eq("tenant_id", user.tenant_id).in("id", batch)),
     queryInBatches(userIds, batch => admin.from("users").select("id, name").eq("tenant_id", user.tenant_id).in("id", batch)),
-    queryInBatches(productIds, batch => admin.from("products").select("id, name, sku").eq("tenant_id", user.tenant_id).in("id", batch))
+    queryInBatches(productIds, batch => admin.from("products").select("id, name, sku").eq("tenant_id", user.tenant_id).in("id", batch)),
+    creditTxIds.length
+      ? queryInBatches(creditTxIds, batch => admin.from("customer_receivables").select("transaction_id,total_amount,paid_amount,due_date,status").eq("tenant_id", user.tenant_id).neq("status", "VOID").in("transaction_id", batch))
+      : Promise.resolve({ data: [], error: null })
   ]);
-  if (locations.error || users.error || products.error) return c.json({ success: false, message: "Gagal melengkapi detail transaksi." }, 500);
+  if (locations.error || users.error || products.error || receivables.error) return c.json({ success: false, message: "Gagal melengkapi detail transaksi." }, 500);
   const lMap = new Map(locations.data.map((v) => [v.id, v]));
   const uMap = new Map(users.data.map((v) => [v.id, v]));
   const pMap = new Map(products.data.map((v) => [v.id, v]));
-  return c.json({ success: true, data: rows.map((r) => ({
-    ...r, assigned_location_id: user.assigned_location_id ?? null, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
-    transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
-  })), pagination });
+  const rMap = new Map((receivables.data as Array<{ transaction_id: string; total_amount: number; paid_amount: number; due_date: string | null; status: string }>).map((v) => [v.transaction_id, v]));
+  return c.json({ success: true, data: rows.map((r) => {
+    const receivable = r.payment_method === "CREDIT" ? rMap.get(r.id) ?? null : null;
+    return {
+      ...r,
+      customer_phone: user.role === "WAREHOUSE_ADMIN" ? null : r.customer_phone,
+      receivable: receivable ? {
+        status: receivable.status,
+        due_date: receivable.due_date,
+        total_amount: Number(receivable.total_amount),
+        paid_amount: Number(receivable.paid_amount),
+        remaining_amount: Math.max(0, Number(receivable.total_amount) - Number(receivable.paid_amount))
+      } : null,
+      assigned_location_id: user.assigned_location_id ?? null, location: lMap.get(r.location_id) ?? null, cashier: uMap.get(r.user_id) ?? null,
+      transaction_items: (r.transaction_items ?? []).map((i: { product_id: string }) => ({ ...i, product: pMap.get(i.product_id) ?? null }))
+    };
+  }), pagination });
 });
 
 export default txRoutes;

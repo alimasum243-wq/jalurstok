@@ -8,7 +8,6 @@ import { fetchAllPages } from "../lib/fetch-all-pages";
 import { redactErrorPath, redactSensitiveText } from "../lib/error-redaction.mjs";
 import {
   PLATFORM_ANNOUNCEMENTS_COLUMNS,
-  PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS,
   PLATFORM_BILLING_RECORDS_LIST_COLUMNS,
   PLATFORM_BILLING_RECORDS_STATUS_COLUMNS,
   PLATFORM_BILLING_RECORDS_WRITE_COLUMNS,
@@ -561,14 +560,14 @@ superRoutes.get("/billing", async c => {
   let query=admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_LIST_COLUMNS,{count:"exact"}).order("created_at",{ascending:false}).range(parsed.data.offset,parsed.data.offset+parsed.data.limit-1);
   if(parsed.data.status)query=query.eq("status",parsed.data.status);
   if(parsed.data.tenant_id)query=query.eq("tenant_id",parsed.data.tenant_id);
-  const [{data,error,count},{data:paid,error:paidError},{data:unpaid,error:unpaidError}]=await Promise.all([
+  const [{data,error,count},{data:summaryData,error:summaryError}]=await Promise.all([
     query,
-    admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS).eq("status","PAID"),
-    admin.from("platform_billing_records").select(PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS).eq("status","UNPAID")
+    admin.rpc("platform_billing_summary_v1")
   ]);
-  if(error||paidError||unpaidError)return c.json({success:false,message:"Gagal memuat tagihan."},500);
+  if(error||summaryError||!summaryData)return c.json({success:false,message:"Gagal memuat tagihan."},500);
+  const billingSummary=summaryData as {total_paid?:number|string;total_unpaid?:number|string};
   return c.json({success:true,data:{rows:data??[],total:count??0,limit:parsed.data.limit,offset:parsed.data.offset,summary:{
-    total_paid:(paid??[]).reduce((s,r)=>s+Number(r.amount),0),total_unpaid:(unpaid??[]).reduce((s,r)=>s+Number(r.amount),0)
+    total_paid:Number(billingSummary.total_paid??0),total_unpaid:Number(billingSummary.total_unpaid??0)
   }}});
 });
 superRoutes.post("/billing", async c => {
@@ -606,10 +605,14 @@ superRoutes.patch("/billing/:id", async c => {
     if(planError)return c.json({success:false,message:"Gagal memeriksa paket."},500);
     if(!plan)return c.json({success:false,message:"Paket tidak ditemukan."},404);
   }
+  if(current.status==="VOID"&&patch.status==="PAID"){return c.json({success:false,message:"Tagihan berstatus VOID tidak dapat ditandai lunas."},409);}
   if(extend_subscription===true&&patch.status==="PAID"){
     const {data:result,error}=await admin.rpc("mark_platform_billing_paid_v1",{
       p_billing_id:id.data,p_patch:patch,p_extend_subscription:true
     });
+    if(error?.message?.includes("BILLING_VOIDED")){
+      return c.json({success:false,message:"Tagihan berstatus VOID tidak dapat ditandai lunas."},409);
+    }
     if(error||!result){
       console.error("Atomic platform billing payment failed",{code:error?.code??"unknown"});
       return c.json({success:false,message:"Gagal memperbarui tagihan dan langganan secara atomik."},500);

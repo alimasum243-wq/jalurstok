@@ -222,7 +222,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
         <button type="button" disabled={loading || resendCooldown > 0} aria-busy={loading} onClick={() => void handleResendVerification()} className="w-full rounded-xl border border-[#102b5c] py-3 text-sm font-bold text-[#102b5c] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "Mengirim..." : resendCooldown > 0 ? `Kirim ulang tersedia dalam ${resendCooldown} detik` : "Kirim ulang email verifikasi"}
         </button>
-        <button type="button" onClick={() => { setVerificationPending(false); setIsReg(false); setForgot(false); setPassword(""); setMsg(""); setIsError(false); resetCaptcha(); }} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white hover:bg-[#183c78]">Sudah verifikasi? Masuk</button>
+        <button type="button" onClick={() => { setVerificationPending(false); setIsReg(false); setForgot(false); setPassword(""); setMsg(""); setIsError(false); resetCaptcha(); }} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white hover:bg-[#1a3f7a]">Sudah verifikasi? Masuk</button>
       </> : <>
         {!forgot && <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
           <button type="button" onClick={() => { setIsReg(false); resetCaptcha(); setMsg(""); setIsError(false); }} className={`rounded-lg py-2.5 text-sm font-semibold ${!isReg ? "bg-white text-[#102b5c] shadow" : "text-slate-500"}`}>Masuk</button>
@@ -243,7 +243,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
         </div>}
-        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#183c78] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
+        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1a3f7a] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
         {forgot && <button type="button" onClick={() => { setForgot(false); setMsg(""); setIsError(false); }} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
       </>}
     </form>

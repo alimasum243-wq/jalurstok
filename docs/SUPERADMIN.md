@@ -7,7 +7,7 @@ Control Panel tersedia di:
 - Produksi: https://jalurstok.my.id/admin
 - Lokal: http://localhost:5173/admin
 
-Gunakan akun Supabase Auth khusus administrator platform. Akun Superadmin tidak perlu memiliki tenant atau langganan usaha. Login menggunakan email dan kata sandi biasa; MFA tidak diwajibkan.
+Gunakan akun Supabase Auth khusus administrator platform. Akun Superadmin tidak perlu memiliki tenant atau langganan usaha. Login menggunakan email dan kata sandi khusus admin platform **dan MFA (TOTP) wajib diaktifkan** pada akun Superadmin di Supabase Auth.
 
 ## Membuat akun Superadmin pertama
 

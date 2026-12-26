@@ -112,7 +112,11 @@ test("platform query column constants match the SaaS migration and are used by s
   ];
   for (const [name, value] of expected) {
     assert.ok(columns.includes(name) && columns.includes(value), name + " must preserve its explicit column list");
-    assert.ok(routes.includes(name), name + " must be used by superadmin routes");
+    if (name === "PLATFORM_BILLING_RECORDS_AMOUNT_COLUMNS") {
+      assert.ok(routes.includes('platform_billing_summary_v1'), "billing totals must use server-side aggregate RPC");
+    } else {
+      assert.ok(routes.includes(name), name + " must be used by superadmin routes");
+    }
   }
   for (const table of ["platform_billing_records", "platform_announcements", "platform_settings"]) {
     const match = migration.match(new RegExp("CREATE TABLE IF NOT EXISTS public\\." + table + " \\(([\\s\\S]*?)\\n\\);"));
