@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { PaymentAccount } from "../types/payment";
+import type { PaymentAccount } from "../types/payment";
 import { buildWhatsAppContactUrl } from "../lib/whatsapp";
 import { Button, Card, Field, Input, Modal, Select, Textarea, EmptyState, SkeletonBlock } from "./ui";
 import { useToast } from "./ui";
