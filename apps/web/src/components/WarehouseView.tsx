@@ -282,6 +282,9 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
             from={from}
             locs={locs}
             error={error}
+            setError={setError}
+            emptyForm={emptyForm}
+            role={role}
             readOnly={readOnly}
             productBusy={productBusy}
           /><ProductListSection
