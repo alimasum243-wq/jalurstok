@@ -64,7 +64,7 @@ export default function ProductFormModal({
                 onSubmit={saveProduct}
                 className="space-y-3"
               >
-                {(["sku","barcode","name","brand","base_unit",...(role === "OWNER" ? ["cost_price" as const] : []),"retail_price","is_active"] as const).map(k=>
+                {(["sku","barcode","name","brand","base_unit",...(role === "OWNER" || !editing ? ["cost_price" as const] : []),"retail_price","is_active"] as const).map(k=>
                   <label
                     key={k}
                     className="block space-y-1"
