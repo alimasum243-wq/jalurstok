@@ -42,7 +42,7 @@ test("Activities form hides technical entity IDs and Starter-only Sales deposit 
 
 test("Reconciliation keeps cash close inputs and only shows subtle positive amount previews", async () => {
   const source = await read("apps/web/src/components/ReconciliationView.tsx");
-  assert.match(source, /Tutup Kasir & Rekonsiliasi/);
+  assert.match(source, /Rekonsiliasi Kas/);
   assert.match(source, /Number\(opening\)>0\?money\(Number\(opening\)\):null/);
   assert.match(source, /Number\(actualCash\)>0\?money\(Number\(actualCash\)\):null/);
   assert.match(source, /Number\(actualNonCash\)>0\?money\(Number\(actualNonCash\)\):null/);
