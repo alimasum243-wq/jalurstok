@@ -8,7 +8,7 @@ import AdminInsights from "./AdminInsights";
 import { Modal, PageHeader } from "../components/ui";
 import BrandLoader from "../components/BrandLoader";
 import IntegrityAuditSummary from "../components/IntegrityAuditSummary";
-import { TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
+import { TURNSTILE_REQUIRED, TurnstileWidget } from "../components/TurnstileWidget";
 import PlansPanel from "../components/admin/PlansPanel";
 import BillingPanel from "../components/admin/BillingPanel";
 import GlobalUsersPanel from "../components/admin/GlobalUsersPanel";
@@ -157,7 +157,7 @@ export default function AdminPage(){
     if(token&&errorRef.current==="Selesaikan verifikasi keamanan terlebih dahulu.")setError("");
   },[]);
   async function handleResetRequest(){
-    if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    if(TURNSTILE_REQUIRED&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
     const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
     setLoading(true);setError("");setNotice("");
     try{const {error:resetError}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/admin`,captchaToken:token||undefined});if(resetError)throw resetError;setNotice("Jika email terdaftar, tautan reset kata sandi akan dikirim. Periksa kotak masuk dan folder spam.");}
@@ -166,7 +166,7 @@ export default function AdminPage(){
   }
   async function handleLogin(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(TURNSTILE_SITE_KEY&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
+    if(TURNSTILE_REQUIRED&&!captchaToken){setError("Selesaikan verifikasi keamanan terlebih dahulu.");return;}
     const token=captchaToken;setCaptchaToken("");setCaptchaKey(value=>value+1);
     setLoading(true);setError("");
     try{const {error:loginError}=await supabase.auth.signInWithPassword({email:email.trim(),password,options:{captchaToken:token||undefined}});if(loginError)throw new Error("Email atau kata sandi tidak valid.");await verifyAdmin();}
@@ -258,7 +258,7 @@ export default function AdminPage(){
     {!forgot&&<label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Kata sandi</span><span className="relative block"><input autoComplete="current-password" required minLength={6} type={showPassword?"text":"password"} value={password} onChange={event=>setPassword(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-12 text-sm outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"/><button type="button" aria-label={showPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowPassword(value=>!value)} className="absolute inset-y-0 right-3 text-slate-500">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>}
     {!forgot&&<button type="button" onClick={()=>{setForgot(true);setError("");setNotice("");}} className="text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}
     {forgot&&<div className="space-y-2"><button type="button" disabled={loading||!email.trim()} onClick={()=>void handleResetRequest()} className="min-h-11 w-full rounded-xl border border-[#102b5c] text-sm font-semibold text-[#102b5c] disabled:opacity-50">{loading?"Mengirim...":"Kirim tautan reset kata sandi"}</button><button type="button" onClick={()=>{setForgot(false);setCaptchaToken("");setCaptchaKey(value=>value+1);setNotice("");setError("");}} className="w-full text-xs text-slate-600 underline">Kembali ke login</button></div>}
-    {TURNSTILE_SITE_KEY&&<TurnstileWidget key={captchaKey} onToken={handleCaptchaToken}/>}
+    {TURNSTILE_REQUIRED&&<TurnstileWidget key={captchaKey} onToken={handleCaptchaToken}/>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}{error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!forgot&&<button disabled={loading} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white hover:bg-[#1b477f] disabled:opacity-50">{loading?"Memeriksa akses...":"Masuk sebagai Superadmin"}</button>}
     <a href="/" className="block pt-1 text-center text-xs font-medium text-slate-500 underline">Kembali ke aplikasi usaha</a>
