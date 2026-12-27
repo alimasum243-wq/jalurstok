@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("single Super Admin migration adds a singleton index and removes the platform role from tenant users", async () => {
   const sql = await read("supabase/migrations/20261222100000_single_super_admin_lock.sql");
@@ -16,7 +28,7 @@ test("single Super Admin migration adds a singleton index and removes the platfo
 });
 
 test("AppRole excludes SUPER_ADMIN and audit logs validate inputs and redact metadata", async () => {
-  const [types, api] = await Promise.all([read("apps/api/src/types.ts"), read("apps/api/src/routes/superadmin.ts")]);
+  const [types, api] = await Promise.all([read("apps/api/src/types.ts"), readSuperadmin()]);
   assert.match(types, /export type AppRole = "OWNER" \| "WAREHOUSE_ADMIN" \| "CASHIER" \| "SALES"/);
   assert.doesNotMatch(types, /SUPER_ADMIN/);
   const endpoint = api.slice(api.indexOf('superRoutes.get("/audit-logs"'), api.indexOf('superRoutes.get("/me"'));
@@ -30,7 +42,7 @@ test("AppRole excludes SUPER_ADMIN and audit logs validate inputs and redact met
 });
 
 test("Super Admin dashboard selects the latest subscription per tenant", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   const dashboard = source.slice(source.indexOf('superRoutes.get("/dashboard"'), source.indexOf("function redactAuditMetadata"));
   assert.match(dashboard, /\.order\("created_at", \{ ascending: true \}\)\.order\("id", \{ ascending: true \}\)/);
   assert.match(dashboard, /for \(const row of subscriptions \?\? \[\]\) latest\.set\(row\.tenant_id, row\)/);

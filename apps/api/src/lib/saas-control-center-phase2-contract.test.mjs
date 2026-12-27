@@ -5,6 +5,18 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../../..");
 const read=async p=>readFile(path.join(root,p),"utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
  const sql=await read("supabase/migrations/20261222120000_saas_control_center_phase2.sql");
  for(const table of ["platform_billing_records","platform_announcements","platform_settings"]) {
@@ -21,7 +33,7 @@ test("public endpoints and signup gate are present",async()=>{
  assert.match(auth,/allow_public_signup/);assert.match(auth,/}, 403\)/);
 });
 test("superadmin phase 2 endpoints validate input and audit operations",async()=>{
- const source=await read("apps/api/src/routes/superadmin.ts");
+ const source=await readSuperadmin();
  for(const route of ['"/plans"','"/plans/:id"','"/billing"','"/billing/:id"','"/users"','"/announcements"','"/announcements/:id"','"/settings"'])assert.ok(source.includes(route),route);
  assert.match(source,/escapedIlike/);assert.match(source,/requireAudit\(c,\s*"VIEW_PLATFORM_BILLING_REQUESTED"/);
  assert.doesNotMatch(source,/billingCreateSchema\.partial\(/);
@@ -53,7 +65,7 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
  const [settings,index,superadmin,users,products,teamView,quotaMigration,paymentMigration,paymentModal]=await Promise.all([
   read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
   read("apps/api/src/index.ts"),
-  read("apps/api/src/routes/superadmin.ts"),
+  readSuperadmin(),
   read("apps/api/src/routes/users.ts"),
   read("apps/api/src/routes/products.ts"),
   read("apps/web/src/components/TeamLocationsView.tsx"),
@@ -98,7 +110,7 @@ test("plan entitlements, safe settings patch, and billing extension contracts ar
 test("platform query column constants match the SaaS migration and are used by superadmin routes", async () => {
   const [columns, routes, migration] = await Promise.all([
     read("apps/api/src/lib/query-columns.ts"),
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("supabase/migrations/20261222120000_saas_control_center_phase2.sql")
   ]);
   const expected = [

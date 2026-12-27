@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("owner summary enriches paginated active products and low stock without failing financial summary", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
@@ -24,7 +36,7 @@ test("owner summary enriches paginated active products and low stock without fai
 });
 
 test("superadmin integrity audit validates UUID, audits access, calls the RPC and hides database errors", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   const endpoint = source.slice(source.indexOf('superRoutes.get("/tenants/:id/integrity-audit"'), source.indexOf('const paginationSchema'));
   assert.match(endpoint, /uuidParam\.safeParse\(c\.req\.param\("id"\)\)/);
   assert.match(endpoint, /requireAudit\(c, "VIEW_TENANT_INTEGRITY_AUDIT_REQUESTED", id\.data\)/);

@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("short invoice counter is tenant/date scoped, atomic, and supports four-digit sequences", async () => {
   const migration = await read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql");
@@ -78,7 +90,7 @@ test("partial customer returns enforce settlement consistency and atomic stock/a
 
 test("tenant deletion removes customer return headers before transactions atomically", async () => {
   const [source, migration] = await Promise.all([
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
   ]);
   assert.match(source, /delete_tenant_data_atomic/);

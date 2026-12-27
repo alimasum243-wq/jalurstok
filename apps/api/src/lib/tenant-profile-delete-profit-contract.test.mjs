@@ -6,6 +6,18 @@ import { join } from "node:path";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("tenant registration requires and persists a normalized Indonesian phone number", async () => {
   const [authPage, authRoute] = await Promise.all([
@@ -41,7 +53,7 @@ test("owner dashboard guides owners to complete all business profile fields", as
 
 test("tenant deletion requires exact confirmation and protects platform administrators through the atomic RPC", async () => {
   const [route, page, migration] = await Promise.all([
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("apps/web/src/pages/AdminPage.tsx"),
     read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
   ]);
@@ -62,7 +74,7 @@ test("tenant deletion requires exact confirmation and protects platform administ
 test("platform analytics calculates gross and operating profit and ranks by operating profit", async () => {
   const [migration, route, insights, page] = await Promise.all([
     read("supabase/migrations/20261219030000_platform_admin_profit_analytics.sql"),
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("apps/web/src/pages/AdminInsights.tsx"),
     read("apps/web/src/pages/AdminPage.tsx")
   ]);
@@ -83,7 +95,7 @@ test("platform analytics calculates gross and operating profit and ranks by oper
 test("tenant deletion delegates restrictive child cleanup to the atomic database RPC", async () => {
   const [migration, route] = await Promise.all([
     read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql"),
-    read("apps/api/src/routes/superadmin.ts")
+    readSuperadmin()
   ]);
   assert.match(route, /admin\.rpc\("delete_tenant_data_atomic", \{ p_tenant_id: tenantId \}\)/);
   assert.match(route, /DELETE_TENANT_REQUESTED/);
