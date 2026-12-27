@@ -14,8 +14,12 @@ const operations = read("apps/api/src/routes/operations.ts");
 const receivablesUi = read("apps/web/src/components/ReceivablesView.tsx");
 const payablesUi = read("apps/web/src/components/PayablesView.tsx");
 const transactionsUi = read("apps/web/src/components/TransactionsView.tsx");
-const dashboardUi = read("apps/web/src/components/OwnerDashboard.tsx");
+const dashboardUi = readOwnerDashboard();
 
+const readOwnerDashboard = () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return paths.map(path => read(path)).join("\n");
+};
 test("eligible receivable search v2 is additive, CREDIT-only, paginated and service-role-only", () => {
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.list_eligible_receivable_transactions_v2\(\s*p_tenant_id uuid,\s*p_search text DEFAULT NULL,\s*p_limit integer DEFAULT 50,\s*p_offset integer DEFAULT 0/is);
   assert.match(migration, /LANGUAGE sql\s+STABLE\s+SECURITY DEFINER\s+SET search_path = ''/i);

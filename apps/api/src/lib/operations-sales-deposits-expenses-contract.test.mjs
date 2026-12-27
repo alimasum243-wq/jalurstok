@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("Sales deposits use the atomic database RPC with trusted tenant and Sales identity", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const start = source.indexOf('routes.post("/sales-deposits"');
@@ -47,7 +51,7 @@ test("owner expense correction routes validate data, scope mutations to tenant, 
 });
 
 test("owner dashboard exposes edit and confirmed delete actions for recent expenses", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const source = await readOwnerDashboard();
   assert.match(source, /onClick=\{\(\)=>editExpense\(expense\)\}/);
   assert.match(source, /onClick=\{\(\)=>setExpenseDeleteTarget\(expense\)\}/);
   assert.match(source, /method: expenseEditingId \? "PATCH" : "POST"/);

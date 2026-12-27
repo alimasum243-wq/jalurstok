@@ -19,6 +19,10 @@ const readSuperadmin = async () => {
 };
 
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("tenant registration requires and persists a normalized Indonesian phone number", async () => {
   const [authPage, authRoute] = await Promise.all([
     read("apps/web/src/pages/AuthPage.tsx"),
@@ -38,7 +42,7 @@ test("tenant registration requires and persists a normalized Indonesian phone nu
 test("owner dashboard guides owners to complete all business profile fields", async () => {
   const [app, dashboard] = await Promise.all([
     read("apps/web/src/App.tsx"),
-    read("apps/web/src/components/OwnerDashboard.tsx")
+    readOwnerDashboard()
   ]);
   for (const field of ["logoUrl={me.tenant.logo_url}", "phone={me.tenant.phone}", "address={me.tenant.address}"]) assert.ok(app.includes(field));
   assert.match(dashboard, /Lengkapi Profil Usaha/);

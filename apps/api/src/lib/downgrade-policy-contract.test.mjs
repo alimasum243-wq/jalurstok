@@ -7,6 +7,10 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = filePath => readFile(path.join(root, filePath), "utf8");
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("downgrade keeps legacy Sales users visible and only blocks new Sales role assignment", async () => {
   const source = await read("apps/api/src/routes/users.ts");
   const getRoute = source.slice(source.indexOf('routes.get("/"'), source.indexOf('routes.post("/"'));
@@ -62,6 +66,6 @@ test("owner UI preserves old staff and reports over-quota staff and locations on
 });
 
 test("owner dashboard reports active products above the package quota", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const source = await readOwnerDashboard();
   assert.match(source, /maxProducts\s*!=\s*null\s*&&\s*totalActiveProducts\s*>\s*maxProducts[\s\S]*?Produk aktif melebihi kuota paket/);
 });

@@ -6,24 +6,28 @@ import { fileURLToPath } from "node:url";
 const root=fileURLToPath(new URL("../../../../",import.meta.url));
 const read=path=>readFile(join(root,path),"utf8");
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("Owner dashboard avoids full product and inventory requests and uses server stock summary",async()=>{
- const [dashboard,operations]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/operations.ts")]);
+ const [dashboard,operations]=await Promise.all([readOwnerDashboard(),read("apps/api/src/routes/operations.ts")]);
  assert.doesNotMatch(dashboard,/\/api\/products\?limit=1000|\/api\/inventory\/balances/);
  assert.match(dashboard,/summary\?\.has_any_stock === true/);
  assert.match(operations,/summary\.has_any_stock = hasAnyStock/);
 });
 test("Owner dashboard requests four recent expenses and uses summary total",async()=>{
- const [dashboard,operations]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/operations.ts")]);
+ const [dashboard,operations]=await Promise.all([readOwnerDashboard(),read("apps/api/src/routes/operations.ts")]);
  assert.match(dashboard,/&limit=4/);assert.match(dashboard,/Number\(summary\?\.operating_expenses \?\? 0\)/);
  assert.match(operations,/Math\.min\(requestedLimit, 100\)/);
 });
 test("Owner dashboard fetches only open Sales deposits",async()=>{
- const [dashboard,operations]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/operations.ts")]);
+ const [dashboard,operations]=await Promise.all([readOwnerDashboard(),read("apps/api/src/routes/operations.ts")]);
  assert.match(dashboard,/sales-deposits\?status=open/);
  assert.match(operations,/query\("status"\) === "open"[\s\S]*?PENDING[\s\S]*?NEEDS_CORRECTION/);
 });
 test("summary-only receivable/payable requests skip list queries",async()=>{
- const [dashboard,receivables,payables]=await Promise.all([read("apps/web/src/components/OwnerDashboard.tsx"),read("apps/api/src/routes/receivables.ts"),read("apps/api/src/routes/payables.ts")]);
+ const [dashboard,receivables,payables]=await Promise.all([readOwnerDashboard(),read("apps/api/src/routes/receivables.ts"),read("apps/api/src/routes/payables.ts")]);
  assert.match(dashboard,/\/api\/receivables\?summary_only=true/);assert.match(dashboard,/\/api\/payables\?summary_only=true/);
  assert.match(receivables,/summaryOnly \? Promise\.resolve\(\{ data: \[\], error: null \}\) : query/);
  assert.match(payables,/summaryOnly\?Promise\.resolve\(\{data:\[\],error:null\}\):query/);
