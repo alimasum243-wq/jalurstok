@@ -19,7 +19,7 @@ const readSuperadmin = async () => {
 
 const readAdminPage = async () => {
   const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
-  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
 
 test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
