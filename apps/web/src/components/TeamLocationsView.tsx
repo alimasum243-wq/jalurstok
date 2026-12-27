@@ -65,7 +65,7 @@ return <div className="space-y-4">
   </header>
   <SegmentedTabs ariaLabel="Pengaturan usaha" value={teamTab} onChange={setTeamTab} items={[{value:"team",label:isStarterPlan?"Kasir":"Tim"},{value:"locations",label:"Lokasi"},{value:"profile",label:"Profil & Struk"}]}/>{teamTab==="profile"&&<BusinessBrandingSettings businessName={businessName} logoUrl={logoUrl} phone={phone} address={address} onNameSaved={onNameSaved} onLogoSaved={onLogoSaved} onContactSaved={onContactSaved} qrisImageUrl={qrisImageUrl} qrisPayload={qrisPayload} paymentAccounts={paymentAccounts} paymentNote={paymentNote} onPaymentInfoSaved={onPaymentInfoSaved} onQrisSaved={onQrisSaved}/>}<div className="grid gap-4 lg:grid-cols-2">
     {teamTab==="locations"&&<section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="font-bold">Lokasi usaha</h2>{(warehouseOverQuota||salesOverQuota)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah lokasi melebihi kuota paket saat ini. Data &amp; riwayat lokasi tetap aman, namun penambahan lokasi baru dibatasi.</p>}{loading&&<div className="space-y-3 py-2"><SkeletonBlock className="h-4 w-32"/><SkeletonBlock className="h-16"/><SkeletonBlock className="h-16"/></div>}<form onSubmit={addLocation} className="space-y-2">
+      <h2 className="font-bold">Lokasi usaha</h2>{(warehouseOverQuota||salesOverQuota)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Jumlah lokasi melebihi kuota paket saat ini. Data &amp; riwayat lokasi tetap aman, namun penambahan lokasi baru dibatasi.</p>}{loading&&<div className="space-y-3 py-2"><SkeletonBlock className="h-4 w-32"/><SkeletonBlock className="h-16"/><SkeletonBlock className="h-16"/></div>}<form onSubmit={addLocation} className="space-y-3">
         <label className="block space-y-1">
           <span className="text-xs font-semibold">Nama Lokasi</span>
           <input aria-label="Nama Lokasi" className={field} required value={name} onChange={e=>setName(e.target.value)}/>
@@ -104,10 +104,12 @@ return <div className="space-y-4">
         <p className="text-sm leading-6 text-slate-600">Paket ini belum mengizinkan akun karyawan. Upgrade paket untuk mengaktifkan fitur tim.</p>
         <button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white">Upgrade via WhatsApp</button>
       </section> : <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="font-bold">Akun karyawan</h2>
-        {maxStaff!=null&&<p className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold tabular-nums text-slate-700">{isStarterPlan?"Kasir Aktif":"Staf Aktif"}: {activeStaffCount} / {maxStaff}</p>}
+        <div className="border-b border-slate-100 pb-3">
+          <h2 className="font-bold">Akun karyawan</h2>
+          {maxStaff!=null&&<p className="mt-2 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold tabular-nums text-slate-700">{isStarterPlan?"Kasir Aktif":"Staf Aktif"}: {activeStaffCount} / {maxStaff}</p>}
+        </div>
         {staffQuotaFull&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><span>Kuota staf aktif telah penuh ({activeStaffCount} / {maxStaff}). Upgrade paket untuk menambah tim.</span><button type="button" onClick={()=>onOpenSubscriptionPayment?onOpenSubscriptionPayment():openWhatsAppRenewal({businessName,ownerEmail,plan:subscriptionPlan,status:subscriptionStatus,remainingDays,supportWhatsapp})} className="min-h-10 shrink-0 rounded-lg bg-[#102b5c] px-3 font-semibold text-white">Upgrade Paket</button></div>}
-        <form onSubmit={addUser} className="space-y-2">
+        <form onSubmit={addUser} className="space-y-3">
           <label className="block space-y-1">
             <span className="text-xs font-semibold">Nama Lengkap</span>
             <input className={field} required value={employee.name} onChange={e=>setEmployee({...employee,name:e.target.value})}/>
@@ -148,7 +150,8 @@ return <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <b>{u.name}</b>
-                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Terkunci di Starter</span>}</p>
+                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)}</p>
+                    {(u.role==="SALES"&&!salesFeaturesEnabled||isStarterPlan&&u.role!=="CASHIER")&&<div className="mt-1.5 flex flex-wrap gap-1.5">{u.role==="SALES"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Terkunci di Starter</span>}</div>}
                     <p className="mt-1 text-xs text-slate-500">{u.location?.name??"Belum ditugaskan"}</p>
                   </div>
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold "+(u.is_active?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-700")}>{u.is_active?"Aktif":"Nonaktif"}</span>
