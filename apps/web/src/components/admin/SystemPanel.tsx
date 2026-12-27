@@ -1,7 +1,7 @@
 import type { SystemData } from "./types";
 import { formatDate } from "./types";
 
-function SystemPanel({data,loading,onRefresh,onCleanup}:{data:SystemData|null;loading:boolean;onRefresh:()=>void;onCleanup:()=>void}){
+export default function SystemPanel({data,loading,onRefresh,onCleanup}:{data:SystemData|null;loading:boolean;onRefresh:()=>void;onCleanup:()=>void}){
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Observabilitas platform</p><h2 className="text-xl font-bold text-[#102b5c]">System Monitoring</h2><p className="text-sm text-slate-600">Ringkasan error terbaru, aktivitas administrator, dan perangkat owner.</p></div><div className="flex gap-2"><button type="button" onClick={onRefresh} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">Muat ulang</button><button type="button" onClick={onCleanup} className="min-h-11 rounded-xl bg-rose-700 px-3 text-sm font-bold text-white">Bersihkan Log &gt; 30 Hari</button></div></div>
     {loading?<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Memuat data sistem...</div>:<>
