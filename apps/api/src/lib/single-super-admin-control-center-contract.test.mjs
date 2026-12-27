@@ -19,6 +19,11 @@ const readSuperadmin = async () => {
 };
 
 
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 test("single Super Admin migration adds a singleton index and removes the platform role from tenant users", async () => {
   const sql = await read("supabase/migrations/20261222100000_single_super_admin_lock.sql");
   assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS platform_admins_singleton_uidx[\s\S]*ON public\.platform_admins \(\(true\)\)/);
@@ -50,7 +55,7 @@ test("Super Admin dashboard selects the latest subscription per tenant", async (
 });
 
 test("SaaS Control Center renders responsive sidebar and real-data sections", async () => {
-  const page = await read("apps/web/src/pages/AdminPage.tsx");
+  const page = await readAdminPage();
   assert.match(page, /SaaS Control Center/);
   assert.match(page, /lg:w-64/);
   assert.match(page, /aria-label="Buka menu navigasi"/);
