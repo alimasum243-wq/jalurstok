@@ -23,6 +23,11 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 test("tenant registration requires and persists a normalized Indonesian phone number", async () => {
   const [authPage, authRoute] = await Promise.all([
     read("apps/web/src/pages/AuthPage.tsx"),
@@ -58,7 +63,7 @@ test("owner dashboard guides owners to complete all business profile fields", as
 test("tenant deletion requires exact confirmation and protects platform administrators through the atomic RPC", async () => {
   const [route, page, migration] = await Promise.all([
     readSuperadmin(),
-    read("apps/web/src/pages/AdminPage.tsx"),
+    readAdminPage(),
     read("supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql")
   ]);
   assert.match(route, /superRoutes\.delete\("\/tenants\/:id"/);
@@ -80,7 +85,7 @@ test("platform analytics calculates gross and operating profit and ranks by oper
     read("supabase/migrations/20261219030000_platform_admin_profit_analytics.sql"),
     readSuperadmin(),
     read("apps/web/src/pages/AdminInsights.tsx"),
-    read("apps/web/src/pages/AdminPage.tsx")
+    readAdminPage()
   ]);
   for (const field of ["total_omzet", "total_cogs", "total_gross_profit", "total_expenses", "total_operating_profit", "transaction_count", "active_selling_tenants", "tenant_count"]) assert.ok(migration.includes("'" + field + "'"));
   assert.match(migration, /voided_at IS NULL/);
@@ -120,7 +125,7 @@ test("Cloudflare Turnstile protects tenant, user, Superadmin, and password recov
   const [widget, authPage, adminPage, authRoute] = await Promise.all([
     read("apps/web/src/components/TurnstileWidget.tsx"),
     read("apps/web/src/pages/AuthPage.tsx"),
-    read("apps/web/src/pages/AdminPage.tsx"),
+    readAdminPage(),
     read("apps/api/src/routes/auth.ts")
   ]);
   assert.ok(widget.includes("https://challenges.cloudflare.com/turnstile/v0/api.js"));
