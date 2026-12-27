@@ -10,7 +10,7 @@ import SalesPerformanceSection from "./owner-dashboard/SalesPerformanceSection";
 import TrendSevenDaysSection from "./owner-dashboard/TrendSevenDaysSection";
 import TopProductsSection from "./owner-dashboard/TopProductsSection";
 import RecentExpensesSection from "./owner-dashboard/RecentExpensesSection";
-import { categoryLabels, dateKey, shiftDate } from "./owner-dashboard/types";
+import { categoryLabels, dateKey, money, shiftDate } from "./owner-dashboard/types";
 import type { DailyTrend, Deposit, Expense, RangePreset, SalesPerformance, Summary } from "./owner-dashboard/types";
 
 export default function OwnerDashboard({ showSalesFeatures = false, maxProducts = null, onNavigate, onOpenSubscriptionPayment, supportWhatsapp, tenantId, businessName = "", ownerEmail = "", subscriptionStatus = "", subscriptionPlan = "STARTER", canShowReceivables = false, canShowPayables = false, remainingDays = null, logoUrl = null, phone = null, address = null }: { showSalesFeatures?: boolean; maxProducts?: number | null; onOpenSubscriptionPayment?: () => void; supportWhatsapp?: string | null; tenantId: string; onNavigate: (tab: "WOPS" | "WOPS_LOW_STOCK" | "TX" | "TEAM" | "WH" | "WH_INBOUND" | "POS" | "AUDIT" | "AUDIT_VOIDED" | "AR" | "AP") => void; canShowReceivables?: boolean; canShowPayables?: boolean; businessName?: string; ownerEmail?: string; subscriptionStatus?: string; subscriptionPlan?: string; remainingDays?: number | null; logoUrl?: string | null; phone?: string | null; address?: string | null }) {
