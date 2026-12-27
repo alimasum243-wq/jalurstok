@@ -22,7 +22,7 @@ export async function audit(c: any, action: string, tenantId?: string, metadata:
   }
 }
 
-async function requireAudit(c: any, action: string, tenantId?: string, metadata: Record<string, unknown> = {}) {
+export async function requireAudit(c: any, action: string, tenantId?: string, metadata: Record<string, unknown> = {}) {
   if (await audit(c, action, tenantId, metadata)) return null;
   return c.json({ success: false, message: "Pencatatan keamanan gagal. Operasi dibatalkan." }, 503);
 }
