@@ -360,7 +360,8 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(pos, /onClick=\{\(\) => add\(p\)\}/);
   assert.doesNotMatch(pos, /togglePinned|is_pinned|<Pin/);
   assert.match(pos, /recentlyAdded/);
-  for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);
+  for (const source of [owner, transactions]) assert.match(source, /animate-pulse/);
+  assert.match(audit, /SkeletonBlock/);
   assert.match(app, /function BrandedLoading/);
   assert.match(app, /Memeriksa sesi/);
   assert.match(app, /Menyiapkan ruang kerja/);
