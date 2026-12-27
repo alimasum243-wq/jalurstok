@@ -186,7 +186,7 @@ export default function SubscriptionPaymentModal({
         <Button type="button" variant="secondary" onClick={onClose}>Tutup</Button>
         <Button type="button" variant="accent" onClick={confirmPayment} disabled={loading || !selectedPlan}>Konfirmasi Sudah Bayar via WhatsApp</Button>
       </div>
-      <p className="text-center text-[11px] leading-5 text-slate-500">Pembayaran diverifikasi manual oleh admin. Jangan membagikan PIN atau OTP kepada siapa pun.</p>
+      <p className="text-center text-xs leading-5 text-slate-500">Pembayaran diverifikasi manual oleh admin. Jangan membagikan PIN atau OTP kepada siapa pun.</p>
     </div>
   </Modal>;
 }

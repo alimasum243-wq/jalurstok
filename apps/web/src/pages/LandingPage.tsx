@@ -191,7 +191,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                   {billingPeriod === "yearly" ? <>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(Math.round(plan.priceYearly / 12))}</span><span className="text-xs text-slate-500">/ bln</span></p>
                     <p className="mt-1 text-xs text-slate-500">Ditagih {formatRupiah(plan.priceYearly)}/tahun</p>
-                    {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">Hemat {Math.max(1, Math.round((plan.priceMonthly * 12 - plan.priceYearly) / plan.priceMonthly))} bulan</span>}
+                    {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Hemat {Math.max(1, Math.round((plan.priceMonthly * 12 - plan.priceYearly) / plan.priceMonthly))} bulan</span>}
                   </> : <>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(plan.priceMonthly)}</span><span className="text-xs text-slate-500">/ bulan</span></p>
                     <p className="mt-1 text-xs text-slate-500">Tagihan bulanan</p>

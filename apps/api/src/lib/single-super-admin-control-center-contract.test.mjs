@@ -42,7 +42,7 @@ test("SaaS Control Center renders responsive sidebar and real-data sections", as
   assert.match(page, /SaaS Control Center/);
   assert.match(page, /lg:w-64/);
   assert.match(page, /aria-label="Buka menu navigasi"/);
-  for (const label of ["Dashboard", "Tenant Management", "Revenue Analytics", "System Monitoring", "Security & Audit Logs", "Masukan & Saran"]) assert.ok(page.includes(label), "missing " + label);
+  for (const label of ["Dashboard", "Tenant Management", "Revenue Analytics", "System Monitoring", "Riwayat Aktivitas", "Masukan & Saran"]) assert.ok(page.includes(label), "missing " + label);
   assert.match(page, /\/api\/superadmin\/audit-logs/);
   assert.match(page, /\/api\/superadmin\/dashboard/);
 });

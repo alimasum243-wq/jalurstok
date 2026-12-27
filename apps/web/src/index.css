@@ -27,3 +27,6 @@
 @media (prefers-reduced-motion: reduce) {
   .js-logo-breathe, .js-loader-runner { animation: none !important; }
 }
+@media (max-width: 640px) {
+  button { min-height: 44px; }
+}

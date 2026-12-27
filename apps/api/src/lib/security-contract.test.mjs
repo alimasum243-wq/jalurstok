@@ -269,7 +269,10 @@ test("all JalurStok roles require an online connection and POS never queues offl
 test("owner dashboard prioritizes profit and only shows onboarding for new businesses", async () => {
   const source = await read("apps/web/src/components/OwnerDashboard.tsx");
   assert.match(source, /has_any_products: boolean/);
-  assert.match(source, /summary\?\.has_any_products === false \|\| summary\?\.has_any_transactions === false/);
+  assert.match(source, /const quickStartProductsReady = summary\?\.has_any_products === true/);
+  assert.match(source, /const quickStartStockReady = summary\?\.has_any_stock === true/);
+  assert.match(source, /const quickStartTransactionReady = summary\?\.has_any_transactions === true/);
+  assert.match(source, /const showQuickStart = summary != null && !\(quickStartProductsReady && quickStartStockReady && quickStartTransactionReady\)/);
   assert.match(source, /remainingDays != null && remainingDays <= 3\) \|\| !\["ACTIVE", "TRIALING"\]\.includes\(subscriptionStatus\)/);
   assert.match(source, /Sisa masa aktif .* hari · Paket /);
   assert.match(source, /allTrendDaysEmpty = lastSevenDays\.every\(day => day\.revenue === 0\)/);
@@ -280,7 +283,7 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
   assert.match(source, /Produk Terlaris/);
   assert.ok(source.indexOf("Dasbor") < source.indexOf('["today","Hari Ini"]'));
   assert.ok(source.indexOf('["today","Hari Ini"]') < source.indexOf(">Laba Usaha</h2>"));
-  assert.ok(source.indexOf("Mulai Cepat dalam 3 Langkah") > source.indexOf(">Laba Usaha</h2>"));
+  assert.ok(source.indexOf("Mulai di sini") > source.indexOf(">Laba Usaha</h2>"));
 });
 
 test("warehouse mobile tabs and optional product pricing fields stay compact", async () => {

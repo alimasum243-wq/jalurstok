@@ -115,7 +115,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setQuickCustomerOpen(false);
       toast({ title: "Pelanggan berhasil ditambahkan", message: created.name, variant: "success" });
     } catch (error) {
-      setQuickCustomerError(error instanceof Error ? error.message : "Pelanggan gagal ditambahkan.");
+      setQuickCustomerError("Pelanggan belum bisa ditambahkan. Periksa koneksi lalu coba lagi.");
     } finally {
       setQuickCustomerSaving(false);
     }
@@ -238,7 +238,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
             ? assignedLocationId || ""
             : availableRows[0]?.id || "");
       } catch (error) {
-        if (active) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat lokasi usaha."});
+        if (active) setMessage({type:"error",text:"Lokasi usaha belum bisa dimuat. Periksa koneksi lalu coba lagi."});
       }
     };
     void loadLocations();
@@ -253,7 +253,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       if (!res.ok) throw new Error(res.data.message || "Gagal memuat pelanggan.");
       setCustomers(res.data.data ?? []);
     }).catch((error) => {
-      if (active) setMessage({ type: "error", text: error instanceof Error ? error.message : "Gagal memuat pelanggan." });
+      if (active) setMessage({ type: "error", text: "Daftar pelanggan belum bisa dimuat. Periksa koneksi lalu coba lagi." });
     });
     return () => { active = false; };
   }, [allowCredit, tenantId]);
@@ -268,7 +268,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       return true;
     } catch (error) {
       setCatalog([]);
-      if (notify) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat katalog produk."});
+      if (notify) setMessage({type:"error",text:"Daftar produk belum bisa dimuat. Periksa koneksi lalu coba lagi."});
       return false;
     }
   };
@@ -442,7 +442,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
-      setMessage({type:"error",text:detail.includes("API_TIMEOUT") || detail.includes("Server terlalu lama merespons") ? "Server terlalu lama merespons. Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang agar tidak terjadi transaksi ganda." : detail || "Koneksi bermasalah. Transaksi belum disimpan; keranjang tetap tersedia."});
+      setMessage({type:"error",text:detail.includes("API_TIMEOUT") || detail.includes("Server terlalu lama merespons") ? "Server terlalu lama merespons. Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang agar tidak terjadi transaksi ganda." : "Transaksi belum bisa diproses. Periksa koneksi, lalu coba lagi. Keranjang tetap tersimpan."});
     } finally { setBusy(false); }
   }
 
@@ -492,7 +492,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       await tools.printReceipt(receiptPdfData, popup);
     } catch (error) {
       popup.close();
-      setMessage({type:"error",text:error instanceof Error ? error.message : "Gagal menyiapkan struk. Di HP, gunakan tombol Unduh PDF pada panel struk; atau izinkan pop-up lalu coba lagi."});
+      setMessage({type:"error",text:"Struk belum bisa disiapkan. Coba unduh PDF dari panel struk atau periksa pengaturan pop-up browser."});
     }
   }
 
@@ -513,12 +513,12 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   async function downloadCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
     try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); tools.downloadReceiptPdf(file); }
-    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibuat."}); }
+    catch { setMessage({type:"error",text:"Faktur belum bisa dibuat. Coba lagi."}); }
   }
   async function shareCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
     try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); await tools.shareReceiptPdf(file, () => setMessage({type:"info",text:"Faktur A4 diunduh. Lampirkan PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir Faktur Kredit dari " + businessName + "."); }
-    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibagikan."}); }
+    catch { setMessage({type:"error",text:"Faktur belum bisa dibagikan. Coba unduh PDF lalu kirim secara manual."}); }
   }
 
   const cartPanel = (
@@ -548,7 +548,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {privileged && selectableLocations.length > 1 ? <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">Lokasi transaksi</span><select aria-label="Lokasi transaksi" value={locationId} onChange={(e)=>setLocationId(e.target.value)} className="min-h-12 w-full rounded-xl border border-slate-300 px-3 py-3 text-base focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15">{selectableLocations.map((l)=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label> : privileged ? null :
         <div className="rounded-xl bg-[#102b5c]/5 px-3 py-2 text-sm text-[#0B1F44]">Lokasi penugasan: <strong>{locations.find((l)=>l.id===locationId)?.name || "Belum ditugaskan"}</strong></div>}
-      <label className="block space-y-1"><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="hidden lg:inline text-[11px] font-medium text-slate-400">F2 cari · F4 bayar · Esc tutup</span></span><span className="flex gap-2"><input ref={searchInputRef} value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30"><Camera size={20}/></button></span></label><label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={scanDirectAdd} onChange={e=>setScanDirectAdd(e.target.checked)} className="h-4 w-4"/>Scan Langsung Tambah (+1 ke keranjang)</label>
+      <label className="block space-y-1"><span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-700">Cari nama, SKU, atau barcode</span><span className="hidden lg:inline text-xs font-medium text-slate-400">F2 cari · F4 bayar · Esc tutup</span></span><span className="flex gap-2"><input ref={searchInputRef} value={query} onChange={(e)=>setQuery(e.target.value)} onKeyDown={onSearchKeyDown} placeholder="Pindai barcode atau ketik nama produk..." className="min-h-12 min-w-0 flex-1 rounded-xl border px-3 py-3 text-base outline-none focus:border-[#102b5c] focus:ring-2 focus:ring-blue-100"/><button type="button" onClick={()=>setScannerOpen(true)} aria-label="Pindai barcode dengan kamera" className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/30"><Camera size={20}/></button></span></label><label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={scanDirectAdd} onChange={e=>setScanDirectAdd(e.target.checked)} className="h-4 w-4"/>Scan Langsung Tambah (+1 ke keranjang)</label>
       <div className="max-h-[55vh] min-h-56 grid grid-cols-2 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 overflow-y-auto sm:max-h-[34rem] lg:max-h-[calc(100vh-16rem)]">
         {products.map((p) => {
           const cartQty = cart.find((item) => item.id === p.id)?.qty ?? 0;
@@ -558,13 +558,13 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
                 <div className="flex min-w-0 items-start gap-1.5">
                   <span className="line-clamp-2 min-h-11 break-words text-sm font-semibold leading-5 text-slate-900">{p.name}</span>
                 </div>
-                <p className="truncate text-[11px] text-slate-500">{p.sku} · {p.base_unit}</p>
-                {(p.oem_code || p.compatible_models) && <p className="line-clamp-1 text-[10px] text-slate-500">{p.oem_code ? "OEM " + p.oem_code : ""}{p.oem_code && p.compatible_models ? " · " : ""}{p.compatible_models || ""}</p>}
+                <p className="truncate text-xs text-slate-500">{p.sku} · {p.base_unit}</p>
+                {(p.oem_code || p.compatible_models) && <p className="line-clamp-1 text-xs text-slate-500">{p.oem_code ? "OEM " + p.oem_code : ""}{p.oem_code && p.compatible_models ? " · " : ""}{p.compatible_models || ""}</p>}
               </div>
               <div className="space-y-2">
                 <p className="text-base font-extrabold leading-5 tabular-nums tracking-tight text-slate-950">{money(p.retail_price)}</p>
                 <div className="flex min-h-6 items-center justify-between gap-1">
-                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-[10px] font-semibold ${p.stock_qty === 0 ? "bg-rose-100 text-rose-700" : p.stock_qty !== null && p.stock_qty <= 5 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{p.stock_qty === null ? "Stok -" : p.stock_qty === 0 ? "Habis" : p.stock_qty <= 5 ? "Menipis · " + p.stock_qty : "Stok · " + p.stock_qty}</span>
+                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-xs font-semibold ${p.stock_qty === 0 ? "bg-rose-100 text-rose-700" : p.stock_qty !== null && p.stock_qty <= 5 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>{p.stock_qty === null ? "Stok -" : p.stock_qty === 0 ? "Habis" : p.stock_qty <= 5 ? "Menipis · " + p.stock_qty : "Stok · " + p.stock_qty}</span>
                   {cartQty > 0 && <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-[#0D9488] px-1.5 text-xs font-bold text-white">{cartQty}</span>}
                 </div>
               </div>

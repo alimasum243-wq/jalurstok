@@ -76,7 +76,7 @@ export function Badge({ children, tone = "neutral", className = "" }: { children
     danger: "bg-rose-50 text-rose-700",
     info: "bg-sky-50 text-sky-700",
   };
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-4 ${tones[tone]} ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-4 ${tones[tone]} ${className}`}>{children}</span>;
 }
 
 export function StatCard({ label, value, badge, hint, onClick, className = "" }: { label: ReactNode; value: ReactNode; badge?: ReactNode; hint?: ReactNode; onClick?: () => void; className?: string }) {

@@ -88,7 +88,7 @@ return <div className="space-y-4">
           <div className="min-w-0">
             <b>{l.name}</b>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-500">{labelLocationType(l.type)}</span>{l.type==="SALES_AGENT"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Lokasi Sales lama — data tetap aman</span>}
+              <span className="text-xs text-slate-500">{labelLocationType(l.type)}</span>{l.type==="SALES_AGENT"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Lokasi Sales lama — data tetap aman</span>}
               <span className={"rounded-full px-2.5 py-1 text-xs font-semibold "+(l.is_locked?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-800")}>{l.is_locked?"Dikunci sementara":"Aktif"}</span>
             </div>
           </div>
@@ -148,7 +148,7 @@ return <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <b>{u.name}</b>
-                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Terkunci di Starter</span>}</p>
+                    <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)} {u.role==="SALES"&&!salesFeaturesEnabled&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Terkunci di Starter</span>}</p>
                     <p className="mt-1 text-xs text-slate-500">{u.location?.name??"Belum ditugaskan"}</p>
                   </div>
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold "+(u.is_active?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-700")}>{u.is_active?"Aktif":"Nonaktif"}</span>
@@ -206,7 +206,7 @@ return <div className="space-y-4">
                   {teamTab==="team"&&!isStarterPlan&&<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="font-bold text-[#102b5c]">Riwayat Audit</h2>
+                        <h2 className="font-bold text-[#102b5c]">Riwayat Aktivitas</h2>
                         <p className="text-xs text-slate-500">Aktivitas penting usaha, maksimal 100 catatan terbaru.</p>
                       </div>
                       <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold tabular-nums">{auditLogs.length} aktivitas</span>
