@@ -8,6 +8,11 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 const exists = path => access(join(root, path));
 
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 test("Brand-1 metadata uses official SVG favicon, PNG touch icon, social image and manifest", async () => {
   const html = await read("apps/web/index.html");
   assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg"\s*\/>/);
@@ -53,7 +58,7 @@ test("AppHeader shows JalurStok wordmark beside optional tenant logo", async () 
 test("landing, auth, admin and receipt use official vector assets", async () => {
   const landing = await read("apps/web/src/pages/LandingPage.tsx");
   const auth = await read("apps/web/src/pages/AuthPage.tsx");
-  const admin = await read("apps/web/src/pages/AdminPage.tsx");
+  const admin = await readAdminPage();
   const receipt = await read("apps/web/src/pages/ReceiptVerificationPage.tsx");
   for (const source of [auth, admin]) {
     assert.ok(source.includes("/logo/jalurstok-logo-tagline.svg"));
