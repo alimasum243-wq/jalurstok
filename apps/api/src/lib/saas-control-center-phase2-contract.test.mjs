@@ -17,6 +17,11 @@ const readSuperadmin = async () => {
   return [root, monitoring, tenants, billing, operations, shared].join("\n");
 };
 
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
+
 test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
  const sql=await read("supabase/migrations/20261222120000_saas_control_center_phase2.sql");
  for(const table of ["platform_billing_records","platform_announcements","platform_settings"]) {
@@ -47,7 +52,7 @@ test("phase 2B frontend panels connect to platform API endpoints",async()=>{
   read("apps/web/src/components/admin/GlobalUsersPanel.tsx"),
   read("apps/web/src/components/admin/AnnouncementsPanel.tsx"),
   read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
-  read("apps/web/src/pages/AdminPage.tsx"),
+  readAdminPage(),
   read("apps/web/src/pages/LandingPage.tsx"),
   read("apps/web/src/App.tsx")
  ]);

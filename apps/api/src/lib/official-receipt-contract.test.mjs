@@ -17,6 +17,10 @@ const read = async path => {
   return readFile(join(root, path), "utf8");
 };
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("official receipts omit branch location and editable WhatsApp text", async () => {
   const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
@@ -127,7 +131,7 @@ test("owner security badges are Jakarta-day scoped and navigate to audit", async
   const [api, migration, ui] = await Promise.all([
     read("apps/api/src/routes/operations.ts"),
     read("supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql"),
-    read("apps/web/src/components/OwnerDashboard.tsx")
+    readOwnerDashboard()
   ]);
   assert.match(api, /rpc\("owner_dashboard_summary_v1"/);
   assert.match(migration, /'voided_today_count'/);

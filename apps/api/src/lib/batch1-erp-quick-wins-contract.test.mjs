@@ -19,6 +19,15 @@ const readSuperadmin = async () => {
 };
 
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 test("owner summary enriches paginated active products and low stock without failing financial summary", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const endpoint = source.slice(source.indexOf('routes.get("/owner/summary"'), source.indexOf('routes.get("/owner/expenses"'));
@@ -59,7 +68,7 @@ test("PurchaseView accepts multi-item prefill and retains the single-item prefil
 
 test("owner integrity audit is on-demand and admin tenant detail exposes an on-demand check", async () => {
   const warehouse = await read("apps/web/src/components/WarehouseOperationsView.tsx");
-  const admin = await read("apps/web/src/pages/AdminPage.tsx");
+  const admin = await readAdminPage();
   assert.match(warehouse, /Pemeriksaan Kesehatan Stok/);
   assert.match(warehouse, /\/api\/inventory\/integrity-audit/);
   assert.match(admin, /Cek Integritas Stok/);
@@ -69,9 +78,9 @@ test("owner integrity audit is on-demand and admin tenant detail exposes an on-d
 
 test("smart buttons filter low stock and voided transactions and expose reset actions", async () => {
   const [app, owner, audit, warehouse, admin, integrity] = await Promise.all([
-    read("apps/web/src/App.tsx"), read("apps/web/src/components/OwnerDashboard.tsx"),
+    read("apps/web/src/App.tsx"), readOwnerDashboard(),
     read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx"),
-    read("apps/web/src/pages/AdminPage.tsx"), read("apps/web/src/components/IntegrityAuditSummary.tsx")
+    readAdminPage(), read("apps/web/src/components/IntegrityAuditSummary.tsx")
   ]);
   assert.match(owner, /onNavigate\("WOPS_LOW_STOCK"\)/);
   assert.match(owner, /onNavigate\("WOPS"\)/);

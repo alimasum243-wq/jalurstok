@@ -6,6 +6,10 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
+const readOwnerDashboard = () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return paths.map(path => read(path)).join("\n");
+};
 const migration = read("supabase/migrations/20261224170000_search_rpc_and_cash_flow_summary.sql");
 const receivables = read("apps/api/src/routes/receivables.ts");
 const payables = read("apps/api/src/routes/payables.ts");
@@ -14,7 +18,7 @@ const operations = read("apps/api/src/routes/operations.ts");
 const receivablesUi = read("apps/web/src/components/ReceivablesView.tsx");
 const payablesUi = read("apps/web/src/components/PayablesView.tsx");
 const transactionsUi = read("apps/web/src/components/TransactionsView.tsx");
-const dashboardUi = read("apps/web/src/components/OwnerDashboard.tsx");
+const dashboardUi = readOwnerDashboard();
 
 test("eligible receivable search v2 is additive, CREDIT-only, paginated and service-role-only", () => {
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.list_eligible_receivable_transactions_v2\(\s*p_tenant_id uuid,\s*p_search text DEFAULT NULL,\s*p_limit integer DEFAULT 50,\s*p_offset integer DEFAULT 0/is);

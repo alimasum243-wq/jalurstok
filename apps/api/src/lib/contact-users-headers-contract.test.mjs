@@ -7,6 +7,11 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = (path) => readFile(join(root, path), "utf8");
 
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 test("business contact validation accepts ordinary phone and address text but rejects control characters", async () => {
   const source = await read("apps/api/src/routes/business-profile.ts");
   const expectedRegex = String.raw`/[\u0000-\u001f\u007f]/`;
@@ -101,10 +106,10 @@ test("API route console errors never log raw external error messages", async () 
 test("integrity audit summaries are shared by admin and warehouse views", async () => {
   const [component, admin, warehouse] = await Promise.all([
     read("apps/web/src/components/IntegrityAuditSummary.tsx"),
-    read("apps/web/src/pages/AdminPage.tsx"),
+    readAdminPage(),
     read("apps/web/src/components/WarehouseOperationsView.tsx")
   ]);
-  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/components\/IntegrityAuditSummary"/);
+  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/IntegrityAuditSummary"/);
   assert.match(warehouse, /import IntegrityAuditSummary from "\.\/IntegrityAuditSummary"/);
   assert.match(admin, /<IntegrityAuditSummary result=\{integrityAudit\}/);
   assert.match(warehouse, /<IntegrityAuditSummary result=\{integrityAudit\}/);

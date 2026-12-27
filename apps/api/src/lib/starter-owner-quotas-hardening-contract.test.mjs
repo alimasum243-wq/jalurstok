@@ -19,11 +19,15 @@ const readSuperadmin = async () => {
 };
 
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("Starter permits one cashier while preserving zero-staff plans and locked roles", async () => {
   const [team, app, dashboard] = await Promise.all([
     read("apps/web/src/components/TeamLocationsView.tsx"),
     read("apps/web/src/App.tsx"),
-    read("apps/web/src/components/OwnerDashboard.tsx")
+    readOwnerDashboard()
   ]);
   assert.match(team, /const isStarterPlan\s*=\s*subscriptionPlan\s*===\s*["']STARTER["']/);
   assert.match(team, /const noStaffAllowed\s*=\s*maxStaff\s*===\s*0/);

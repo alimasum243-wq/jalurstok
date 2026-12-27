@@ -7,12 +7,16 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("POS exposes three standard payment methods plus package-gated credit and retains the combined non-cash filter", async () => {
   const [pos, labels, history, dashboard] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
     read("apps/web/src/lib/labels.ts"),
     read("apps/web/src/components/TransactionsView.tsx"),
-    read("apps/web/src/components/OwnerDashboard.tsx")
+    readOwnerDashboard()
   ]);
   assert.ok(pos.includes('useState<"CASH" | "TRANSFER" | "QRIS" | "CREDIT">("CASH")'));
   assert.ok(pos.includes('allowCredit&&<button type="button" onClick={()=>setPay("CREDIT")}'));

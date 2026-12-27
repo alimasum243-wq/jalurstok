@@ -7,6 +7,10 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = filePath => readFile(path.join(root, filePath), "utf8");
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("Owner expenses GET is available on Starter without changing Sales stock-transfer guards", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const expenses = source.match(/routes\.get\("\/owner\/expenses",[\s\S]*?\n\}\);/)?.[0] ?? "";
@@ -18,7 +22,7 @@ test("Owner expenses GET is available on Starter without changing Sales stock-tr
 });
 
 test("Owner dashboard loads summary and expenses independently and never invents zero transaction counts", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const source = await readOwnerDashboard();
   assert.match(source, /if \(summaryResponse\.ok\) setSummary\(summaryResponse\.data\.data\)/);
   assert.match(source, /if \(expenseResponse\.ok\) setExpenses\(expenseResponse\.data\.data \?\? \[\]\)/);
   assert.match(source, /const loadErrors: string\[\] = \[\]/);

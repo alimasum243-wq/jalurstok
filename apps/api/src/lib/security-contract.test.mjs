@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = async path => {
+  if (path === "apps/web/src/pages/AdminPage.tsx") return readAdminPage();
   if (path === "apps/web/src/components/WarehouseView.tsx") {
     const parts = await Promise.all([
       "apps/web/src/components/WarehouseView.tsx",
@@ -16,6 +17,11 @@ const read = async path => {
   }
   return readFile(join(root, path), "utf8");
 };
+const readAdminPage = async () => {
+  const paths = ["apps/web/src/pages/AdminPage.tsx","apps/web/src/components/admin/types.ts","apps/web/src/components/admin/SystemPanel.tsx","apps/web/src/components/admin/AdminTenantsSection.tsx","apps/web/src/components/admin/AdminAuditSection.tsx","apps/web/src/components/admin/ManageTenantModal.tsx","apps/web/src/components/admin/MessageCircleIcon.tsx"];
+  return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
+};
+
 const readSuperadmin = async () => {
   const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
     read("apps/api/src/routes/superadmin.ts"),
@@ -29,6 +35,10 @@ const readSuperadmin = async () => {
 };
 
 
+const readOwnerDashboard = async () => {
+  const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
+  return (await Promise.all(paths.map(path => read(path)))).join("\n");
+};
 test("sensitive operational tables cannot be read directly by browser roles", async () => {
   const migration = await read("supabase/migrations/20261218210000_revoke_direct_authenticated_sensitive_select.sql");
   for (const table of ["products", "operating_expenses", "tenant_audit_logs", "sales_deposits", "support_reports", "system_error_events"]) {
@@ -289,7 +299,7 @@ test("all JalurStok roles require an online connection and POS never queues offl
 });
 
 test("owner dashboard prioritizes profit and only shows onboarding for new businesses", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const source = await readOwnerDashboard();
   assert.match(source, /has_any_products: boolean/);
   assert.match(source, /const quickStartProductsReady = summary\?\.has_any_products === true/);
   assert.match(source, /const quickStartStockReady = summary\?\.has_any_stock === true/);
@@ -366,7 +376,7 @@ test("Control Panel has three business-focused tabs and no technical Error API s
 test("cashier floating cart, skeleton loading, and warehouse quick product search are present", async () => {
   const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app, brandLoader] = await Promise.all([
     read("apps/web/src/components/PosView.tsx"),
-    read("apps/web/src/components/OwnerDashboard.tsx"),
+    readOwnerDashboard(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/AuditLogsView.tsx"),
     read("apps/web/src/components/WarehouseView.tsx"),
@@ -442,7 +452,7 @@ test("initial session restoration is gated and React render failures show a reco
 test("browser API requests time out and owner dashboard exposes a retry instead of endless loading", async () => {
   const [api, owner] = await Promise.all([
     read("apps/web/src/lib/api.ts"),
-    read("apps/web/src/components/OwnerDashboard.tsx")
+    readOwnerDashboard()
   ]);
   assert.match(api, /const API_TIMEOUT_MS = 20_000/);
   assert.match(api, /controller\.abort\(new Error\("API_TIMEOUT"\)\)/);
@@ -453,7 +463,7 @@ test("browser API requests time out and owner dashboard exposes a retry instead 
 });
 
 test("OwnerDashboard declares every React hook before its loading early return", async () => {
-  const source = await read("apps/web/src/components/OwnerDashboard.tsx");
+  const source = await readOwnerDashboard();
   const earlyReturn = source.indexOf("if (loading && !summary) return");
   assert.ok(earlyReturn >= 0, "dashboard loading early return must remain explicit");
   const hookCalls = [...source.matchAll(/\b(useState|useEffect|useMemo|useCallback|useRef)\s*\(/g)];
@@ -523,7 +533,7 @@ test("online POS checkout reuses a stable key and database RPC deduplicates by t
 
 test("OwnerDashboard uses Jakarta calendar dates and server-provided stock counts", async () => {
   const [source, operations] = await Promise.all([
-    read("apps/web/src/components/OwnerDashboard.tsx"),
+    readOwnerDashboard(),
     read("apps/api/src/routes/operations.ts")
   ]);
   assert.match(source, /timeZone:\s*"Asia\/Jakarta"/);
