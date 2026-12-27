@@ -283,7 +283,7 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
   assert.match(source, /Produk Terlaris/);
   assert.ok(source.indexOf("Dasbor") < source.indexOf('["today","Hari Ini"]'));
   assert.ok(source.indexOf('["today","Hari Ini"]') < source.indexOf(">Laba Usaha</h2>"));
-  assert.ok(source.indexOf("Mulai Cepat dalam 3 Langkah") > source.indexOf(">Laba Usaha</h2>"));
+  assert.ok(source.indexOf("Mulai di sini") > source.indexOf(">Laba Usaha</h2>"));
 });
 
 test("warehouse mobile tabs and optional product pricing fields stay compact", async () => {
