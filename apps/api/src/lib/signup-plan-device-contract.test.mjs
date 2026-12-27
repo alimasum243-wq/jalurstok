@@ -65,7 +65,7 @@ test("superadmin system endpoint exposes only safe diagnostics and owner device 
 test("GET /api/superadmin/system uses the shared error redaction helper", async () => {
   const source = await readSuperadmin();
   const endpoint = source.slice(source.indexOf('superRoutes.get("/system"'), source.indexOf('superRoutes.get("/me"'));
-  assert.match(source, /from "\\.\\.\\/\\.\\.\\/lib\\/error-redaction\\.mjs"/);
+  assert.match(source, /from "\.\.\/\.\.\/lib\/error-redaction\.mjs"/);
   assert.match(endpoint, /redactErrorPath\(row\.request_path, 160\)/);
   assert.match(endpoint, /redactSensitiveText\(row\.message/);
 });
