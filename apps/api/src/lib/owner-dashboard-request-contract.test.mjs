@@ -34,7 +34,7 @@ test("Owner navigation preserves supported tabs and removes the retired ACT tab"
  assert.match(app,/id:"TX" as const,label:"Riwayat"/);
  assert.doesNotMatch(app.match(/const nav:[\s\S]*?\];/)?.[0]??"",/id:"ANALYTICS"/);
  assert.match(app,/setTab\("ANALYTICS"\)[\s\S]*?Analisis Bisnis/);
- assert.match(app,/setTab\("AUDIT"\)[\s\S]*?Audit Logs/);
+ assert.match(app,/setTab\("AUDIT"\)[\s\S]*?Riwayat Aktivitas/);
  assert.match(app,/navigateDashboard/);
 });
 test("transaction list uses explicit fields for receipt and return frontend",async()=>{
