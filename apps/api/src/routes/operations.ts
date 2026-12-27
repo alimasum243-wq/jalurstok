@@ -42,20 +42,64 @@ const isValidDateOnly = (value: string) => {
 routes.get("/audit-logs", async (c) => {
   const { user } = c.get("auth");
   if (user.role !== "OWNER") return c.json({ success: false, message: "Akses ditolak." }, 403);
-  const admin = createAdminClient(c.env);
+
   const action = c.req.query("action");
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+  const actorUserId = c.req.query("actor_user_id");
+  const before = c.req.query("before");
+  const rawLimit = c.req.query("limit");
+  const requestedLimit = rawLimit === undefined ? 50 : Number(rawLimit);
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : null;
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const validIsoDateTime = (value: string) =>
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) &&
+    Number.isFinite(Date.parse(value));
+
   if (action && !/^[A-Z0-9_]{1,100}$/.test(action)) return c.json({ success: false, message: "Filter aktivitas tidak valid." }, 400);
+  if ((from && !isValidDateOnly(from)) || (to && !isValidDateOnly(to)) || (from && to && from > to)) {
+    return c.json({ success: false, message: "Periode riwayat aktivitas tidak valid." }, 400);
+  }
+  if (actorUserId && !uuidPattern.test(actorUserId)) return c.json({ success: false, message: "Filter pengguna tidak valid." }, 400);
+  if (before && !validIsoDateTime(before)) return c.json({ success: false, message: "Cursor riwayat aktivitas tidak valid." }, 400);
+  if (limit === null) return c.json({ success: false, message: "Batas data tidak valid." }, 400);
+
+  const admin = createAdminClient(c.env);
   let query = admin.from("tenant_audit_logs")
     .select("id,tenant_id,actor_user_id,action,entity_type,entity_id,summary,metadata,created_at")
-    .eq("tenant_id", user.tenant_id);
+    .eq("tenant_id", user.tenant_id)
+    .order("created_at", { ascending: false })
+    .limit(limit + 1);
   if (action) query = query.eq("action", action);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
-  if (error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
-  const ids = [...new Set((data ?? []).map(row => row.actor_user_id).filter(Boolean))] as string[];
+  if (actorUserId) query = query.eq("actor_user_id", actorUserId);
+  if (from) query = query.gte("created_at", new Date(`${from}T00:00:00+07:00`).toISOString());
+  if (to) {
+    const endExclusive = new Date(new Date(`${to}T00:00:00+07:00`).getTime() + 24 * 60 * 60 * 1000).toISOString();
+    query = query.lt("created_at", endExclusive);
+  }
+  if (before) query = query.lt("created_at", before);
+
+  const [logsResult, actorsResult] = await Promise.all([
+    query,
+    admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).order("name", { ascending: true })
+  ]);
+  if (logsResult.error) return c.json({ success: false, message: "Gagal memuat riwayat audit." }, 500);
+  if (actorsResult.error) return c.json({ success: false, message: "Gagal melengkapi daftar pengguna." }, 500);
+
+  const fetchedRows = logsResult.data ?? [];
+  const hasMore = fetchedRows.length > limit;
+  const pageRows = fetchedRows.slice(0, limit);
+  const ids = [...new Set(pageRows.map(row => row.actor_user_id).filter(Boolean))] as string[];
   const actors = await queryInBatches(ids, batch => admin.from("users").select("id,name,role").eq("tenant_id", user.tenant_id).in("id", batch));
-  if (actors.error) return c.json({ success: false, message: "Gagal melengkapi pelaku aktivitas." }, 500);
+  if (actors.error) return c.json({ success: false, message: "Gagal melengkapi pengguna aktivitas." }, 500);
   const byId = new Map((actors.data ?? []).map(actor => [actor.id, actor]));
-  return c.json({ success: true, data: (data ?? []).map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })) });
+  return c.json({
+    success: true,
+    data: pageRows.map(row => ({ ...row, actor: row.actor_user_id ? byId.get(row.actor_user_id) ?? null : null })),
+    actors: (actorsResult.data ?? []).map(actor => ({ id: actor.id, name: actor.name, role: actor.role })),
+    has_more: hasMore,
+    next_cursor: hasMore && pageRows.length ? pageRows[pageRows.length - 1].created_at : null
+  });
 });
 
 

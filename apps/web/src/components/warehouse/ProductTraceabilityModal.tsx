@@ -53,7 +53,7 @@ export default function ProductTraceabilityModal({traceProduct,onClose,locs,trac
     <button
       type="button"
       disabled={!traceLedgers.length}
-      onClick={()=>exportCsv("jalurstok-traceability-"+(traceProduct?.sku??"produk"),["Waktu","Jenis Mutasi","SKU","Produk","Lokasi","Reference Type","Reference ID","Perubahan","Saldo Setelah","Catatan","Pelaku"],traceLedgers.map(row=>[new Date(row.created_at).toLocaleString("id-ID"),labelMovement(row.reference_type),row.product?.sku??"",row.product?.name??"",row.location?.name??"",row.reference_type,row.reference_id??"",row.qty_change,row.balance_after,row.notes??"",row.actor?.name??""]))}
+      onClick={()=>exportCsv("jalurstok-traceability-"+(traceProduct?.sku??"produk"),["Waktu","Jenis Mutasi","SKU","Produk","Lokasi","Reference Type","Reference ID","Perubahan","Saldo Setelah","Catatan","Pengguna"],traceLedgers.map(row=>[new Date(row.created_at).toLocaleString("id-ID"),labelMovement(row.reference_type),row.product?.sku??"",row.product?.name??"",row.location?.name??"",row.reference_type,row.reference_id??"",row.qty_change,row.balance_after,row.notes??"",row.actor?.name??""]))}
       className="min-h-10 rounded-lg border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]"
     >Ekspor CSV</button>
   </div>{traceError&&<p
@@ -88,7 +88,7 @@ export default function ProductTraceabilityModal({traceProduct,onClose,locs,trac
       >
         <p>Saldo setelah: <b>{row.balance_after}</b>
         </p>
-      <p>Pelaku: <b>{row.actor?.name??"—"}</b>
+      <p>Pengguna: <b>{row.actor?.name??"—"}</b>
       </p>
       </div>{row.notes&&<p
         className="mt-2 text-xs text-slate-600"

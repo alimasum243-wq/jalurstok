@@ -86,7 +86,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
         setSalesPerformance(null);
       }
       setError(loadErrors.join(" "));
-    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dasbor."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat dashboard."); }
     finally { setLoading(false); }
   }, [from, to, preset, showSalesFeatures]);
 
@@ -102,7 +102,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
       if (depositResponse?.ok) setDeposits(depositResponse.data.data ?? []); else if (!showSalesFeatures) setDeposits([]);
       if (trendResponse.ok) setDailyTrend(trendResponse.data.data.daily_trend ?? []);
       // Stock count and stock-presence signals come from the owner summary response.
-    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dasbor."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Gagal memuat data pendukung dashboard."); }
   }, [today, showSalesFeatures]);
 
   useEffect(() => { void load(); }, [load]);
@@ -122,7 +122,7 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
     setSelectedTrendDay(latestTransactionDay);
   }, [lastSevenDays, today]);
 
-  if (loading && !summary) return <section className="animate-pulse motion-reduce:animate-none space-y-4" aria-label="Memuat dasbor pemilik"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-11"/><SkeletonBlock className="h-40 rounded-2xl"/><div className="grid gap-3 lg:grid-cols-7"><div className="space-y-3 lg:col-span-4"><SkeletonBlock className="h-48"/><SkeletonBlock className="h-28"/></div><div className="space-y-3 lg:col-span-3"><SkeletonBlock className="h-28"/><SkeletonBlock className="h-28"/></div></div></section>;
+  if (loading && !summary) return <section className="animate-pulse motion-reduce:animate-none space-y-4" aria-label="Memuat dashboard pemilik"><SkeletonBlock className="h-9 w-56"/><SkeletonBlock className="h-11"/><SkeletonBlock className="h-40 rounded-2xl"/><div className="grid gap-3 lg:grid-cols-7"><div className="space-y-3 lg:col-span-4"><SkeletonBlock className="h-48"/><SkeletonBlock className="h-28"/></div><div className="space-y-3 lg:col-span-3"><SkeletonBlock className="h-28"/><SkeletonBlock className="h-28"/></div></div></section>;
 
   const missingProfile = [{ label: "Nomor Telepon / WhatsApp", detail: "wajib untuk kontak & nota", complete: Boolean(phone?.trim()) }, { label: "Alamat Usaha", detail: "tampil di header Nota PDF & Katalog", complete: Boolean(address?.trim()) }, { label: "Logo Usaha", detail: "agar Nota & Katalog terlihat profesional", complete: Boolean(logoUrl?.trim()) }];
 
@@ -196,10 +196,10 @@ export default function OwnerDashboard({ showSalesFeatures = false, maxProducts 
 
   return <section className="@container space-y-4 pb-3">
     <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dasbor</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
+      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">Ringkasan usaha</p><h1 className="text-2xl font-bold tracking-tight text-slate-950">Dashboard</h1><p className="text-xs text-slate-500">{periodLabel}</p></div>
       <div className="flex shrink-0 items-center gap-2">
         <button type="button" onClick={()=>exportCsv("jalurstok-laba-rugi-"+from+"-"+to,["Jenis","Periode","Nominal Rp","Keterangan"],[["Omzet",periodLabel,summary?.revenue??0,"Transaksi penjualan aktif"],["HPP",periodLabel,summary?.cogs??0,"Harga pokok penjualan"],["Laba kotor",periodLabel,summary?.gross_profit??0,"Omzet dikurangi HPP"],["Pengeluaran operasional",periodLabel,summary?.operating_expenses??0,"Total beban operasional"],["Laba usaha",periodLabel,summary?.operating_profit??0,"Laba kotor dikurangi pengeluaran"],...(Number(summary?.payment_credit??0)>0?[["Penjualan Kredit",periodLabel,summary?.payment_credit??0,"Belum diterima sebagai kas"]]:[]),...expenses.map(expense=>["Pengeluaran",expense.expense_date,expense.amount,categoryLabels[expense.category]+" - "+expense.description])])} className="min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]">Ekspor CSV</button>
-        <button type="button" aria-label="Muat ulang dasbor" aria-busy={loading} title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin motion-reduce:animate-none" : ""}/></button>
+        <button type="button" aria-label="Muat ulang dashboard" aria-busy={loading} title="Muat ulang" onClick={() => void Promise.all([load(), loadStable()])} disabled={loading} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-slate-200 bg-white text-[#102b5c] shadow-sm disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin motion-reduce:animate-none" : ""}/></button>
       </div>
     </div>
     <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1">

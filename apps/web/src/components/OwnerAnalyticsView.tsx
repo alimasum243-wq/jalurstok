@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
+import { SkeletonBlock } from "./ui";
 
 type Row = {
   product_id: string;
@@ -138,9 +139,7 @@ export default function OwnerAnalyticsView() {
       </div>
 
       {loading && (
-        <p role="status" className="text-sm text-slate-500">
-          Memuat analisis...
-        </p>
+        <SkeletonBlock className="h-20" />
       )}
       {error && (
         <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">

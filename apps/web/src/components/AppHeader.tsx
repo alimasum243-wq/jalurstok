@@ -31,10 +31,10 @@ export default function AppHeader({ businessName, logoUrl, locationName, userNam
         />
       </>}
       <div className="flex min-w-0 flex-col leading-tight">
-        <p className="min-w-0 truncate text-sm font-bold text-slate-950">{businessName}</p>
+        <p title={businessName} className="min-w-0 truncate text-sm font-bold text-slate-950">{businessName}</p>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-          <span className="flex min-w-0 items-center gap-1"><MapPin size={12} className="shrink-0" /><span className="truncate">{locationName || "Semua Lokasi"}</span></span>
-          {userName && <span className="hidden min-w-0 truncate font-medium text-slate-600 sm:inline">{userName}{roleLabel ? ` · ${roleLabel}` : ""}</span>}
+          <span className="flex min-w-0 items-center gap-1"><MapPin size={12} className="shrink-0" /><span title={locationName || "Semua Lokasi"} className="truncate">{locationName || "Semua Lokasi"}</span></span>
+          {userName && <span title={`${userName}${roleLabel ? ` · ${roleLabel}` : ""}`} className="hidden min-w-0 truncate font-medium text-slate-600 sm:inline">{userName}{roleLabel ? ` · ${roleLabel}` : ""}</span>}
         </div>
       </div>
     </div>

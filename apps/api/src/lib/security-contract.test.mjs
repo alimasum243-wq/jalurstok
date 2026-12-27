@@ -281,7 +281,7 @@ test("owner dashboard prioritizes profit and only shows onboarding for new busin
   assert.match(source, /Semua produk berada di atas batas minimal · Buka Stok/);
   assert.ok(source.includes("batas stok minimum (≤ 5 jika belum diatur)"));
   assert.match(source, /Produk Terlaris/);
-  assert.ok(source.indexOf("Dasbor") < source.indexOf('["today","Hari Ini"]'));
+  assert.ok(source.indexOf("Dashboard") < source.indexOf('["today","Hari Ini"]'));
   assert.ok(source.indexOf('["today","Hari Ini"]') < source.indexOf(">Laba Usaha</h2>"));
   assert.ok(source.indexOf("Mulai di sini") > source.indexOf(">Laba Usaha</h2>"));
 });
@@ -360,7 +360,8 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
   assert.match(pos, /onClick=\{\(\) => add\(p\)\}/);
   assert.doesNotMatch(pos, /togglePinned|is_pinned|<Pin/);
   assert.match(pos, /recentlyAdded/);
-  for (const source of [owner, transactions, audit]) assert.match(source, /animate-pulse/);
+  for (const source of [owner, transactions]) assert.match(source, /animate-pulse/);
+  assert.match(audit, /SkeletonBlock/);
   assert.match(app, /function BrandedLoading/);
   assert.match(app, /Memeriksa sesi/);
   assert.match(app, /Menyiapkan ruang kerja/);

@@ -27,7 +27,7 @@ export default function WarehouseLedgerSection({ledgers,locs,products,filterLoc,
       >Kartu Mutasi Stok</h2>
       <button
         type="button"
-        onClick={()=>exportCsv("jalurstok-kartu-mutasi",["Waktu","Jenis Mutasi","SKU","Produk","Lokasi","Perubahan","Saldo","Catatan","Pelaku"],ledgers.map(l=>[new Date(l.created_at).toLocaleString("id-ID"),labelMovement(l.reference_type),l.product?.sku??"",l.product?.name??"",l.location?.name??"",l.qty_change,l.balance_after,l.notes??"",l.actor?.name??""]))}
+        onClick={()=>exportCsv("jalurstok-kartu-mutasi",["Waktu","Jenis Mutasi","SKU","Produk","Lokasi","Perubahan","Saldo","Catatan","Pengguna"],ledgers.map(l=>[new Date(l.created_at).toLocaleString("id-ID"),labelMovement(l.reference_type),l.product?.sku??"",l.product?.name??"",l.location?.name??"",l.qty_change,l.balance_after,l.notes??"",l.actor?.name??""]))}
         className="min-h-11 rounded-xl border border-[#102b5c] px-3 text-xs font-semibold text-[#102b5c]"
       >Ekspor CSV</button>
     </div>
@@ -108,7 +108,7 @@ export default function WarehouseLedgerSection({ledgers,locs,products,filterLoc,
             >Catatan</th>
             <th
               className="p-2"
-            >Pelaku</th>
+            >Pengguna</th>
           </tr>
       </thead>
     <tbody>{ledgers.map(l=>
@@ -175,7 +175,7 @@ export default function WarehouseLedgerSection({ledgers,locs,products,filterLoc,
       <p>Saldo: <b>{l.balance_after}</b>
       </p>
       <p>Waktu: {new Date(l.created_at).toLocaleString("id-ID")}</p>
-      <p>Pelaku: {l.actor?.name??"-"}</p>
+      <p>Pengguna: {l.actor?.name??"-"}</p>
       </div>{l.notes&&<p
         className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600"
       >Catatan: {l.notes}</p>}</article>)}</div>
