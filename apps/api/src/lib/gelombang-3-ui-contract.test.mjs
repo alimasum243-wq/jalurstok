@@ -4,7 +4,17 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 const root=fileURLToPath(new URL("../../../../",import.meta.url));
-const read=path=>readFile(join(root,path),"utf8");
+const read = async path => {
+  if (path === "apps/web/src/components/WarehouseView.tsx") {
+    const parts = await Promise.all([
+      "apps/web/src/components/WarehouseView.tsx",
+      "apps/web/src/components/warehouse/ProductFormModal.tsx",
+      "apps/web/src/components/warehouse/ProductListSection.tsx"
+    ].map(file => readFile(join(root, file), "utf8")));
+    return parts.join("\n");
+  }
+  return readFile(join(root, path), "utf8");
+};
 test("shared UI has toast stack, Drawer, and searchable sticky DataTable",async()=>{const ui=await read("apps/web/src/components/ui.tsx");assert.match(ui,/export function ToastProvider/);assert.match(ui,/role=\{item\.variant==="error"\?"alert":"status"\}/);assert.doesNotMatch(ui,/aria-live="polite"/);assert.match(ui,/export function Drawer/);assert.match(ui,/role="dialog"/);assert.match(ui,/sticky top-0/);assert.match(ui,/searchable = false/);assert.match(ui,/debouncedSearch/);});
 test("desktop sidebar reuses role-filtered nav and retains quick-jump and mobile navigation",async()=>{const app=await read("apps/web/src/App.tsx");assert.match(app,/Navigasi desktop/);assert.match(app,/desktopSidebarCollapsed/);assert.match(app,/Ctrl K/);assert.match(app,/quickJumpOpen/);assert.match(app,/aria-label="Navigasi utama"/);for(const guard of ["canAccess","receivablesEnabled","payablesEnabled","salesFeaturesEnabled","allowCredit","validTabs"])assert.ok(app.includes(guard),guard);});
 test("purchase UI gates shipping and previews landed cost",async()=>{const view=await read("apps/web/src/components/PurchaseView.tsx");assert.match(view,/planId==="SALES_PRO"\|\|planId==="WHOLESALE"/);assert.match(view,/shipping_cost:shippingEnabled/);assert.match(view,/Ongkos Kirim Pembelian/);assert.match(view,/Estimasi total landed cost/);assert.match(view,/row\.shipping_cost/);});

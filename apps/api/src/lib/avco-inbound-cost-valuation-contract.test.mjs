@@ -5,7 +5,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const read = path => readFile(join(root, path), "utf8");
+const read = async path => {
+  if (path === "apps/web/src/components/WarehouseView.tsx") {
+    const parts = await Promise.all([
+      "apps/web/src/components/WarehouseView.tsx",
+      "apps/web/src/components/warehouse/ProductFormModal.tsx",
+      "apps/web/src/components/warehouse/ProductListSection.tsx"
+    ].map(file => readFile(join(root, file), "utf8")));
+    return parts.join("\n");
+  }
+  return readFile(join(root, path), "utf8");
+};
 
 test("inbound accepts optional two-decimal unit cost and forwards the eight-argument RPC value", async () => {
   const source = await read("apps/api/src/routes/inventory.ts");

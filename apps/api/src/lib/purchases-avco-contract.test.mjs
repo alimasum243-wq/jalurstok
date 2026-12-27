@@ -5,7 +5,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const read = path => readFile(join(root, path), "utf8");
+const read = async path => {
+  if (path === "apps/web/src/components/WarehouseView.tsx") {
+    const parts = await Promise.all([
+      "apps/web/src/components/WarehouseView.tsx",
+      "apps/web/src/components/warehouse/ProductFormModal.tsx",
+      "apps/web/src/components/warehouse/ProductListSection.tsx"
+    ].map(file => readFile(join(root, file), "utf8")));
+    return parts.join("\n");
+  }
+  return readFile(join(root, path), "utf8");
+};
 
 test("purchase schema is additive, tenant-scoped, and does not rewrite historical cost snapshots", async () => {
   const sql = await read("supabase/migrations/20261219150000_lightweight_purchases_avco.sql");
