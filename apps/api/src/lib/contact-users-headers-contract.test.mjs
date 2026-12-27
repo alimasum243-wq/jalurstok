@@ -109,7 +109,7 @@ test("integrity audit summaries are shared by admin and warehouse views", async 
     readAdminPage(),
     read("apps/web/src/components/WarehouseOperationsView.tsx")
   ]);
-  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/components\/IntegrityAuditSummary"/);
+  assert.match(admin, /import IntegrityAuditSummary from "\.\.\/IntegrityAuditSummary"/);
   assert.match(warehouse, /import IntegrityAuditSummary from "\.\/IntegrityAuditSummary"/);
   assert.match(admin, /<IntegrityAuditSummary result=\{integrityAudit\}/);
   assert.match(warehouse, /<IntegrityAuditSummary result=\{integrityAudit\}/);
