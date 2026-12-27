@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { API_URL } from "../lib/api";
 
 type TurnstileApi = {
   render: (container: HTMLElement, options: {
@@ -18,6 +19,22 @@ declare global {
 }
 
 export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
+
+const hostname = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
+const isProductionDeployment =
+  hostname === "jalurstok.my.id" ||
+  hostname === "api.jalurstok.my.id" ||
+  API_URL === "https://api.jalurstok.my.id";
+const isKnownNonProduction =
+  API_URL === "https://jalurstok-api-staging.jalurstok.workers.dev" ||
+  hostname.endsWith(".jalurstok-web.pages.dev") ||
+  hostname === "localhost" ||
+  hostname === "127.0.0.1";
+
+// Missing CAPTCHA configuration is tolerated only on recognized non-production deployments.
+// Production API/domain and unknown deployments always require Turnstile.
+export const TURNSTILE_REQUIRED =
+  Boolean(TURNSTILE_SITE_KEY) || isProductionDeployment || !isKnownNonProduction;
 
 let scriptPromise: Promise<void> | null = null;
 
