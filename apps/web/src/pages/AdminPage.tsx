@@ -294,7 +294,7 @@ export default function AdminPage(){
       {activeTab==="settings"&&<PlatformSettingsPanel/>}
       {activeTab==="system"&&<SystemPanel data={systemData} loading={systemLoading} onRefresh={()=>void loadSystem()} onCleanup={()=>setCleanupConfirm(true)}/>}
       {activeTab==="audit"&&<AdminAuditSection auditLoading={auditLoading} loadAuditLogs={loadAuditLogs} auditOffset={auditOffset} auditAction={auditAction} setAuditAction={setAuditAction} auditRows={auditRows} auditTotal={auditTotal}/>}
-      {activeTab==="tenants"&&<AdminTenantsSection loading={loading} loadTenants={loadTenants} setError={setError} dashboardData={dashboardData} tenantStatusFilter={tenantStatusFilter} setTenantStatusFilter={setTenantStatusFilter} expiringTrials={expiringTrials} deviceCounts={deviceCounts} tenantCounts={tenantCounts} tenants={tenants} tenantOffset={tenantOffset} tenantHasMore={tenantHasMore} visibleTenants={visibleTenants} openManage={openManage}/>}}
+      {activeTab==="tenants"&&<AdminTenantsSection loading={loading} loadTenants={loadTenants} setError={setError} dashboardData={dashboardData} tenantStatusFilter={tenantStatusFilter} setTenantStatusFilter={setTenantStatusFilter} expiringTrials={expiringTrials} deviceCounts={deviceCounts} tenantCounts={tenantCounts} tenants={tenants} tenantOffset={tenantOffset} tenantHasMore={tenantHasMore} visibleTenants={visibleTenants} openManage={openManage}/>}
         </div>
       </div>
     </section>
