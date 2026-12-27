@@ -1,6 +1,6 @@
-import { createAdminClient } from "../lib/supabase";
+import { createAdminClient } from "../../lib/supabase";
 import { z } from "zod";
-import { redactSensitiveText } from "../lib/error-redaction.mjs";
+import { redactSensitiveText } from "../../lib/error-redaction.mjs";
 
 export async function audit(c: any, action: string, tenantId?: string, metadata: Record<string, unknown> = {}): Promise<boolean> {
   try {

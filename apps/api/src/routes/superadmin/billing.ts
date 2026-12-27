@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import type { Bindings, Variables } from "../../types";
-import { createAdminClient } from "../lib/supabase";
+import { createAdminClient } from "../../lib/supabase";
 import { z } from "zod";
-import { PLATFORM_BILLING_RECORDS_LIST_COLUMNS, PLATFORM_BILLING_RECORDS_STATUS_COLUMNS, PLATFORM_BILLING_RECORDS_WRITE_COLUMNS } from "../lib/query-columns";
+import { PLATFORM_BILLING_RECORDS_LIST_COLUMNS, PLATFORM_BILLING_RECORDS_STATUS_COLUMNS, PLATFORM_BILLING_RECORDS_WRITE_COLUMNS } from "../../lib/query-columns";
 import { audit, requireAudit, uuidParam, paginationSchema } from "./shared";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();

@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import type { Bindings, Variables } from "../../types";
-import { createAdminClient } from "../lib/supabase";
+import { createAdminClient } from "../../lib/supabase";
 import { z } from "zod";
-import { queryInBatches } from "../lib/query-in-batches.mjs";
-import { fetchAllPages } from "../lib/fetch-all-pages";
+import { queryInBatches } from "../../lib/query-in-batches.mjs";
+import { fetchAllPages } from "../../lib/fetch-all-pages";
 import { audit, requireAudit, uuidParam, paginationSchema, escapedIlike } from "./shared";
 
 const superRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>();
