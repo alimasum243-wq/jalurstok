@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AuditLog } from "./types";
+import { formatDate } from "./types";
 
 type Props = { auditLoading:boolean; loadAuditLogs:(offset?:number,action?:string)=>Promise<void>; auditOffset:number; auditAction:string; setAuditAction:Dispatch<SetStateAction<string>>; auditRows:AuditLog[]; auditTotal:number };
 export default function AdminAuditSection({auditLoading,loadAuditLogs,auditOffset,auditAction,setAuditAction,auditRows,auditTotal}:Props){
