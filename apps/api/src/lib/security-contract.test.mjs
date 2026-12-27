@@ -486,7 +486,7 @@ test("large ID enrichment queries use the shared 100-ID batching helper", async 
     "apps/api/src/routes/inventory.ts",
     "apps/api/src/routes/transactions.ts",
     "apps/api/src/routes/operations.ts",
-    "apps/api/src/routes/superadmin.ts"
+    "apps/api/src/routes/superadmin/tenants.ts"
   ];
   for (const path of paths) {
     const source = await read(path);

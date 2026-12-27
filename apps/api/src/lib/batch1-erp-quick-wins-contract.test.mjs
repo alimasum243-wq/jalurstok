@@ -36,8 +36,8 @@ test("owner summary enriches paginated active products and low stock without fai
 });
 
 test("superadmin integrity audit validates UUID, audits access, calls the RPC and hides database errors", async () => {
-  const source = await readSuperadmin();
-  const endpoint = source.slice(source.indexOf('superRoutes.get("/tenants/:id/integrity-audit"'), source.indexOf('const paginationSchema'));
+  const source = await read("apps/api/src/routes/superadmin/tenants.ts");
+  const endpoint = source.slice(source.indexOf('superRoutes.get("/tenants/:id/integrity-audit"'), source.indexOf('superRoutes.get("/users"'));
   assert.match(endpoint, /uuidParam\.safeParse\(c\.req\.param\("id"\)\)/);
   assert.match(endpoint, /requireAudit\(c, "VIEW_TENANT_INTEGRITY_AUDIT_REQUESTED", id\.data\)/);
   assert.match(endpoint, /inventory_integrity_audit_v1/);
