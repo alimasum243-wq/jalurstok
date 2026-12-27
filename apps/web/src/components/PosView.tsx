@@ -115,7 +115,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setQuickCustomerOpen(false);
       toast({ title: "Pelanggan berhasil ditambahkan", message: created.name, variant: "success" });
     } catch (error) {
-      setQuickCustomerError(error instanceof Error ? error.message : "Pelanggan gagal ditambahkan.");
+      setQuickCustomerError("Pelanggan belum bisa ditambahkan. Periksa koneksi lalu coba lagi.");
     } finally {
       setQuickCustomerSaving(false);
     }
@@ -238,7 +238,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
             ? assignedLocationId || ""
             : availableRows[0]?.id || "");
       } catch (error) {
-        if (active) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat lokasi usaha."});
+        if (active) setMessage({type:"error",text:"Lokasi usaha belum bisa dimuat. Periksa koneksi lalu coba lagi."});
       }
     };
     void loadLocations();
@@ -253,7 +253,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       if (!res.ok) throw new Error(res.data.message || "Gagal memuat pelanggan.");
       setCustomers(res.data.data ?? []);
     }).catch((error) => {
-      if (active) setMessage({ type: "error", text: error instanceof Error ? error.message : "Gagal memuat pelanggan." });
+      if (active) setMessage({ type: "error", text: "Daftar pelanggan belum bisa dimuat. Periksa koneksi lalu coba lagi." });
     });
     return () => { active = false; };
   }, [allowCredit, tenantId]);
@@ -268,7 +268,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       return true;
     } catch (error) {
       setCatalog([]);
-      if (notify) setMessage({type:"error",text:error instanceof Error?error.message:"Gagal memuat katalog produk."});
+      if (notify) setMessage({type:"error",text:"Daftar produk belum bisa dimuat. Periksa koneksi lalu coba lagi."});
       return false;
     }
   };
@@ -442,7 +442,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       setMessage({type:"error",text:res.data.message||"Transaksi gagal. Keranjang tetap tersimpan."});
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
-      setMessage({type:"error",text:detail.includes("API_TIMEOUT") || detail.includes("Server terlalu lama merespons") ? "Server terlalu lama merespons. Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang agar tidak terjadi transaksi ganda." : detail || "Koneksi bermasalah. Transaksi belum disimpan; keranjang tetap tersedia."});
+      setMessage({type:"error",text:detail.includes("API_TIMEOUT") || detail.includes("Server terlalu lama merespons") ? "Server terlalu lama merespons. Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang agar tidak terjadi transaksi ganda." : "Transaksi belum bisa diproses. Periksa koneksi, lalu coba lagi. Keranjang tetap tersimpan."});
     } finally { setBusy(false); }
   }
 
@@ -492,7 +492,7 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
       await tools.printReceipt(receiptPdfData, popup);
     } catch (error) {
       popup.close();
-      setMessage({type:"error",text:error instanceof Error ? error.message : "Gagal menyiapkan struk. Di HP, gunakan tombol Unduh PDF pada panel struk; atau izinkan pop-up lalu coba lagi."});
+      setMessage({type:"error",text:"Struk belum bisa disiapkan. Coba unduh PDF dari panel struk atau periksa pengaturan pop-up browser."});
     }
   }
 
@@ -513,12 +513,12 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   async function downloadCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
     try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); tools.downloadReceiptPdf(file); }
-    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibuat."}); }
+    catch { setMessage({type:"error",text:"Faktur belum bisa dibuat. Coba lagi."}); }
   }
   async function shareCreditInvoice() {
     if (!receipt || receipt.payment !== "CREDIT" || receipt.cashReceived !== 0) return;
     try { const [tools, file] = await Promise.all([import("../lib/receipt"), getCreditInvoicePdf()]); await tools.shareReceiptPdf(file, () => setMessage({type:"info",text:"Faktur A4 diunduh. Lampirkan PDF tersebut ke WhatsApp pembeli."}), "Halo, terlampir Faktur Kredit dari " + businessName + "."); }
-    catch (error) { setMessage({type:"error",text:error instanceof Error?error.message:"Faktur Kredit A4 gagal dibagikan."}); }
+    catch { setMessage({type:"error",text:"Faktur belum bisa dibagikan. Coba unduh PDF lalu kirim secara manual."}); }
   }
 
   const cartPanel = (
