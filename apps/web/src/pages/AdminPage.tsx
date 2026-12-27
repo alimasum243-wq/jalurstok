@@ -16,8 +16,8 @@ import SystemPanel from "../components/admin/SystemPanel";
 import AdminTenantsSection from "../components/admin/AdminTenantsSection";
 import AdminAuditSection from "../components/admin/AdminAuditSection";
 import ManageTenantModal from "../components/admin/ManageTenantModal";
-import { TENANT_PAGE_SIZE, tenantStatusGroup } from "../components/admin/types";
-import type { AdminProfile, AdminTenant, AdminTenantUser, AdminFeedbackCount, ApiResponse, AdminTab, SystemData, DashboardData, AuditLog, AuditResponse, TenantStatusFilter, SubscriptionDraft } from "../components/admin/types";
+import { TENANT_PAGE_SIZE, tenantStatusGroup, money } from "../components/admin/types";
+import type { AdminProfile, AdminTenant, AdminTenantUser, AdminFeedbackCount, ApiResponse, AdminTab, SystemData, DashboardData, AuditLog, AuditResponse, TenantStatusFilter, SubscriptionDraft, TenantSubscription } from "../components/admin/types";
 
 export default function AdminPage(){
   const [email,setEmail]=useState("");
@@ -294,7 +294,7 @@ export default function AdminPage(){
       {activeTab==="settings"&&<PlatformSettingsPanel/>}
       {activeTab==="system"&&<SystemPanel data={systemData} loading={systemLoading} onRefresh={()=>void loadSystem()} onCleanup={()=>setCleanupConfirm(true)}/>}
       {activeTab==="audit"&&<AdminAuditSection auditLoading={auditLoading} loadAuditLogs={loadAuditLogs} auditOffset={auditOffset} auditAction={auditAction} setAuditAction={setAuditAction} auditRows={auditRows} auditTotal={auditTotal}/>}
-      {activeTab==="tenants"&&<AdminTenantsSection loading={loading} loadTenants={loadTenants} setError={setError} dashboardData={dashboardData} tenantStatusFilter={tenantStatusFilter} setTenantStatusFilter={setTenantStatusFilter} expiringTrials={expiringTrials} deviceCounts={deviceCounts} tenantCounts={tenantCounts} tenants={tenants} tenantOffset={tenantOffset} tenantHasMore={tenantHasMore} visibleTenants={visibleTenants} openManage={openManage}/>}
+      {activeTab==="tenants"&&<AdminTenantsSection loading={loading} loadTenants={loadTenants} setError={setError} dashboardData={dashboardData} tenantStatusFilter={tenantStatusFilter} setTenantStatusFilter={setTenantStatusFilter} expiringTrials={expiringTrials} deviceCounts={deviceCounts} tenantCounts={tenantCounts} tenants={tenants} tenantOffset={tenantOffset} tenantHasMore={tenantHasMore} visibleTenants={visibleTenants} openManage={openManage} tenantQuery={tenantQuery} setTenantQuery={setTenantQuery}/>}
         </div>
       </div>
     </section>
