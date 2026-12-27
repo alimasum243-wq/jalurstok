@@ -1,23 +1,22 @@
 import ActionFeedback from "./ActionFeedback";
-import { EmptyState, fieldClass as field, useToast } from "./ui";
+import { useToast } from "./ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/api";
 import type { Product } from "./PosView";
-import { Camera } from "lucide-react";
 import BarcodeScanner from "./BarcodeScanner";
 import CostCorrectionModal from "./warehouse/CostCorrectionModal";
 import InboundStockForm from "./warehouse/InboundStockForm";
 import StockTransferForm from "./warehouse/StockTransferForm";
 import ProductImportModal from "./ProductImportModal";
 import PurchaseView from "./PurchaseView";
-import { Modal } from "./ui";
 import WarehouseNavigation from "./warehouse/WarehouseNavigation";
 import ProductTraceabilityModal from "./warehouse/ProductTraceabilityModal";
 import WarehouseActionBar from "./WarehouseActionBar";
 import WarehouseLedgerSection from "./warehouse/WarehouseLedgerSection";
 import { useWarehouseCatalog } from "./warehouse/useWarehouseCatalog";
+import ProductFormModal from "./warehouse/ProductFormModal";
+import ProductListSection from "./warehouse/ProductListSection";
 import type { WarehouseLocation as Loc, WarehouseLedger as Ledger } from "./warehouse/types";
-import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./warehouse/formatters";
 export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initialTab="products",businessName="",businessLogoUrl=null,businessPhone=null,businessAddress=null,subscriptionStatus="",subscriptionPlan="STARTER",role="CASHIER"}:{readOnly:boolean;role?:string;salesFeaturesEnabled?:boolean;initialTab?:"products"|"inbound";businessName?:string;businessLogoUrl?:string|null;businessPhone?:string|null;businessAddress?:string|null;subscriptionStatus?:string;subscriptionPlan?:string}){
   const {toast}=useToast();
   const inboundKey=useRef(crypto.randomUUID()),transferKey=useRef(crypto.randomUUID());
@@ -170,6 +169,7 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
     setDeactivateId(null);
     await load();
   }
+  async function activate(id:string){const result=await apiFetch("/api/products/"+id,{method:"PATCH",body:JSON.stringify({is_active:true})});if(!result.ok)setError("Gagal mengaktifkan produk.");else notifySuccess("Produk diaktifkan kembali.");await load();}
   async function inbound(e:FormEvent){e.preventDefault();
     if(readOnly||inboundBusy)return;
     setInboundBusy(true);
@@ -263,290 +263,55 @@ export default function WarehouseView({readOnly,salesFeaturesEnabled=true,initia
         >
           <span
             className="sr-only"
-          >Cetak Katalog PDF · Bagikan Katalog ke WA · Import Excel</span>{productFormOpen&&<Modal
-            open={productFormOpen}
-            onClose={()=>setProductFormOpen(false)}
-            title={editing?"Edit Produk":"Tambah Produk"}
-            className="max-w-2xl"
-          >
-              <form
-                onSubmit={saveProduct}
-                className="space-y-3"
-              >
-                {(["sku","barcode","name","brand","base_unit","cost_price","retail_price","is_active"] as const).map(k=>
-                  <label
-                    key={k}
-                    className="block space-y-1"
-                  >
-                    <span
-                      className="text-xs font-semibold text-slate-700"
-                    >{{sku:"SKU",barcode:"Barcode",name:"Nama Produk",brand:"Merek",base_unit:"Satuan Dasar",cost_price:"Harga Modal",retail_price:"Harga Ecer",is_active:"Status Produk"}[k]}</span>{k==="is_active"?<select
-                      className={field}
-                      value={form[k]}
-                      onChange={e=>setForm({...form,[k]:e.target.value})}
-                    >
-                        <option
-                          value="true"
-                        >Aktif</option>
-                        <option
-                          value="false"
-                        >Nonaktif</option>
-                      </select>:k==="barcode"?<div
-                        className="flex gap-2"
-                      >
-                      <input
-                        className={field+" min-w-0 flex-1"}
-                        value={form[k]}
-                        onChange={e=>setForm({...form,[k]:e.target.value})}/
-                      >
-                        <button
-                          type="button"
-                          onClick={()=>{setScannerPurpose("barcode");setScannerOpen(true);}}
-                          aria-label="Pindai barcode dengan kamera"
-                          className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-[#102b5c] text-[#102b5c]"
-                        >
-                          <Camera
-                            size={19}/
-                          >
-                            </button>
-                        </div>:<input
-                          className={field}
-                          readOnly={k==="cost_price"&&Boolean(editing)}
-                          required={["sku","name","base_unit","cost_price","retail_price"].includes(k)}
-                          type={["cost_price","retail_price"].includes(k)?"number":"text"}
-                          min={["cost_price","retail_price"].includes(k)?"0":undefined}
-                          inputMode={["cost_price","retail_price"].includes(k)?"decimal":undefined}
-                          placeholder={["cost_price","retail_price"].includes(k)?"0":undefined}
-                          value={form[k]}
-                          onChange={e=>setForm({...form,[k]:e.target.value})}/
-                        >}</label>)}<div className="grid gap-3 sm:grid-cols-2">
-                  <label
-                    className="block space-y-1"
-                  >
-                    <span
-                      className="text-xs font-semibold text-slate-700"
-                    >Kode OEM / Persamaan</span>
-                    <input
-                      className={field}
-                      maxLength={120}
-                      value={form.oem_code}
-                      onChange={e=>setForm({...form,oem_code:e.target.value})}
-                      placeholder="Opsional"/
-                    >
-                    </label>
-                  <label
-                    className="block space-y-1"
-                  >
-                    <span
-                      className="text-xs font-semibold text-slate-700"
-                    >Cocok untuk Model/Tipe</span>
-                    <input
-                      className={field}
-                      maxLength={500}
-                      value={form.compatible_models}
-                      onChange={e=>setForm({...form,compatible_models:e.target.value})}
-                      placeholder="Contoh: Rinnai RI-522C, Miyako"/
-                    >
-                    </label>
-                </div>{editing&&<p
-                  className="text-xs leading-5 text-slate-500"
-                >HPP berubah otomatis melalui Pembelian atau Stok Masuk.</p>}
-              {!editing&&<section
-                className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 sm:grid-cols-2"
-              >
-                  <label
-                    className="block space-y-1"
-                  >
-                    <span
-                      className="text-xs font-semibold text-slate-700"
-                    >Stok Awal (opsional, default 0)</span>
-                    <input
-                      className={field}
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={initialStock}
-                      onChange={e=>setInitialStock(e.target.value)}/
-                    >
-                    </label>
-                  <label
-                    className="block space-y-1"
-                  >
-                    <span
-                      className="text-xs font-semibold text-slate-700"
-                    >Lokasi Stok Awal</span>
-                    <select
-                      className={field}
-                      value={initialStockLocation||from}
-                      onChange={e=>setInitialStockLocation(e.target.value)}
-                    >{locs.filter(location=>!location.is_locked).map(location=>
-                        <option
-                          key={location.id}
-                          value={location.id}
-                        >{location.name}</option>)}</select>
-                  </label>
-                <p
-                  className="text-xs leading-5 text-blue-900 sm:col-span-2"
-                >Stok awal dicatat melalui proses Stok Masuk resmi dan masuk ke kartu mutasi.</p>
-              </section>}
-          {error&&<p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-          >{error}</p>}
-          <section
-            className="rounded-xl border border-slate-200"
-          >
-            <button
-              type="button"
-              aria-expanded={advancedOptionsOpen}
-              onClick={()=>setAdvancedOptionsOpen(value=>!value)}
-              className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-sm font-semibold text-[#102b5c]"
-            >
-              <span>Opsi Grosir & Satuan Beli (Opsional) · Restock</span>
-              <span
-                aria-hidden="true"
-                className="text-lg"
-              >{advancedOptionsOpen?"−":"+"}</span>
-            </button>
-          {advancedOptionsOpen&&<div
-            className="grid gap-3 border-t border-slate-100 p-3"
-          >
-              {(["purchase_unit","conversion_rate","wholesale_price","wholesale_min_qty","min_stock","reorder_qty"] as const).map(k=>
-                <label
-                  key={k}
-                  className="block space-y-1"
-                >
-                  <span
-                    className="text-xs font-semibold text-slate-700"
-                  >{{purchase_unit:"Satuan Pembelian",conversion_rate:"Isi per Satuan Beli",wholesale_price:"Harga Grosir (opsional)",wholesale_min_qty:"Minimal Qty Grosir",min_stock:"Stok Minimum",reorder_qty:"Jumlah Pesan Ulang"}[k]}</span>
-                  <input
-                    className={field}
-                    type={["conversion_rate","wholesale_price","wholesale_min_qty","min_stock","reorder_qty"].includes(k)?"number":"text"}
-                    min={["conversion_rate","wholesale_min_qty","reorder_qty"].includes(k)?"1":k==="wholesale_price"||k==="min_stock"?"0":undefined}
-                    placeholder={k==="conversion_rate"?"1":k==="wholesale_price"||k==="wholesale_min_qty"?"Opsional":undefined}
-                    value={form[k]}
-                    onChange={e=>setForm({...form,[k]:e.target.value})}/
-                  >
-                  </label>)}
-            </div>}
-      </section>
-      <div
-        className="flex gap-2"
-      >
-        <button
-          disabled={readOnly||productBusy}
-          className="min-h-11 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#183c78]"
-        >{productBusy?"Menyimpan...":"Simpan"}</button>{editing&&<button
-          type="button"
-          onClick={()=>{setEditing(null);
-                setForm(emptyForm());
-                setAdvancedOptionsOpen(false);
-                setProductFormOpen(false);
-                setError("");
-              }}
-          className="rounded-lg border px-4 py-2 text-sm"
-        >Batal</button>}</div>
-      </form>
-      </Modal>}<div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-    <h2
-      className="mb-3 font-bold"
-    >Daftar Produk</h2>
-    <label
-      className="mb-3 block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Lokasi stok yang ditampilkan</span>
-      <select
-        className={field}
-        value={from}
-        onChange={e=>setFrom(e.target.value)}
-      >{locs.map(l=>
-          <option
-            key={l.id}
-            value={l.id}
-          >{l.name}</option>)}</select>
-    </label>
-    <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
-      <label className="block min-w-0 space-y-1">
-        <span className="text-xs font-semibold">Cari nama atau SKU</span>
-        <input className={field} value={productQuery} onChange={e=>setProductQuery(e.target.value)} placeholder="Cari nama atau SKU"/>
-      </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-semibold">Status produk</span>
-        <select className={field} value={productStatusFilter} onChange={e=>setProductStatusFilter(e.target.value as "all"|"active"|"inactive")}>
-          <option value="all">Semua status</option>
-          <option value="active">Aktif</option>
-          <option value="inactive">Nonaktif</option>
-        </select>
-      </label>
-      {productFiltersActive&&<button type="button" onClick={resetProductFilters} className="min-h-11 self-end rounded-xl border border-[#102b5c] px-3 text-sm font-semibold text-[#102b5c] hover:bg-slate-50">Reset filter</button>}
-    </div>
-    <div
-      className="space-y-2"
-    >{filteredProducts.length===0?(products.length>0||productFiltersActive?<EmptyState title="Produk tidak ditemukan" description="Tidak ada produk yang sesuai dengan pencarian atau status yang dipilih." action={productFiltersActive?<button type="button" onClick={resetProductFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:null):filteredProducts.map(p=>
-        <div
-          key={p.id}
-          className="rounded-lg border-b pb-2 text-sm"
-        >
-          <div
-            className="flex items-center justify-between gap-2"
-          >
-            <div>
-              <b>{p.name}</b>{p.is_active===false&&<span
-                className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
-              >Nonaktif — tidak muncul di Kasir</span>}<p className="text-xs text-slate-500">{p.sku} · {p.base_unit} · Stok {p.stock_qty??"-"}</p>{(p.oem_code||p.compatible_models)&&<p
-                className="mt-1 text-xs text-slate-500"
-              >{p.oem_code&&<span>OEM: {p.oem_code}</span>}{p.oem_code&&p.compatible_models?" · ":""}{p.compatible_models&&<span>Cocok: {p.compatible_models}</span>}</p>}<span className={"mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold "+stockBadge(p.stock_qty).className}>{stockBadge(p.stock_qty).label}</span>
-          <p
-            className="mt-1 text-xs tabular-nums text-slate-600"
-          >Modal {money(p.cost_price)} · Ecer {money(p.retail_price)} · Grosir {money(p.wholesale_price)}</p>
-        </div>
-      <div
-        className="flex flex-wrap gap-2"
-      >
-        <button
-          type="button"
-          onClick={()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}}
-          className="rounded border border-[#102b5c] px-2 py-1 text-xs font-semibold text-[#102b5c]"
-        >Lacak</button>{role === "OWNER"&&<button
-          type="button"
-          disabled={readOnly}
-          onClick={()=>{setCostProduct(p);}}
-          className="rounded border border-[#102b5c] px-2 py-1 text-xs font-semibold text-[#102b5c]"
-        >Koreksi HPP</button>}{p.is_active!==false&&<button
-          type="button"
-          disabled={readOnly}
-          onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}}
-          className="rounded border border-emerald-300 px-2 py-1 text-xs font-semibold text-emerald-700"
-        >+ Stok</button>}<button onClick={()=>edit(p)} className="rounded border px-2 py-1 text-xs">Edit</button>{p.is_active===false?<button
-          disabled={readOnly}
-          onClick={()=>void apiFetch("/api/products/"+p.id,{method:"PATCH",body:JSON.stringify({is_active:true})}).then(result=>{if(!result.ok)setError("Gagal mengaktifkan produk.");else notifySuccess("Produk diaktifkan kembali.");return load();})}
-          className="rounded border px-2 py-1 text-xs text-emerald-700"
-        >Aktifkan</button>:<button
-          disabled={readOnly}
-          onClick={()=>setDeactivateId(deactivateId===p.id?null:p.id)}
-          className="rounded border px-2 py-1 text-xs text-red-600"
-        >Nonaktifkan</button>}</div>
-      </div>{deactivateId===p.id&&<div
-        className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800"
-      >Nonaktifkan produk ini?<div
-        className="mt-2 flex gap-2"
-      >
-          <button
-            type="button"
-            onClick={()=>void deactivate(p.id)}
-            className="rounded bg-red-700 px-3 py-1.5 font-semibold text-white"
-          >Ya, nonaktifkan</button>
-          <button
-            type="button"
-            onClick={()=>setDeactivateId(null)}
-            className="rounded border bg-white px-3 py-1.5"
-          >Batal</button>
-        </div>
-        </div>}</div>)}</div>
-    </div>
+          >Cetak Katalog PDF · Bagikan Katalog ke WA · Import Excel</span><ProductFormModal
+            productFormOpen={productFormOpen}
+            setProductFormOpen={setProductFormOpen}
+            editing={editing}
+            setEditing={setEditing}
+            saveProduct={saveProduct}
+            form={form}
+            setForm={setForm}
+            setScannerPurpose={setScannerPurpose}
+            setScannerOpen={setScannerOpen}
+            advancedOptionsOpen={advancedOptionsOpen}
+            setAdvancedOptionsOpen={setAdvancedOptionsOpen}
+            initialStock={initialStock}
+            setInitialStock={setInitialStock}
+            initialStockLocation={initialStockLocation}
+            setInitialStockLocation={setInitialStockLocation}
+            from={from}
+            locs={locs}
+            error={error}
+            readOnly={readOnly}
+            productBusy={productBusy}
+          /><ProductListSection
+          from={from}
+          setFrom={setFrom}
+          locs={locs}
+          productQuery={productQuery}
+          setProductQuery={setProductQuery}
+          productStatusFilter={productStatusFilter}
+          setProductStatusFilter={setProductStatusFilter}
+          productFiltersActive={productFiltersActive}
+          resetProductFilters={resetProductFilters}
+          filteredProducts={filteredProducts}
+          products={products}
+          role={role}
+          readOnly={readOnly}
+          setTraceProduct={setTraceProduct}
+          setTraceLocation={setTraceLocation}
+          setTraceFrom={setTraceFrom}
+          setTraceTo={setTraceTo}
+          setCostProduct={setCostProduct}
+          setInProd={setInProd}
+          setInLoc={setInLoc}
+          setTab={setTab}
+          edit={edit}
+          deactivateId={deactivateId}
+          setDeactivateId={setDeactivateId}
+          onActivate={activate}
+          onDeactivate={deactivate}
+        />
     </div>}{tab==="inbound"&&<InboundStockForm readOnly={readOnly} busy={inboundBusy} products={products} locs={locs} location={inLoc} onLocationChange={value=>{setInLoc(value);setFrom(value);}} productId={inProd} onProductChange={setInProd} onScan={()=>{setScannerPurpose("inbound");setScannerOpen(true);}} qty={inQty} onQtyChange={setInQty} unitCost={inUnitCost} onUnitCostChange={setInUnitCost} usePurchaseUnit={inUsePurchaseUnit} onUsePurchaseUnitChange={setInUsePurchaseUnit} supplier={inSupplier} onSupplierChange={setInSupplier} invoice={inInvoice} onInvoiceChange={setInInvoice} notes={inNotes} onNotesChange={setInNotes} onSubmit={inbound}/>}
   {tab==="transfer"&&<StockTransferForm readOnly={readOnly} busy={transferBusy} products={products} locs={locs} from={from} onFromChange={setFrom} to={to} onToChange={setTo} items={transferItems} onItemsChange={setTransferItems} onScanItem={index=>{setScannerPurpose("transfer");setScannerTransferIndex(index);setScannerOpen(true);}} notes={notes} onNotesChange={setNotes} onSubmit={transfer}/>}{tab==="ledger"&&<WarehouseLedgerSection ledgers={ledgers} locs={locs} products={products} filterLoc={filterLoc} filterProduct={filterProduct} onFilterLocChange={setFilterLoc} onFilterProductChange={setFilterProduct} onResetFilters={resetLedgerFilters}/>}
   <ProductTraceabilityModal traceProduct={traceProduct} onClose={()=>setTraceProduct(null)} locs={locs} traceLedgers={traceLedgers} traceLocation={traceLocation} setTraceLocation={setTraceLocation} traceFrom={traceFrom} setTraceFrom={setTraceFrom} traceTo={traceTo} setTraceTo={setTraceTo} traceLoading={traceLoading} traceError={traceError}/>
