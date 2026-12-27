@@ -4,7 +4,7 @@ import { Eye, EyeOff, Mail } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { API_URL } from "../lib/api";
 import { normalizeIndonesiaWhatsApp } from "../lib/whatsapp";
-import { TURNSTILE_REQUIRED, TurnstileWidget } from "../components/TurnstileWidget";
+import { TURNSTILE_REQUIRED, TURNSTILE_SITE_KEY, TurnstileWidget } from "../components/TurnstileWidget";
 
 interface RegisterResponse {
   success?: boolean;
@@ -56,6 +56,11 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
 
   function requireCaptchaToken(): boolean {
     if (!TURNSTILE_REQUIRED) return true;
+    if (!TURNSTILE_SITE_KEY) {
+      setIsError(true);
+      setMsg("Verifikasi keamanan belum dikonfigurasi pada deployment ini. Hubungi administrator; login tidak dikirim.");
+      return false;
+    }
     if (!captchaToken) {
       setIsError(true);
       setMsg("Selesaikan verifikasi keamanan terlebih dahulu.");
