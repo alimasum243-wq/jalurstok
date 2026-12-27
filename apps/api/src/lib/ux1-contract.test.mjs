@@ -5,7 +5,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const read = path => readFile(join(root, path), "utf8");
+const read = async path => {
+  if (path === "apps/web/src/components/WarehouseView.tsx") {
+    const parts = await Promise.all([
+      "apps/web/src/components/WarehouseView.tsx",
+      "apps/web/src/components/warehouse/ProductFormModal.tsx",
+      "apps/web/src/components/warehouse/ProductListSection.tsx"
+    ].map(file => readFile(join(root, file), "utf8")));
+    return parts.join("\n");
+  }
+  return readFile(join(root, path), "utf8");
+};
 
 test("employee permanent deletion is owner-only, tenant-scoped and protected by operational history", async () => {
   const source = await read("apps/api/src/routes/users.ts");
