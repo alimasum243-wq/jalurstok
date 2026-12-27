@@ -151,7 +151,7 @@ return <div className="space-y-4">
                   <div className="min-w-0">
                     <b>{u.name}</b>
                     <p className="text-xs text-slate-500">{u.email} · {labelRole(u.role)}</p>
-                    {(u.role==="SALES"&&!salesFeaturesEnabled||isStarterPlan&&u.role!=="CASHIER")&&<div className="mt-1.5 flex flex-wrap gap-1.5">{u.role==="SALES"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&u.role!=="CASHIER"&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Terkunci di Starter</span>}</div>}
+                    {(u.role==="SALES"&&!salesFeaturesEnabled||isStarterPlan)&&<div className="mt-1.5 flex flex-wrap gap-1.5">{u.role==="SALES"&&!salesFeaturesEnabled&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Staf lama (paket sebelumnya)</span>}{isStarterPlan&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Terkunci di Starter</span>}</div>}
                     <p className="mt-1 text-xs text-slate-500">{u.location?.name??"Belum ditugaskan"}</p>
                   </div>
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold "+(u.is_active?"bg-emerald-100 text-emerald-800":"bg-rose-100 text-rose-700")}>{u.is_active?"Aktif":"Nonaktif"}</span>
