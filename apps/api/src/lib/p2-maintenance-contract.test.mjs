@@ -6,9 +6,21 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("superadmin operational log cleanup is platform-admin protected, audited, and bounded", async () => {
-  const route = await read("apps/api/src/routes/superadmin.ts");
+  const route = await readSuperadmin();
   assert.match(route, /superRoutes\.use\("\*", platformAdminMiddleware\)/);
   assert.match(route, /superRoutes\.post\("\/maintenance\/cleanup-logs"/);
   assert.match(route, /z\.object\(\{ days: z\.number\(\)\.int\(\)\.min\(7\)\.max\(365\)\.optional\(\) \}\)\.strict\(\)/);

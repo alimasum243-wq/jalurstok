@@ -6,6 +6,18 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = filePath => readFile(path.join(root, filePath), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("Starter permits one cashier while preserving zero-staff plans and locked roles", async () => {
   const [team, app, dashboard] = await Promise.all([
@@ -36,7 +48,7 @@ test("Starter permits one cashier while preserving zero-staff plans and locked r
 
 test("Superadmin platform table queries use schema-verified explicit columns", async () => {
   const [source, columns] = await Promise.all([
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("apps/api/src/lib/query-columns.ts")
   ]);
   assert.doesNotMatch(source, /\.select\(\s*["']\*[^"']*["']\s*\)/);

@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = (path) => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("sensitive operational tables cannot be read directly by browser roles", async () => {
   const migration = await read("supabase/migrations/20261218210000_revoke_direct_authenticated_sensitive_select.sql");
@@ -68,12 +80,12 @@ test("public API bypass is limited to registration and Superadmin has its own au
   assert.match(source, /c\.req\.path === "\/api\/auth\/register-tenant"/);
   assert.match(source, /c\.req\.path === "\/api\/superadmin"/);
   assert.match(source, /c\.req\.path\.startsWith\("\/api\/superadmin\/"\)/);
-  const admin = await read("apps/api/src/routes/superadmin.ts");
+  const admin = await readSuperadmin();
   assert.match(admin, /superRoutes\.use\("\*",\s*platformAdminMiddleware\)/);
 });
 
 test("Superadmin sensitive reads and mutations require durable audit writes", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   assert.match(source, /async function audit\([\s\S]*?Promise<boolean>/);
   assert.match(source, /async function requireAudit\([\s\S]*?return c\.json\([\s\S]*?503/);
   for (const action of [
@@ -219,7 +231,7 @@ test("tenant write actions append tenant audit events", async () => {
 });
 
 test("subscription administration selects the newest row and audits both request and success", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   assert.match(source, /\.from\("tenant_subscriptions"\)[\s\S]*?\.order\("created_at", \{ ascending: false \}\)/);
   assert.match(source, /superRoutes\.patch\("\/tenants\/:id\/subscription"/);
   assert.match(source, /requireAudit\(c, "UPDATE_TENANT_SUBSCRIPTION_REQUESTED"/);
@@ -309,7 +321,7 @@ test("user feedback is categorized, tenant-scoped, and no longer emits automatic
   const [support, button, superadmin] = await Promise.all([
     read("apps/api/src/routes/support.ts"),
     read("apps/web/src/components/BugReportButton.tsx"),
-    read("apps/api/src/routes/superadmin.ts")
+    readSuperadmin()
   ]);
   assert.match(support, /category: z\.enum\(\["SUGGESTION", "ISSUE", "UI_UX", "OTHER"\]\)\.default\("ISSUE"\)/);
   assert.match(support, /tenant_id: auth\.user\.tenant_id[\s\S]*?category: parsed\.data\.category[\s\S]*?page_path:/);
@@ -474,7 +486,7 @@ test("large ID enrichment queries use the shared 100-ID batching helper", async 
     "apps/api/src/routes/inventory.ts",
     "apps/api/src/routes/transactions.ts",
     "apps/api/src/routes/operations.ts",
-    "apps/api/src/routes/superadmin.ts"
+    "apps/api/src/routes/superadmin/tenants.ts"
   ];
   for (const path of paths) {
     const source = await read(path);

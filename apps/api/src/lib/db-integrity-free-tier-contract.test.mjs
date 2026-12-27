@@ -6,6 +6,18 @@ import { join } from "node:path";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 const migrationPath = "supabase/migrations/20261221010000_db_integrity_and_free_tier_rpcs.sql";
 
 test("all new SECURITY DEFINER RPCs use an empty search_path and service-role-only execute ACL", async () => {
@@ -91,7 +103,7 @@ test("business profile name, logo, contact, QRIS and payment info mutations all 
 });
 
 test("Superadmin tenant listing supports bounded limit and offset pagination", async () => {
-  const route = await read("apps/api/src/routes/superadmin.ts");
+  const route = await readSuperadmin();
   assert.match(route, /c\.req\.query\("limit"\)/);
   assert.match(route, /c\.req\.query\("offset"\)/);
   assert.match(route, /rawLimit === undefined \? 100/);

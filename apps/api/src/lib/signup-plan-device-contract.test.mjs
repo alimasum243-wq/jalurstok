@@ -7,6 +7,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("registration validates plan IDs and calls the versioned registration RPC", async () => {
   const auth = await read("apps/api/src/routes/auth.ts");
@@ -41,7 +53,7 @@ test("device telemetry is rate-limited and cannot block GET /api/me", async () =
 });
 
 test("superadmin system endpoint exposes only safe diagnostics and owner device fields", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   assert.match(source, /superRoutes\.get\("\/system"/);
   assert.match(source, /platform_admin_audit_logs/);
   assert.match(source, /system_error_events/);
@@ -51,9 +63,9 @@ test("superadmin system endpoint exposes only safe diagnostics and owner device 
 
 
 test("GET /api/superadmin/system uses the shared error redaction helper", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   const endpoint = source.slice(source.indexOf('superRoutes.get("/system"'), source.indexOf('superRoutes.get("/me"'));
-  assert.match(source, /from "\.\.\/lib\/error-redaction\.mjs"/);
+  assert.match(source, /from "\.\.\/\.\.\/lib\/error-redaction\.mjs"/);
   assert.match(endpoint, /redactErrorPath\(row\.request_path, 160\)/);
   assert.match(endpoint, /redactSensitiveText\(row\.message/);
 });

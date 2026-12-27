@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = path => readFile(join(root, path), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("product import migration is tenant-scoped, idempotent, and does not touch stock tables", async () => {
   const sql = await read("supabase/migrations/20261218193000_product_excel_import_batch_1.sql");
@@ -95,7 +107,7 @@ test("product update validates wholesale pairs and handles duplicate SKU conflic
 });
 
 test("superadmin UUID path parameters are validated before database access", async () => {
-  const source = await read("apps/api/src/routes/superadmin.ts");
+  const source = await readSuperadmin();
   assert.equal((source.match(/z\.string\(\)\.uuid\(\)\.safeParse\(c\.req\.param\("id"\)\)/g) ?? []).length, 5);
 });
 

@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = (p) => readFile(join(root, p), "utf8");
+const readSuperadmin = async () => {
+  const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
+    read("apps/api/src/routes/superadmin.ts"),
+    read("apps/api/src/routes/superadmin/monitoring.ts"),
+    read("apps/api/src/routes/superadmin/tenants.ts"),
+    read("apps/api/src/routes/superadmin/billing.ts"),
+    read("apps/api/src/routes/superadmin/operations.ts"),
+    read("apps/api/src/routes/superadmin/shared.ts")
+  ]);
+  return [root, monitoring, tenants, billing, operations, shared].join("\n");
+};
+
 
 test("P0/P1 DB hardening migration covers default privileges, payable uniqueness, billing void guard, billing summary, and AR/AP tenant delete", async () => {
   const sql = await read("supabase/migrations/20261226020000_hardening_default_privileges_and_billing_summary.sql");
@@ -74,7 +86,7 @@ test("P0/P1 API routes enforce authorization, idempotency, void safety, entitlem
     read("apps/api/src/routes/reconciliation-activities.ts"),
     read("apps/api/src/routes/products.ts"),
     read("apps/api/src/routes/purchases.ts"),
-    read("apps/api/src/routes/superadmin.ts"),
+    readSuperadmin(),
     read("docs/SUPERADMIN.md")
   ]);
   assert.ok(receivables.includes("if (existing.transaction_id)"));
