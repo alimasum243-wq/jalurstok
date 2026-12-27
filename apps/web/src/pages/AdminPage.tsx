@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import AdminInsights from "./AdminInsights";
 import { Modal, PageHeader } from "../components/ui";
+import IntegrityAuditSummary from "../components/IntegrityAuditSummary";
 import BrandLoader from "../components/BrandLoader";
 import { TURNSTILE_REQUIRED, TurnstileWidget } from "../components/TurnstileWidget";
 import PlansPanel from "../components/admin/PlansPanel";
