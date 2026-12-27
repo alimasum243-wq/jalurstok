@@ -31,7 +31,7 @@ test("summary-only receivable/payable requests skip list queries",async()=>{
 test("Owner navigation preserves supported tabs and removes the retired ACT tab",async()=>{
  const app=await read("apps/web/src/App.tsx");
  assert.match(app,/type Tab = [^;]*"ANALYTICS"/);assert.match(app,/type Tab = [^;]*"AUDIT"/);assert.doesNotMatch(app,/type Tab = [^;]*"ACT"/);
- assert.match(app,/id:"TX" as const,label:"Laporan"/);
+ assert.match(app,/id:"TX" as const,label:"Riwayat"/);
  assert.doesNotMatch(app.match(/const nav:[\s\S]*?\];/)?.[0]??"",/id:"ANALYTICS"/);
  assert.match(app,/setTab\("ANALYTICS"\)[\s\S]*?Analisis Bisnis/);
  assert.match(app,/setTab\("AUDIT"\)[\s\S]*?Audit Logs/);
