@@ -41,6 +41,9 @@ type Props = {
   from: string;
   locs: Loc[];
   error: string;
+  setError: Dispatch<SetStateAction<string>>;
+  emptyForm: () => ProductFormValues;
+  role: string;
   readOnly: boolean;
   productBusy: boolean;
 };
@@ -49,7 +52,7 @@ export default function ProductFormModal({
   productFormOpen, setProductFormOpen, editing, setEditing, saveProduct, form, setForm,
   setScannerPurpose, setScannerOpen, advancedOptionsOpen, setAdvancedOptionsOpen,
   initialStock, setInitialStock, initialStockLocation, setInitialStockLocation,
-  from, locs, error, readOnly, productBusy
+  from, locs, error, setError, emptyForm, role, readOnly, productBusy
 }: Props) {
   return productFormOpen&&<Modal
             open={productFormOpen}
@@ -61,7 +64,7 @@ export default function ProductFormModal({
                 onSubmit={saveProduct}
                 className="space-y-3"
               >
-                {(["sku","barcode","name","brand","base_unit","cost_price","retail_price","is_active"] as const).map(k=>
+                {(["sku","barcode","name","brand","base_unit",...(role === "OWNER" ? ["cost_price" as const] : []),"retail_price","is_active"] as const).map(k=>
                   <label
                     key={k}
                     className="block space-y-1"
