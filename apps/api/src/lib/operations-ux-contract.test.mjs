@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = path => readFile(join(root, path), "utf8");
 
 const readOwnerDashboard = async () => {
@@ -13,7 +14,7 @@ const readOwnerDashboard = async () => {
 };
 test("POS exposes three standard payment methods plus package-gated credit and retains the combined non-cash filter", async () => {
   const [pos, labels, history, dashboard] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/lib/labels.ts"),
     read("apps/web/src/components/TransactionsView.tsx"),
     readOwnerDashboard()
@@ -40,7 +41,7 @@ test("POS exposes three standard payment methods plus package-gated credit and r
 });
 
 test("POS mobile bottom-sheet cart and contact picker have safe fallbacks", async () => {
-  const pos = await read("apps/web/src/components/PosView.tsx");
+  const pos = await readPosView();
   assert.ok(pos.includes('import { Modal } from "./ui"'));
   assert.ok(pos.includes("cartModalOpen"));
   assert.ok(pos.includes("hidden lg:block"));
@@ -59,7 +60,7 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/lib/verified-badge.ts"),
     read("apps/web/src/lib/whatsapp.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/App.tsx")
   ]);
@@ -107,7 +108,7 @@ test("desktop owner menu stays inside the header ref and exposes safe sign out",
 });
 
 test("checkout success is independent from catalog refresh and timeout warns against duplicates", async () => {
- const pos = await read("apps/web/src/components/PosView.tsx"); const tx = await read("apps/api/src/routes/transactions.ts");
+ const pos = await readPosView(); const tx = await read("apps/api/src/routes/transactions.ts");
  assert.ok(pos.includes("Transaksi berhasil disimpan.")); assert.ok(pos.includes("Transaksi tersimpan, tetapi daftar stok belum diperbarui."));
  assert.ok(pos.includes("Periksa Riwayat Penjualan terlebih dahulu sebelum menyimpan ulang")); assert.ok(pos.includes("void loadProducts(false)"));
  assert.ok(tx.includes('rpc("process_sale_checkout_v2"')); assert.ok(tx.includes("p_location_id: locationId")); assert.ok(tx.includes("p_cash_received:"));
