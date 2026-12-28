@@ -28,6 +28,9 @@ const readAdminPage = async () => {
   return (await Promise.all(paths.map(path => readFile(join(root, path), "utf8")))).join("\n");
 };
 
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("owner summary enriches paginated active products and low stock without failing financial summary", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const endpoint = source.slice(source.indexOf('routes.get("/owner/summary"'), source.indexOf('routes.get("/owner/expenses"'));
@@ -78,7 +81,7 @@ test("owner integrity audit is on-demand and admin tenant detail exposes an on-d
 
 test("smart buttons filter low stock and voided transactions and expose reset actions", async () => {
   const [app, owner, audit, warehouse, admin, integrity] = await Promise.all([
-    read("apps/web/src/App.tsx"), readOwnerDashboard(),
+    readAppSource(), readOwnerDashboard(),
     read("apps/web/src/components/AuditLogsView.tsx"), read("apps/web/src/components/WarehouseOperationsView.tsx"),
     readAdminPage(), read("apps/web/src/components/IntegrityAuditSummary.tsx")
   ]);
@@ -102,7 +105,7 @@ test("smart buttons filter low stock and voided transactions and expose reset ac
 
 test("Starter lock and mobile WhatsApp renewal layout use the requested icon and full-width grid span", async () => {
   const team = await read("apps/web/src/components/TeamLocationsView.tsx");
-  const app = await read("apps/web/src/App.tsx");
+  const app = await readAppSource();
   assert.match(team, /import \{ Eye, EyeOff, Lock \} from "lucide-react"/);
   assert.match(team, /<Lock size=\{20\}/);
   assert.doesNotMatch(team, /🔒/);

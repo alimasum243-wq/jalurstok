@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = path => readFile(join(root, path), "utf8");
 const readSuperadmin = async () => {
   const [root, monitoring, tenants, billing, operations, shared] = await Promise.all([
@@ -37,7 +38,7 @@ test("cash tender snapshots are nonnegative and passed from POS to receipt repri
     read("supabase/migrations/20261219040000_short_invoice_cash_and_customer_returns.sql"),
     read("supabase/migrations/20261219050000_atomic_checkout_owner_summary_rate_limits.sql"),
     read("apps/api/src/routes/transactions.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/lib/receipt.ts")
   ]);

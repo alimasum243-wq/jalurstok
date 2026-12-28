@@ -17,6 +17,9 @@ const read = async path => {
   return readFile(join(root, path), "utf8");
 };
 
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("employee permanent deletion is owner-only, tenant-scoped and protected by operational history", async () => {
   const source = await read("apps/api/src/routes/users.ts");
   const route = source.slice(source.indexOf('routes.delete("/:id"'), source.indexOf('routes.patch("/:id"'));
@@ -35,7 +38,7 @@ test("employee permanent deletion is owner-only, tenant-scoped and protected by 
 
 test("mobile header uses real online state and has no static Online badge", async () => {
   const header = await read("apps/web/src/components/AppHeader.tsx");
-  const app = await read("apps/web/src/App.tsx");
+  const app = await readAppSource();
   assert.doesNotMatch(header, /● Online|>Online</);
   assert.match(header, /!isOnline/);
   assert.match(app, /window\.addEventListener\("online"/);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/components/WarehouseView.tsx") {
     const parts = await Promise.all([
@@ -43,7 +44,7 @@ test("camera scanner is bundled statically and mounted in POS and warehouse flow
 });
 
 test("POS exact barcode scans add one active product directly and respect stock", async () => {
-  const source = await read("apps/web/src/components/PosView.tsx");
+  const source = await readPosView();
   assert.ok(source.includes("Scan Langsung Tambah (+1 ke keranjang)"));
   assert.ok(source.includes("product.is_active !== false"));
   assert.ok(source.includes("product.sku.trim().toLocaleLowerCase"));

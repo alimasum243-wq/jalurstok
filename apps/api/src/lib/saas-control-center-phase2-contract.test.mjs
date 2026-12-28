@@ -22,6 +22,9 @@ const readAdminPage = async () => {
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
 
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("phase 2 migration defines protected SaaS tables and singleton settings",async()=>{
  const sql=await read("supabase/migrations/20261222120000_saas_control_center_phase2.sql");
  for(const table of ["platform_billing_records","platform_announcements","platform_settings"]) {
@@ -54,7 +57,7 @@ test("phase 2B frontend panels connect to platform API endpoints",async()=>{
   read("apps/web/src/components/admin/PlatformSettingsPanel.tsx"),
   readAdminPage(),
   read("apps/web/src/pages/LandingPage.tsx"),
-  read("apps/web/src/App.tsx")
+  readAppSource()
  ]);
  assert.match(plans,/\/api\/superadmin\/plans/);assert.match(plans,/method:"PATCH"/);
  assert.match(billing,/\/api\/superadmin\/billing/);assert.match(billing,/method:editing\?"PATCH":"POST"/);

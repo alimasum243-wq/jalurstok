@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/components/WarehouseView.tsx") {
     const parts = await Promise.all([
@@ -21,10 +22,13 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("official receipts omit branch location and editable WhatsApp text", async () => {
   const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/lib/whatsapp.ts"),
     read("apps/web/src/lib/verified-badge.ts")
@@ -108,7 +112,7 @@ test("shop address and phone are owner-managed and passed to official document h
     read("apps/api/src/types.ts"),
     read("apps/api/src/routes/business-profile.ts"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/lib/catalog-pdf.ts")
   ]);

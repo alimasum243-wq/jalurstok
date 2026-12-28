@@ -8,6 +8,9 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const read = (path) => readFile(join(root, path), "utf8");
 const migrationPath = "supabase/migrations/20261220010000_reconciliation_and_activities.sql";
 
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("new operational tables are tenant-isolated and service-role only", async () => {
   const sql = await read(migrationPath);
   for (const table of ["team_activities", "cash_reconciliations"]) {
@@ -84,7 +87,7 @@ test("reconciliation, activities and bulk opname endpoints are tenant and role s
 });
 
 test("UI exposes reconciliation and camera-assisted bulk opname without team activity navigation or HPP fields", async () => {
-  const app = await read("apps/web/src/App.tsx");
+  const app = await readAppSource();
   const reconciliation = await read("apps/web/src/components/ReconciliationView.tsx");
   const bulk = await read("apps/web/src/components/BulkOpnameView.tsx");
   const warehouse = await read("apps/web/src/components/WarehouseOperationsView.tsx");

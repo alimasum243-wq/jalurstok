@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/pages/AdminPage.tsx") return readAdminPage();
   if (path === "apps/web/src/components/WarehouseView.tsx") {
@@ -39,6 +40,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("sensitive operational tables cannot be read directly by browser roles", async () => {
   const migration = await read("supabase/migrations/20261218210000_revoke_direct_authenticated_sensitive_select.sql");
   for (const table of ["products", "operating_expenses", "tenant_audit_logs", "sales_deposits", "support_reports", "system_error_events"]) {
@@ -136,7 +140,7 @@ test("password minimum remains six characters across API and browser auth flows"
   }
   assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
   assert.match(await read("apps/api/src/routes/users.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
-  assert.match(await read("apps/web/src/App.tsx"), /newPassword\.length\s*<\s*6/);
+  assert.match(await readAppSource(), /newPassword\.length\s*<\s*6/);
   assert.ok((await read("apps/web/src/pages/AuthPage.tsx")).includes("minLength={6}"));
 });
 
@@ -279,8 +283,8 @@ test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", as
 
 test("all JalurStok roles require an online connection and POS never queues offline transactions", async () => {
   const [pos, app, vite, main] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
-    read("apps/web/src/App.tsx"),
+    readPosView(),
+    readAppSource(),
     read("apps/web/vite.config.ts"),
     read("apps/web/src/main.tsx")
   ]);
@@ -375,14 +379,14 @@ test("Control Panel has three business-focused tabs and no technical Error API s
 
 test("cashier floating cart, skeleton loading, and warehouse quick product search are present", async () => {
   const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app, brandLoader] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     readOwnerDashboard(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/AuditLogsView.tsx"),
     read("apps/web/src/components/WarehouseView.tsx"),
     read("apps/web/src/components/WarehouseOperationsView.tsx"),
     read("apps/web/src/components/ProductQuickSearch.tsx"),
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/components/BrandLoader.tsx")
   ]);
   assert.ok(pos.includes("Lihat &amp; Bayar"));
@@ -412,7 +416,7 @@ test("cashier floating cart, skeleton loading, and warehouse quick product searc
 
 
 test("logout from missing or inactive profile ends the local Supabase session without local cache dependencies", async () => {
-  const source = await read("apps/web/src/App.tsx");
+  const source = await readAppSource();
   const logoutStart = source.indexOf("const handleSignOut = useCallback");
   const logoutEnd = source.indexOf("const loadProfile", logoutStart);
   const logout = source.slice(logoutStart, logoutEnd);
@@ -427,7 +431,7 @@ test("logout from missing or inactive profile ends the local Supabase session wi
 
 
 test("browser session expires after 12 hours idle with a five-minute warning", async () => {
-  const source = await read("apps/web/src/App.tsx");
+  const source = await readAppSource();
   assert.match(source, /const idleLimit=12\*60\*60\*1000/);
   assert.match(source, /const warningLimit=5\*60\*1000/);
   assert.match(source, /supabase\.auth\.signOut\(\{scope:"local"\}\)/);
@@ -439,7 +443,7 @@ test("browser session expires after 12 hours idle with a five-minute warning", a
 
 test("initial session restoration is gated and React render failures show a recovery screen", async () => {
   const [app, main] = await Promise.all([
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/main.tsx")
   ]);
   assert.match(app, /if\(authLoading\)return/);
@@ -519,7 +523,7 @@ test("large ID enrichment queries use the shared 100-ID batching helper", async 
 
 test("online POS checkout reuses a stable key and database RPC deduplicates by tenant", async () => {
   const [pos, route, migration] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/api/src/routes/transactions.ts"),
     read("supabase/migrations/20261216000002_batch1_security_tenant_isolation.sql")
   ]);
@@ -547,7 +551,7 @@ test("OwnerDashboard uses Jakarta calendar dates and server-provided stock count
 
 
 test("Supabase token refresh and same-account focus preserve the active page and loaded profile", async () => {
-  const source = await read("apps/web/src/App.tsx");
+  const source = await readAppSource();
   assert.ok(source.includes("const activeUserIdRef = useRef<string | null>(null)"));
   assert.ok(source.includes("const initialTabAppliedRef = useRef(false)"));
   assert.ok(source.includes("const sessionUserId = (session as { user?: { id?: string } } | null)?.user?.id ?? null"));
@@ -583,7 +587,7 @@ test("product import preview validates wholesale price and minimum quantity as a
 
 test("active navigation survives Android tab discard and respects account role and admin path", async () => {
   const [app, warehouse] = await Promise.all([
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/components/WarehouseView.tsx")
   ]);
   assert.match(app, /jalurstok:active-tab/);
@@ -629,7 +633,7 @@ test("jsPDF remains bundled by Vite and obsolete QR/barcode packages are removed
 test("receipts use content-sized 80mm PDF and trial verification seal", async () => {
   const [receipt, pos, transactions] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/TransactionsView.tsx")
   ]);
   assert.match(receipt, /import\("jspdf"\)/);
@@ -649,7 +653,7 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
 });
 
 test("cashier only shows location selector when more than one unlocked location is available", async () => {
-  const source = await read("apps/web/src/components/PosView.tsx");
+  const source = await readPosView();
   assert.match(source, /const selectableLocations = locations\.filter\(\(l\) => !l\.is_locked\)/);
   assert.match(source, /privileged && selectableLocations\.length > 1/);
   assert.match(source, /availableRows\[0\]\?\.id \|\| ""/);
@@ -692,7 +696,7 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
     read("apps/web/package.json"),
     read("package-lock.json"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/QrisCodeSvg.tsx"),
     read("apps/web/src/lib/qr-encode.ts")
   ]);

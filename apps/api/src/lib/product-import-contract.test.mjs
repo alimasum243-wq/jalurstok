@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/components/WarehouseView.tsx") {
     const parts = await Promise.all([
@@ -125,7 +126,7 @@ test("warehouse can edit imported inactive products while stock actions only off
   const [warehouse, products, pos, inboundForm, transferForm] = await Promise.all([
     read("apps/web/src/components/WarehouseView.tsx"),
     read("apps/api/src/routes/products.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/warehouse/InboundStockForm.tsx"),
     read("apps/web/src/components/warehouse/StockTransferForm.tsx")
   ]);

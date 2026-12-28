@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"../../../..");
 const read=(path)=>readFileSync(resolve(root,path),"utf8");
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = () => appSourcePaths.map(path => read(path)).join("\n");
+
 test("receivables phase 1 schema is tenant scoped, RLS protected and atomic",()=>{
  const sql=read("supabase/migrations/20261224130000_customers_receivables_phase1.sql");
  for(const table of ["customers","customer_receivables","customer_receivable_payments"])assert.match(sql,new RegExp("CREATE TABLE IF NOT EXISTS public\\."+table));
@@ -36,7 +39,7 @@ test("receivables UI remains owner entitlement gated without ACT navigation",()=
  assert.ok(view.includes('timeZone:"Asia/Jakarta"'));
  assert.ok(view.includes("todayWib()"));
  assert.ok(!view.includes("toISOString().slice(0,10)"));
- const app=read("apps/web/src/App.tsx");
+ const app=readAppSource();
  assert.doesNotMatch(app,/teamActivitiesEnabled|team_activities|tab==="ACT"|ActivitiesView/);
  assert.match(app,/canAccess\(me\.subscription\?\.plan,role,"receivables"\)/);
  assert.match(app,/tab==="AR"&&receivablesEnabled/);

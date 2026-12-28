@@ -6,6 +6,9 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
 
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = () => appSourcePaths.map(path => read(path)).join("\n");
+
 test("tenant payment info migration is additive and preserves auth context quotas", () => {
   const sql = read("supabase/migrations/20261224150000_tenant_payment_info_and_ar_tx_uidx.sql");
   assert.match(sql, /ADD COLUMN IF NOT EXISTS payment_accounts JSONB NOT NULL DEFAULT '\[\]'::jsonb/i);
@@ -53,7 +56,7 @@ test("receivables link POS notes safely and report unique conflicts", () => {
 test("web UI edits tenant payment info and links eligible POS notes in reminders", () => {
   const branding = read("apps/web/src/components/BusinessBrandingSettings.tsx");
   const receivables = read("apps/web/src/components/ReceivablesView.tsx");
-  const app = read("apps/web/src/App.tsx");
+  const app = readAppSource();
   assert.match(branding, /Rekening &amp; E-Wallet Toko/);
   assert.match(branding, /\/api\/business-profile\/payment-info/);
   assert.match(receivables, /\/api\/receivables\/eligible-transactions/);

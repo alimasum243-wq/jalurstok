@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const root=fileURLToPath(new URL("../../../../",import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>readFile(join(root,path),"utf8")))).join("\n");
 import { mapCheckoutRpcError } from "./checkout-policy.mjs";
 
 function sellingPrice(product, qty) {
@@ -38,7 +42,7 @@ test("checkout online validates current server price and rejects legacy offline 
 test("checkout key stabil diteruskan ke RPC dan hanya berubah saat keranjang benar-benar berubah", async () => {
   const [route, pos, migration] = await Promise.all([
     readFile(new URL("../routes/transactions.ts", import.meta.url), "utf8"),
-    readFile(new URL("../../../../apps/web/src/components/PosView.tsx", import.meta.url), "utf8").catch(() => ""),
+    readPosView(),
     readFile(new URL("../../../../supabase/migrations/20261218000000_db_hardening_and_indexes.sql", import.meta.url), "utf8")
   ]);
   assert.match(route, /offline_sync_id: z\.string\(\)\.trim\(\)\.min\(8\)\.max\(64\)\.regex/);
