@@ -5,12 +5,13 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const readPosView=()=>["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)).join("\n");
 const read = path => readFileSync(resolve(root, path), "utf8");
 const migration = read("supabase/migrations/20261224160000_credit_checkout_atomic.sql");
 const transactions = read("apps/api/src/routes/transactions.ts");
 const receivables = read("apps/api/src/routes/receivables.ts");
 const app = read("apps/web/src/App.tsx");
-const pos = read("apps/web/src/components/PosView.tsx");
+const pos = readPosView();
 const receipt = read("apps/web/src/lib/receipt.ts");
 const checkoutPolicy = read("apps/api/src/lib/checkout-policy.mjs");
 const { mapCheckoutRpcError } = await import("./checkout-policy.mjs");
