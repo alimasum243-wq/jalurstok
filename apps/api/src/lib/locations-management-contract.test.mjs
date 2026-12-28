@@ -11,6 +11,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("location PATCH is owner-only, tenant-scoped, validates fields, and enforces changed-type quota", async () => {
   const source = await read("apps/api/src/routes/locations.ts");
   assert.match(source, /locationRoutes\.patch\("\/:id"/);
@@ -44,7 +47,7 @@ test("location UI uses safe edit/delete dialogs and avoids shift terminology", a
 
 test("profile guide dismissal persists separately for each tenant in localStorage", async () => {
   const dashboard = await readOwnerDashboard();
-  const app = await read("apps/web/src/App.tsx");
+  const app = await readAppSource();
   assert.ok(dashboard.includes('"jalurstok:profile-guide-dismissed:" + tenantId'));
   assert.ok(dashboard.includes("localStorage.getItem(profileGuideStorageKey)"));
   assert.ok(dashboard.includes('localStorage.setItem(profileGuideStorageKey,"1")'));
