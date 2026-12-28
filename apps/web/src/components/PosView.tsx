@@ -55,12 +55,6 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
   const [quickCustomerAddress, setQuickCustomerAddress] = useState("");
   const [quickCustomerError, setQuickCustomerError] = useState("");
   const [quickCustomerSaving, setQuickCustomerSaving] = useState(false);
-  const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
-  const [quickCustomerName, setQuickCustomerName] = useState("");
-  const [quickCustomerPhone, setQuickCustomerPhone] = useState("");
-  const [quickCustomerAddress, setQuickCustomerAddress] = useState("");
-  const [quickCustomerError, setQuickCustomerError] = useState("");
-  const [quickCustomerSaving, setQuickCustomerSaving] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [qrisExpanded, setQrisExpanded] = useState(false);
   const [scanDirectAdd, setScanDirectAdd] = useState(true);
