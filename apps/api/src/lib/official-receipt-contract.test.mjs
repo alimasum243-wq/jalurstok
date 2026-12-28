@@ -22,6 +22,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("official receipts omit branch location and editable WhatsApp text", async () => {
   const [receipt, pos, history, whatsapp, badge] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
@@ -109,7 +112,7 @@ test("shop address and phone are owner-managed and passed to official document h
     read("apps/api/src/types.ts"),
     read("apps/api/src/routes/business-profile.ts"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/lib/receipt.ts"),
     read("apps/web/src/lib/catalog-pdf.ts")
   ]);
