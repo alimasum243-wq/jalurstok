@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/pages/AdminPage.tsx") return readAdminPage();
   if (path === "apps/web/src/components/WarehouseView.tsx") {
@@ -279,7 +280,7 @@ test("browser UI does not invoke blocking alert, confirm, or prompt dialogs", as
 
 test("all JalurStok roles require an online connection and POS never queues offline transactions", async () => {
   const [pos, app, vite, main] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/App.tsx"),
     read("apps/web/vite.config.ts"),
     read("apps/web/src/main.tsx")
@@ -375,7 +376,7 @@ test("Control Panel has three business-focused tabs and no technical Error API s
 
 test("cashier floating cart, skeleton loading, and warehouse quick product search are present", async () => {
   const [pos, owner, transactions, audit, warehouse, operations, quickSearch, app, brandLoader] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     readOwnerDashboard(),
     read("apps/web/src/components/TransactionsView.tsx"),
     read("apps/web/src/components/AuditLogsView.tsx"),
@@ -519,7 +520,7 @@ test("large ID enrichment queries use the shared 100-ID batching helper", async 
 
 test("online POS checkout reuses a stable key and database RPC deduplicates by tenant", async () => {
   const [pos, route, migration] = await Promise.all([
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/api/src/routes/transactions.ts"),
     read("supabase/migrations/20261216000002_batch1_security_tenant_isolation.sql")
   ]);
@@ -629,7 +630,7 @@ test("jsPDF remains bundled by Vite and obsolete QR/barcode packages are removed
 test("receipts use content-sized 80mm PDF and trial verification seal", async () => {
   const [receipt, pos, transactions] = await Promise.all([
     read("apps/web/src/lib/receipt.ts"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/TransactionsView.tsx")
   ]);
   assert.match(receipt, /import\("jspdf"\)/);
@@ -649,7 +650,7 @@ test("receipts use content-sized 80mm PDF and trial verification seal", async ()
 });
 
 test("cashier only shows location selector when more than one unlocked location is available", async () => {
-  const source = await read("apps/web/src/components/PosView.tsx");
+  const source = await readPosView();
   assert.match(source, /const selectableLocations = locations\.filter\(\(l\) => !l\.is_locked\)/);
   assert.match(source, /privileged && selectableLocations\.length > 1/);
   assert.match(source, /availableRows\[0\]\?\.id \|\| ""/);
@@ -692,7 +693,7 @@ test("QRIS frontend remains compatible with enforced CSP and adds no QR/barcode 
     read("apps/web/package.json"),
     read("package-lock.json"),
     read("apps/web/src/components/BusinessBrandingSettings.tsx"),
-    read("apps/web/src/components/PosView.tsx"),
+    readPosView(),
     read("apps/web/src/components/QrisCodeSvg.tsx"),
     read("apps/web/src/lib/qr-encode.ts")
   ]);
