@@ -31,4 +31,4 @@ export default function ProductCatalogSection({privileged,selectableLocations,lo
         })}
         {!products.length && <p className="col-span-full py-8 text-center text-sm text-slate-500">Produk tidak ditemukan.</p>}
       </div>
-    </section>};}
+    </section>;}
