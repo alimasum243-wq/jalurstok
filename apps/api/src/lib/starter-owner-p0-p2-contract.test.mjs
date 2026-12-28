@@ -11,6 +11,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("Owner expenses GET is available on Starter without changing Sales stock-transfer guards", async () => {
   const source = await read("apps/api/src/routes/operations.ts");
   const expenses = source.match(/routes\.get\("\/owner\/expenses",[\s\S]*?\n\}\);/)?.[0] ?? "";
@@ -31,7 +34,7 @@ test("Owner dashboard loads summary and expenses independently and never invents
 });
 
 test("team activity navigation and lazy UI are removed", async () => {
-  const source = await read("apps/web/src/App.tsx");
+  const source = await readAppSource();
   assert.doesNotMatch(source, /ActivitiesView|team_activities|tab==="ACT"|setTab\("ACT"/);
 });
 
