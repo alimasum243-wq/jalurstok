@@ -20,7 +20,7 @@ const PosView = lazy(() => import("./components/PosView"));
 import BugReportButton from "./components/BugReportButton";
 import AppHeader from "./components/AppHeader";
 import { Modal } from "./components/ui";
-import { allowedTabsForRole, clearSavedNavigation, readSavedTab, type ApiResponse, type MeData, type PlatformMeta, type Tab, type NavItem } from "./components/app/types";
+import { ACTIVE_TAB_STORAGE_KEY, allowedTabsForRole, clearSavedNavigation, readSavedTab, type ApiResponse, type MeData, type PlatformMeta, type Tab, type NavItem } from "./components/app/types";
 import OfflineGuardView from "./components/app/OfflineGuardView";
 import PasswordRecoveryView from "./components/app/PasswordRecoveryView";
 import DesktopSidebar from "./components/app/DesktopSidebar";
