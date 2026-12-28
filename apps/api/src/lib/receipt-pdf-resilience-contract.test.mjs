@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
 const read = path => readFile(join(root, path), "utf8");
 
 test("thermal receipt PDF uses validated loaded logo dimensions and tolerates embedding failures", async () => {
@@ -33,7 +34,7 @@ test("receipt date formatter safely handles invalid dates", async () => {
 });
 
 test("POS records receipt PDF errors without changing the customer-facing message", async () => {
-  const pos = await read("apps/web/src/components/PosView.tsx");
+  const pos = await readPosView();
   assert.match(pos, /console\.error\("Receipt PDF failed", err\)/);
   assert.match(pos, /Transaksi tersimpan, tetapi PDF nota gagal disiapkan\. Silakan coba kembali dari Riwayat Penjualan\./);
 });
