@@ -223,8 +223,6 @@ try {
           storageState,
           recordVideo: { dir: videoDir, size: { width: viewport.width, height: viewport.height } },
         });
-        const authTrace = join(viewportDir, "admin-authenticated-trace.zip");
-        await authenticatedContext.tracing.start({ screenshots: true, snapshots: false, sources: true });
         const adminPage = await authenticatedContext.newPage();
         const errors = [];
         const failedRequests = [];
@@ -257,7 +255,6 @@ try {
             });
           }
         }
-        await authenticatedContext.tracing.stop({ path: authTrace });
         await authenticatedContext.close();
         summary.push(`Admin authenticated ${viewport.name}: login attempt ${Date.now() - loginStart} ms; credentials and storage state were not written to disk.`);
       } catch (error) {
