@@ -1,0 +1,51 @@
+name: UI Audit (Staging / Preview)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Staging / Preview URL (required; Production URLs are blocked)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  ui-audit:
+    name: UI / UX and performance audit (Staging only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UI_AUDIT_TARGET_URL: ${{ inputs.target_url }}
+      STAGING_TEST_EMAIL: ${{ secrets.STAGING_TEST_EMAIL }}
+      STAGING_TEST_PASSWORD: ${{ secrets.STAGING_TEST_PASSWORD }}
+      STAGING_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+      STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install isolated audit runner
+        run: |
+          mkdir -p /tmp/ui-audit
+          npm install --prefix /tmp/ui-audit --no-save --no-audit --no-fund playwright @axe-core/playwright lighthouse
+          /tmp/ui-audit/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run UI / UX and Lighthouse audit
+        run: node scripts/ui-audit-staging.mjs
+
+      - name: Upload audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-audit-staging-${{ github.run_number }}
+          path: ui-audit-artifacts/
+          if-no-files-found: warn
+          retention-days: 14

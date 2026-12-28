@@ -6,6 +6,7 @@ Indeks dokumen operasional, keamanan, deployment, dan roadmap.
 
 | Dokumen | Isi | Kapan digunakan |
 | --- | --- | --- |
+| [Panduan UI/UX](./ui-ux/README.md) | Peta layar dan navigasi per role, design system, alur bisnis, serta catatan UX audit. | Saat merancang, mengembangkan, atau meninjau UI JalurStok. |
 | [Superadmin](./SUPERADMIN.md) | Akses Control Panel dan hak administrator platform. | Saat mengelola akun superadmin. |
 | [Security access audit](./SECURITY_ACCESS_AUDIT.md) | Model autentikasi, isolasi tenant, kontrol akses, dan catatan hardening. | Saat meninjau perubahan keamanan atau akses data. |
 | [Production migration runbook](./PRODUCTION_MIGRATION_RUNBOOK.md) | Prosedur migrasi Supabase produksi, preview/dry-run, approval, dan apply. | Hanya saat rilis migrasi yang telah disetujui. |
