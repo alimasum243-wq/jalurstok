@@ -12,6 +12,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("POS exposes three standard payment methods plus package-gated credit and retains the combined non-cash filter", async () => {
   const [pos, labels, history, dashboard] = await Promise.all([
     readPosView(),
@@ -62,7 +65,7 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
     read("apps/web/src/lib/whatsapp.ts"),
     readPosView(),
     read("apps/web/src/components/TransactionsView.tsx"),
-    read("apps/web/src/App.tsx")
+    readAppSource()
   ]);
   assert.match(receipt, /await import\("jspdf"\)/);
   assert.match(badge, /Powered by JalurStok/);
@@ -78,7 +81,7 @@ test("receipt PDF is lazy-loaded with jsPDF and trial branding is conditional", 
 test("landing and business menu use consistent branding and payment copy", async () => {
   const [landing, app, teamLocations, warehouse, salesView] = await Promise.all([
     read("apps/web/src/pages/LandingPage.tsx"),
-    read("apps/web/src/App.tsx"),
+    readAppSource(),
     read("apps/web/src/components/TeamLocationsView.tsx"),
     read("apps/web/src/components/WarehouseOperationsView.tsx"),
     read("apps/web/src/components/RoleOperationsView.tsx")
@@ -98,7 +101,7 @@ test("landing and business menu use consistent branding and payment copy", async
 
 
 test("desktop owner menu stays inside the header ref and exposes safe sign out", async () => {
- const app = await read("apps/web/src/App.tsx");
+ const app = await readAppSource();
  const headerStart = app.indexOf('<header ref={menuContainerRef}'); const headerEnd = app.indexOf("</header>", headerStart); const menuStart = app.indexOf('role="menu"', headerStart);
  assert.ok(headerStart >= 0 && headerEnd > headerStart && menuStart > headerStart && menuStart < headerEnd);
  assert.ok(app.slice(menuStart, headerEnd).includes("absolute right-0 top-full z-40 mt-2"));
