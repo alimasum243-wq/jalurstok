@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -8,6 +8,8 @@ const outputDir = join(root, "ui-audit-artifacts");
 const rawTarget = (process.env.UI_AUDIT_TARGET_URL ?? "").trim();
 const adminEmail = process.env.STAGING_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.STAGING_ADMIN_PASSWORD ?? "";
+const testEmail = process.env.STAGING_TEST_EMAIL ?? "";
+const testPassword = process.env.STAGING_TEST_PASSWORD ?? "";
 const productionProjectRef = "excrhbvkvbgjkzuwbvzc";
 const productionHosts = ["jalurstok.my.id", "api.jalurstok.my.id"];
 const severities = ["critical", "serious", "moderate", "minor"];
@@ -23,7 +25,7 @@ let browser;
 
 function redact(value) {
   let text = String(value ?? "");
-  for (const secret of [adminEmail, adminPassword].filter(Boolean)) text = text.split(secret).join("[REDACTED]");
+  for (const secret of [adminEmail, adminPassword, testEmail, testPassword].filter(Boolean)) text = text.split(secret).join("[REDACTED]");
   return text
     .replace(/(authorization|password|token|access_token|refresh_token|apikey|api_key|cookie|set-cookie)(["'\s:=]+)[^\s"'&,;]+/gi, "$1$2[REDACTED]")
     .replace(/https?:\/\/[^\s"'<>]+/g, (raw) => {
@@ -131,22 +133,22 @@ async function installProductionBlock(page, failedRequests) {
   });
 }
 
-async function openAdminTab(page, tabName) {
-  const escaped = tabName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp("^" + escaped + "$", "i");
-  const candidates = [
-    page.getByRole("tab", { name: pattern }).first(),
-    page.getByRole("link", { name: pattern }).first(),
-    page.getByRole("button", { name: pattern }).first(),
-  ];
-  for (const candidate of candidates) {
-    if (await candidate.count().catch(() => 0)) {
-      await candidate.click();
-      await page.waitForTimeout(500);
-      return true;
+async function openAdminTab(page, tabName, viewport) {
+  const labels = { dashboard: "Dashboard", tenants: "Tenant Management", audit: "Riwayat Aktivitas", system: "System Monitoring" };
+  const label = labels[tabName];
+  if (!label) return false;
+  if (viewport.name === "mobile") {
+    const menu = page.getByRole("button", { name: "Buka menu navigasi" });
+    if (await menu.isVisible().catch(() => false) && await menu.getAttribute("aria-expanded") === "false") {
+      await menu.click();
+      await page.waitForTimeout(250);
     }
   }
-  return false;
+  const button = page.getByRole("button", { name: label, exact: true }).first();
+  if (!(await button.count().catch(() => 0))) return false;
+  await button.click();
+  await page.waitForTimeout(500);
+  return true;
 }
 
 await mkdir(outputDir, { recursive: true });
@@ -194,9 +196,86 @@ try {
       await page.close();
     }
 
-    // Public trace/video contains no credential entry. Admin login is performed in a separate, unrecorded context.
+    const authUiPage = await context.newPage();
+    const authUiErrors = [];
+    const authUiFailed = [];
+    attachDiagnostics(authUiPage, authUiErrors, authUiFailed);
+    await installProductionBlock(authUiPage, authUiFailed);
+    const authUiStarted = Date.now();
+    const authUiResponse = await authUiPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await authUiPage.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => undefined);
+    const authEntry = authUiPage.getByRole("button", { name: /masuk/i }).first();
+    if (await authEntry.count()) {
+      await authEntry.click();
+      await authUiPage.waitForTimeout(500);
+      await auditPage({
+        page: authUiPage, axeBuilder: AxeBuilder, viewport, label: "auth-login",
+        route: "/ (Auth UI)", startedAt: authUiStarted, response: authUiResponse,
+        errors: authUiErrors, failedRequests: authUiFailed, screenshotDir: viewportDir,
+      });
+    } else {
+      results.push({ viewport: viewport.name, page: "auth-login", skipped: "Tombol Masuk untuk membuka Auth UI tidak ditemukan." });
+    }
+    await authUiPage.close();
+
+    // Credential-based logins run in separate contexts without video or trace.
     await context.tracing.stop({ path: tracePath });
     await context.close();
+
+    if (testEmail && testPassword) {
+      const testLoginContext = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+      try {
+        const loginPage = await testLoginContext.newPage();
+        const errors = [];
+        const failedRequests = [];
+        attachDiagnostics(loginPage, errors, failedRequests);
+        await installProductionBlock(loginPage, failedRequests);
+        const startedAt = Date.now();
+        const response = await loginPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
+        await loginPage.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => undefined);
+        const entry = loginPage.getByRole("button", { name: /masuk/i }).first();
+        if (await entry.count()) await entry.click();
+        const emailInput = loginPage.getByLabel(/email/i).first();
+        const passwordInput = loginPage.locator('input[type="password"]:visible').first();
+        if (!(await emailInput.count()) || !(await passwordInput.count())) throw new Error("Form login aplikasi tidak ditemukan.");
+        await emailInput.fill(testEmail);
+        await passwordInput.fill(testPassword);
+        await loginPage.getByRole("button", { name: /masuk/i }).last().click();
+        await loginPage.waitForTimeout(1600);
+        const storageState = await testLoginContext.storageState();
+        const authContext = await browser.newContext({
+          viewport: { width: viewport.width, height: viewport.height },
+          storageState,
+          recordVideo: { dir: videoDir, size: { width: viewport.width, height: viewport.height } },
+        });
+        const authPage = await authContext.newPage();
+        const authErrors = [];
+        const authFailed = [];
+        attachDiagnostics(authPage, authErrors, authFailed);
+        await installProductionBlock(authPage, authFailed);
+        const authStarted = Date.now();
+        const authResponse = await authPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
+        await authPage.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => undefined);
+        const succeeded = (await authPage.locator('input[type="password"]:visible').count()) === 0;
+        if (succeeded) {
+          await auditPage({
+            page: authPage, axeBuilder: AxeBuilder, viewport, label: "auth-authenticated",
+            route: "/ (authenticated)", startedAt: authStarted, response: authResponse,
+            errors: authErrors, failedRequests: authFailed, screenshotDir: viewportDir,
+          });
+        } else {
+          results.push({ viewport: viewport.name, page: "auth-authenticated", skipped: "Login akun tes Staging tidak terkonfirmasi; detail autentikasi tidak disimpan." });
+        }
+        await authContext.close();
+        summary.push("Application authenticated " + viewport.name + ": login attempt " + (Date.now() - startedAt) + " ms; credentials and storage state were not written to disk.");
+      } catch (error) {
+        results.push({ viewport: viewport.name, page: "auth-authenticated", skipped: "Audit login aplikasi gagal: " + redact(error?.message ?? error) });
+      } finally {
+        await testLoginContext.close();
+      }
+    } else {
+      results.push({ viewport: viewport.name, page: "auth-authenticated", skipped: "STAGING_TEST_EMAIL dan/atau STAGING_TEST_PASSWORD belum diatur; audit login aplikasi terautentikasi dilewati." });
+    }
 
     if (adminEmail && adminPassword) {
       const loginContext = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
@@ -231,8 +310,7 @@ try {
         const adminStarted = Date.now();
         const adminResponse = await adminPage.goto(new URL("/admin", baseUrl).toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
         await adminPage.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => undefined);
-        const bodyText = await adminPage.locator("body").innerText().catch(() => "");
-        const loginSucceeded = !/password|kata sandi/i.test(bodyText) && !/masuk sebagai admin/i.test(bodyText);
+        const loginSucceeded = (await adminPage.locator('input[type="password"]:visible').count()) === 0;
         if (!loginSucceeded) {
           results.push({ viewport: viewport.name, page: "admin-authenticated", skipped: "Login akun tes Staging tidak terkonfirmasi; detail autentikasi tidak disimpan." });
         } else {
@@ -242,7 +320,7 @@ try {
             errors, failedRequests, screenshotDir: viewportDir,
           });
           for (const tab of ["dashboard", "tenants", "audit", "system"]) {
-            const opened = await openAdminTab(adminPage, tab);
+            const opened = await openAdminTab(adminPage, tab, viewport);
             if (!opened) {
               results.push({ viewport: viewport.name, page: "admin-" + tab, skipped: "Tab tidak ditemukan; nama atau navigasi tab perlu diverifikasi." });
               continue;
@@ -280,24 +358,22 @@ try {
       }
     }
     summary.push(`Trace: ${relative(root, tracePath)}`, "");
-    for (const format of ["html", "json"]) {
-      const report = join(viewportDir, `lighthouse-home.${format}`);
-      const args = [
-        join("/tmp/ui-audit/node_modules/lighthouse/cli/index.js"),
-        new URL("/", baseUrl).toString(),
-        "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
-        "--only-categories=performance,accessibility,best-practices",
-        "--quiet", "--output=" + format, "--output-path=" + report,
-      ];
-      if (viewport.name === "desktop") args.push("--preset=desktop");
-      const run = spawnSync(process.execPath, args, {
-        encoding: "utf8", timeout: 150000,
-        env: { ...process.env, CHROME_PATH: chromium.executablePath() },
-      });
-      if (run.status !== 0) {
-        summary.push(`Lighthouse ${viewport.name} (${format}) failed: ${redact(run.stderr || run.stdout || "unknown error")}`);
-        failed = true;
-      }
+    const lighthouseBase = join(viewportDir, "lighthouse-home");
+    const lighthouseArgs = [
+      join("/tmp/ui-audit/node_modules/lighthouse/cli/index.js"),
+      new URL("/", baseUrl).toString(),
+      "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
+      "--only-categories=performance,accessibility,best-practices",
+      "--quiet", "--output=html", "--output=json", "--output-path=" + lighthouseBase,
+    ];
+    if (viewport.name === "desktop") lighthouseArgs.push("--preset=desktop");
+    const lighthouseRun = spawnSync(process.execPath, lighthouseArgs, {
+      encoding: "utf8", timeout: 240000,
+      env: { ...process.env, CHROME_PATH: chromium.executablePath() },
+    });
+    if (lighthouseRun.status !== 0) {
+      summary.push("Lighthouse " + viewport.name + " failed: " + redact(lighthouseRun.stderr || lighthouseRun.stdout || "unknown error"));
+      failed = true;
     }
   }
 
