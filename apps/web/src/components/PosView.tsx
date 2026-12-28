@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { type Product, type CartItem, type CheckoutKeyRecord, type LocationOption, type ApiResponse, type ReceiptState, type CustomerLite, parseCheckoutKeyRecord, money } from "./pos/types";
+import { type Product, type CartItem, type LocationOption, type ApiResponse, type ReceiptState, type CustomerLite, parseCheckoutKeyRecord, money } from "./pos/types";
 export type { Product } from "./pos/types";
 import QuickCustomerModal from "./pos/QuickCustomerModal";
 import ThermalReceiptPrint from "./pos/ThermalReceiptPrint";
