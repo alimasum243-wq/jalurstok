@@ -1,14 +1,9 @@
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const outputDir = join(root, "ui-audit-artifacts");
-const require = createRequire("/tmp/ui-audit/package.json");
-const { chromium } = require("playwright");
-const AxeBuilder = require("@axe-core/playwright").default;
 const targetInput = (process.env.UI_AUDIT_TARGET_URL ?? "").trim();
 const email = process.env.STAGING_TEST_EMAIL ?? "";
 const password = process.env.STAGING_TEST_PASSWORD ?? "";
@@ -58,6 +53,19 @@ await mkdir(outputDir, { recursive: true });
 try {
   // Fail closed before loading browser dependencies or making any network request.
   const baseUrl = assertNonProduction(targetInput);
+  // Follow redirects manually so Lighthouse never follows an unsafe Production redirect.
+  let redirectCheck = baseUrl;
+  for (let hop = 0; hop < 10; hop += 1) {
+    const probe = await fetch(redirectCheck, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(12000) });
+    if (![301, 302, 303, 307, 308].includes(probe.status)) break;
+    const location = probe.headers.get("location");
+    if (!location) break;
+    redirectCheck = assertNonProduction(new URL(location, redirectCheck).toString());
+    if (hop === 9) throw new Error("Terlalu banyak redirect saat memvalidasi URL Staging/Preview.");
+  }
+  const require = createRequire("/tmp/ui-audit/package.json");
+  const { chromium } = require("playwright");
+  const AxeBuilder = require("@axe-core/playwright").default;
   summary.push("# UI/UX & Performance Audit — Staging / Preview", "", `Target: ${baseUrl}`, `Started: ${new Date().toISOString()}`, "", "Production guard: **PASS** (domain and Supabase Production project ref blocked).", "");
   browser = await chromium.launch({ headless: true });
   for (const viewport of viewports) {
@@ -69,7 +77,7 @@ try {
       ignoreHTTPSErrors: false,
     });
     const tracePath = join(outputDir, viewport.name, "trace.zip");
-    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    await context.tracing.start({ screenshots: true, snapshots: false, sources: true });
     const results = [];
     const createPage = async (route, label) => {
       const page = await context.newPage();
@@ -130,11 +138,20 @@ try {
     };
     for (const route of routes) await createPage(route, route === "/" ? "home" : route.slice(1));
     const loginPage = await context.newPage();
+    const loginErrors = [];
+    const loginFailedRequests = [];
+    const loginStarted = Date.now();
+    loginPage.on("console", (message) => { if (message.type() === "error") loginErrors.push(safeText(message.text())); });
+    loginPage.on("pageerror", (error) => loginErrors.push(safeText(error.message)));
+    loginPage.on("requestfailed", (request) => loginFailedRequests.push({ url: safeText(new URL(request.url()).origin + new URL(request.url()).pathname), error: safeText(request.failure()?.errorText ?? "request failed") }));
+    loginPage.on("response", (response) => { if (response.status() >= 400) { const u = new URL(response.url()); loginFailedRequests.push({ url: u.origin + u.pathname, status: response.status() }); } });
     await loginPage.route("**/*", async (routeRequest) => {
       if (isProductionUrl(routeRequest.request().url())) return routeRequest.abort("blockedbyclient");
       return routeRequest.continue();
     });
     await loginPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await loginPage.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => undefined);
+    const loginLoadMs = Date.now() - loginStarted;
     const loginButton = loginPage.getByRole("button", { name: /masuk/i }).first();
     let authViewOpened = false;
     if (await loginButton.count()) {
@@ -151,13 +168,17 @@ try {
       for (const severity of severities) totals[severity] += counts[severity];
       const path = join(outputDir, viewport.name, "login-auth.png");
       await loginPage.screenshot({ path, fullPage: true, animations: "disabled" });
-      results.push({ viewport: viewport.name, page: "login-auth", url: "/", loadMs: null, layout: await loginPage.evaluate(() => ({ viewportWidth: innerWidth, documentWidth: document.documentElement.scrollWidth, horizontalOverflow: document.documentElement.scrollWidth > innerWidth, documentHeight: document.documentElement.scrollHeight })), consoleErrors: [], failedRequests: [], axe: counts, screenshot: path.replace(root + "/", "") });
+      results.push({ viewport: viewport.name, page: "login-auth", url: "/", loadMs: loginLoadMs, layout: await loginPage.evaluate(() => ({ viewportWidth: innerWidth, documentWidth: document.documentElement.scrollWidth, horizontalOverflow: document.documentElement.scrollWidth > innerWidth, documentHeight: document.documentElement.scrollHeight })), consoleErrors: loginErrors, failedRequests: loginFailedRequests, axe: counts, screenshot: path.replace(root + "/", "") });
     }
     await loginPage.close();
-    if (email && password) {
+    // End public-page tracing before typing credentials; trace artifacts never contain auth form values or auth requests.\n    await context.tracing.stop({ path: tracePath });\n    if (email && password) {
       const auth = await context.newPage();
       const authErrors = [];
+      const authFailedRequests = [];
       auth.on("console", (m) => { if (m.type() === "error") authErrors.push(safeText(m.text())); });
+      auth.on("pageerror", (error) => authErrors.push(safeText(error.message)));
+      auth.on("requestfailed", (request) => authFailedRequests.push({ url: safeText(new URL(request.url()).origin + new URL(request.url()).pathname), error: safeText(request.failure()?.errorText ?? "request failed") }));
+      auth.on("response", (response) => { if (response.status() >= 400) { const u = new URL(response.url()); authFailedRequests.push({ url: u.origin + u.pathname, status: response.status() }); } });
       await auth.route("**/*", async (routeRequest) => {
         if (isProductionUrl(routeRequest.request().url())) return routeRequest.abort("blockedbyclient");
         return routeRequest.continue();
@@ -182,7 +203,7 @@ try {
         for (const severity of severities) totals[severity] += counts[severity];
         const path = join(outputDir, viewport.name, "authenticated-home.png");
         await auth.screenshot({ path, fullPage: true, animations: "disabled" });
-        results.push({ viewport: viewport.name, page: "authenticated-home", url: "/", loadMs: Date.now() - start, layout: await auth.evaluate(() => ({ viewportWidth: innerWidth, documentWidth: document.documentElement.scrollWidth, horizontalOverflow: document.documentElement.scrollWidth > innerWidth, documentHeight: document.documentElement.scrollHeight })), consoleErrors: authErrors, failedRequests: [], axe: counts, screenshot: path.replace(root + "/", "") });
+        results.push({ viewport: viewport.name, page: "authenticated-home", url: "/", loadMs: Date.now() - start, layout: await auth.evaluate(() => ({ viewportWidth: innerWidth, documentWidth: document.documentElement.scrollWidth, horizontalOverflow: document.documentElement.scrollWidth > innerWidth, documentHeight: document.documentElement.scrollHeight })), consoleErrors: authErrors, failedRequests: authFailedRequests, axe: counts, screenshot: path.replace(root + "/", "") });
       } else {
         results.push({ viewport: viewport.name, page: "authenticated-home", skipped: "Login credentials were provided but staging login did not reach the authenticated navigation. No credential values were recorded." });
       }
@@ -190,7 +211,6 @@ try {
     } else {
       results.push({ viewport: viewport.name, page: "authenticated-home", skipped: "STAGING_TEST_EMAIL and/or STAGING_TEST_PASSWORD are not configured; optional authenticated audit skipped." });
     }
-    await context.tracing.stop({ path: tracePath });
     await context.close();
     summary.push(`## ${viewport.name} (${viewport.width}×${viewport.height})`, "", ...results.map((item) => {
       if (item.skipped) return `- **${item.page}:** SKIPPED — ${item.skipped}`;
@@ -201,7 +221,7 @@ try {
       const report = join(outputDir, viewport.name, `lighthouse-home.${format}`);
       const args = [join("/tmp/ui-audit/node_modules/lighthouse/cli/index.js"), lighthouseUrl, "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage", "--only-categories=performance,accessibility,best-practices", "--quiet", "--output=" + format, "--output-path=" + report];
       if (viewport.lighthousePreset === "desktop") args.push("--preset=desktop");
-      const run = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 150000, env: { ...process.env, CHROME_PATH: process.env.CHROME_PATH ?? "" } });
+      const run = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 150000, env: { ...process.env, CHROME_PATH: chromium.executablePath() } });
       if (run.status !== 0) {
         summary.push(`Lighthouse ${viewport.name} (${format}) failed: ${safeText(run.stderr || run.stdout || "unknown error")}`);
         failed = true;
