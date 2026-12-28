@@ -41,6 +41,8 @@ const ReceivablesView = lazy(() => import("./components/ReceivablesView"));
 const PayablesView = lazy(() => import("./components/PayablesView"));
 
 
+function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-[#F3F6FA] p-4"><BrandLoader label={label} size="md" /></main>; }
+
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
   const legalPath = window.location.pathname.replace(/\/$/, "");
