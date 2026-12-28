@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import BrandLoader from "./components/BrandLoader";
-import { Eye, EyeOff, LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal, LogOut, Search } from "lucide-react";
+import { LayoutDashboard, ShoppingCart, Package, Receipt, Users, Warehouse, ClipboardList, History, X, MoreHorizontal } from "lucide-react";
 import { supabase, supabaseConfigError } from "./lib/supabase";
 import { apiFetch } from "./lib/api";
 import { labelRole } from "./lib/labels";
@@ -20,6 +20,10 @@ const PosView = lazy(() => import("./components/PosView"));
 import BugReportButton from "./components/BugReportButton";
 import AppHeader from "./components/AppHeader";
 import { Modal } from "./components/ui";
+import { allowedTabsForRole, clearSavedNavigation, readSavedTab, type ApiResponse, type MeData, type PlatformMeta, type Tab, type NavItem } from "./components/app/types";
+import OfflineGuardView from "./components/app/OfflineGuardView";
+import PasswordRecoveryView from "./components/app/PasswordRecoveryView";
+import DesktopSidebar from "./components/app/DesktopSidebar";
 
 const ReceiptVerificationPage = lazy(() => import("./pages/ReceiptVerificationPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
@@ -36,43 +40,6 @@ const OwnerAnalyticsView = lazy(() => import("./components/OwnerAnalyticsView"))
 const ReceivablesView = lazy(() => import("./components/ReceivablesView"));
 const PayablesView = lazy(() => import("./components/PayablesView"));
 
-interface ApiResponse<T> { message?: string; data?: T; success?: boolean; }
-interface PlatformMetaNotice { id: string; title: string; body: string; severity: "INFO" | "WARNING" | "MAINTENANCE"; starts_at?: string | null; ends_at?: string | null; }
-interface PlatformMeta { maintenance_notice?: string | null; support_whatsapp?: string | null; announcements?: PlatformMetaNotice[]; }
-interface MeData {
-  tenant: { id: string; business_name: string; logo_url: string | null; qris_image_url: string | null; qris_payload: string | null; phone: string | null; address: string | null; payment_accounts: Array<{id:string;type:"BANK"|"EWALLET";provider:string;account_number:string;account_name:string;active:boolean}>; payment_note: string | null };
-  user: { id: string; name: string; email?: string; role: string; assigned_location_id?: string | null };
-  location: { id?: string; name: string } | null;
-  access: { read_only: boolean };
-  subscription?: { current_period_end?: string; status?: string; plan_id?: string; plan?: { id: string; allow_stock_transfer: boolean; max_staff?: number | null; max_products?: number | null; max_warehouses?: number | null; max_sales_or_stores?: number | null } | null; extra_sales_slots?: number };
-}
-type Tab = "HOME" | "POS" | "TX" | "WH" | "WOPS" | "TEAM" | "OPS" | "AUDIT" | "RECON" | "ANALYTICS" | "AR" | "AP";
-const ACTIVE_TAB_STORAGE_KEY = "jalurstok:active-tab";
-const WAREHOUSE_TAB_STORAGE_KEY = "jalurstok:warehouse-tab";
-const IMPORT_MODAL_STORAGE_KEY = "jalurstok:product-import-open";
-const validTabs: Tab[] = ["HOME", "POS", "TX", "WH", "WOPS", "TEAM", "OPS", "AUDIT", "RECON", "ANALYTICS", "AR", "AP"];
-function readSavedTab(allowedTabs?: Tab[]): Tab | null {
-  const isAllowed = (candidate: string | null): candidate is Tab =>
-    Boolean(candidate && validTabs.includes(candidate as Tab) && (!allowedTabs || allowedTabs.includes(candidate as Tab)));
-  const queryTab = new URLSearchParams(window.location.search).get("tab")?.toUpperCase() ?? null;
-  if (isAllowed(queryTab)) return queryTab;
-  try {
-    const stored = window.sessionStorage.getItem(ACTIVE_TAB_STORAGE_KEY)?.toUpperCase() ?? null;
-    if (isAllowed(stored)) return stored;
-  } catch { /* URL fallback. */ }
-  return null;
-}
-function BrandedLoading({ label }: { label: string }) { return <main className="js-flow-surface grid min-h-screen place-items-center bg-[#F3F6FA] p-4"><BrandLoader label={label} size="md" /></main>; }
-function clearSavedNavigation(): void {
-  try { window.sessionStorage.removeItem(ACTIVE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(WAREHOUSE_TAB_STORAGE_KEY); window.sessionStorage.removeItem(IMPORT_MODAL_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
-}
-function allowedTabsForRole(role: string, salesFeaturesEnabled = true): Tab[] {
-  if (role === "OWNER") return validTabs.filter(tab => tab !== "AR" && tab !== "AP");
-  if (role === "CASHIER") return ["POS", "TX", "RECON"];
-  if (role === "SALES") return salesFeaturesEnabled ? ["POS", "OPS", "TX"] : ["POS", "TX"];
-  if (role === "WAREHOUSE_ADMIN") return ["WH", "WOPS", "TX"];
-  return [];
-}
 
 export default function App() {
   const isAdminPath = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
@@ -362,10 +329,10 @@ export default function App() {
     catch(error){setRecoveryMessage(error instanceof Error?error.message:"Gagal memperbarui kata sandi.");}
     finally{setRecoveryLoading(false);}
   }
-  if(!isOnline)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><section className="w-full max-w-md space-y-4 rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm"><AppHeader businessName={me?.tenant.business_name??"JalurStok"} logoUrl={me?.tenant.logo_url??null} locationName={me?.location?.name} userName={me?.user.name} roleLabel={me?.user.role ? labelRole(me.user.role) : null} isOnline={isOnline} onSignOut={()=>void handleSignOut()} signOutLoading={signOutLoading} showSignOut={true}/>{signOutError&&<p role="alert" className="text-sm text-rose-700">Keluar gagal: {signOutError}</p>}<div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-amber-50 text-amber-700"><span className="text-2xl">!</span></div><h1 className="text-xl font-bold text-slate-900">Koneksi internet diperlukan</h1><p className="text-sm leading-6 text-slate-600">JalurStok hanya dapat digunakan saat perangkat terhubung ke internet. Periksa koneksi, lalu coba lagi.</p><button type="button" onClick={()=>window.location.reload()} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-semibold text-white">Coba Lagi</button></section></main>;
+  if(!isOnline)return <OfflineGuardView me={me} isOnline={isOnline} roleLabel={me?.user.role ? labelRole(me.user.role) : null} onSignOut={()=>void handleSignOut()} signOutLoading={signOutLoading} signOutError={signOutError}/>
   if(authLoading)return <BrandedLoading label="Memeriksa sesi..."/>;
   if(supabaseConfigError)return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm"><h1 className="mb-2 text-lg font-bold text-slate-900">JalurStok belum siap</h1><p className="text-sm leading-6 text-red-700">{supabaseConfigError}</p></div></main>;
-  if(passwordRecovery)return <main className="grid min-h-screen place-items-center bg-slate-50 p-4"><form onSubmit={handlePasswordRecovery} className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-6 shadow-sm"><img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok" className="mx-auto h-auto w-full max-w-[260px]"/><div><h1 className="text-xl font-bold text-slate-900">Atur Kata Sandi Baru</h1><p className="mt-1 text-sm text-slate-600">Gunakan kata sandi minimal 6 karakter.</p></div><label className="block space-y-1"><span className="text-sm font-medium">Kata sandi baru</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showNewPassword?"text":"password"} value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showNewPassword?"Sembunyikan kata sandi":"Tampilkan kata sandi"} onClick={()=>setShowNewPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showNewPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label><label className="block space-y-1"><span className="text-sm font-medium">Konfirmasi kata sandi</span><span className="relative block"><input required minLength={6} maxLength={72} autoComplete="new-password" type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border px-3 py-3 pr-12"/><button type="button" aria-label={showConfirmPassword?"Sembunyikan konfirmasi":"Tampilkan konfirmasi"} onClick={()=>setShowConfirmPassword(v=>!v)} className="absolute inset-y-0 right-3 text-slate-500">{showConfirmPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{recoveryMessage&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{recoveryMessage}</p>}<button disabled={recoveryLoading} className="w-full rounded-lg bg-[#102b5c] py-3 text-sm font-semibold text-white disabled:opacity-50">{recoveryLoading?"Menyimpan...":"Simpan Kata Sandi Baru"}</button></form></main>;
+  if(passwordRecovery)return <PasswordRecoveryView onSubmit={handlePasswordRecovery} newPassword={newPassword} setNewPassword={setNewPassword} confirmPassword={confirmPassword} setConfirmPassword={setConfirmPassword} showNewPassword={showNewPassword} setShowNewPassword={setShowNewPassword} showConfirmPassword={showConfirmPassword} setShowConfirmPassword={setShowConfirmPassword} recoveryMessage={recoveryMessage} recoveryLoading={recoveryLoading}/>
   const receiptVerificationMatch = window.location.pathname.match(/^\/cek-nota\/([^/]+)\/?$/);
   if(receiptVerificationMatch) return <Suspense fallback={<BrandedLoading label="Memuat verifikasi nota..."/>}><ReceiptVerificationPage token={receiptVerificationMatch[1]}/></Suspense>;
   if(legalPath === "/privasi" || legalPath === "/ketentuan") return <Suspense fallback={<BrandedLoading label="Memuat halaman legal..."/>}><LegalPage type={legalPath === "/privasi" ? "privacy" : "terms"} onBack={() => window.location.assign("/")}/></Suspense>;
@@ -384,7 +351,7 @@ export default function App() {
   const payablesEnabled=isOwner && canAccess(me.subscription?.plan,role,"payables");
 
   const days=me.subscription?.current_period_end?Math.max(0,Math.ceil((new Date(me.subscription.current_period_end).getTime()-Date.now())/86400000)):null;
-    const nav:{id:Tab;label:string;icon:typeof LayoutDashboard;active?:Tab[]}[]=[
+    const nav:NavItem[]=[
     ...(isOwner?[
       {id:"HOME" as const,label:"Dashboard",icon:LayoutDashboard},
       {id:"POS" as const,label:"Kasir",icon:ShoppingCart},
@@ -429,19 +396,8 @@ export default function App() {
       <AppHeader businessName={me.tenant.business_name} logoUrl={me.tenant.logo_url} locationName={me.location?.name} userName={me.user.name} roleLabel={labelRole(me.user.role)} isOnline={isOnline} onSignOut={()=>void handleSignOut()} signOutLoading={signOutLoading} showSignOut={true} onSearchMenu={()=>setQuickJumpOpen(true)}/>{signOutError&&<p role="alert" className="mx-auto max-w-7xl px-4 pt-2 text-sm text-rose-700">Keluar gagal: {signOutError}</p>}
       <nav className="mx-auto hidden max-w-7xl flex-wrap items-center gap-1 px-4 pb-2 md:flex lg:hidden">{nav.map(item=><button key={item.id} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={(item.active??[item.id]).includes(tab)?"page":undefined} className={"relative min-h-11 rounded-lg px-4 text-sm font-semibold "+((item.active??[item.id]).includes(tab)?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-100")}>{item.label}</button>)}{isOwner&&<div className="relative"><button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} aria-haspopup="menu" className="min-h-11 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Lainnya ▾</button>{menuOpen&&<div role="menu" className="absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl"><div className="space-y-2"><button type="button" role="menuitem" onClick={()=>{setTab("ANALYTICS");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Analisis Bisnis</button><button type="button" role="menuitem" onClick={()=>{setTab("AUDIT");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Riwayat Aktivitas</button>{receivablesEnabled&&<button type="button" role="menuitem" onClick={()=>{setTab("AR");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Piutang</button>}{payablesEnabled&&<button type="button" role="menuitem" onClick={()=>{setTab("AP");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Utang</button>}<button type="button" role="menuitem" onClick={()=>{setTab("RECON");setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Rekonsiliasi Kas</button><button type="button" role="menuitem" onClick={()=>{setSubscriptionPaymentOpen(true);setMenuOpen(false);}} className="min-h-11 w-full rounded-xl bg-slate-50 px-3 text-left text-sm font-semibold">Pembayaran & Perpanjangan</button><BugReportButton compact/><button type="button" role="menuitem" onClick={()=>void handleSignOut()} disabled={signOutLoading} className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-left text-sm font-semibold text-slate-700 disabled:opacity-50">{signOutLoading?"Mengeluarkan...":"Keluar dari JalurStok"}</button>{signOutError&&<p role="alert" className="text-xs text-rose-700">{signOutError}</p>}</div></div>}</div>}<button type="button" onClick={()=>setQuickJumpOpen(true)} aria-label="Cari menu" className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Search size={16}/>Cari menu <span className="text-xs text-slate-400">Ctrl K</span></button></nav>
     </header>
-    <aside aria-label="Navigasi desktop" className={"fixed bottom-0 left-0 top-[4.2rem] z-30 hidden border-r border-slate-200 bg-white/95 shadow-sm backdrop-blur transition-[width] duration-200 lg:flex lg:flex-col "+(desktopSidebarCollapsed?"w-[4.75rem]":"w-60")}>
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 p-3"><span className={"text-xs font-bold uppercase tracking-wide text-[#0D9488] "+(desktopSidebarCollapsed?"sr-only":"")}>Menu Utama</span><button type="button" aria-label={desktopSidebarCollapsed?"Perluas navigasi":"Ciutkan navigasi"} onClick={()=>setDesktopSidebarCollapsed(value=>!value)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600">{desktopSidebarCollapsed?"»":"«"}</button></div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">
-       <section><p className={"px-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 "+(desktopSidebarCollapsed?"sr-only":"")}>{isOwner?"Operasional":"Navigasi"}</p>
-        {nav.map(item=>{const Icon=item.icon;const active=(item.active??[item.id]).includes(tab);return <button key={item.id} type="button" title={desktopSidebarCollapsed?item.label:undefined} onClick={()=>{if(item.id==="WH")setWarehouseInitialTab("products");setTab(item.id);}} aria-current={active?"page":undefined} className={"mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold "+(active?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-50")}><Icon size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>{item.label}</span></button>;})}
-       </section>
-       {isOwner&&<section><p className={"px-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 "+(desktopSidebarCollapsed?"sr-only":"")}>Alat Lanjutan</p>
-        {[{id:"ANALYTICS" as Tab,label:"Analisis Bisnis",icon:ClipboardList,show:true},{id:"AUDIT" as Tab,label:"Riwayat Aktivitas",icon:History,show:true},{id:"AR" as Tab,label:"Piutang",icon:Receipt,show:receivablesEnabled},{id:"AP" as Tab,label:"Utang",icon:Receipt,show:payablesEnabled},{id:"RECON" as Tab,label:"Rekonsiliasi Kas",icon:Receipt,show:true},].filter(item=>item.show).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" title={desktopSidebarCollapsed?item.label:undefined} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} className={"mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold "+(tab===item.id?"bg-[#102b5c] text-white":"text-slate-600 hover:bg-slate-50")}><Icon size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>{item.label}</span></button>;})}
-        <button type="button" onClick={()=>setSubscriptionPaymentOpen(true)} className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-xl bg-[#0D9488] px-3 text-left text-sm font-semibold text-white"><Receipt size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>Pembayaran</span></button>
-       </section>}
-       <button type="button" onClick={()=>setQuickJumpOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600"><Search size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>Cari menu · Ctrl K</span></button>
-      </div>
-    </aside>
+    <DesktopSidebar desktopSidebarCollapsed={desktopSidebarCollapsed} setDesktopSidebarCollapsed={setDesktopSidebarCollapsed} isOwner={isOwner} nav={nav} tab={tab} setTab={setTab} setWarehouseInitialTab={setWarehouseInitialTab} receivablesEnabled={receivablesEnabled} payablesEnabled={payablesEnabled} setSubscriptionPaymentOpen={setSubscriptionPaymentOpen} setQuickJumpOpen={setQuickJumpOpen}/>
+
     <Modal open={quickJumpOpen} onClose={()=>{setQuickJumpOpen(false);setQuickJumpQuery("");}} title="Pencarian Global" className="max-w-xl"><div className="space-y-3"><label className="block space-y-1"><span className="text-xs font-semibold text-slate-600">Cari menu atau aksi</span><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input autoFocus value={quickJumpQuery} onChange={event=>setQuickJumpQuery(event.target.value)} placeholder="Contoh: stok masuk, transaksi..." className="min-h-11 w-full rounded-xl border border-slate-300 pl-10 pr-3 text-sm focus:border-[#102b5c] focus:outline-none focus:ring-2 focus:ring-[#102b5c]/15"/></div></label><div className="max-h-[55dvh] space-y-1 overflow-y-auto">{filteredQuickJumpItems.map((item,index)=><button key={item.label+"-"+index} type="button" onClick={()=>{item.run();setQuickJumpOpen(false);setQuickJumpQuery("");}} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-slate-50"><span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">{item.label}</span><span className="block text-xs text-slate-500">{item.description}</span></span><span aria-hidden="true" className="text-slate-400">↵</span></button>)}{filteredQuickJumpItems.length===0&&<p className="p-5 text-center text-sm text-slate-500">Menu atau aksi tidak ditemukan.</p>}</div><p className="text-xs text-slate-400">Tekan Ctrl+K atau Cmd+K untuk membuka pencarian.</p></div></Modal>
     {showFullscreenHint&&<aside className="hidden lg:flex mx-auto max-w-7xl items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600" role="note"><span>{fullscreenHintText}</span><button type="button" onClick={hideFullscreenHint} aria-label="Tutup tips layar penuh" className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-800" title="Tutup">×</button></aside>}
     <main className={"js-flow-surface mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-4 transition-[margin] duration-200 lg:mx-0 lg:mr-4 "+(desktopSidebarCollapsed?"lg:ml-[5rem]":"lg:ml-64")}>
