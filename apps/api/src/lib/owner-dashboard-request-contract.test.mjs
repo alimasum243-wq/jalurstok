@@ -10,6 +10,9 @@ const readOwnerDashboard = async () => {
   const paths = ["apps/web/src/components/OwnerDashboard.tsx","apps/web/src/components/owner-dashboard/types.ts","apps/web/src/components/owner-dashboard/CashInAndDepositsSection.tsx","apps/web/src/components/owner-dashboard/SalesPerformanceSection.tsx","apps/web/src/components/owner-dashboard/TrendSevenDaysSection.tsx","apps/web/src/components/owner-dashboard/TopProductsSection.tsx","apps/web/src/components/owner-dashboard/RecentExpensesSection.tsx"];
   return (await Promise.all(paths.map(path => read(path)))).join("\n");
 };
+const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
+const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+
 test("Owner dashboard avoids full product and inventory requests and uses server stock summary",async()=>{
  const [dashboard,operations]=await Promise.all([readOwnerDashboard(),read("apps/api/src/routes/operations.ts")]);
  assert.doesNotMatch(dashboard,/\/api\/products\?limit=1000|\/api\/inventory\/balances/);
@@ -33,7 +36,7 @@ test("summary-only receivable/payable requests skip list queries",async()=>{
  assert.match(payables,/summaryOnly\?Promise\.resolve\(\{data:\[\],error:null\}\):query/);
 });
 test("Owner navigation preserves supported tabs and removes the retired ACT tab",async()=>{
- const app=await read("apps/web/src/App.tsx");
+ const app=await readAppSource();
  assert.match(app,/type Tab = [^;]*"ANALYTICS"/);assert.match(app,/type Tab = [^;]*"AUDIT"/);assert.doesNotMatch(app,/type Tab = [^;]*"ACT"/);
  assert.match(app,/id:"TX" as const,label:"Riwayat"/);
  assert.doesNotMatch(app.match(/const nav:[\s\S]*?\];/)?.[0]??"",/id:"ANALYTICS"/);
