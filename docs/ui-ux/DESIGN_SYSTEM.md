@@ -1,71 +1,36 @@
-# Design System
+# Design System v2 — JalurStok
 
-Referensi implementasi utama: `apps/web/src/index.css` dan `apps/web/src/components/ui.tsx`. Token di bawah adalah nilai yang ditemukan pada source, bukan spesifikasi desain eksternal.
+Design System v2 memperkuat fondasi visual dan interaksi tanpa mengganti identitas JalurStok. Implementasi token berada di `apps/web/src/index.css`; komponen dasar berada di `apps/web/src/components/ui/` dan diekspor melalui `apps/web/src/components/ui.tsx`.
 
-## Warna dan tema
+## Prinsip
 
-| Token / penggunaan | Nilai |
-| --- | --- |
-| `--color-js-navy` | `#102B5C` |
-| `--color-js-navy-deep` | `#0B1F44` |
-| `--color-js-teal` | `#0D9488` |
-| `--color-js-emerald` | `#10B981` |
-| `--color-js-canvas` | `#f3f6fa` |
-| Latar flow surface | `#f8fbfd` |
-| Teks / border netral | Tailwind `slate` |
-| Status | Tailwind `emerald`, `amber`, `rose`, `sky` |
+1. **Mudah** — istilah familiar, hierarki jelas, dan tugas utama mudah ditemukan.
+2. **Minim kesalahan** — tampilkan konteks, validasi, status, dan konsekuensi sebelum pengguna bertindak.
+3. **Berkarakter & profesional** — gunakan identitas navy-teal secara konsisten, dengan status warna yang bermakna.
+4. **Mudah perawatan** — gunakan token dan komponen bersama; hindari variasi ad hoc dan duplikasi pola.
 
-Root menetapkan `color-scheme: light only`; tidak ada tema gelap. Warna brand digunakan pada navigasi aktif, judul, tombol primer, dan fokus input. Warna status membedakan sukses, peringatan, bahaya, dan informasi.
+## Token identitas
 
-## Tipografi dan angka
+| Token | Nilai | Penggunaan |
+| --- | --- | --- |
+| `js-navy` | `#102B5C` | Struktur, judul, navigasi, dan CTA utama. |
+| `js-teal` | `#0D9488` | Ikon, logo, border, dan aksen. |
+| `js-teal-ink` | `#0F766E` | Teks teal dan tombol teal dengan teks putih. |
+| `js-emerald` | `#10B981` | Khusus lunas, uang masuk, dan sukses. |
+| `js-canvas` | `#f3f6fa` | Latar aplikasi. |
+| Font | `Plus Jakarta Sans` | Tipografi utama; fallback sans-serif sistem. |
 
-- Font utama: `"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif`.
-- Judul halaman menggunakan bobot tebal dan warna navy; label/eyebrow memakai ukuran kecil dan tracking lebar.
-- Konten tabel dan nilai finansial menggunakan ukuran ringkas; nilai kuantitatif sebaiknya memakai `tabular-nums`.
-- Format mata uang dan angka menggunakan locale `id-ID`; tanggal operasional yang dihitung di dashboard menggunakan zona waktu `Asia/Jakarta`.
+Gunakan `--shadow-js-card` untuk kartu dan `--shadow-js-float` untuk elemen mengambang seperti notifikasi. Jangan membuat warna brand baru jika token yang tersedia sudah sesuai.
 
-## Utility CSS dan motion
+## Aturan praktis UI
 
-- Tailwind CSS dimuat dari `@import "tailwindcss"`; token brand diekspos melalui `@theme`.
-- `.js-flow-surface` memberi latar halus berupa radial gradient teal dan pola diagonal.
-- `.js-success-enter`, `.js-check-pop`, `.js-logo-breathe`, dan `.js-loader-runner` menangani animasi sukses/brand/loader.
-- Semua animasi tersebut dinonaktifkan pada `prefers-reduced-motion: reduce`.
-- Pada breakpoint maksimum 640px, elemen `button` diberi `min-height: 44px`.
+- Target sentuh pada HP minimal **44 × 44 px**; jangan mengandalkan hover sebagai satu-satunya petunjuk.
+- Angka uang gunakan pemisah ribuan locale Indonesia dan kelas `tabular-nums` agar mudah dibandingkan.
+- Tombol disabled harus menjelaskan alasan atau syarat yang belum terpenuhi, bukan sekadar tidak bisa ditekan.
+- Pisahkan aksi destruktif dari tombol simpan; aksi destruktif wajib meminta konfirmasi yang menjelaskan dampaknya.
+- Modal dan drawer harus mendukung fokus keyboard, tombol Escape, pemulihan fokus, dan `prefers-reduced-motion`.
+- Gunakan state aktif/nonaktif yang jelas, kontras teks memadai, serta status sukses/peringatan/bahaya yang konsisten.
 
-## Inventaris komponen dasar
+## Validasi UI nyata
 
-Sumber: `apps/web/src/components/ui.tsx`.
-
-| Komponen / API | Peran |
-| --- | --- |
-| `fieldClass` | Kelas standar input: lebar penuh, tinggi minimum, border, fokus, disabled. |
-| `Button` | Tombol varian primary, accent, secondary, danger, ghost. |
-| `Field`, `Input`, `Select`, `Textarea` | Label, hint, dan kontrol formulir konsisten. |
-| `Card` | Kontainer konten dengan border dan shadow ringan. |
-| `Modal` | Dialog portal; fokus awal, focus trap, Escape, pemulihan fokus, dan scroll lock. |
-| `Drawer` | Dialog panel bawah pada mobile dan panel samping pada desktop; memakai pola aksesibilitas dialog. |
-| `SegmentedTabs` | Navigasi pilihan horizontal dengan `aria-pressed` dan label mobile opsional. |
-| `PageHeader` | Eyebrow, judul, deskripsi, dan actions responsif. |
-| `SkeletonBlock` | Placeholder loading dengan `role="status"` dan label Memuat. |
-| `EmptyState` | Tampilan kosong dengan judul, deskripsi, dan action opsional. |
-| `Badge` | Status netral, brand, success, warning, danger, info. |
-| `StatCard` | Kartu metrik, opsional clickable, angka tabular. |
-| `FilterToolbar` | Search, filter, chip aktif, reset. |
-| `DataTable` | Sort, pagination, search, hideable columns, mobile card layout, empty/loading. |
-| `ToastProvider`, `useToast` | Notifikasi status; error menggunakan `role="alert"`. |
-
-## Pola responsif
-
-- Navigasi desktop menggunakan `DesktopSidebar` mulai breakpoint `lg`; navigasi mobile disediakan oleh shell aplikasi.
-- Header, filter, dan action memakai susunan kolom pada layar kecil lalu menjadi baris pada layar lebih lebar.
-- Tabel desktop berada di kontainer `overflow-x-auto`; `DataTable` dapat merender kartu mobile melalui `renderMobileCard`.
-- Modal pada mobile menjadi bottom sheet (`items-end`, sudut atas membulat); pada desktop menjadi dialog terpusat.
-- Drawer pada mobile muncul dari bawah; pada desktop muncul dari sisi kanan.
-- Form control dan tombol penting memakai tinggi minimum sekitar 44px (`min-h-11`); target interaksi harus nyaman disentuh dan tidak bergantung pada hover.
-
-## Aturan istilah UI
-
-- Gunakan **Dashboard** secara konsisten untuk layar ringkasan utama; hindari variasi seperti “Dasbor” dalam menu yang sama.
-- Gunakan **Pengguna** untuk istilah umum akun/personel di konteks administrasi. Gunakan **Dilakukan oleh** sebagai label kolom aktor pada riwayat aktivitas/audit, bukan “Pengguna” bila yang dimaksud adalah pelaku suatu aksi.
-- Gunakan istilah bisnis Indonesia yang konsisten: **Gudang**, **Stok Masuk**, **Transfer Stok**, **Rekonsiliasi Kas**, **Piutang**, **Utang**, dan **Riwayat Aktivitas**.
-- Label teknis seperti HPP sebaiknya dijelaskan sebagai Harga Pokok Penjualan bila konteksnya membutuhkan; jangan menampilkan data biaya pada role yang tidak berhak.
+Uji tiga tugas inti—misalnya mencatat penjualan, mencari stok produk, dan melihat status tagihan—kepada **2–3 pemilik/kasir toko asli**. Minta mereka menyelesaikan tugas tanpa arahan, catat waktu, kesalahan, dan bagian yang membingungkan, lalu prioritaskan perbaikan berdasarkan hambatan yang berulang. Ulangi tes setelah perubahan besar untuk memastikan tugas makin mudah, bukan hanya tampilan makin menarik.

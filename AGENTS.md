@@ -18,6 +18,7 @@
 - Istilah bisnis dan UI: `GLOSSARY.md`.
 - Review dan format PR: `.github/pull_request_template.md`.
 - Audit UI/UX: `docs/ui-ux/`.
+- Design System v2 dan token visual: `docs/ui-ux/DESIGN_SYSTEM.md`.
 - Panel Admin: `docs/SUPERADMIN.md`.
 - Migrasi DB: `docs/PRODUCTION_MIGRATION_RUNBOOK.md`.
 - Keamanan/WAF: `docs/CLOUDFLARE-WAF-RATE-LIMITING.md`.

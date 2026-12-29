@@ -11,6 +11,8 @@
   --color-js-teal-ink: #0F766E;
   --color-js-emerald: #10B981;
   --color-js-canvas: #f3f6fa;
+  --shadow-js-card: 0 10px 28px -18px rgb(16 43 92 / 22%), 0 2px 8px -5px rgb(16 43 92 / 10%);
+  --shadow-js-float: 0 18px 44px -20px rgb(11 31 68 / 34%), 0 5px 14px -8px rgb(16 43 92 / 16%);
 }
 
 :root { color-scheme: light only; background: var(--color-js-canvas); font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; }
@@ -21,9 +23,11 @@
 }
 .js-success-enter { animation: js-success-in 200ms cubic-bezier(.2,.75,.25,1) both; }
 .js-check-pop { animation: js-check-pop 220ms cubic-bezier(.2,.8,.2,1.15) both; }
+.js-sheet-enter { animation: js-sheet-enter 220ms cubic-bezier(.2,.75,.25,1) both; }
 @keyframes js-success-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes js-sheet-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes js-check-pop { 0% { opacity: .65; transform: scale(.78); } 70% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .js-success-enter, .js-check-pop { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .js-success-enter, .js-check-pop, .js-sheet-enter { animation: none !important; } }
 
 .js-logo-breathe { animation: js-logo-breathe 2.4s ease-in-out infinite; }
 .js-loader-runner { animation: js-loader-run 1.45s ease-in-out infinite; }
