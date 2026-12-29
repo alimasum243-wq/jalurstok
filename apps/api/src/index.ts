@@ -60,7 +60,11 @@ app.get("/api/public/plans", async (c) => {
   const { data, error } = await createAdminClient(c.env).from("subscription_plans")
     .select("id,name,price_monthly,price_yearly,max_warehouses,max_sales_or_stores,max_staff,max_products,allow_stock_transfer")
     .order("price_monthly", { ascending: true });
-  if (error) return c.json({ success: false, message: "Paket belum dapat dimuat." }, 500);
+  if (error) {
+    c.header("Cache-Control", "no-store");
+    return c.json({ success: false, message: "Paket belum dapat dimuat." }, 500);
+  }
+  c.header("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=120");
   return c.json({ success: true, data: data ?? [] });
 });
 
@@ -72,7 +76,11 @@ app.get("/api/public/platform-meta", async (c) => {
       .eq("is_active", true).or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
       .or("ends_at.is.null,ends_at.gte." + new Date().toISOString()).order("created_at", { ascending: false }).limit(20)
   ]);
-  if (settingsError || announcementsError) return c.json({ success: false, message: "Informasi platform belum dapat dimuat." }, 500);
+  if (settingsError || announcementsError) {
+    c.header("Cache-Control", "no-store");
+    return c.json({ success: false, message: "Informasi platform belum dapat dimuat." }, 500);
+  }
+  c.header("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=120");
   return c.json({ success: true, data: {
     brand_name: settings?.brand_name ?? "JalurStok",
     support_whatsapp: settings?.support_whatsapp ?? null,
