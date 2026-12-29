@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const readPosView=async()=>(await Promise.all(["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)))).join("\n");
+const readUi = async () => (await Promise.all(["apps/web/src/components/ui.tsx","apps/web/src/components/ui/button.tsx","apps/web/src/components/ui/data-table.tsx","apps/web/src/components/ui/feedback.tsx","apps/web/src/components/ui/filter.tsx","apps/web/src/components/ui/layout.tsx","apps/web/src/components/ui/overlay.tsx"].map(path => read(path)))).join("\n");
 const read = async path => {
   if (path === "apps/web/src/pages/AdminPage.tsx") return readAdminPage();
   if (path === "apps/web/src/components/WarehouseView.tsx") {
@@ -362,7 +363,7 @@ test("Control Panel has three business-focused tabs and no technical Error API s
   const [page, insights, ui] = await Promise.all([
     read("apps/web/src/pages/AdminPage.tsx"),
     read("apps/web/src/pages/AdminInsights.tsx"),
-    read("apps/web/src/components/ui.tsx")
+    readUi()
   ]);
   const source = page + "\n" + insights;
   assert.match(page, /Ringkasan & Laba/);

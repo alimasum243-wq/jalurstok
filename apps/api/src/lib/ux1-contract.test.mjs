@@ -19,6 +19,7 @@ const read = async path => {
 
 const appSourcePaths = ["apps/web/src/App.tsx","apps/web/src/components/app/types.ts","apps/web/src/components/app/OfflineGuardView.tsx","apps/web/src/components/app/PasswordRecoveryView.tsx","apps/web/src/components/app/DesktopSidebar.tsx"];
 const readAppSource = async () => (await Promise.all(appSourcePaths.map(path => read(path)))).join("\n");
+const readUi = async () => (await Promise.all(["apps/web/src/components/ui.tsx","apps/web/src/components/ui/button.tsx","apps/web/src/components/ui/data-table.tsx","apps/web/src/components/ui/feedback.tsx","apps/web/src/components/ui/filter.tsx","apps/web/src/components/ui/layout.tsx","apps/web/src/components/ui/overlay.tsx"].map(path => read(path)))).join("\n");
 
 test("employee permanent deletion is owner-only, tenant-scoped and protected by operational history", async () => {
   const source = await read("apps/api/src/routes/users.ts");
@@ -68,7 +69,7 @@ test("audit history renders translated action names", async () => {
 test("purchase and warehouse actions use the shared toast context and retain live feedback", async () => {
  const purchase = await read("apps/web/src/components/PurchaseView.tsx");
  const warehouse = await read("apps/web/src/components/WarehouseView.tsx");
- const ui = await read("apps/web/src/components/ui.tsx");
+ const ui = await readUi();
  const feedback = await read("apps/web/src/components/ActionFeedback.tsx");
  assert.match(ui, /export function useToast/);
  assert.match(purchase, /useToast/);
