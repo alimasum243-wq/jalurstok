@@ -146,7 +146,7 @@ export default function PlatformSettingsPanel() {
 
   return <section className="space-y-4">
     <header>
-      <p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Konfigurasi global</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-[#0F766E]">Konfigurasi global</p>
       <h2 className="text-xl font-bold text-[#102b5c]">Platform Settings</h2>
       <p className="text-sm text-slate-600">Pengaturan brand, trial, bantuan, dan pendaftaran publik.</p>
     </header>
