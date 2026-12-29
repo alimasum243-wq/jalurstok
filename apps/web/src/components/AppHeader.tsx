@@ -15,7 +15,7 @@ type AppHeaderProps = {
 };
 
 export default function AppHeader({ businessName, logoUrl, locationName, userName, roleLabel, isOnline, onSignOut, signOutLoading = false, showSignOut = false, onSearchMenu }: AppHeaderProps) {
-  return <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-4">
+  return <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4">
     <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
       <img
         src="/logo/jalurstok-logo.svg"
@@ -30,8 +30,8 @@ export default function AppHeader({ businessName, logoUrl, locationName, userNam
           className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5 sm:h-10 sm:w-10"
         />
       </>}
-      <div className="flex min-w-0 flex-col leading-tight">
-        <p title={businessName} className="min-w-0 truncate text-sm font-bold text-slate-950">{businessName}</p>
+      <div className="flex min-w-0 flex-1 flex-col leading-tight">
+        <p title={businessName} className="min-w-0 line-clamp-2 break-words text-sm font-bold leading-5 text-slate-950 sm:text-base">{businessName}</p>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
           <span className="flex min-w-0 items-center gap-1"><MapPin size={12} className="shrink-0" /><span title={locationName || "Semua Lokasi"} className="truncate">{locationName || "Semua Lokasi"}</span></span>
           {userName && <span title={`${userName}${roleLabel ? ` · ${roleLabel}` : ""}`} className="hidden min-w-0 truncate font-medium text-slate-600 sm:inline">{userName}{roleLabel ? ` · ${roleLabel}` : ""}</span>}
