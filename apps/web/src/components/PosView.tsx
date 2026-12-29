@@ -15,7 +15,8 @@ import BarcodeScanner from "./BarcodeScanner";
 import { parseQris, buildDynamicQris } from "../lib/qris-emv";
 import { encodeQrCode } from "../lib/qr-encode";
 
-import { Modal, AlertDialog } from "./ui";
+import { Modal } from "./ui";
+import { AlertDialog } from "./ui/alert-dialog";
 import { useToast } from "./ui";
 import type { PaymentAccount } from "../types/payment";
 import { applyCheckoutQtyDrafts, createCheckoutFingerprint, resolveCheckoutKeyRecord } from "../lib/checkout-idempotency.mjs";

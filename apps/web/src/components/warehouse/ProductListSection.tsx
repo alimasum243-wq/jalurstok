@@ -97,7 +97,7 @@ export default function ProductListSection({
       <div className="flex flex-wrap items-center gap-2">
         {p.is_active!==false&&<button type="button" disabled={readOnly} onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}} className="min-h-9 rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-700">+ Stok</button>}
         <button type="button" onClick={()=>edit(p)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>
-        <DropdownMenu triggerLabel={`Aksi lainnya untuk ${p.name}`} items={[{label:"Lacak",onSelect:()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}},{label:"Koreksi HPP",onSelect:()=>setCostProduct(p),disabled:readOnly},{label:p.is_active===false?"Aktifkan":"Nonaktifkan",onSelect:()=>p.is_active===false?onActivate(p.id):setDeactivateId(deactivateId===p.id?null:p.id),danger:p.is_active!==false,disabled:readOnly}]}/>
+        <DropdownMenu triggerLabel={`Aksi lainnya untuk ${p.name}`} items={[{label:"Lacak",onSelect:()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}},...(role==="OWNER"?[{label:"Koreksi HPP",onSelect:()=>setCostProduct(p),disabled:readOnly}]:[]),{label:p.is_active===false?"Aktifkan":"Nonaktifkan",onSelect:()=>p.is_active===false?onActivate(p.id):setDeactivateId(deactivateId===p.id?null:p.id),danger:p.is_active!==false,disabled:readOnly}]}/>
       </div>
       </div>{deactivateId===p.id&&<div
         className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800"
