@@ -208,7 +208,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
   return <main className="grid min-h-[100svh] items-center justify-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 px-4 py-6 sm:p-4">
     <form onSubmit={forgot ? (event) => { event.preventDefault(); void handleResetRequest(); } : handleSubmit} className="w-full max-w-md space-y-3.5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60 sm:space-y-5 sm:p-8">
       {onBack && !forgot && !verificationPending && <button type="button" onClick={onBack} className="mb-3 block text-sm font-semibold text-[#102b5c] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
-      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." width={478} height={95} className="mx-auto h-auto w-full max-w-[165px] sm:max-w-[220px]" />
+      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." width={541} height={175} className="mx-auto h-auto w-full max-w-[165px] sm:max-w-[220px]" />
 
       {verificationPending ? <>
         <div className="space-y-2 text-center">
