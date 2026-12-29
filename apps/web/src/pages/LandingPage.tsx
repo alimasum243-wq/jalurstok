@@ -129,8 +129,8 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 </button>
               </div>
               <InstallAppGuide />
-              <p className="mt-3 text-xs font-medium text-slate-500">Saat mendaftar, Anda dapat memilih paket awal. Rekomendasi: Bisnis &amp; Sales Kanvas.</p>
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+              <p className="mt-3 text-sm font-medium text-slate-600">Saat mendaftar, Anda dapat memilih paket awal. Rekomendasi: Bisnis &amp; Sales Kanvas.</p>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-slate-600">
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Gratis 14 hari penuh</span>
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Tanpa kartu kredit</span>
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Siap untuk HP standar</span>
