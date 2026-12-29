@@ -7,3 +7,7 @@ export { FilterToolbar } from "./ui/filter";
 export type { FilterChip } from "./ui/filter";
 export { DataTable } from "./ui/data-table";
 export type { DataTableColumn } from "./ui/data-table";
+export { AlertDialog } from "./ui/alert-dialog";
+export { DropdownMenu } from "./ui/dropdown-menu";
+export type { DropdownMenuItem } from "./ui/dropdown-menu";
+export { Sheet } from "./ui/sheet";
