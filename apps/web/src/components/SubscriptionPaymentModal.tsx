@@ -91,7 +91,16 @@ export default function SubscriptionPaymentModal({
   if (qrisPayload.startsWith("000201") && qrisPayload.length <= 1000) {
     try { encodeQrCode(qrisPayload); qrisRenderable = true; } catch { qrisRenderable = false; }
   }
-  const hasPaymentInstruction = (meta.payment_accounts ?? []).some(account => account.active !== false) || qrisRenderable;
+  const activeAccounts = (meta.payment_accounts ?? []).filter(account => account.active !== false);
+  const hasBankAccount = activeAccounts.some(account => account.type === "BANK");
+  const hasEwalletAccount = activeAccounts.some(account => account.type === "EWALLET");
+  const hasPaymentInstruction = activeAccounts.length > 0 || qrisRenderable;
+
+  useEffect(() => {
+    if (tab === "QRIS" && !qrisRenderable) {
+      setTab(hasBankAccount ? "BANK" : hasEwalletAccount ? "EWALLET" : "BANK");
+    }
+  }, [tab, qrisRenderable, hasBankAccount, hasEwalletAccount]);
 
   async function copyAccount(account: PaymentAccount) {
     setCopyError("");
@@ -105,9 +114,9 @@ export default function SubscriptionPaymentModal({
   }
 
   function confirmPayment() {
-    const paymentMethod = tab === "QRIS"
+    const paymentMethod = tab === "QRIS" && qrisRenderable
       ? "QRIS"
-      : selectedAccount
+      : selectedAccount && tab !== "QRIS"
         ? (tab === "BANK" ? "Transfer Bank " : "E-Wallet ") + selectedAccount.provider + " (" + selectedAccount.account_number + ")"
         : "Belum ditentukan — mohon arahan admin";
     const message = [
@@ -151,10 +160,10 @@ export default function SubscriptionPaymentModal({
 
       <section className="space-y-3">
         <h3 className="font-bold text-slate-900">Pilih metode pembayaran</h3>
-        <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Metode pembayaran">
+        <div className={"grid gap-2 " + (qrisRenderable ? "grid-cols-3" : "grid-cols-2")} role="tablist" aria-label="Metode pembayaran">
           <button type="button" role="tab" aria-selected={tab === "BANK"} onClick={() => setTab("BANK")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "BANK" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><CreditCard size={15}/> Bank</button>
           <button type="button" role="tab" aria-selected={tab === "EWALLET"} onClick={() => setTab("EWALLET")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "EWALLET" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><Wallet size={15}/> E-Wallet</button>
-          <button type="button" role="tab" aria-selected={tab === "QRIS"} onClick={() => setTab("QRIS")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "QRIS" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><QrCode size={15}/> QRIS</button>
+          {qrisRenderable && <button type="button" role="tab" aria-selected={tab === "QRIS"} onClick={() => setTab("QRIS")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "QRIS" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><QrCode size={15}/> QRIS</button>}
         </div>
 
         {tab !== "QRIS" && accounts.length > 0 && <div className="space-y-2">
@@ -176,7 +185,7 @@ export default function SubscriptionPaymentModal({
         {tab === "QRIS" && qrisRenderable ? <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <QrisCodeSvg payload={qrisPayload} label="Kode QRIS pembayaran langganan" className="h-52 w-52"/>
           <p className="text-xs text-slate-600">Pindai QRIS menggunakan aplikasi pembayaran Anda.</p>
-        </div> : tab === "QRIS" ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">QRIS belum tersedia. Silakan konfirmasi metode pembayaran melalui WhatsApp.</p> : accounts.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">Belum ada rekening atau E-Wallet aktif untuk metode ini. Silakan konfirmasi melalui WhatsApp.</p> : null}
+        </div> : tab === "QRIS" ? null : accounts.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">Belum ada rekening atau E-Wallet aktif untuk metode ini. Silakan konfirmasi melalui WhatsApp.</p> : null}
       </section>
 
       {meta.payment_note?.trim() && <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">{meta.payment_note}</p>}
