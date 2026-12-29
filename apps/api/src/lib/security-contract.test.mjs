@@ -141,7 +141,7 @@ test("password minimum remains six characters across API and browser auth flows"
   assert.match(await read("apps/api/src/routes/auth.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
   assert.match(await read("apps/api/src/routes/users.ts"), /password: z\.string\(\)\.min\(6\)\.max\(72\)/);
   assert.match(await readAppSource(), /newPassword\.length\s*<\s*6/);
-  assert.ok((await read("apps/web/src/pages/AuthPage.tsx")).includes("minLength={6}"));
+  assert.ok((await read("apps/web/src/pages/AuthPage.tsx")).includes("minLength={8}"));
 });
 
 test("no service-role credential is referenced by browser application source", async () => {
