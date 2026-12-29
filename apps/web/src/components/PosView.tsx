@@ -547,10 +547,10 @@ export default function PosView({ businessName, businessLogoUrl, businessPhone, 
     <div id="pos-cart" ref={cartRef} className="hidden lg:block">{cartPanel}</div>
     <Modal open={cartModalOpen} onClose={() => setCartModalOpen(false)} title="Keranjang & Pembayaran" className="max-w-xl !max-h-[92dvh] overflow-y-auto">{cartPanel}</Modal>
     <QrisFullscreenModal open={pay==="QRIS"&&qrisExpanded&&(dynamicQrisPayload||qrisImageUrl)} dynamicQrisPayload={dynamicQrisPayload} qrisImageUrl={qrisImageUrl} total={total} merchantName={qrisInfo?.merchantName} merchantCity={qrisInfo?.merchantCity} onClose={()=>setQrisExpanded(false)}/>
-    {(cart.length > 0 || receipt) && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+    {cart.length > 0 && <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
       <button type="button" onClick={() => setCartModalOpen(true)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 text-left shadow-[0_8px_30px_rgba(15,23,42,.18)] backdrop-blur">
-        <span className="min-w-0"><span className="block text-xs font-semibold text-slate-500">{cart.length > 0 ? `${cart.reduce((sum, item) => sum + item.qty, 0)} item` : `Nota ${receipt?.invoice ?? ""}`}</span><span className="block truncate text-base font-bold tabular-nums text-[#102b5c]">{cart.length > 0 ? money(total) : money(receipt?.total ?? 0)}</span></span>
-        <span className="shrink-0 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-bold text-white">{cart.length > 0 ? <>Lihat &amp; Bayar</> : "Lihat Struk"}</span>
+        <span className="min-w-0"><span className="block text-xs font-semibold text-slate-500">{cart.reduce((sum, item) => sum + item.qty, 0)} item</span><span className="block truncate text-base font-bold tabular-nums text-[#102b5c]">{money(total)}</span></span>
+        <span className="shrink-0 rounded-xl bg-[#102b5c] px-4 py-2.5 text-sm font-bold text-white">Lihat &amp; Bayar</span>
       </button>
     </div>}
   </div></>}</div>;
