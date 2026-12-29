@@ -99,7 +99,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <nav aria-label="Navigasi utama" className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <a href="/" aria-label="JalurStok, beranda" className="shrink-0">
-            <img src="/logo/jalurstok-logo.svg" alt="JalurStok" className="h-7 w-auto max-w-[140px] object-contain sm:h-8 sm:max-w-[165px]" />
+            <img src="/logo/jalurstok-logo.svg" alt="JalurStok" width={478} height={95} className="h-7 w-auto max-w-[140px] object-contain sm:h-8 sm:max-w-[165px]" />
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
             <button type="button" onClick={onLogin} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-[#102b5c] transition hover:bg-slate-100 sm:px-4">Masuk</button>
@@ -121,7 +121,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={() => onRegister()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#0f766e]">
+                <button type="button" onClick={() => onRegister()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-900/10 transition hover:bg-[#115E59]">
                   Mulai Trial Gratis 14 Hari <ArrowRight size={18} />
                 </button>
                 <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#102b5c] transition hover:border-[#102b5c] hover:bg-slate-50">
@@ -129,7 +129,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 </button>
               </div>
               <InstallAppGuide />
-              <p className="mt-3 text-xs font-medium text-slate-500">Trial otomatis menggunakan paket Bisnis &amp; Sales Kanvas.</p>
+              <p className="mt-3 text-xs font-medium text-slate-500">Saat mendaftar, Anda dapat memilih paket awal. Rekomendasi: Bisnis &amp; Sales Kanvas.</p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Gratis 14 hari penuh</span>
                 <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-[#0D9488]" /> Tanpa kartu kredit</span>
@@ -172,11 +172,11 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Paket berlangganan</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Mulai dari kebutuhan usaha Anda.</h2>
-              <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Coba semua kebutuhan utama selama 14 hari penuh sebelum memilih paket.</p>
+              <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Pilih paket awal saat mendaftar, lalu gunakan seluruh fitur paket tersebut selama 14 hari gratis.</p>
             </div>
             <div className="mx-auto mt-6 max-w-3xl text-center">
               <p className="text-sm font-semibold leading-6 text-[#102b5c]">Harga Pelopor untuk pengguna awal · flat per usaha, bukan per cabang.</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Selama Trial, dokumen menampilkan watermark POWERED BY JalurStok. Watermark otomatis hilang setelah berlangganan paket berbayar.</p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">Selama Trial, dokumen menampilkan watermark POWERED BY JalurStok. Watermark otomatis hilang setelah berlangganan paket berbayar.</p>
               <div className="mt-5 inline-flex w-full max-w-xs rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="group" aria-label="Periode tagihan">
                 <button type="button" aria-pressed={billingPeriod === "yearly"} onClick={() => setBillingPeriod("yearly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "yearly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Tahunan</button>
                 <button type="button" aria-pressed={billingPeriod === "monthly"} onClick={() => setBillingPeriod("monthly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "monthly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Bulanan</button>
@@ -190,11 +190,11 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 <div className="mt-5 min-h-[94px]">
                   {billingPeriod === "yearly" ? <>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(Math.round(plan.priceYearly / 12))}</span><span className="text-xs text-slate-500">/ bln</span></p>
-                    <p className="mt-1 text-xs text-slate-500">Ditagih {formatRupiah(plan.priceYearly)}/tahun</p>
+                    <p className="mt-1 text-sm text-slate-600">Ditagih {formatRupiah(plan.priceYearly)}/tahun</p>
                     {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Hemat {Math.max(1, Math.round((plan.priceMonthly * 12 - plan.priceYearly) / plan.priceMonthly))} bulan</span>}
                   </> : <>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(plan.priceMonthly)}</span><span className="text-xs text-slate-500">/ bulan</span></p>
-                    <p className="mt-1 text-xs text-slate-500">Tagihan bulanan</p>
+                    <p className="mt-1 text-sm text-slate-600">Tagihan bulanan</p>
                   </>}
                 </div>
                 {billingPeriod === "yearly" && (plan.id === "SALES_PRO" || plan.id === "WHOLESALE") && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold leading-5 text-emerald-800">Gratis bantu impor Excel produk &amp; panduan setup printer</p>}
@@ -224,7 +224,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-9 w-auto max-w-[160px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
-          <nav aria-label="Tautan footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-100 [&>a]:py-2 [&>button]:py-2"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
+          <nav aria-label="Tautan footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-blue-100 [&>a]:py-2 [&>button]:py-2"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
         </div>
       </footer>
     </div>
