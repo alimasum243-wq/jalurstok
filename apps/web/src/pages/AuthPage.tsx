@@ -16,9 +16,9 @@ type PlanId = "STARTER" | "SALES_PRO" | "WHOLESALE";
 interface AuthPageProps { initialMode?: "login" | "register"; initialPlan?: PlanId; onBack?: () => void; }
 
 const registerPlans: Array<{ id: PlanId; name: string; price: string; recommended?: boolean }> = [
-  { id: "STARTER", name: "Starter Toko", price: "Rp99.000" },
-  { id: "SALES_PRO", name: "Bisnis & Sales Kanvas", price: "Rp229.000", recommended: true },
-  { id: "WHOLESALE", name: "Grosir Multi-Gudang", price: "Rp449.000" }
+  { id: "STARTER", name: "Starter Toko", price: "Gratis 14 hari, lalu Rp99.000/bulan" },
+  { id: "SALES_PRO", name: "Bisnis & Sales Kanvas", price: "Gratis 14 hari, lalu Rp229.000/bulan", recommended: true },
+  { id: "WHOLESALE", name: "Grosir Multi-Gudang", price: "Gratis 14 hari, lalu Rp449.000/bulan" }
 ];
 
 export default function AuthPage({ initialMode = "login", initialPlan = "SALES_PRO", onBack }: AuthPageProps) {
@@ -208,7 +208,7 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
   return <main className="grid min-h-[100svh] items-center justify-items-center bg-gradient-to-br from-slate-50 via-white to-blue-50 px-4 py-6 sm:p-4">
     <form onSubmit={forgot ? (event) => { event.preventDefault(); void handleResetRequest(); } : handleSubmit} className="w-full max-w-md space-y-3.5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60 sm:space-y-5 sm:p-8">
       {onBack && !forgot && !verificationPending && <button type="button" onClick={onBack} className="mb-3 block text-sm font-semibold text-[#102b5c] underline-offset-4 hover:underline">← Kembali ke Beranda</button>}
-      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="mx-auto h-auto w-full max-w-[165px] sm:max-w-[220px]" />
+      <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." width={478} height={95} className="mx-auto h-auto w-full max-w-[165px] sm:max-w-[220px]" />
 
       {verificationPending ? <>
         <div className="space-y-2 text-center">
@@ -238,13 +238,13 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
         {!forgot && isReg && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nomor Telepon / WhatsApp</span><input required type="tel" inputMode="tel" autoComplete="tel" minLength={9} maxLength={20} placeholder="08xxxxxxxxxx" value={phone} onChange={event => setPhone(event.target.value)} className={field} /><span className="text-xs text-slate-500">Gunakan nomor aktif untuk kontak usaha dan nota.</span></label>}
         {!forgot && isReg && <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Nama Lengkap</span><input required minLength={2} maxLength={120} value={name} onChange={event => setName(event.target.value)} className={field} /></label>}
         <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">Email</span><input required type="email" maxLength={254} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className={field} /></label>
-        {!forgot && <label className="block space-y-1.5"><span className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700"><span>Kata Sandi</span>{!isReg && <button type="button" onClick={() => { setForgot(true); resetCaptcha(); setMsg(""); setIsError(false); }} className="shrink-0 text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={6} maxLength={72} autoComplete={isReg ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} className={field + " pr-12"} /><button type="button" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-3 rounded-md px-1 text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/40">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>{isReg && <span className="text-xs text-slate-500">Minimal 6 karakter.</span>}</label>}
+        {!forgot && <label className="block space-y-1.5"><span className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700"><span>Kata Sandi</span>{!isReg && <button type="button" onClick={() => { setForgot(true); resetCaptcha(); setMsg(""); setIsError(false); }} className="shrink-0 text-sm font-semibold text-[#102b5c] underline">Lupa kata sandi?</button>}</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={8} maxLength={72} autoComplete={isReg ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} className={field + " pr-12"} /><button type="button" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-3 rounded-md px-1 text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102b5c]/40">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>{isReg && <span className="text-xs text-slate-500">Minimal 8 karakter.</span>}</label>}
         {TURNSTILE_REQUIRED && <TurnstileWidget key={captchaKey} onToken={handleCaptchaToken} />}
         {msg && <div className={`rounded-xl p-3 text-sm ${isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} role={isError ? "alert" : "status"} aria-live="polite">
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
         </div>}
-        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1a3f7a] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
+        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1a3f7a] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>\n        {!forgot && isReg && <p className="text-center text-xs leading-5 text-slate-600">Dengan mendaftar, Anda menyetujui <a href="/ketentuan" className="font-semibold text-[#102b5c] underline">Syarat &amp; Ketentuan</a> dan <a href="/privasi" className="font-semibold text-[#102b5c] underline">Kebijakan Privasi</a>.</p> }
         {forgot && <button type="button" onClick={() => { setForgot(false); setMsg(""); setIsError(false); }} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
       </>}
     </form>
