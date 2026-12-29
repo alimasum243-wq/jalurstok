@@ -1,7 +1,7 @@
-import { ClipboardList, History, Receipt, Search } from "lucide-react";
+import { ClipboardList, History, Receipt, Search, LogOut } from "lucide-react";
 import type { NavItem, Tab } from "./types";
-interface DesktopSidebarProps { desktopSidebarCollapsed: boolean; setDesktopSidebarCollapsed: (value: boolean | ((current: boolean) => boolean)) => void; isOwner: boolean; nav: NavItem[]; tab: Tab; setTab: (value: Tab) => void; setWarehouseInitialTab: (value: "products" | "inbound") => void; receivablesEnabled: boolean; payablesEnabled: boolean; setSubscriptionPaymentOpen: (value: boolean) => void; setQuickJumpOpen: (value: boolean) => void; }
-export default function DesktopSidebar({ desktopSidebarCollapsed, setDesktopSidebarCollapsed, isOwner, nav, tab, setTab, setWarehouseInitialTab, receivablesEnabled, payablesEnabled, setSubscriptionPaymentOpen, setQuickJumpOpen }: DesktopSidebarProps) { return (
+interface DesktopSidebarProps { desktopSidebarCollapsed: boolean; setDesktopSidebarCollapsed: (value: boolean | ((current: boolean) => boolean)) => void; isOwner: boolean; nav: NavItem[]; tab: Tab; setTab: (value: Tab) => void; setWarehouseInitialTab: (value: "products" | "inbound") => void; receivablesEnabled: boolean; payablesEnabled: boolean; setSubscriptionPaymentOpen: (value: boolean) => void; setQuickJumpOpen: (value: boolean) => void; onSignOut: () => void; signOutLoading: boolean; }
+export default function DesktopSidebar({ desktopSidebarCollapsed, setDesktopSidebarCollapsed, isOwner, nav, tab, setTab, setWarehouseInitialTab, receivablesEnabled, payablesEnabled, setSubscriptionPaymentOpen, setQuickJumpOpen, onSignOut, signOutLoading }: DesktopSidebarProps) { return (
 <aside aria-label="Navigasi desktop" className={"fixed bottom-0 left-0 top-[4.2rem] z-30 hidden border-r border-slate-200 bg-white/95 shadow-sm backdrop-blur transition-[width] duration-200 lg:flex lg:flex-col "+(desktopSidebarCollapsed?"w-[4.75rem]":"w-60")}>
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 p-3"><span className={"text-xs font-bold uppercase tracking-wide text-[#0D9488] "+(desktopSidebarCollapsed?"sr-only":"")}>Menu Utama</span><button type="button" aria-label={desktopSidebarCollapsed?"Perluas navigasi":"Ciutkan navigasi"} onClick={()=>setDesktopSidebarCollapsed(value=>!value)} className="grid min-h-10 min-w-10 place-items-center rounded-xl border border-slate-200 text-slate-600">{desktopSidebarCollapsed?"»":"«"}</button></div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">
@@ -14,5 +14,6 @@ export default function DesktopSidebar({ desktopSidebarCollapsed, setDesktopSide
        </section>}
        <button type="button" onClick={()=>setQuickJumpOpen(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600"><Search size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>Cari menu · Ctrl K</span></button>
       </div>
+      <div className="border-t border-slate-100 p-2"><button type="button" onClick={onSignOut} disabled={signOutLoading} title={desktopSidebarCollapsed?"Keluar dari JalurStok":undefined} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><LogOut size={18}/><span className={desktopSidebarCollapsed?"sr-only":""}>Keluar dari JalurStok</span></button></div>
     </aside>
  ); }
