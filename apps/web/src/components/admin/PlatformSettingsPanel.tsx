@@ -213,7 +213,7 @@ export default function PlatformSettingsPanel() {
               </label>
             </div>
           </article>)}
-          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-[#0D9488]">+ Tambah Rekening / E-Wallet</button>}
+          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-[#0F766E]">+ Tambah Rekening / E-Wallet</button>}
           <p className="text-xs text-slate-500">{value.payment_accounts.length} / 10 metode rekening atau E-Wallet.</p>
         </div>
 
