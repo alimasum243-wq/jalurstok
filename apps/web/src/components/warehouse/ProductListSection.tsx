@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { EmptyState, fieldClass as field } from "../ui";
+import { EmptyState, fieldClass as field, DropdownMenu } from "../ui";
 import type { Product } from "../PosView";
 import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./formatters";
 import type { WarehouseLocation as Loc } from "./types";
@@ -97,11 +97,7 @@ export default function ProductListSection({
       <div className="flex flex-wrap items-center gap-2">
         {p.is_active!==false&&<button type="button" disabled={readOnly} onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}} className="min-h-9 rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-700">+ Stok</button>}
         <button type="button" onClick={()=>edit(p)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>
-        <details className="relative"><summary aria-label={`Aksi lainnya untuk ${p.name}`} className="flex min-h-9 min-w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-300 text-lg font-bold text-slate-700">⋯</summary><div role="menu" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-          <button type="button" onClick={()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50">Lacak</button>
-          {role==="OWNER"&&<button type="button" disabled={readOnly} onClick={()=>setCostProduct(p)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50">Koreksi HPP</button>}
-          {p.is_active===false?<button type="button" disabled={readOnly} onClick={()=>onActivate(p.id)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-emerald-700 hover:bg-slate-50">Aktifkan</button>:<button type="button" disabled={readOnly} onClick={()=>setDeactivateId(deactivateId===p.id?null:p.id)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50">Nonaktifkan</button>}
-        </div></details>
+        <DropdownMenu triggerLabel={`Aksi lainnya untuk ${p.name}`} items={[{label:"Lacak",onSelect:()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}},...(role==="OWNER"?[{label:"Koreksi HPP",onSelect:()=>setCostProduct(p),disabled:readOnly}]:[]),{label:p.is_active===false?"Aktifkan":"Nonaktifkan",onSelect:()=>p.is_active===false?onActivate(p.id):setDeactivateId(deactivateId===p.id?null:p.id),danger:p.is_active!==false,disabled:readOnly}]}/>
       </div>
       </div>{deactivateId===p.id&&<div
         className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800"

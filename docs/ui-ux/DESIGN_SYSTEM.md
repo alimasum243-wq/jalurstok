@@ -34,3 +34,32 @@ Gunakan `--shadow-js-card` untuk kartu dan `--shadow-js-float` untuk elemen meng
 ## Validasi UI nyata
 
 Uji tiga tugas inti—misalnya mencatat penjualan, mencari stok produk, dan melihat status tagihan—kepada **2–3 pemilik/kasir toko asli**. Minta mereka menyelesaikan tugas tanpa arahan, catat waktu, kesalahan, dan bagian yang membingungkan, lalu prioritaskan perbaikan berdasarkan hambatan yang berulang. Ulangi tes setelah perubahan besar untuk memastikan tugas makin mudah, bukan hanya tampilan makin menarik.
+
+
+## Sistem Komponen UI v2
+
+JalurStok menggunakan komponen presentasional ringan dengan React 18, Tailwind CSS v4, dan ikon dari `lucide-react`. Implementasi ini tidak menambah dependency npm sehingga lockfile tetap konsisten untuk instalasi CI menggunakan `npm ci`.
+
+### Utilitas kelas
+
+Gunakan `cn(...values)` dari `apps/web/src/lib/utils.ts` untuk menggabungkan nama kelas kondisional. Utilitas ini menyaring nilai falsy dan menggabungkan string tanpa dependency tambahan. Komponen Button memakai peta varian dan ukuran bergaya CVA, tetapi belum bergantung pada `class-variance-authority`.
+
+### Komponen overlay
+
+- `AlertDialog`: konfirmasi aksi destruktif dengan judul, deskripsi, tombol batal, dan aksi konfirmasi. Escape dan klik backdrop menutup dialog; aksi hanya berjalan melalui tombol konfirmasi.
+- `DropdownMenu`: menu tindakan ringkas dengan dukungan klik luar, Escape, fokus awal, dan target sentuh minimum 44 px.
+- `Sheet`: panel modal dari sisi kiri, kanan, atau bawah dengan backdrop yang dapat ditutup dan pengembalian fokus melalui utilitas aksesibilitas dialog bersama.
+- `Modal` dan `Drawer` lama tetap tersedia untuk menjaga kompatibilitas pemanggil dan contract test.
+
+Komponen overlay dibangun memakai primitive React dan DOM yang sudah tersedia. Adopsi primitive `@radix-ui/*` asli bersifat opsional dan dapat dilakukan setelah instalasi dependency tersedia serta lockfile diperbarui secara konsisten.
+
+### Navigasi seluler
+
+Navigasi bawah pada layar kecil menyediakan akses langsung ke menu utama sesuai peran. Sisakan ruang bawah untuk safe-area perangkat, gunakan target sentuh minimal 44 px, dan pastikan drawer atau menu tambahan tidak menutupi navigasi utama.
+
+### Aksesibilitas dan format
+
+- Input menggunakan `text-base sm:text-sm` untuk menghindari zoom otomatis pada perangkat seluler.
+- Nominal uang dan metrik numerik menggunakan `tabular-nums` agar kolom angka stabil.
+- Hormati `prefers-reduced-motion` melalui varian `motion-reduce` dan hindari animasi yang esensial untuk memahami status.
+- Gunakan relative import; alias `@/` tidak digunakan.

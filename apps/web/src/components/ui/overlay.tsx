@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const dialogFocusableSelector = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-function useDialogAccessibility(open: boolean, onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
+export function useDialogAccessibility(open: boolean, onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
