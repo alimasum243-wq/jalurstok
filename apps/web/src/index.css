@@ -1,9 +1,14 @@
 @import "tailwindcss";
 
 @theme {
+  /* js-navy: #102B5C — struktur & CTA utama. */
+  /* js-teal: #0D9488 — ikon, logo, border/ring aktif & aksen dekoratif. */
+  /* js-teal-ink: #0F766E — teks teal kecil & tombol berteks putih (WCAG AA). */
+  /* emerald — hanya untuk lunas, uang masuk & sukses. */
   --color-js-navy: #102B5C;
   --color-js-navy-deep: #0B1F44;
   --color-js-teal: #0D9488;
+  --color-js-teal-ink: #0F766E;
   --color-js-emerald: #10B981;
   --color-js-canvas: #f3f6fa;
 }

@@ -45,6 +45,8 @@ function createAccount(): PaymentAccount {
 }
 export default function PlatformSettingsPanel() {
   const [value, setValue] = useState<Settings>(emptySettings);
+  const [initialValue, setInitialValue] = useState<Settings>(emptySettings);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -65,6 +67,7 @@ export default function PlatformSettingsPanel() {
           payment_qris_payload: response.data.data.payment_qris_payload ?? "",
           payment_note: response.data.data.payment_note ?? ""
         });
+        setInitialValue({ ...emptySettings, ...response.data.data, support_whatsapp: response.data.data.support_whatsapp ?? "", maintenance_notice: response.data.data.maintenance_notice ?? "", payment_accounts: Array.isArray(response.data.data.payment_accounts) ? response.data.data.payment_accounts : [], payment_qris_payload: response.data.data.payment_qris_payload ?? "", payment_note: response.data.data.payment_note ?? "" });
       }
     }).catch(cause => {
       if (live) setError(cause instanceof Error ? cause.message : "Gagal memuat pengaturan.");
@@ -81,8 +84,7 @@ export default function PlatformSettingsPanel() {
     }));
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     setSaving(true);
     setError("");
     setNotice("");
@@ -117,12 +119,22 @@ export default function PlatformSettingsPanel() {
         payment_qris_payload: response.data.data.payment_qris_payload ?? "",
         payment_note: response.data.data.payment_note ?? ""
       });
+      setInitialValue({ ...emptySettings, ...response.data.data, support_whatsapp: response.data.data.support_whatsapp ?? "", maintenance_notice: response.data.data.maintenance_notice ?? "", payment_accounts: response.data.data.payment_accounts ?? [], payment_qris_payload: response.data.data.payment_qris_payload ?? "", payment_note: response.data.data.payment_note ?? "" });
+      setConfirmOpen(false);
       setNotice("Pengaturan platform berhasil disimpan.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal menyimpan pengaturan.");
     } finally {
       setSaving(false);
     }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const paymentChanged = JSON.stringify(value.payment_accounts) !== JSON.stringify(initialValue.payment_accounts) || (value.payment_qris_payload ?? "") !== (initialValue.payment_qris_payload ?? "");
+    const signupChanged = value.allow_public_signup !== initialValue.allow_public_signup;
+    if (paymentChanged || signupChanged) { setConfirmOpen(true); return; }
+    void save();
   }
 
   const qrisPayload = value.payment_qris_payload?.trim() ?? "";
@@ -134,13 +146,13 @@ export default function PlatformSettingsPanel() {
 
   return <section className="space-y-4">
     <header>
-      <p className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">Konfigurasi global</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-[#0F766E]">Konfigurasi global</p>
       <h2 className="text-xl font-bold text-[#102b5c]">Platform Settings</h2>
       <p className="text-sm text-slate-600">Pengaturan brand, trial, bantuan, dan pendaftaran publik.</p>
     </header>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
-    <form onSubmit={event => void save(event)} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <section className="space-y-3">
         <h3 className="font-bold text-[#102b5c]">Identitas Platform</h3>
         <label className="block space-y-1 text-xs font-semibold text-slate-600">Nama brand
@@ -149,7 +161,11 @@ export default function PlatformSettingsPanel() {
         <label className="block space-y-1 text-xs font-semibold text-slate-600">WhatsApp dukungan
           <input maxLength={30} className={field} value={value.support_whatsapp ?? ""} onChange={event => setValue({ ...value, support_whatsapp: event.target.value })} placeholder="62812..."/>
         </label>
-        <label className="block max-w-xs space-y-1 text-xs font-semibold text-slate-600">Masa trial default (hari)
+        </section>
+
+      <section className="space-y-3 border-t border-slate-100 pt-5">
+        <h3 className="font-bold text-[#102b5c]">Pendaftaran & Trial</h3>
+        <label className="block w-full max-w-xs space-y-1 text-xs font-semibold text-slate-600">Masa trial default (hari)
           <input required type="number" min={1} max={90} className={field} value={value.default_trial_days} onChange={event => setValue({ ...value, default_trial_days: Number(event.target.value) })}/>
         </label>
         <label className="block space-y-1 text-xs font-semibold text-slate-600">Pemberitahuan pemeliharaan
@@ -163,7 +179,9 @@ export default function PlatformSettingsPanel() {
 
       <section className="space-y-3 border-t border-slate-100 pt-5">
         <div>
-          <h3 className="font-bold text-[#102b5c]">Metode Pembayaran Langganan</h3>
+          <h3 className="font-bold text-[#102b5c]">Pembayaran</h3>
+          <p className="text-sm text-slate-600">Metode pembayaran langganan usaha.</p>
+          <h3 className="mt-2 font-bold text-[#102b5c]">Metode Pembayaran Langganan</h3>
           <p className="mt-1 text-xs leading-5 text-slate-500">Instruksi pembayaran manual untuk Owner. Tidak menggunakan payment gateway atau layanan berbayar.</p>
         </div>
         <div className="space-y-3">
@@ -195,7 +213,7 @@ export default function PlatformSettingsPanel() {
               </label>
             </div>
           </article>)}
-          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-[#0D9488]">+ Tambah Rekening / E-Wallet</button>}
+          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-[#0F766E]">+ Tambah Rekening / E-Wallet</button>}
           <p className="text-xs text-slate-500">{value.payment_accounts.length} / 10 metode rekening atau E-Wallet.</p>
         </div>
 
@@ -215,5 +233,6 @@ export default function PlatformSettingsPanel() {
         {busy ? "Memuat..." : saving ? "Menyimpan..." : "Simpan pengaturan"}
       </button>
     </form>
+    {confirmOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-3"><section role="alertdialog" aria-modal="true" aria-labelledby="settings-confirm-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h3 id="settings-confirm-title" className="text-lg font-bold text-[#102b5c]">Konfirmasi perubahan pengaturan</h3><p className="mt-2 text-sm leading-6 text-slate-600">{value.allow_public_signup !== initialValue.allow_public_signup ? "Status pendaftaran publik akan berubah. " : ""}{JSON.stringify(value.payment_accounts) !== JSON.stringify(initialValue.payment_accounts) ? "Informasi rekening bank/E-Wallet akan diperbarui. " : ""}{(value.payment_qris_payload ?? "") !== (initialValue.payment_qris_payload ?? "") ? "Payload QRIS akan diperbarui. " : ""}Periksa kembali informasi pembayaran sebelum menyimpan. Perubahan akan terlihat pada instruksi pembayaran pengguna.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setConfirmOpen(false)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button><button type="button" disabled={saving} onClick={()=>void save()} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white disabled:opacity-50">Konfirmasi &amp; Simpan</button></div></section></div>}
   </section>;
 }
