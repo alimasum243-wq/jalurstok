@@ -17,7 +17,7 @@ export default function PlansPanel(){
   {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
   {busy?<p role="status" className="rounded-xl border bg-white p-5 text-sm text-slate-500">Memuat paket...</p>:<div className="grid gap-4 xl:grid-cols-2">
    {rows.map(plan=><article key={plan.id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold tracking-wide text-[#0D9488]">{plan.id}</p><h3 className="text-lg font-bold text-[#102b5c]">{plan.name}</h3></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{plan.allow_stock_transfer?"Transfer stok aktif":"Tanpa transfer stok"}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold tracking-wide text-[#0F766E]">{plan.id}</p><h3 className="text-lg font-bold text-[#102b5c]">{plan.name}</h3></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{plan.allow_stock_transfer?"Transfer stok aktif":"Tanpa transfer stok"}</span></div>
     {editingId===plan.id?<>
      <div className="grid gap-3 sm:grid-cols-2">
       <label className="space-y-1 text-xs font-semibold text-slate-600">Nama paket<input className={field} value={plan.name} maxLength={80} onChange={e=>change(plan.id,"name",e.target.value)}/></label>
