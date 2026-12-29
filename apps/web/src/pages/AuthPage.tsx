@@ -244,7 +244,8 @@ export default function AuthPage({ initialMode = "login", initialPlan = "SALES_P
           <p>{msg}</p>
           {isError && !isReg && !forgot && msg.toLowerCase().includes("belum diverifikasi") && <button type="button" onClick={() => { setVerificationPending(true); setMsg("Email belum diverifikasi. Anda dapat meminta tautan verifikasi baru di sini."); resetCaptcha(); }} className="mt-2 font-semibold underline">Kirim ulang email verifikasi</button>}
         </div>}
-        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1a3f7a] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>\n        {!forgot && isReg && <p className="text-center text-xs leading-5 text-slate-600">Dengan mendaftar, Anda menyetujui <a href="/ketentuan" className="font-semibold text-[#102b5c] underline">Syarat &amp; Ketentuan</a> dan <a href="/privasi" className="font-semibold text-[#102b5c] underline">Kebijakan Privasi</a>.</p> }
+        <button disabled={loading} aria-busy={loading} className="w-full rounded-xl bg-[#102b5c] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1a3f7a] disabled:opacity-50">{loading ? "Memproses..." : forgot ? "Kirim tautan reset" : isReg ? "Buat Akun Trial" : "Masuk ke JalurStok"}</button>
+        {!forgot && isReg && <p className="text-center text-xs leading-5 text-slate-600">Dengan mendaftar, Anda menyetujui <a href="/ketentuan" className="font-semibold text-[#102b5c] underline">Syarat &amp; Ketentuan</a> dan <a href="/privasi" className="font-semibold text-[#102b5c] underline">Kebijakan Privasi</a>.</p> }
         {forgot && <button type="button" onClick={() => { setForgot(false); setMsg(""); setIsError(false); }} className="w-full text-sm text-slate-600 underline">Kembali ke halaman masuk</button>}
       </>}
     </form>
