@@ -7,7 +7,8 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const readPosView=()=>["apps/web/src/components/PosView.tsx","apps/web/src/components/pos/types.ts","apps/web/src/components/pos/QuickCustomerModal.tsx","apps/web/src/components/pos/ThermalReceiptPrint.tsx","apps/web/src/components/pos/QrisFullscreenModal.tsx","apps/web/src/components/pos/ProductCatalogSection.tsx"].map(path=>read(path)).join("\n");
 const read = path => readFileSync(resolve(root, path), "utf8");
-const ui = read("apps/web/src/components/ui.tsx");
+const readUi = () => ["apps/web/src/components/ui.tsx","apps/web/src/components/ui/button.tsx","apps/web/src/components/ui/data-table.tsx","apps/web/src/components/ui/feedback.tsx","apps/web/src/components/ui/filter.tsx","apps/web/src/components/ui/layout.tsx","apps/web/src/components/ui/overlay.tsx"].map(path => read(path)).join("\n");
+const ui = readUi();
 const pos = readPosView();
 
 test("shared fields use a mobile-safe input font size", () => {
