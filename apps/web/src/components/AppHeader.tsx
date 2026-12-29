@@ -15,7 +15,7 @@ type AppHeaderProps = {
 };
 
 export default function AppHeader({ businessName, logoUrl, locationName, userName, roleLabel, isOnline, onSignOut, signOutLoading = false, showSignOut = false, onSearchMenu }: AppHeaderProps) {
-  return <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4">
+  return <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 border-b border-slate-100/80 px-3 py-2 sm:gap-3 sm:px-4">
     <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
       <img
         src="/logo/jalurstok-logo.svg"
@@ -42,7 +42,7 @@ export default function AppHeader({ businessName, logoUrl, locationName, userNam
       {!isOnline && <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700 sm:gap-1.5 sm:px-3"><WifiOff size={14}/>Koneksi terputus</span>}
       {onSearchMenu && <button type="button" onClick={onSearchMenu} aria-label="Cari menu" title="Cari menu" className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 md:hidden"><Search size={18}/></button>}
       <BugReportButton compact iconOnly />
-      {showSignOut && onSignOut && <button type="button" onClick={onSignOut} disabled={signOutLoading} aria-label="Keluar dari JalurStok" title="Keluar" className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 sm:px-3"><LogOut size={18}/><span className="hidden sm:inline">Keluar</span></button>}
+      {showSignOut && onSignOut && <button type="button" onClick={onSignOut} disabled={signOutLoading} aria-label="Keluar dari JalurStok" title="Keluar" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 sm:px-3"><LogOut size={18}/><span className="hidden sm:inline">Keluar</span></button>}
     </div>
   </div>;
 }
