@@ -25,3 +25,11 @@
 ## Disiplin kerja
 - Diagnosis bug: reproduksi → perkecil kasus → rumuskan hipotesis → perbaiki → tambah/jalankan tes regresi.
 - Review dua sumbu: **Standards** (kualitas, keamanan, konsistensi, maintainability) dan **Spec** (kesesuaian persis dengan kebutuhan serta batas cakupan).
+
+## Disiplin frontend (React)
+- Nilai turunan (filter, subtotal, total, status tombol) dihitung saat render (pola `computed`), bukan disimpan di state lalu disinkronkan via `useEffect`.
+- `useEffect` hanya untuk efek samping luar (fetch, timer, event listener, focus, `localStorage`). Selalu sediakan cleanup untuk timer, listener, atau request yang bisa batal.
+- Jangan mutasi state, array, atau objek secara langsung; selalu buat salinan/referensi baru.
+- Wajib gunakan `key={item.id}` yang stabil pada daftar dinamis; hindari index array sebagai `key` untuk item yang bisa ditambah, dihapus, atau diurutkan.
+- Pertahankan pemisahan beban awal dengan `lazy()` + `Suspense` pada halaman/modul besar.
+- Jangan ganti framework atau melakukan upgrade mayor React tanpa kebutuhan produk yang jelas dan pengujian penuh.
