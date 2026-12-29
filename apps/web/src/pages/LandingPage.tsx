@@ -113,9 +113,9 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-emerald-100/60 blur-3xl" />
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-10 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:px-8 lg:py-24">
             <div className="max-w-2xl">
-              <p className="mb-4 text-xs font-semibold tracking-wide text-[#0D9488]">Satu aplikasi untuk operasional usaha</p>
+              <p className="mb-4 text-xs font-semibold tracking-wide text-[#0F766E]">Satu aplikasi untuk operasional usaha</p>
               <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-tight text-balance text-[#102b5c] sm:text-5xl lg:text-6xl">
-                Kasir, Gudang, dan Sales Kanvas <span className="text-[#0D9488]">dalam Satu Alur.</span>
+                Kasir, Gudang, dan Sales Kanvas <span className="text-[#0F766E]">dalam Satu Alur.</span>
               </h1>
               <p className="mt-6 max-w-xl text-[15px] leading-7 text-slate-600 sm:text-lg sm:leading-8">
                 Kelola penjualan dan stok tanpa aplikasi yang berat. JalurStok dirancang tetap ringan dan hemat kuota di HP standar dengan koneksi internet aktif.
@@ -158,7 +158,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
 
         <section id="fitur" className="mx-auto max-w-7xl scroll-mt-24 px-6 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Fitur utama</p>
+            <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0F766E]">Fitur utama</p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Semua yang dibutuhkan toko, tanpa kerumitan.</h2>
             <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Alur kerja yang saling terhubung untuk kasir, pengelola gudang, Pemilik, dan tim Sales.</p>
           </div>
@@ -184,7 +184,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             </div>
             <div className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
-                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0D9488] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
+                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0F766E] px-3 py-1 text-xs font-extrabold text-white hover:bg-[#115E59]">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
                 <div className="mt-5 min-h-[94px]">
@@ -205,7 +205,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-center">
               <p className="text-base font-extrabold text-[#065f46]">14 hari gratis penuh. Tanpa kartu kredit.</p>
               <p className="mt-1 text-sm text-emerald-800">Daftar dan kenali alur JalurStok sebelum menentukan paket berlangganan.</p>
-              <button type="button" onClick={() => onRegister()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0D9488] px-5 py-3 text-sm font-bold text-white hover:bg-[#0f766e]">Daftar Trial Gratis <ArrowRight size={17}/></button>
+              <button type="button" onClick={() => onRegister()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-5 py-3 text-sm font-bold text-white hover:bg-[#115E59]">Daftar Trial Gratis <ArrowRight size={17}/></button>
             </div>
           </div>
         </section>
