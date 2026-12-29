@@ -83,7 +83,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
         const staff = plan.max_staff ?? ({ STARTER: 1, SALES_PRO: 8, WHOLESALE: 25 }[plan.id]);
         const products = plan.max_products ?? ({ STARTER: 500, SALES_PRO: 2500, WHOLESALE: 10000 }[plan.id]);
         const details: Record<PublicPlan["id"], { description: string; points: string[] }> = {
-          STARTER: { description: "Pemilik + 1 akun Kasir", points: ["Pemilik + 1 akun Kasir (role lain terkunci)", "1 gudang, 1 toko", "S.d. " + products.toLocaleString("id-ID") + " produk"] },
+          STARTER: { description: "Pemilik + 1 akun Kasir", points: ["Pemilik + 1 akun Kasir (peran lain terkunci)", "1 gudang, 1 toko", "S.d. " + products.toLocaleString("id-ID") + " produk"] },
           SALES_PRO: { description: "Mulai punya tim", points: ["Hingga " + staff + " staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. " + products.toLocaleString("id-ID") + " produk"] },
           WHOLESALE: { description: "Distributor & banyak cabang", points: ["Hingga " + staff + " staf", "3 gudang, 10 toko/Sales", "S.d. " + products.toLocaleString("id-ID") + " produk"] }
         };
