@@ -170,7 +170,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
         <section id="paket" className="scroll-mt-24 bg-slate-50 px-6 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Paket berlangganan</p>
+              <p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0F766E]">Paket berlangganan</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#102b5c] sm:text-4xl">Mulai dari kebutuhan usaha Anda.</h2>
               <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">Pilih paket awal saat mendaftar, lalu gunakan seluruh fitur paket tersebut selama 14 hari gratis.</p>
             </div>
@@ -184,7 +184,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
             </div>
             <div className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
-                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0F766E] px-3 py-1 text-xs font-extrabold text-white hover:bg-[#115E59]">Untuk tim Sales</span>}
+                {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0F766E] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
                 <div className="mt-5 min-h-[94px]">
@@ -210,7 +210,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
           </div>
         </section>
         <section id="faq" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20">
-          <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0D9488]">Pertanyaan umum</p><h2 className="mt-3 text-3xl font-extrabold text-[#102b5c]">FAQ JalurStok</h2></div>
+          <div className="text-center"><p className="text-xs font-extrabold uppercase tracking-[.18em] text-[#0F766E]">Pertanyaan umum</p><h2 className="mt-3 text-3xl font-extrabold text-[#102b5c]">FAQ JalurStok</h2></div>
           <div className="mt-8 space-y-3">
             <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apakah trial 14 hari bisa memilih paket?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Ya. Saat mendaftar, Anda dapat memilih Starter Toko, Bisnis & Sales Kanvas, atau Grosir Multi-Gudang.</p></details>
             <details className="group rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer list-none font-bold text-[#102b5c]">Apakah bisa mencetak struk 80mm dan PDF?</summary><p className="mt-3 text-sm leading-6 text-slate-600">Bisa. JalurStok mendukung cetak struk thermal 80mm serta pembuatan nota PDF untuk dibagikan.</p></details>
