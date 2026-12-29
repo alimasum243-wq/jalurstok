@@ -40,16 +40,16 @@ const fallbackPlans = [
     id: "STARTER" as const,
     name: "Starter Toko",
     priceMonthly: 99000,
-    priceYearly: 990000,
+    priceYearly: 960000,
     description: "Kelola sendiri",
-    points: ["Pemilik + 1 akun Kasir (role lain terkunci)", "1 gudang, 1 toko", "S.d. 500 produk"],
+    points: ["Pemilik + 1 akun Kasir (peran lain terkunci)", "1 gudang, 1 toko", "S.d. 500 produk"],
     featured: false,
   },
   {
     id: "SALES_PRO" as const,
     name: "Bisnis & Sales Kanvas",
     priceMonthly: 229000,
-    priceYearly: 2290000,
+    priceYearly: 2280000,
     description: "Mulai punya tim. Sales Kanvas adalah tim Sales yang membawa Stok Sales sendiri.",
     points: ["Hingga 8 staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. 2.500 produk"],
     featured: true,
@@ -58,8 +58,8 @@ const fallbackPlans = [
     id: "WHOLESALE" as const,
     name: "Grosir Multi-Gudang",
     priceMonthly: 449000,
-    priceYearly: 4490000,
-    description: "Grosir multi-gudang",
+    priceYearly: 4440000,
+    description: "Distributor & banyak cabang",
     points: ["Hingga 25 staf", "3 gudang, 10 toko/Sales", "S.d. 10.000 produk"],
     featured: false,
   },
@@ -83,9 +83,9 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
         const staff = plan.max_staff ?? ({ STARTER: 1, SALES_PRO: 8, WHOLESALE: 25 }[plan.id]);
         const products = plan.max_products ?? ({ STARTER: 500, SALES_PRO: 2500, WHOLESALE: 10000 }[plan.id]);
         const details: Record<PublicPlan["id"], { description: string; points: string[] }> = {
-          STARTER: { description: "Pemilik + 1 akun Kasir", points: ["Pemilik + 1 akun Kasir (role lain terkunci)", "1 gudang, 1 toko", "S.d. " + products.toLocaleString("id-ID") + " produk"] },
+          STARTER: { description: "Pemilik + 1 akun Kasir", points: ["Pemilik + 1 akun Kasir (peran lain terkunci)", "1 gudang, 1 toko", "S.d. " + products.toLocaleString("id-ID") + " produk"] },
           SALES_PRO: { description: "Mulai punya tim", points: ["Hingga " + staff + " staf (Kasir, Gudang, Sales)", "1 gudang, 3 toko/Sales", "Transfer stok, s.d. " + products.toLocaleString("id-ID") + " produk"] },
-          WHOLESALE: { description: "Grosir multi-gudang", points: ["Hingga " + staff + " staf", "3 gudang, 10 toko/Sales", "S.d. " + products.toLocaleString("id-ID") + " produk"] }
+          WHOLESALE: { description: "Distributor & banyak cabang", points: ["Hingga " + staff + " staf", "3 gudang, 10 toko/Sales", "S.d. " + products.toLocaleString("id-ID") + " produk"] }
         };
         return [{ ...fallback, name: plan.name, priceMonthly: Number(plan.price_monthly), priceYearly: Number(plan.price_yearly ?? fallback.priceYearly),
           description: details[plan.id].description, points: details[plan.id].points }];
@@ -181,17 +181,19 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
                 <button type="button" aria-pressed={billingPeriod === "yearly"} onClick={() => setBillingPeriod("yearly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "yearly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Tahunan</button>
                 <button type="button" aria-pressed={billingPeriod === "monthly"} onClick={() => setBillingPeriod("monthly")} className={`min-h-10 flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${billingPeriod === "monthly" ? "bg-[#102b5c] text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}>Bulanan</button>
               </div>
+              <p className="mt-2 text-xs text-slate-500">Harga sudah bersih, tanpa biaya tersembunyi.</p>
             </div>
             <div className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
               {plans.map(plan=><article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${plan.featured?"border-[#0D9488] ring-2 ring-[#0D9488]/15":"border-slate-200"}`}>
                 {plan.featured&&<span className="absolute -top-3 left-6 rounded-full bg-[#0F766E] px-3 py-1 text-xs font-extrabold text-white">Untuk tim Sales</span>}
                 <h3 className="text-lg font-extrabold text-[#102b5c]">{plan.name}</h3>
                 <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{plan.description}</p>
-                <div className="mt-5 min-h-[94px]">
+                <div className="mt-5 lg:min-h-[94px]">
                   {billingPeriod === "yearly" ? <>
+                    <p className="text-sm font-semibold text-slate-400 line-through tabular-nums">{formatRupiah(plan.priceMonthly)}</p>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(Math.round(plan.priceYearly / 12))}</span><span className="text-xs text-slate-500">/ bln</span></p>
-                    <p className="mt-1 text-sm text-slate-600">Ditagih {formatRupiah(plan.priceYearly)}/tahun</p>
-                    {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Hemat {Math.max(1, Math.round((plan.priceMonthly * 12 - plan.priceYearly) / plan.priceMonthly))} bulan</span>}
+                    <p className="mt-1 text-sm text-slate-600">Bayar tahunan {formatRupiah(plan.priceYearly)}</p>
+                    {plan.priceMonthly * 12 - plan.priceYearly > 0 && <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Hemat {formatRupiah(plan.priceMonthly * 12 - plan.priceYearly)}</span>}
                   </> : <>
                     <p className="flex flex-wrap items-baseline gap-x-1"><span className="text-3xl font-extrabold tracking-tight text-[#102b5c] tabular-nums">{formatRupiah(plan.priceMonthly)}</span><span className="text-xs text-slate-500">/ bulan</span></p>
                     <p className="mt-1 text-sm text-slate-600">Tagihan bulanan</p>
@@ -224,7 +226,7 @@ export default function LandingPage({ onLogin, onRegister }: LandingPageProps) {
       <footer className="bg-[#102b5c] px-4 py-8 text-white sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div><img src="/logo/jalurstok-logo-tagline-dark.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." width={541} height={175} className="h-9 w-auto max-w-[160px] object-contain"/><p className="mt-2 text-xs text-blue-100">jalurstok.my.id · © {new Date().getFullYear()} JalurStok. Hak cipta dilindungi.</p></div>
-          <nav aria-label="Tautan footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-blue-100 [&>a]:py-2 [&>button]:py-2"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
+          <nav aria-label="Tautan footer" className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm font-semibold text-blue-100 [&>a]:py-2 [&>button]:py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5"><button type="button" onClick={onLogin} className="hover:text-white">Masuk</button><button type="button" onClick={() => onRegister()} className="hover:text-white">Daftar Trial</button><a href="#fitur" className="hover:text-white">Fitur</a><a href="#paket" className="hover:text-white">Paket</a><a href="/privasi" className="hover:text-white">Kebijakan Privasi</a><a href="/ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</a><a href="https://wa.me/6285777792792" target="_blank" rel="noopener noreferrer" className="hover:text-white">WhatsApp Bantuan</a></nav>
         </div>
       </footer>
     </div>

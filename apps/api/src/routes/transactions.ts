@@ -75,6 +75,19 @@ txRoutes.post("/checkout", async (c) => {
   const locationId = assignedOnly ? assignedLocationId! : requestedLocationId ?? location?.id;
   if (!locationId) return c.json({ success: false, message: "Pilih lokasi transaksi terlebih dahulu." }, 400);
   const admin = createAdminClient(c.env);
+  if (parsed.data.payment_method === "QRIS") {
+    const { data: tenantPaymentSettings, error: tenantPaymentSettingsError } = await admin
+      .from("tenants")
+      .select("qris_image_url,qris_payload")
+      .eq("id", user.tenant_id)
+      .maybeSingle();
+    if (tenantPaymentSettingsError) {
+      return c.json({ success: false, message: "Gagal memeriksa pengaturan QRIS toko." }, 500);
+    }
+    if (!tenantPaymentSettings?.qris_image_url?.trim() && !tenantPaymentSettings?.qris_payload?.trim()) {
+      return c.json({ success: false, message: "QRIS toko belum diatur. Atur foto atau kode QRIS di Profil & Struk terlebih dahulu." }, 400);
+    }
+  }
   if (parsed.data.payment_method === "CREDIT") {
     const subscription = c.get("auth").subscription;
     if (!["SALES_PRO", "WHOLESALE"].includes(subscription.plan_id) || subscription.plan?.allow_stock_transfer !== true) {

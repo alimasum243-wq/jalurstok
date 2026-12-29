@@ -94,32 +94,15 @@ export default function ProductListSection({
             className="mt-1 text-xs tabular-nums text-slate-600"
           >{role === "OWNER" && <>Modal {money(p.cost_price)} · </>}Ecer {money(p.retail_price)} · Grosir {money(p.wholesale_price)}</p>
         </div>
-      <div
-        className="flex flex-wrap gap-2"
-      >
-        <button
-          type="button"
-          onClick={()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}}
-          className="rounded border border-[#102b5c] px-2 py-1 text-xs font-semibold text-[#102b5c]"
-        >Lacak</button>{role === "OWNER"&&<button
-          type="button"
-          disabled={readOnly}
-          onClick={()=>{setCostProduct(p);}}
-          className="rounded border border-[#102b5c] px-2 py-1 text-xs font-semibold text-[#102b5c]"
-        >Koreksi HPP</button>}{p.is_active!==false&&<button
-          type="button"
-          disabled={readOnly}
-          onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}}
-          className="rounded border border-emerald-300 px-2 py-1 text-xs font-semibold text-emerald-700"
-        >+ Stok</button>}<button onClick={()=>edit(p)} className="rounded border px-2 py-1 text-xs">Edit</button>{p.is_active===false?<button
-          disabled={readOnly}
-          onClick={()=>onActivate(p.id)}
-          className="rounded border px-2 py-1 text-xs text-emerald-700"
-        >Aktifkan</button>:<button
-          disabled={readOnly}
-          onClick={()=>setDeactivateId(deactivateId===p.id?null:p.id)}
-          className="rounded border px-2 py-1 text-xs text-red-600"
-        >Nonaktifkan</button>}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {p.is_active!==false&&<button type="button" disabled={readOnly} onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}} className="min-h-9 rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-700">+ Stok</button>}
+        <button type="button" onClick={()=>edit(p)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>
+        <details className="relative"><summary aria-label={`Aksi lainnya untuk ${p.name}`} className="flex min-h-9 min-w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-300 text-lg font-bold text-slate-700">⋯</summary><div role="menu" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <button type="button" onClick={()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50">Lacak</button>
+          {role==="OWNER"&&<button type="button" disabled={readOnly} onClick={()=>setCostProduct(p)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-[#102b5c] hover:bg-slate-50">Koreksi HPP</button>}
+          {p.is_active===false?<button type="button" disabled={readOnly} onClick={()=>onActivate(p.id)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-emerald-700 hover:bg-slate-50">Aktifkan</button>:<button type="button" disabled={readOnly} onClick={()=>setDeactivateId(deactivateId===p.id?null:p.id)} className="min-h-10 w-full rounded-lg px-3 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50">Nonaktifkan</button>}
+        </div></details>
+      </div>
       </div>{deactivateId===p.id&&<div
         className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800"
       >Nonaktifkan produk ini?<div
