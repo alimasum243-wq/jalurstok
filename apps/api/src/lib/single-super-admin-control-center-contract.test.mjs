@@ -56,7 +56,7 @@ test("Super Admin dashboard selects the latest subscription per tenant", async (
 
 test("SaaS Control Center renders responsive sidebar and real-data sections", async () => {
   const page = await readAdminPage();
-  assert.match(page, /SaaS Control Center/);
+  assert.match(page, /Panel Admin/);
   assert.match(page, /lg:w-64/);
   assert.match(page, /aria-label="Buka menu navigasi"/);
   for (const label of ["Dashboard", "Tenant Management", "Revenue Analytics", "System Monitoring", "Riwayat Aktivitas", "Masukan & Saran"]) assert.ok(page.includes(label), "missing " + label);
