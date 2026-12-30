@@ -140,19 +140,19 @@ export default function SubscriptionPaymentModal({
       <p className="text-sm leading-6 text-slate-600">Pilih paket dan siklus pembayaran. Pembayaran dilakukan manual; konfirmasi dan aktivasi dibantu melalui WhatsApp.</p>
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-xs font-semibold text-slate-600">Paket
-          <select className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900" value={planId} onChange={event => setPlanId(event.target.value as PlanId)} disabled={loading}>
+        <label className="space-y-1 text-sm font-semibold text-slate-600">Paket
+          <select className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 sm:text-sm" value={planId} onChange={event => setPlanId(event.target.value as PlanId)} disabled={loading}>
             {plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs font-semibold text-slate-600">Siklus
-          <select className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900" value={cycle} onChange={event => setCycle(event.target.value as BillingCycle)}>
+        <label className="space-y-1 text-sm font-semibold text-slate-600">Siklus
+          <select className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 sm:text-sm" value={cycle} onChange={event => setCycle(event.target.value as BillingCycle)}>
             <option value="MONTHLY">Bulanan</option>
             <option value="YEARLY">Tahunan</option>
           </select>
         </label>
       </div>
-      <div className="rounded-xl bg-[#102b5c] p-4 text-white">
+      <div className="rounded-xl bg-js-navy p-4 text-white">
         <p className="text-xs font-medium text-blue-100">Total pembayaran {cycle === "YEARLY" ? "tahunan" : "bulanan"}</p>
         <p className="mt-1 text-2xl font-extrabold tabular-nums">{selectedPlan ? money(amount) : loading ? "Memuat harga..." : "Harga belum tersedia"}</p>
         <p className="mt-1 text-xs text-blue-100">{selectedPlan?.name ?? "Paket belum dipilih"}</p>
@@ -161,23 +161,23 @@ export default function SubscriptionPaymentModal({
       <section className="space-y-3">
         <h3 className="font-bold text-slate-900">Pilih metode pembayaran</h3>
         <div className={"grid gap-2 " + (qrisRenderable ? "grid-cols-3" : "grid-cols-2")} role="tablist" aria-label="Metode pembayaran">
-          <button type="button" role="tab" aria-selected={tab === "BANK"} onClick={() => setTab("BANK")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "BANK" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><CreditCard size={15}/> Bank</button>
-          <button type="button" role="tab" aria-selected={tab === "EWALLET"} onClick={() => setTab("EWALLET")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "EWALLET" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><Wallet size={15}/> E-Wallet</button>
-          {qrisRenderable && <button type="button" role="tab" aria-selected={tab === "QRIS"} onClick={() => setTab("QRIS")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "QRIS" ? "border-[#102b5c] bg-blue-50 text-[#102b5c]" : "border-slate-200 text-slate-600")}><QrCode size={15}/> QRIS</button>}
+          <button type="button" role="tab" aria-selected={tab === "BANK"} onClick={() => setTab("BANK")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "BANK" ? "border-js-navy bg-blue-50 text-js-navy" : "border-slate-200 text-slate-600")}><CreditCard size={15}/> Bank</button>
+          <button type="button" role="tab" aria-selected={tab === "EWALLET"} onClick={() => setTab("EWALLET")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "EWALLET" ? "border-js-navy bg-blue-50 text-js-navy" : "border-slate-200 text-slate-600")}><Wallet size={15}/> E-Wallet</button>
+          {qrisRenderable && <button type="button" role="tab" aria-selected={tab === "QRIS"} onClick={() => setTab("QRIS")} className={"flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold " + (tab === "QRIS" ? "border-js-navy bg-blue-50 text-js-navy" : "border-slate-200 text-slate-600")}><QrCode size={15}/> QRIS</button>}
         </div>
 
         {tab !== "QRIS" && accounts.length > 0 && <div className="space-y-2">
-          {accounts.map(account => <article key={account.id} className={"rounded-xl border p-3 " + (selectedAccountId === account.id ? "border-[#0D9488] bg-emerald-50/50" : "border-slate-200 bg-white")}>
+          {accounts.map(account => <article key={account.id} className={"rounded-xl border p-3 " + (selectedAccountId === account.id ? "border-js-teal-ink bg-slate-50" : "border-slate-200 bg-white")}>
             <div className="flex items-start gap-2">
               <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
-                <input type="radio" name="subscription-payment-account" checked={selectedAccount?.id === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-[#0D9488]"/>
+                <input type="radio" name="subscription-payment-account" checked={selectedAccount?.id === account.id} onChange={() => setSelectedAccountId(account.id)} className="mt-1 accent-js-teal-ink"/>
                 <span className="min-w-0 flex-1">
                   <b className="block text-sm text-slate-900">{account.provider}</b>
                   <span className="mt-1 block break-all text-sm font-semibold tabular-nums text-slate-700">{account.account_number}</span>
                   <span className="block text-xs text-slate-500">Atas nama {account.account_name}</span>
                 </span>
               </label>
-              <button type="button" onClick={() => void copyAccount(account)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700"><Copy size={13}/>{copiedId === account.id ? "Tersalin" : "Salin Nomor"}</button>
+              <button type="button" onClick={() => void copyAccount(account)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700"><Copy size={13}/>{copiedId === account.id ? "Tersalin" : "Salin Nomor"}</button>
             </div>
             {copiedId === account.id && <p role="status" className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check size={13}/> Nomor berhasil disalin.</p>}
           </article>)}
