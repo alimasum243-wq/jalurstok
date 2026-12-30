@@ -35,23 +35,23 @@ Gunakan `--shadow-js-card` untuk kartu dan `--shadow-js-float` untuk elemen meng
 
 Uji tiga tugas inti—misalnya mencatat penjualan, mencari stok produk, dan melihat status tagihan—kepada **2–3 pemilik/kasir toko asli**. Minta mereka menyelesaikan tugas tanpa arahan, catat waktu, kesalahan, dan bagian yang membingungkan, lalu prioritaskan perbaikan berdasarkan hambatan yang berulang. Ulangi tes setelah perubahan besar untuk memastikan tugas makin mudah, bukan hanya tampilan makin menarik.
 
-
 ## Sistem Komponen UI v2
 
-JalurStok menggunakan komponen presentasional ringan dengan React 18, Tailwind CSS v4, dan ikon dari `lucide-react`. Implementasi ini tidak menambah dependency npm sehingga lockfile tetap konsisten untuk instalasi CI menggunakan `npm ci`.
+JalurStok menggunakan komponen berbasis **React 18**, **Tailwind CSS v4**, dan ikon dari `lucide-react`. Primitive interaksi menggunakan **Radix UI asli** untuk dialog konfirmasi, dialog/panel Sheet, dropdown menu, dan tooltip. Penggunaan primitive Radix menyediakan pengelolaan fokus, navigasi keyboard, dismiss behavior, serta portal yang konsisten.
 
-### Utilitas kelas
+### Utilitas kelas dan varian
 
-Gunakan `cn(...values)` dari `apps/web/src/lib/utils.ts` untuk menggabungkan nama kelas kondisional. Utilitas ini menyaring nilai falsy dan menggabungkan string tanpa dependency tambahan. Komponen Button memakai peta varian dan ukuran bergaya CVA, tetapi belum bergantung pada `class-variance-authority`.
+- Gunakan `cn(...values)` dari `apps/web/src/lib/utils.ts` untuk menggabungkan kelas kondisional dengan **`clsx` + `tailwind-merge`**. `clsx` menyusun kelas dari nilai kondisional, sedangkan `tailwind-merge` menyelesaikan konflik utility Tailwind agar kelas override terakhir diterapkan.
+- Gunakan **`cva`** dari `class-variance-authority` untuk definisi varian dan ukuran komponen Button. `buttonVariants` diekspor agar komposisi varian dapat digunakan ulang.
+- Gunakan relative import. Path alias `@/` tidak digunakan.
 
-### Komponen overlay
+### Komponen overlay dan interaksi
 
-- `AlertDialog`: konfirmasi aksi destruktif dengan judul, deskripsi, tombol batal, dan aksi konfirmasi. Escape dan klik backdrop menutup dialog; aksi hanya berjalan melalui tombol konfirmasi.
-- `DropdownMenu`: menu tindakan ringkas dengan dukungan klik luar, Escape, fokus awal, dan target sentuh minimum 44 px.
-- `Sheet`: panel modal dari sisi kiri, kanan, atau bawah dengan backdrop yang dapat ditutup dan pengembalian fokus melalui utilitas aksesibilitas dialog bersama.
-- `Modal` dan `Drawer` lama tetap tersedia untuk menjaga kompatibilitas pemanggil dan contract test.
-
-Komponen overlay dibangun memakai primitive React dan DOM yang sudah tersedia. Adopsi primitive `@radix-ui/*` asli bersifat opsional dan dapat dilakukan setelah instalasi dependency tersedia serta lockfile diperbarui secara konsisten.
+- **`AlertDialog`** memakai `@radix-ui/react-alert-dialog` (`Root`, `Portal`, `Overlay`, `Content`, `Title`, `Description`, `Cancel`, dan `Action`). Dialog konfirmasi aksi destruktif memiliki judul, deskripsi, tombol batal, dan aksi konfirmasi. Focus trap, scroll lock, serta Escape dikelola Radix.
+- **`Sheet`** memakai `@radix-ui/react-dialog` (`Root`, `Portal`, `Overlay`, `Content`, `Title`, dan `Close`). Panel mendukung sisi kiri, kanan, dan bawah; panel bawah menampilkan drag handle visual.
+- **`DropdownMenu`** memakai `@radix-ui/react-dropdown-menu` (`Root`, `Trigger`, `Portal`, `Content`, dan `Item`). Content memakai collision detection dan padding agar menu otomatis menyesuaikan ruang layar; navigasi keyboard disediakan Radix.
+- **`Tooltip`** memakai `@radix-ui/react-tooltip` melalui `TooltipProvider`, `Tooltip`, `TooltipTrigger`, dan `TooltipContent`. Animasi menghormati `prefers-reduced-motion`.
+- **`Modal`**, **`Drawer`**, dan `useDialogAccessibility` lama di `overlay.tsx` tetap dipertahankan untuk kompatibilitas pemanggil dan contract test.
 
 ### Navigasi seluler
 

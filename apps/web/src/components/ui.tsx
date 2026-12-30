@@ -1,4 +1,4 @@
-export { fieldClass, Button, Field, Input, Select, Textarea } from "./ui/button";
+export { fieldClass, Button, Field, Input, Select, Textarea, buttonVariants } from "./ui/button";
 export { Card, PageHeader, SegmentedTabs, SkeletonBlock, EmptyState } from "./ui/layout";
 export { Badge, StatCard, ToastProvider, useToast } from "./ui/feedback";
 export type { BadgeTone, ToastVariant, ToastInput } from "./ui/feedback";
@@ -11,3 +11,4 @@ export { AlertDialog } from "./ui/alert-dialog";
 export { DropdownMenu } from "./ui/dropdown-menu";
 export type { DropdownMenuItem } from "./ui/dropdown-menu";
 export { Sheet } from "./ui/sheet";
+export { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
