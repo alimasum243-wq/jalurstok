@@ -146,15 +146,15 @@ export default function PlatformSettingsPanel() {
 
   return <section className="space-y-4">
     <header>
-      <p className="text-xs font-bold uppercase tracking-wide text-[#0F766E]">Konfigurasi global</p>
-      <h2 className="text-xl font-bold text-[#102b5c]">Platform Settings</h2>
+      <p className="text-xs font-bold uppercase tracking-wide text-js-teal-ink">Konfigurasi global</p>
+      <h2 className="text-xl font-bold text-js-navy">Platform Settings</h2>
       <p className="text-sm text-slate-600">Pengaturan brand, trial, bantuan, dan pendaftaran publik.</p>
     </header>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
-    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[var(--shadow-js-card)] sm:p-6">
       <section className="space-y-3">
-        <h3 className="font-bold text-[#102b5c]">Identitas Platform</h3>
+        <h3 className="font-bold text-js-navy">Identitas Platform</h3>
         <label className="block space-y-1 text-xs font-semibold text-slate-600">Nama brand
           <input required maxLength={100} className={field} value={value.brand_name} onChange={event => setValue({ ...value, brand_name: event.target.value })}/>
         </label>
@@ -164,7 +164,7 @@ export default function PlatformSettingsPanel() {
         </section>
 
       <section className="space-y-3 border-t border-slate-100 pt-5">
-        <h3 className="font-bold text-[#102b5c]">Pendaftaran & Trial</h3>
+        <h3 className="font-bold text-js-navy">Pendaftaran & Trial</h3>
         <label className="block w-full max-w-xs space-y-1 text-xs font-semibold text-slate-600">Masa trial default (hari)
           <input required type="number" min={1} max={90} className={field} value={value.default_trial_days} onChange={event => setValue({ ...value, default_trial_days: Number(event.target.value) })}/>
         </label>
@@ -173,15 +173,15 @@ export default function PlatformSettingsPanel() {
         </label>
         <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 text-sm font-semibold text-slate-700">
           <span>Izinkan pendaftaran publik</span>
-          <input type="checkbox" checked={value.allow_public_signup} onChange={event => setValue({ ...value, allow_public_signup: event.target.checked })} className="h-5 w-5 accent-[#0D9488]"/>
+          <input type="checkbox" checked={value.allow_public_signup} onChange={event => setValue({ ...value, allow_public_signup: event.target.checked })} className="h-5 w-5 accent-js-teal-ink"/>
         </label>
       </section>
 
       <section className="space-y-3 border-t border-slate-100 pt-5">
         <div>
-          <h3 className="font-bold text-[#102b5c]">Pembayaran</h3>
+          <h3 className="font-bold text-js-navy">Pembayaran</h3>
           <p className="text-sm text-slate-600">Metode pembayaran langganan usaha.</p>
-          <h3 className="mt-2 font-bold text-[#102b5c]">Metode Pembayaran Langganan</h3>
+          <h3 className="mt-2 font-bold text-js-navy">Metode Pembayaran Langganan</h3>
           <p className="mt-1 text-xs leading-5 text-slate-500">Instruksi pembayaran manual untuk Owner. Tidak menggunakan payment gateway atau layanan berbayar.</p>
         </div>
         <div className="space-y-3">
@@ -190,7 +190,7 @@ export default function PlatformSettingsPanel() {
               <b className="text-sm text-slate-800">Rekening / E-Wallet {index + 1}</b>
               <div className="flex items-center gap-3">
                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                  <input type="checkbox" checked={account.active} onChange={event => updateAccount(account.id, { active: event.target.checked })} className="h-4 w-4 accent-[#0D9488]"/> Aktif
+                  <input type="checkbox" checked={account.active} onChange={event => updateAccount(account.id, { active: event.target.checked })} className="h-4 w-4 accent-js-teal-ink"/> Aktif
                 </label>
                 <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: current.payment_accounts.filter(item => item.id !== account.id) }))} className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700">Hapus</button>
               </div>
@@ -213,7 +213,7 @@ export default function PlatformSettingsPanel() {
               </label>
             </div>
           </article>)}
-          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-[#0F766E]">+ Tambah Rekening / E-Wallet</button>}
+          {value.payment_accounts.length < 10 && <button type="button" onClick={() => setValue(current => ({ ...current, payment_accounts: [...current.payment_accounts, createAccount()] }))} className="min-h-11 rounded-xl border border-dashed border-[#0D9488] px-4 text-sm font-semibold text-js-teal-ink">+ Tambah Rekening / E-Wallet</button>}
           <p className="text-xs text-slate-500">{value.payment_accounts.length} / 10 metode rekening atau E-Wallet.</p>
         </div>
 
@@ -229,10 +229,10 @@ export default function PlatformSettingsPanel() {
           <textarea rows={3} maxLength={500} className={field + " py-2"} value={value.payment_note ?? ""} onChange={event => setValue({ ...value, payment_note: event.target.value })} placeholder="Contoh: Cantumkan nama usaha pada berita transfer."/>
         </label>
       </section>
-      <button disabled={busy || saving || value.default_trial_days < 1 || value.default_trial_days > 90 || value.payment_accounts.length > 10 || value.payment_accounts.some(account => !account.provider.trim() || account.provider.trim().length > 50 || account.account_number.trim().length < 3 || account.account_number.trim().length > 50 || !account.account_name.trim() || account.account_name.trim().length > 100) || Boolean(qrisPayload && !qrisRenderable)} className="min-h-11 w-full rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white disabled:opacity-50">
+      <button disabled={busy || saving || value.default_trial_days < 1 || value.default_trial_days > 90 || value.payment_accounts.length > 10 || value.payment_accounts.some(account => !account.provider.trim() || account.provider.trim().length > 50 || account.account_number.trim().length < 3 || account.account_number.trim().length > 50 || !account.account_name.trim() || account.account_name.trim().length > 100) || Boolean(qrisPayload && !qrisRenderable)} className="min-h-11 w-full rounded-xl bg-js-navy px-4 text-sm font-bold text-white disabled:opacity-50">
         {busy ? "Memuat..." : saving ? "Menyimpan..." : "Simpan pengaturan"}
       </button>
     </form>
-    {confirmOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-3"><section role="alertdialog" aria-modal="true" aria-labelledby="settings-confirm-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h3 id="settings-confirm-title" className="text-lg font-bold text-[#102b5c]">Konfirmasi perubahan pengaturan</h3><p className="mt-2 text-sm leading-6 text-slate-600">{value.allow_public_signup !== initialValue.allow_public_signup ? "Status pendaftaran publik akan berubah. " : ""}{JSON.stringify(value.payment_accounts) !== JSON.stringify(initialValue.payment_accounts) ? "Informasi rekening bank/E-Wallet akan diperbarui. " : ""}{(value.payment_qris_payload ?? "") !== (initialValue.payment_qris_payload ?? "") ? "Payload QRIS akan diperbarui. " : ""}Periksa kembali informasi pembayaran sebelum menyimpan. Perubahan akan terlihat pada instruksi pembayaran pengguna.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setConfirmOpen(false)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button><button type="button" disabled={saving} onClick={()=>void save()} className="min-h-11 rounded-xl bg-[#102b5c] px-4 text-sm font-bold text-white disabled:opacity-50">Konfirmasi &amp; Simpan</button></div></section></div>}
+    {confirmOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-3"><section role="alertdialog" aria-modal="true" aria-labelledby="settings-confirm-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h3 id="settings-confirm-title" className="text-lg font-bold text-js-navy">Konfirmasi perubahan pengaturan</h3><p className="mt-2 text-sm leading-6 text-slate-600">{value.allow_public_signup !== initialValue.allow_public_signup ? "Status pendaftaran publik akan berubah. " : ""}{JSON.stringify(value.payment_accounts) !== JSON.stringify(initialValue.payment_accounts) ? "Informasi rekening bank/E-Wallet akan diperbarui. " : ""}{(value.payment_qris_payload ?? "") !== (initialValue.payment_qris_payload ?? "") ? "Payload QRIS akan diperbarui. " : ""}Periksa kembali informasi pembayaran sebelum menyimpan. Perubahan akan terlihat pada instruksi pembayaran pengguna.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setConfirmOpen(false)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Batal</button><button type="button" disabled={saving} onClick={()=>void save()} className="min-h-11 rounded-xl bg-js-navy px-4 text-sm font-bold text-white disabled:opacity-50">Konfirmasi &amp; Simpan</button></div></section></div>}
   </section>;
 }
