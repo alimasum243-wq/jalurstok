@@ -9,7 +9,7 @@ function MessageCircleIcon({ size = 16 }: { size?: number }) {
 
 export default function LegalPage({ type, onBack }: LegalPageProps) {
   const privacy = type === "privacy";
-  return <main className="min-h-screen bg-slate-50 px-3 py-5 sm:px-4 sm:py-8 text-slate-800 sm:py-12">
+  return <main className="min-h-screen bg-slate-50 px-3 py-5 sm:px-4 sm:py-12 text-slate-800">
     <article className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-5 sm:p-7">
         <img src="/logo/jalurstok-logo-tagline.svg" alt="JalurStok — Stok Terlacak, Usaha Tenang." className="h-auto w-44 max-w-full"/>
