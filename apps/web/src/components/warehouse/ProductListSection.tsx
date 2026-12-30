@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { EmptyState, fieldClass as field, DropdownMenu } from "../ui";
+import { AlertDialog, EmptyState, fieldClass as field, DropdownMenu } from "../ui";
 import type { Product } from "../PosView";
 import { formatWarehouseMoney as money, getWarehouseStockBadge as stockBadge } from "./formatters";
 import type { WarehouseLocation as Loc } from "./types";
@@ -40,24 +40,12 @@ export default function ProductListSection({
   setInProd, setInLoc, setTab, edit, deactivateId, setDeactivateId, onActivate, onDeactivate
 }: Props) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-    <h2
-      className="mb-3 font-bold"
-    >Daftar Produk</h2>
-    <label
-      className="mb-3 block space-y-1"
-    >
-      <span
-        className="text-xs font-semibold"
-      >Lokasi stok yang ditampilkan</span>
-      <select
-        className={field}
-        value={from}
-        onChange={e=>setFrom(e.target.value)}
-      >{locs.map(l=>
-          <option
-            key={l.id}
-            value={l.id}
-          >{l.name}</option>)}</select>
+    <h2 className="mb-3 font-bold">Daftar Produk</h2>
+    <label className="mb-3 block space-y-1">
+      <span className="text-xs font-semibold">Lokasi stok yang ditampilkan</span>
+      <select className={field} value={from} onChange={e=>setFrom(e.target.value)}>
+        {locs.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+      </select>
     </label>
     <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
       <label className="block min-w-0 space-y-1">
@@ -74,47 +62,35 @@ export default function ProductListSection({
       </label>
       {productFiltersActive&&<button type="button" onClick={resetProductFilters} className="min-h-11 self-end rounded-xl border border-[#102b5c] px-3 text-sm font-semibold text-[#102b5c] hover:bg-slate-50">Reset filter</button>}
     </div>
-    <div
-      className="space-y-2"
-    >{filteredProducts.length===0?(products.length>0||productFiltersActive?<EmptyState title="Produk tidak ditemukan" description="Tidak ada produk yang sesuai dengan pencarian atau status yang dipilih." action={productFiltersActive?<button type="button" onClick={resetProductFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:null):filteredProducts.map(p=>
-        <div
-          key={p.id}
-          className="rounded-lg border-b pb-2 text-sm"
-        >
-          <div
-            className="flex items-center justify-between gap-2"
-          >
+    <div className="space-y-2">
+      {filteredProducts.length===0?(products.length>0||productFiltersActive?<EmptyState title="Produk tidak ditemukan" description="Tidak ada produk yang sesuai dengan pencarian atau status yang dipilih." action={productFiltersActive?<button type="button" onClick={resetProductFilters} className="min-h-11 rounded-xl border border-[#102b5c] px-4 text-sm font-semibold text-[#102b5c]">Reset filter</button>:undefined}/>:null):filteredProducts.map(p=>
+        <div key={p.id} className="rounded-lg border-b pb-2 text-sm">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <b>{p.name}</b>{p.is_active===false&&<span
-                className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
-              >Nonaktif — tidak muncul di Kasir</span>}<p className="text-xs text-slate-500">{p.sku} · {p.base_unit} · Stok {p.stock_qty??"-"}</p>{(p.oem_code||p.compatible_models)&&<p
-                className="mt-1 text-xs text-slate-500"
-              >{p.oem_code&&<span>OEM: {p.oem_code}</span>}{p.oem_code&&p.compatible_models?" · ":""}{p.compatible_models&&<span>Cocok: {p.compatible_models}</span>}</p>}<span className={"mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold "+stockBadge(p.stock_qty).className}>{stockBadge(p.stock_qty).label}</span>
-          <p
-            className="mt-1 text-xs tabular-nums text-slate-600"
-          >{role === "OWNER" && <>Modal {money(p.cost_price)} · </>}Ecer {money(p.retail_price)} · Grosir {money(p.wholesale_price)}</p>
+              <b>{p.name}</b>{p.is_active===false&&<span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Nonaktif — tidak muncul di Kasir</span>}
+              <p className="text-xs text-slate-500">{p.sku} · {p.base_unit} · Stok {p.stock_qty??"-"}</p>
+              {(p.oem_code||p.compatible_models)&&<p className="mt-1 text-xs text-slate-500">{p.oem_code&&<span>OEM: {p.oem_code}</span>}{p.oem_code&&p.compatible_models?" · ":""}{p.compatible_models&&<span>Cocok: {p.compatible_models}</span>}</p>}
+              <span className={"mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold "+stockBadge(p.stock_qty).className}>{stockBadge(p.stock_qty).label}</span>
+              <p className="mt-1 text-xs tabular-nums text-slate-600">{role === "OWNER" && <>Modal {money(p.cost_price)} · </>}Ecer {money(p.retail_price)} · Grosir {money(p.wholesale_price)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {p.is_active!==false&&<button type="button" disabled={readOnly} onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}} className="min-h-11 rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-700">+ Stok</button>}
+              <button type="button" onClick={()=>edit(p)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>
+              <DropdownMenu triggerLabel={`Aksi lainnya untuk ${p.name}`} items={[{label:"Lacak",onSelect:()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}},...(role==="OWNER"?[{label:"Koreksi HPP",onSelect:()=>setCostProduct(p),disabled:readOnly}]:[]),{label:p.is_active===false?"Aktifkan":"Nonaktifkan",onSelect:()=>p.is_active===false?onActivate(p.id):setDeactivateId(p.id),danger:p.is_active!==false,disabled:readOnly}]}/>
+            </div>
+          </div>
+          <AlertDialog
+            open={deactivateId===p.id}
+            onOpenChange={open=>setDeactivateId(open?p.id:null)}
+            title="Nonaktifkan produk?"
+            description={`Produk "${p.name}" akan dinonaktifkan dan tidak muncul di Kasir. Lanjutkan?`}
+            confirmLabel="Nonaktifkan"
+            cancelLabel="Batal"
+            onConfirm={()=>onDeactivate(p.id)}
+            destructive
+          />
         </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {p.is_active!==false&&<button type="button" disabled={readOnly} onClick={()=>{setInProd(p.id);setInLoc(from);setTab("inbound");}} className="min-h-9 rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-700">+ Stok</button>}
-        <button type="button" onClick={()=>edit(p)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Edit</button>
-        <DropdownMenu triggerLabel={`Aksi lainnya untuk ${p.name}`} items={[{label:"Lacak",onSelect:()=>{setTraceProduct(p);setTraceLocation("");setTraceFrom("");setTraceTo("");}},...(role==="OWNER"?[{label:"Koreksi HPP",onSelect:()=>setCostProduct(p),disabled:readOnly}]:[]),{label:p.is_active===false?"Aktifkan":"Nonaktifkan",onSelect:()=>p.is_active===false?onActivate(p.id):setDeactivateId(deactivateId===p.id?null:p.id),danger:p.is_active!==false,disabled:readOnly}]}/>
-      </div>
-      </div>{deactivateId===p.id&&<div
-        className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-800"
-      >Nonaktifkan produk ini?<div
-        className="mt-2 flex gap-2"
-      >
-          <button
-            type="button"
-            onClick={()=>onDeactivate(p.id)}
-            className="rounded bg-red-700 px-3 py-1.5 font-semibold text-white"
-          >Ya, nonaktifkan</button>
-          <button
-            type="button"
-            onClick={()=>setDeactivateId(null)}
-            className="rounded border bg-white px-3 py-1.5"
-          >Batal</button>
-        </div>
-        </div>}</div>)}</div>
-    </div>;
+      )}
+    </div>
+  </div>;
 }
